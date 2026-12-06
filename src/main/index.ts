@@ -181,10 +181,11 @@ import { AUTO_FAILURE_REPORTS } from '../shared/buildFeatures';
 import { APP_NAME, APP_DATA_DIR, APP_URL_SCHEME } from '../shared/appName';
 import { copyOfficeData, homeFolderStatus, homeReadyAtLaunch } from './homeFolder';
 import { backfillOfficeRecord, findOffice, folderLayoutFor, isUsableTeamFolder, officeSwitchGuard, readOfficeRecord, syncOfficeRecord } from './officeFile';
-import { addBusiness, adoptOpenOffice, businessDraft, businessNameAt, currentOfficeId, listBusinesses, migrateToOfficeSettings, neverOpenedBusiness, noteOfficeClosed, officeClaudeDir, officesAfterMove, relocateBusiness, removeMissingBusiness, removeUnfinishedBusiness, saveBusinessDraft } from './officeSettings';
+import { addBusiness, adoptOpenOffice, businessDraft, businessFolderFromOffice, businessFolderTakenBy, businessNameAt, currentOfficeId, folderTakenRefusal, listBusinesses, migrateToOfficeSettings, neverOpenedBusiness, noteOfficeClosed, officeClaudeDir, officesAfterMove, relocateBusiness, removeMissingBusiness, removeUnfinishedBusiness, saveBusinessDraft } from './officeSettings';
 import { folderPolicy, AGENT_TMP_DIR, agentTmpName, researchFolderPolicy, withAgentTmpWall, withGitMirrorWall, withMemberWall, RESEARCH_TMP_DIR, shellTempWalls, withResearchWall, type AgentFolderPolicy, type FolderLayout } from '../shared/folderAccess';
 import { sandboxNetwork } from '../shared/webAccess';
-import { businessNameMismatch, isOfficeId, legacyBusinessFolder, touchesOffice } from '../shared/officeRecord';
+import { businessNameMismatch, isOfficeId, touchesOffice } from '../shared/officeRecord';
+import { businessFolderAfterLaunch } from './officeKeys';
 import { cleanCompanyProfile, companyProfileContext } from '../shared/companyProfile';
 import { scheduledRunBody } from '../shared/scheduleMessage';
 import { OFFICE_OPEN_SUBJECT, officeClosedInLog, officeOpenBody } from '../shared/officeOpen';
@@ -948,7 +949,7 @@ const foundations = new Foundations({
     const cfg = readConfig();
     const team = [...(cfg.businessTeam ?? []).map((m) => m.folder),
       ...Object.values(hive.registry().agents).filter((a) => !a.isGod && !a.isAssistant && a.cwd).map((a) => a.cwd)];
-    return { userHome: homedir(), business: cfg.businessFolder ? expandTilde(cfg.businessFolder) : undefined, team: team.filter((f): f is string => typeof f === 'string' && !!f).map(expandTilde) };
+    return { userHome: homedir(), business: businessFolderAfterLaunch(cfg), team: team.filter((f): f is string => typeof f === 'string' && !!f).map(expandTilde) };
   },
   reportsFor: (id, since) => foundationReports(id, since)
 });
@@ -2966,11 +2967,11 @@ function docTextCliPath(): string {
  *  rather than failing every spawn that depends on it. Undefined on installs
  *  that predate agent folders, which keep today's layout. An office set up
  *  before 2026-09-25 recorded only its Office folder; launch fills
- *  businessFolder from it (migrateBusinessFolder), and until then its parent is
- *  used here. */
+ *  businessFolder from it (migrateBusinessFolder), and one it could not fill
+ *  keeps Michael in the Office folder itself (businessFolderAfterLaunch). */
 function businessFolderReady(): string | undefined {
   const cfg = readConfig();
-  const folder = cfg.businessFolder ?? legacyBusinessFolder(cfg.officeFolder);
+  const folder = businessFolderAfterLaunch(cfg);
   if (!folder) return undefined;
   const r = ensureFolder(expandTilde(folder));
   return r.ok ? r.path : undefined;
@@ -2979,15 +2980,16 @@ function businessFolderReady(): string | undefined {
 /** One-time at launch: an office set up before 2026-09-25 recorded its shared
  *  Office folder; Michael's folder is the one holding it. Nothing moves on
  *  disk: the Office folder becomes an ordinary folder inside Michael's. A parent
- *  that can't hold an office (the home folder, a system folder) keeps Michael
- *  in the Office folder itself. Also switches the knowledge feature on once,
- *  now that it is where company knowledge lives. */
+ *  that can't hold an office (the home folder, a system folder), or that
+ *  another business's folder is in or around, keeps Michael in the Office
+ *  folder itself (businessFolderFromOffice). Also switches the knowledge
+ *  feature on once, now that it is where company knowledge lives. */
 function migrateBusinessFolder(): void {
   const cfg = readConfig();
   if (!cfg.businessFolder && cfg.officeFolder) {
-    const office = expandTilde(cfg.officeFolder);
-    const parent = legacyBusinessFolder(office);
-    writeConfig({ businessFolder: parent && isUsableTeamFolder(parent) ? parent : office });
+    const folder = businessFolderFromOffice(cfg.officeFolder);
+    if (folder) writeConfig({ businessFolder: folder });
+    else console.warn('[offices] the Office folder overlaps another business\'s folder: this office keeps its Office folder');
   }
   if (!readConfig().knowledgeOnSeeded) {
     writeConfig({ knowledgeGraph: { ...(readConfig().knowledgeGraph ?? {}), enabled: true }, knowledgeOnSeeded: true });
@@ -4397,6 +4399,12 @@ ipcMain.handle('config:update', (_evt, patch: Partial<HarnessConfig>) => {
   const hiveWasEnabled = hive.enabled();
   const modelBefore = readConfig().embeddingModel ?? 'minilm';
   const profileBefore = cleanCompanyProfile(readConfig().companyProfile);
+  // Two businesses never share a business folder, nor one inside the other:
+  // their documents would mix. Setup asks first (office:folderTakenBy); this
+  // is the backstop. Nothing of the save is written, so setup never finishes
+  // without a folder: it says which business has it and goes back to Team.
+  const refused = folderTakenRefusal(patch);
+  if (refused) return refused;
   const next = writeConfig(patch);
   // The office describes itself in <home>/office.json, so a reinstall finds it
   // by folder rather than by the business name typed into setup. Only a save
@@ -4654,6 +4662,13 @@ ipcMain.handle('address:suggest', async (_evt, typed: unknown, lang: unknown) =>
 ipcMain.handle('office:list', () => listBusinesses());
 ipcMain.handle('office:relocate', (_evt, id: unknown, path: unknown) =>
   typeof id === 'string' && typeof path === 'string' && path ? relocateBusiness(id, resolve(expandTilde(path))) : { ok: false, error: 'notFound' });
+// The business that already uses this business folder, or one in or around
+// it, or null: two businesses never share one.
+ipcMain.handle('office:folderTakenBy', (_evt, folder: unknown, add: unknown, home: unknown) => {
+  if (typeof folder !== 'string' || !folder) return null;
+  const forAdd = add && typeof add === 'object' ? { id: typeof (add as { id?: unknown }).id === 'string' ? (add as { id: string }).id : null } : undefined;
+  return businessFolderTakenBy(folder, forAdd, typeof home === 'string' && home ? home : undefined);
+});
 // Add a business over the open one (DT3): its answers go to its own entry.
 ipcMain.handle('office:addBusiness', (_evt, p: unknown) => {
   const v = (p ?? {}) as { id?: unknown; home?: unknown; settings?: unknown; install?: unknown };
@@ -4790,7 +4805,7 @@ ipcMain.handle('fs:openAgentFolder', async (_evt, id: unknown) => {
   // ship D2).
   const cfg = readConfig();
   const reg = hive.registry();
-  const recorded = id === (reg.godId ?? 'god') ? cfg.businessFolder : (cfg.businessTeam ?? []).find((m) => m.agentId === id)?.folder;
+  const recorded = id === (reg.godId ?? 'god') ? businessFolderAfterLaunch(cfg) : (cfg.businessTeam ?? []).find((m) => m.agentId === id)?.folder;
   const shown = recorded || reg.agents[id]?.cwd;
   if (!shown) return { ok: false, error: 'not found' };
   let dir = false;
@@ -4805,7 +4820,7 @@ ipcMain.handle('fs:openAgentFolder', async (_evt, id: unknown) => {
  *  names who raised the question and who it is assigned to. */
 function askFileRoots(who: unknown): string[] {
   const cfg = readConfig();
-  const office = cfg.businessFolder ?? legacyBusinessFolder(cfg.officeFolder);
+  const office = businessFolderAfterLaunch(cfg);
   // gstack-shortcut(dec-150d1c26-a7b6-4411-b059-faad20888603): a team folder outside the office folder widens Open, upgrade when any team folder sits outside businessFolder or an outside user onboards
   let agents: Record<string, AskFileAgent> = {};
   try { agents = hive.registry().agents; } catch { /* no hive yet */ }
@@ -4842,7 +4857,7 @@ ipcMain.handle('fs:askFileNames', async (_evt, names: unknown, who: unknown) => 
  *  folder holds it, and the folders below that. */
 function askFilePlace(root: string, real: string, path: string): { place: string; folder: string[] } {
   const cfg = readConfig();
-  const office = cfg.businessFolder ?? legacyBusinessFolder(cfg.officeFolder);
+  const office = businessFolderAfterLaunch(cfg);
   const same = (a?: string) => !!a && resolve(expandTilde(a)) === resolve(root);
   let place = 'office';
   if (!same(office)) {
