@@ -1156,7 +1156,7 @@ const pulse = new PulseService({
     return fsPromises.readFile(join(privateRoot(home), ORGANIZED_FILE), 'utf8').catch((e: unknown) => { if ((e as NodeJS.ErrnoException)?.code === 'ENOENT') return ''; throw e; });
   }
 });
-hive.failureObserver = (kind, e) => failures.reportFailure(kind, e);
+hive.failureObserver = (kind, e, detail) => failures.reportFailure(kind, e, { detail });
 // Files what the reporter keeps into the private reports repo, every 10
 // minutes and a minute after start. Dev builds have no key: nothing is sent.
 const failureSender = createFailureSender({

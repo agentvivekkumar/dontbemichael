@@ -179,7 +179,7 @@ const DETAIL: Readonly<Record<FailureKind, (d: string) => boolean>> = {
   'screen-crash': (d) => ERROR_CODE.test(d),
   'renderer-error': (d) => ERROR_CODE.test(d),
   'router-throw': (d) => ERROR_CODE.test(d),
-  'hive-setup': (d) => ERROR_CODE.test(d),
+  'hive-setup': (d) => ERROR_CODE.test(d) || d === 'commit-skipped',
   'bridge-install': (d) => ERROR_CODE.test(d),
   'hook-server': (d) => ERROR_CODE.test(d),
   'agent-exit': (d) => /^(SIG[A-Z0-9]{2,8}|code-([1-9]\d?|1\d\d|2[0-4]\d|25[0-5])|ntstatus-[89A-F][0-9A-F]{7}|other)(:(unknown-option|signed-out|not-found|engine-crash|stopped|other))?$/.test(d),

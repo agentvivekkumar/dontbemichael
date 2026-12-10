@@ -6137,7 +6137,10 @@ export class HiveManager {
   /** A thrown failure the office log cannot carry (a stack): the router's own
    *  tick, a provider bridge that would not install, a hook handler. Set by
    *  index.ts to the failure reporter (docs/designs/auto-report-failures.md). */
-  failureObserver?: (kind: 'router-throw' | 'bridge-install' | 'hook-server', err: unknown) => void;
+  failureObserver?: (kind: 'router-throw' | 'bridge-install' | 'hook-server' | 'hive-setup', err: unknown, detail?: string) => void;
+  /** A commit was skipped for missing ignore rules this run: warned and
+   *  reported once, since every message and card save would repeat it. */
+  private commitSkipReported = false;
   /** Called with the board each 8 s tick reads (Pulse telemetry's card diff). */
   tasksObserver?: (tasks: CardLike[]) => void;
   /** Takes each cost row once harness.db holds this office's ledger (D17);
@@ -6368,7 +6371,7 @@ export class HiveManager {
     // read, for good. Skip it: the files stay on disk, and the next setup
     // (every spawn) writes the rules and the commit after it takes them in.
     const lines = this.ignoreLines(root);
-    if (HIVE_IGNORES.some((w) => !lines.includes(w))) { console.warn('[hive] commit skipped: the hive .gitignore is missing rules'); return; }
+    if (HIVE_IGNORES.some((w) => !lines.includes(w))) { this.reportCommitSkipped(); return; }
     this.untrackCostLedger(root);
     this.untrackCodexHomes(root);
     this.untrackNotes(root);
@@ -6383,6 +6386,17 @@ export class HiveManager {
       return;
     }
     console.warn('[hive] commit gave up after 5 attempts');
+  }
+
+  /** Says once per run that commits are waiting for the ignore rules: with
+   *  only a console line, an office whose rules could never be written lost
+   *  its history for the whole session and nobody could tell. Fixed words in
+   *  the report, never a path. */
+  private reportCommitSkipped(): void {
+    if (this.commitSkipReported) return;
+    this.commitSkipReported = true;
+    console.warn('[hive] commits skipped until the hive .gitignore has its rules');
+    try { this.failureObserver?.('hive-setup', new Error('hive commit skipped'), 'commit-skipped'); } catch { /* reporting never breaks a save */ }
   }
 
   /** The hive .gitignore's lines, empty when it is missing or unreadable. */

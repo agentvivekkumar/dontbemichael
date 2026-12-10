@@ -67,7 +67,7 @@ test('a hook handler that throws, a bridge that fails and the lossy cmd fallback
   assert.match(pty, /if \(multiline\) \{ try \{ this\.onFailure\?\.\('cmd-fallback', `multiline:\$\{why\}`\); \}/);
   const index = read('src/main/index.ts');
   assert.match(index, /ptyManager\.onFailure = \(kind, detail\) => failures\.reportFailure\(kind, undefined, \{ detail \}\);/);
-  assert.match(index, /hive\.failureObserver = \(kind, e\) => failures\.reportFailure\(kind, e\);/);
+  assert.match(index, /hive\.failureObserver = \(kind, e, detail\) => failures\.reportFailure\(kind, e, \{ detail \}\);/);
   assert.match(index, /ipcMain\.on\('failure:report', \(_evt, f: unknown\) => \{ failures\.reportRenderer\(f\); \}\);/);
 });
 
@@ -236,7 +236,7 @@ test('#793: one member outbox that cannot be read skips only that member, and na
 });
 
 test('#794: while the hive .gitignore lacks a rule, nothing is committed, so private files never reach history', async (t) => {
-  // Value: protects=an office that started although setup could not write its .gitignore never commits the owner's messages, crash output or Research's notes into the history every agent reads; fails_when=commit() runs git add -A without the ignore rules in place, or the guard stops lifting once the rules are back; why_new=the #794 launch guard lets the router start after a failed setup, and its commits would take every file the missing rule names; seam=none (a .gitignore with a rule removed stands in for one that could not be written); no_claim=which file Windows held
+  // Value: protects=an office that started although setup could not write its .gitignore never commits the owner's messages, crash output or Research's notes into the history every agent reads; fails_when=commit() runs git add -A without the ignore rules in place, a skipped commit goes unreported or is reported on every save, or the guard stops lifting once the rules are back; why_new=the #794 launch guard lets the router start after a failed setup, and its commits would take every file the missing rule names; seam=none (a .gitignore with a rule removed stands in for one that could not be written); no_claim=which file Windows held
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'md-ignore-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const hive = new HiveManager(() => home);
@@ -248,7 +248,11 @@ test('#794: while the hive .gitignore lacks a rule, nothing is committed, so pri
   fs.mkdirSync(path.join(root, 'agents', 'human'), { recursive: true });
   fs.writeFileSync(path.join(root, 'agents', 'human', 'note.md'), 'the owner\'s own words');
   fs.writeFileSync(path.join(root, 'shared-note.md'), 'office notes');
+  const seen = [];
+  hive.failureObserver = (kind, e, detail) => seen.push([kind, detail]);
   hive.commit('while the rule is missing');
+  hive.commit('again while the rule is missing');
+  assert.deepEqual(seen, [['hive-setup', 'commit-skipped']], 'reported once per run, with fixed words');
   assert.doesNotMatch(tracked(), /agents\/human\/note\.md/, 'the owner\'s file stayed out of history');
   assert.doesNotMatch(tracked(), /shared-note\.md/, 'nothing was committed while a rule was missing');
   hive.ensureHive();
@@ -271,4 +275,5 @@ test('#794: an office setup that throws at launch still opens the window, and is
   assert.ok(S.FAILURE_KINDS.includes('hive-setup'));
   assert.equal(S.KIND_CLASS['hive-setup'], 'repo');
   assert.equal(S.validateReport({ kind: 'hive-setup', detail: 'EPERM', errorName: 'Error', frames: ['out/main/index.js:writeFileAtomic:2538'], fingerprint: '0123456789ab', appVersion: '0.5.8', os: 'win32', osVersion: '10.0.26300', arch: 'x64', engine: 'claude', engineVersion: 'unknown', count: 1 }), null);
+  assert.equal(S.validateReport({ kind: 'hive-setup', detail: 'commit-skipped', errorName: 'Error', frames: ['out/main/index.js:writeFileAtomic:2538'], fingerprint: '0123456789ab', appVersion: '0.5.8', os: 'win32', osVersion: '10.0.26300', arch: 'x64', engine: 'claude', engineVersion: 'unknown', count: 1 }), null, 'a skipped commit is reported in fixed words');
 });
