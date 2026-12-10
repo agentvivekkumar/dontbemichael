@@ -1,5 +1,23 @@
 # TODOS
 
+## Group emails (deferred from the CEO review of docs/designs/one-approval-many-recipients.md, 2026-12-10)
+
+### Pick the people for a group email from a list
+
+**What:** `propose` with `people` can take a HubSpot contact list or a CSV or sheet in the member's folder, and the app reads the people from it.
+
+**Why:** Today the member copies every name and address into `people`; on a 30 lead event list a copied address can slip.
+
+**Pros:** No copying; the list on the owner's card is exactly the source list.
+
+**Cons:** A reader per source (HubSpot, CSV, sheet), each with its own errors and limits.
+
+**Context:** Deferred from plan: docs/designs/one-approval-many-recipients.md (E5, owner answer "Defer to TODOS", 2026-12-10). Start from `fillBlanks` and the people rules in `src/shared/mailProposals.ts` once the group email ships; the card and the 50 person cap stay as they are.
+
+**Effort:** L (human) / M (CC)
+**Priority:** P3
+**Depends on:** The group email (one approval for many people) shipping first.
+
 ## Two unrelated businesses (deferred from the CEO review of docs/designs/separate-businesses.md, 2026-11-18)
 
 ### Tag failure reports with the office id

@@ -313,7 +313,7 @@ test('the fit check treats the email as data and reads only FITS or NO', () => {
 test('the card offers the tick only when the agent offered it, and the Access tab lists and revokes', () => {
   // Value: protects=the owner sees and controls every standing approval; fails_when=the card always shows the tick, or the Access tab loses Revoke; why_new=new UI; seam=source pin
   const card = read('src/renderer/src/components/MailProposalCards.tsx');
-  assert.match(card, /\{p\.offerStanding && !asking && \(/);
+  assert.match(card, /\{p\.offerStanding && !group && !asking && \(/);
   assert.match(card, /const \[standOn, setStandOn\] = useState\(false\);/, 'off until the owner ticks it');
   const tab = read('src/renderer/src/components/CapabilitiesTab.tsx');
   // Listed in every mode, so the owner can always see and revoke them.

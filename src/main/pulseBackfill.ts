@@ -108,6 +108,11 @@ export async function readTranscript(lines: AsyncIterable<string> | Iterable<str
   return { turns, refused };
 }
 
+/** The office log rows that are each one email a member sent: a direct send
+ *  (own mailbox or a Send only grant), an approved one and one under a
+ *  standing approval (eng review R1). Live counting reads the same list. */
+export const SENT_LOG_KINDS: ReadonlySet<unknown> = new Set(['mail-sent', 'mail-sent-approved', 'mail-sent-standing']);
+
 /** Points from office log entries in [since, until). `members` are the ids a
  *  message must come from to count as a member's work. */
 export function logPoints(entries: Iterable<Record<string, unknown>>, since: number, until: number, members: Set<string>): Array<TelemetryEvent> {
@@ -116,9 +121,9 @@ export function logPoints(entries: Iterable<Record<string, unknown>>, since: num
     const ts = Number(e.ts);
     if (!Number.isFinite(ts) || ts < since || ts >= until) continue;
     const agent = typeof e.agentId === 'string' ? e.agentId : null;
+    if (SENT_LOG_KINDS.has(e.kind)) { if (agent) out.push({ agentId: agent, kind: 'sent', ts, attrs: { ...BF } }); continue; }
     switch (e.kind) {
       case 'mail-organize': if (agent) out.push({ agentId: agent, kind: 'email', ts, value: Array.isArray(e.ids) ? e.ids.length : 1, attrs: { ...BF } }); break;
-      case 'mail-sent': if (agent) out.push({ agentId: agent, kind: 'sent', ts, attrs: { ...BF } }); break;
       case 'message': {
         const from = typeof e.from === 'string' ? e.from : '';
         if (members.has(from)) out.push({ agentId: from, kind: 'message', ts, attrs: { act: typeof e.act === 'string' ? e.act : null, ...BF } });

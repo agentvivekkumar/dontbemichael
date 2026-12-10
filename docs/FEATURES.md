@@ -126,6 +126,9 @@ moving, and brings you only the decisions that need you.
 - Give each team member the one mailbox that fits its job: the Admin watches the CEO's inbox,
   Support answers support@, Sales follows up from sales@. One team member per mailbox.
 - Choose Can send, Send on approval or Draft only for each one; a newly added mailbox starts on Send on approval. Send on approval puts each email on Needs you to edit and approve; the team member then sends exactly what you approved. Can send never puts an email on Needs you, and moving a team member to it hands back the emails still waiting there, unless it sends only from a mailbox nobody on the team watches right now. A team member can't reach a mailbox you didn't give it.
+- The same new email to several people, such as an intro to each lead, comes as one card. You
+  edit the text once, take off anyone it should not go to, preview it for any one person, and
+  approve it once. Each person then gets their own email with their name and their own line.
 - When you keep approving the same kind of email unchanged, the team member can offer to send that
   kind without asking. You tick it on the card and can revoke it on its Access tab; a separate quick
   check reads each such email first, and anything that doesn't fit comes to you.

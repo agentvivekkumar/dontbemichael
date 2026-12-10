@@ -159,3 +159,11 @@ in future' and then remember it as a decision."
   agent and notes it in memory.
 - Open: the app data folder is not yet guarded against agent writes (separate
   task), which any app kept permission depends on.
+
+## One email to many people (owner, 2026-12-10)
+
+A member proposes the same new email for several people as one card: `propose` with `people`
+(2 to 50, each `{name, email, line?}`) instead of `to`, and the blanks `{name}` and `{line}` in
+the subject, body and promises. The owner edits once, may take people off, and approves once;
+the group becomes `split` and each person left gets an ordinary approved email with its own id.
+Full design: [one-approval-many-recipients.md](one-approval-many-recipients.md).

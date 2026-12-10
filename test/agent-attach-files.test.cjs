@@ -337,7 +337,7 @@ test('the card: files listed with their folder, opened from the kept copy, and o
   const card = read('src/renderer/src/components/MailProposalCards.tsx');
   assert.match(card, /t\('askMe\.mailFiles', \{ count: kept\.length, from: isolate\(keptFolders\.join\(', '\)\) \}\)/);
   assert.match(card, /window\.cth\.openMailProposalFile\(p\.id, i\)/);
-  assert.match(card, /const left = files\.length && kept\.length < files\.length \? \{ files: kept \} : \{\};/);
+  assert.match(card, /\.\.\.\(files\.length && kept\.length < files\.length \? \{ files: kept \} : \{\}\),/);
   assert.match(card, /t\('askMe\.mailFilesCount', \{ count: kept\.length \}\)/);
   const en = JSON.parse(read('src/renderer/src/i18n/locales/en.json'));
   assert.match(card, /onClick=\{\(\) => setKept\(files\.map\(\(_, i\) => i\)\)\}/, 'a file taken off can be put back');

@@ -97,7 +97,7 @@ import { parseModelCatalog, type ModelCatalog } from '../shared/modelCatalogPayl
 import { isPeriod } from '../shared/teamPerformance';
 import { makeResearchGoal } from './researchGoal';
 import { ownResearchDir } from './researchNotes';
-import { backfilled, runBackfill } from './pulseBackfill';
+import { backfilled, runBackfill, SENT_LOG_KINDS } from './pulseBackfill';
 import { readTeamMemory } from './teamMemory';
 import { readClaudePlan } from './claudeAccount';
 import { planPrice, PLAN_LABELS, PLAN_PRICES } from '../shared/claudePlan';
@@ -1184,7 +1184,7 @@ hive.logObserver = (e) => {
     if (from && hive.registry().agents[from]) pulseTelemetry.record({ agentId: from, kind: 'message', ts: e.ts, attrs: { act: typeof e.act === 'string' ? e.act : null } });
   } else if (kind === 'mail-organize' && typeof e.agentId === 'string') {
     pulseTelemetry.record({ agentId: e.agentId, kind: 'email', ts: e.ts, value: Array.isArray(e.ids) ? e.ids.length : 1 });
-  } else if (kind === 'mail-sent' && typeof e.agentId === 'string') {
+  } else if (SENT_LOG_KINDS.has(kind) && typeof e.agentId === 'string') {
     pulseTelemetry.record({ agentId: e.agentId, kind: 'sent', ts: e.ts });
   } else if (kind === 'card-reopen') {
     pulseTelemetry.record({ agentId: typeof e.agentId === 'string' ? e.agentId : null, kind: 'card-reopen', ts: e.ts, attrs: { id: e.id } });
@@ -1352,7 +1352,8 @@ const mailApprovals = new MailApprovals({
   canSend: (agentId, mailbox, proposalId) => memberPresent(agentId) && mailAccess(readConfig(), agentId, mailbox, 'send', proposalId, { present: memberPresent }).ok,
   onDecision: (agentId, decision) => pulseTelemetry.record({ agentId, kind: 'mail-decision', ts: Date.now(), attrs: { decision } }),
   // An email's file copies go once it leaves waiting or approved, whatever the move.
-  filesLive: (keys) => outgoingFiles.sweep(keys)
+  filesLive: (keys) => outgoingFiles.sweep(keys),
+  audit: (event) => { try { hive.appendLog(event); } catch { /* best-effort */ } }
 });
 
 // ─── WhatsApp through Bird (docs/designs/whatsapp-channel.md) ────────────────
@@ -7256,7 +7257,7 @@ ipcMain.handle('scheduleRequests:decide', (_evt, id: unknown, approve: unknown):
 ipcMain.handle('mailProposals:list', () => mailApprovals.waiting().filter((p) => memberPresent(p.agentId)));
 ipcMain.handle('mailProposals:decide', (_evt, id: unknown, decision: unknown, edit: unknown, note: unknown, standing: unknown) => {
   if (typeof id !== 'string' || (decision !== 'approve' && decision !== 'changes' && decision !== 'decline')) return { ok: false, error: 'invalid' };
-  const e = (edit && typeof edit === 'object' ? edit : {}) as { subject?: unknown; body?: unknown; files?: unknown };
+  const e = (edit && typeof edit === 'object' ? edit : {}) as { subject?: unknown; body?: unknown; files?: unknown; people?: unknown };
   return mailApprovals.decide(id, decision, e, note, standing);
 });
 /** One file on an email card, opened in its own app: the copy the app kept
