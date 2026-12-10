@@ -141,7 +141,7 @@ function ProposalCard({ p, all, refresh, look: lk, hide, fold: f }: { p: MailPro
 
   return (
     <section
-      aria-label={`${group ? t('askMe.mailGroupTitle', { name, count: people.length }) : t('askMe.mailTitle', { name })}${lk ? `, ${lk.dept}` : ''}`}
+      aria-label={`${group ? t('askMe.mailGroupTitle', { name, count: keptPeople.length }) : t('askMe.mailTitle', { name })}${lk ? `, ${lk.dept}` : ''}`}
       data-askme-hidden={hide || undefined}
       className={foldCardClass(f.open)}
       style={foldCardStyle(f.open, hide)}
@@ -150,7 +150,7 @@ function ProposalCard({ p, all, refresh, look: lk, hide, fold: f }: { p: MailPro
       <FoldHeader open={f.open} toggle={f.toggle} summary={<>{toWords}<br />{subject}{kept.length > 0 && <><br />{t('askMe.mailFilesCount', { count: kept.length })}</>}</>} title={
         <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12.5, fontWeight: 600, lineHeight: '17px', color: 'var(--cth-ink)' }}>
           <AgentAvatar id={p.agentId} name={name} size={17} />
-          {group ? t('askMe.mailGroupTitle', { name, count: people.length }) : t('askMe.mailTitle', { name })}
+          {group ? t('askMe.mailGroupTitle', { name, count: keptPeople.length }) : t('askMe.mailTitle', { name })}
         </div>
       } />
       <FoldBody open={f.open} pin={f.pin}>

@@ -206,9 +206,16 @@ test('Michael gets one reminder for a late group, and a withdrawal is one Pulse 
   const reminders = out.messages.slice(before).filter((m) => m.subject === 'Approved email not sent');
   assert.equal(reminders.length, 1);
   assert.match(reminders[0].body, /to 3 people over an hour ago, and 3 of them have not gone out/);
+  // With one person left, the reminder speaks of one.
+  const two = (await call('pam', 'propose', { ...INTRO, subject: 'Second {name}' })).body.proposal;
+  approvals.decide(two, 'approve', { subject: 'Second {name}', body: INTRO.body, people: [1] }, '');
+  now += 2 * 3600 * 1000;
+  const mark = out.messages.length;
+  approvals.sweep();
+  assert.match(out.messages.slice(mark).find((m) => m.subject === 'Approved email not sent').body, /and 1 of them has not gone out\. Ask Pam to send it: send with mailbox "sales" and this proposal id:\n- "[^"]+": lee@globex\.com$/);
   out.decisions.length = 0;
-  assert.equal(approvals.cancel({ agentId: 'pam', mailbox: 'sales' }, 'Sending was set to Draft only.'), 3);
-  assert.deepEqual(out.decisions, [['pam', 'cancelled']]);
+  assert.equal(approvals.cancel({ agentId: 'pam', mailbox: 'sales' }, 'Sending was set to Draft only.'), 4);
+  assert.deepEqual(out.decisions, [['pam', 'cancelled'], ['pam', 'cancelled']], 'one per group');
 });
 
 test('Pulse counts every member send once: own mailbox, grant, approved and standing', async (t) => {
@@ -238,6 +245,7 @@ test('the group card and tool text: Approve with a count, remove only, and no da
   const card = read('src/renderer/src/components/MailProposalCards.tsx');
   assert.match(card, /askMe\.approveCount/);
   assert.match(card, /people: keptPeople/);
+  assert.equal((card.match(/mailGroupTitle', \{ name, count: keptPeople\.length \}/g) || []).length, 2, 'the title counts the people still on the card');
   assert.doesNotMatch(card, /setPeople|person\.name = /, 'no editing of a person');
   const en = JSON.parse(read('src/renderer/src/i18n/locales/en.json')).askMe;
   const keys = ['mailGroupTitle', 'mailGroupTo', 'mailPeople', 'mailPeopleTip', 'mailPersonRemove', 'mailPeoplePutBack', 'mailPersonOverlap', 'mailPersonRemovedBefore', 'mailPreview', 'mailPreviewShow', 'mailPreviewHide', 'mailNoPeople', 'approveCount'];

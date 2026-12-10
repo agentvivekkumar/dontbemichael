@@ -668,7 +668,7 @@ export class MailApprovals implements ProposalStore {
       const who = this.deps.agentName(p.agentId);
       const group = batch.length && p.group === key ? list.find((g) => g.id === key) : undefined;
       const body = group
-        ? `The owner approved ${who}'s email "${group.subject.slice(0, 120)}" to ${(group.people ?? []).length} people over an hour ago, and ${batch.length} of them have not gone out. Ask ${who} to send each: send with mailbox "${p.mailbox}" and its proposal id:\n${batch.map((c) => `- "${c.id}": ${c.to}`).join('\n')}`
+        ? `The owner approved ${who}'s email "${group.subject.slice(0, 120)}" to ${(group.people ?? []).length} people over an hour ago, and ${batch.length === 1 ? '1 of them has' : `${batch.length} of them have`} not gone out. Ask ${who} to send ${batch.length === 1 ? 'it' : 'each'}: send with mailbox "${p.mailbox}" and ${batch.length === 1 ? 'this' : 'its'} proposal id:\n${batch.map((c) => `- "${c.id}": ${c.to}`).join('\n')}`
         : `The owner approved ${who}'s email to ${p.to.slice(0, 200)}, "${p.subject.slice(0, 120)}", over an hour ago and it has not gone out. Ask ${who} to send it: send with mailbox "${p.mailbox}" and proposal "${p.id}".`;
       const sent = this.deps.send({ to: this.deps.godId(), act: 'request', subject: 'Approved email not sent', body });
       if (sent !== false) for (const c of batch) told.add(c.id);
