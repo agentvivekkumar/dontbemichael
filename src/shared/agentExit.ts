@@ -57,24 +57,36 @@ export function exitLine(tail: string | undefined): string | null {
   return why.length > 200 ? `${clipUnits(why, 199)}…` : why;
 }
 
-/** The closed cause a failure report may carry. */
-export function exitCause(tail: string | undefined): ExitCause {
-  const text = plainLines(tail).slice(-LAST_LINES).join('\n').toLowerCase();
+/** Claude's own goodbye when it shuts down cleanly. Claude Code may draw the
+ *  words with cursor moves, so the spaces between them are not relied on. */
+const GOODBYE = new RegExp([...'resumethissessionwith'].join('\\s*'), 'g');
+
+/** The cause the words themselves name, else null. */
+function namedCause(text: string): Exclude<ExitCause, 'stopped' | 'other'> | null {
   if (/unknown option|unknown argument|unrecognized option|unexpected argument/.test(text)) return 'unknown-option';
   if (/not logged in|please run \/login|invalid api key|authentication_error|oauth token has expired/.test(text)) return 'signed-out';
   if (/command not found|no such file or directory|enoent|is not recognized as an internal or external command/.test(text)) return 'not-found';
-  // Claude's own goodbye: it was asked to stop (code 143 is SIGTERM) and shut
-  // down cleanly, which is no crash (#771: a whole team stopped this way at
-  // once, from outside the app). Claude Code may draw its words with cursor
-  // moves, so spaces are not relied on. Checked before a crash banner: a
-  // banner above a clean goodbye came from a member's own tool (a build that
-  // ran out of memory), not from the engine.
-  if (text.replace(/\s+/g, '').includes('resumethissessionwith')) return 'stopped';
   // The engine itself crashed (#791): Bun, which builds the native Claude
   // binary, prints its panic banner and then ends with code 3 on Windows, so
   // the bare code could not tell a crash from a plain exit. Node's out of
   // memory death is the same kind. Only the banners' own words, never a
   // loose "crashed", which a member's last lines may say about anything.
   if (/bun has crashed|panic\((main thread|thread \d+)\)|bun\.report\/|javascript heap out of memory/.test(text)) return 'engine-crash';
-  return 'other';
+  return null;
+}
+
+/** The closed cause a failure report may carry. */
+export function exitCause(tail: string | undefined): ExitCause {
+  const text = plainLines(tail).slice(-LAST_LINES).join('\n').toLowerCase();
+  // Claude's goodbye: it was asked to stop (code 143 is SIGTERM) and shut down
+  // cleanly, which is no crash (#771: a whole team stopped this way at once,
+  // from outside the app). Where it sits decides: anything above the last
+  // goodbye came from inside a session that then ended cleanly (a member's
+  // build running out of memory, a missing file in its own tool), so only
+  // what follows it can name another cause, such as a crash while shutting
+  // down or a relaunch that failed.
+  const goodbyes = [...text.matchAll(GOODBYE)];
+  const last = goodbyes[goodbyes.length - 1];
+  if (last?.index !== undefined) return namedCause(text.slice(last.index + last[0].length)) ?? 'stopped';
+  return namedCause(text) ?? 'other';
 }
