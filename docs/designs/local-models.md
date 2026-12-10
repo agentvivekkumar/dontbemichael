@@ -1,6 +1,8 @@
 # Local models for chosen team members (issue #237)
 
-Status: Draft, 2026-12-09. Two adversarial passes (DeepSeek V4 Pro) folded in; not owner reviewed. Not built.
+Status: Owner reviewed (CEO review, HOLD SCOPE, 2026-12-10); Q1 to Q8 decided, Q9 held until the
+asker's operating system is known. Two adversarial passes (DeepSeek V4 Pro) folded in. Not built;
+next step is the live probes L1 to L11, then the eng review.
 Asked by: rumplin on issue #237 (LM Studio, unsloth or llama-server; Qwen3.8 or Qwen4; on
 the same machine or one on the network; no login or a token).
 Answered on the issue (rumplin, 2026-12-09): LM Studio, unsloth and llama-server all serve `/v1/messages`, so their setup needs no translator.
@@ -21,6 +23,15 @@ session's connection into the team (`src/main/inheritedEnv.ts`).
 | OD2 | Members keep running inside Claude Code with only the model swapped. Hooks, folder isolation and "only Research uses the internet" stay as they are. |
 | OD3 | Start with simple work. |
 | OD4 | Model choice is the owner's, never automatic (standing rule, `model-choice-from-performance-not-setup`). |
+| OD5 (Q1, 2026-12-10) | Michael stays on Claude in the first cut; revisit with data from local members. |
+| OD6 (Q2) | Servers that speak only the OpenAI format are not supported; the probe says so plainly. |
+| OD7 (Q3) | Allowed addresses: this computer and private networks over `http` or `https`; public addresses only over `https`. |
+| OD8 (Q4) | Plain `http` to another machine on the network is allowed, with one confirm per server the first time it is saved. |
+| OD9 (Q5) | Can send is not held for a member on a network server without TLS; the owner's Access choice stands. |
+| OD10 (Q6) | Michael tells the owner after 30 minutes of waiting, once per outage. |
+| OD11 (Q7) | No cost figure for local work; the cost cell says Local. |
+| OD12 (Q8) | Warn (InfoTip on the dot) when the server reports a context under 64k; never refuse. |
+| Q9 (held) | Windows: decide once we know which operating system the asker runs; the asker has not said (their three comments on #237 name only servers, model and network). |
 
 ## What already exists
 
@@ -81,6 +92,7 @@ session's connection into the team (`src/main/inheritedEnv.ts`).
         ANTHROPIC_DEFAULT_OPUS_MODEL / _SONNET_MODEL / _HAIKU_MODEL,
         CLAUDE_CODE_SUBAGENT_MODEL = model          (every internal call goes to the same model)
         CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS = 1   (no beta headers a local server rejects)
+        CLAUDE_CODE_ATTRIBUTION_HEADER = 0           (keeps the prompt prefix stable so the server's prompt cache works; LM Studio's Claude Code page sets it)
         API_TIMEOUT_MS            = longer than the Anthropic default
         CLAUDE_CODE_SUBPROCESS_ENV_SCRUB = 1         (commands it runs never see the token)
       removed for this member: ANTHROPIC_API_KEY, CLAUDE_CODE_OAUTH_TOKEN, ANTHROPIC_CUSTOM_HEADERS
@@ -99,7 +111,9 @@ A local member is a Claude Code member with three values:
    Validated in the renderer and again in main with `new URL(...)`: `http` or `https`, a
    host, an optional port, `username` and `password` both empty (percent encoded ones too;
    `URL_PASSWORD_RE` alone misses `http://user@host`), path empty or `/` (stored without the
-   trailing slash, so `/v1/messages` is never doubled), no query string or fragment.
+   trailing slash, so `/v1/messages` is never doubled), no query string or fragment. A path of
+   exactly `/v1` or `/v1/` (what most server screens print) is accepted and stored without it,
+   because Claude Code appends `/v1/messages` itself; any other path is refused.
 2. **Model**: the name the server knows the model by. When the server answers
    `GET /v1/models` (LM Studio and llama-server both do), the field is a list of what it
    serves; otherwise free text. Same length cap and character rules as catalog ids, so it is
@@ -466,6 +480,74 @@ Each is its own decision for the owner.
   once its sandbox exists. Windows ships every release, so this means the Local model row is
   hidden there, not a separate build.
 
+## CEO review (owner, 2026-12-10)
+
+Mode: HOLD SCOPE (owner's choice; Scope reduction was recommended because the first cut
+touches about 24 files). The plan stays as written; this review settles Q1 to Q9 and what the
+sections find.
+
+| ID and owner | Contract and evidence | Current | Proposed | Status | Exact approval and scope |
+|---|---|---|---|---|---|
+| Q1 (owner) | Michael on a local model; B3 | Michael on Claude | Not in the first cut | resolved | Owner, 2026-12-10: Not in the first cut (OD5) |
+| Q2 (owner) | OpenAI only servers; probe classes | none | Not supported; probe says so | resolved | Owner, 2026-12-10: Not supported (OD6) |
+| Q3 (owner) | Allowed addresses; guard rails | none | This computer and private networks; public only over https | resolved | Owner, 2026-12-10: As recommended (OD7) |
+| Q4 (owner) | Plain http to a network machine | none | Allow with one confirm per server | resolved | Owner, 2026-12-10: Allow with one confirm (OD8) |
+| Q5 (owner) | Can send over a network server without TLS | Access tab choice | Keep the owner's Access choice | resolved | Owner, 2026-12-10: Keep the Access choice (OD9) |
+| Q6 (owner) | Wait before Michael tells the owner; B5 | none | 30 minutes, once per outage [estimated] | resolved | Owner, 2026-12-10: 30 minutes, once (OD10) |
+| Q7 (owner) | Cost figure for local work; B9 | none | No figure, shows Local | resolved | Owner, 2026-12-10: No figure, Local (OD11) |
+| Q8 (owner) | Context too small for Claude Code's prompt | none | Warn under 64k [estimated], never refuse | resolved | Owner, 2026-12-10: Warn under 64k (OD12) |
+| Q9 (owner) | Windows before #187 | none | Mac and Linux first; row hidden on Windows | held | Owner, 2026-12-10: hold until we know the asker's operating system |
+
+Reviewer decided small mechanics (standing rule: plan reviews decide small choices):
+
+| ID | Finding | Decision |
+|---|---|---|
+| R1 | Owners will paste the address their server screen prints, usually ending in `/v1`; the path rule refused it. | Accept a trailing `/v1` or `/v1/` and store without it (Address rule, tests). |
+| R2 | LM Studio's own Claude Code page sets `CLAUDE_CODE_ATTRIBUTION_HEADER=0`; the attribution line changes per request and defeats the server's prompt cache, so every turn reprocesses the whole prompt. | Add it to the member's environment (spawn diagram); L11 measures the effect. |
+| R3 | A small model emitting tool calls Claude Code rejects is a failure mode of its own, not a server outage. | No new code: the silent watch already tells Michael when a member stops reporting. L11 measures how often it happens. |
+| R4 | Rollback: if `SHOW_LOCAL_MODELS` is turned off with members already set to local, they must not quietly move to Claude. | Covered by OD4: the flag hides the row for new setups only; a saved local setting keeps working until the owner changes it. |
+
+Approval readiness: PASS (Q1 to Q8 answered by the owner, 2026-12-10; R1 to R4 are small mechanics; Q9 held by the owner).
+
+### Review sections (HOLD SCOPE, strategy depth)
+
+1. **Architecture.** One per member switch on the existing spawn path; no new process or store.
+   State of a local member:
+
+   ```
+   setting saved --probe ok--> RUNNING --connection error / probe fail--> WAITING
+        ^                         ^                                        |
+        |                         +---------- server answers (reprobe) ----+
+        |                                                                  | 30 min (OD10)
+   owner switches back to Claude: the reprobe loop is cancelled            v
+                                                               OWNER TOLD (once per outage)
+   ```
+   Not possible: WAITING to Claude on its own (OD4). No issues found beyond R4.
+2. **Errors and rescue.** The plan's Failure modes table covers 12 rows; R3 adds the rejected
+   tool call row (rescued by the silent watch, seen by Michael). No silent failure remains.
+3. **Security.** Settled by OD7 to OD9: no public `http`; a network `http` server gets one
+   confirm; the Access tab and hooks bound a spoofed server. Tokens stay in the secret store
+   and out of commands (`CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`). No new issue.
+4. **Data flow and edge cases.** R1 (pasted `/v1`). Changing the address while waiting cancels
+   the reprobe (plan, "When the server is down"). The confirm is stored per address, so a
+   double save asks once.
+5. **Code quality.** No issues found; the plan reuses `heldByBreak`, `buildPtyEnv` and the
+   secret store.
+6. **Tests.** The plan's unit list gains R1. L11 covers what unit tests cannot.
+7. **Performance.** R2. Several members on one server share its speed (60 tokens a second in
+   the ask); the plan starts waiting members one after another, and `API_TIMEOUT_MS` is raised.
+8. **Observability.** Probe results go to reports in fixed words (standing rule); Pulse shows
+   Local. No gap.
+9. **Deployment.** Behind `SHOW_LOCAL_MODELS`, off in release until L1 to L11 pass and the
+   owner turns it on; R4 for rollback.
+10. **Long term.** Reversibility 4 of 5 (a per member setting; off by flag). Debt: one more
+    engine path to keep in step with Claude Code's environment switches.
+11. **Design.** The member page Engine row and the floor picker; the plan already keeps
+    explanations behind InfoTips. Worth a /plan-design-review before build.
+
+Outside voice: skipped. This design already had its two adversarial passes (DeepSeek V4 Pro,
+2026-12-09), the most the owner allows per plan.
+
 ## Live probes before build
 
 Unknowns only a real run settles. Each records what Claude Code actually does.
@@ -482,6 +564,7 @@ Unknowns only a real run settles. Each records what Claude Code actually does.
 | L8 | Windows: the same L1 run (Windows ships every release). |
 | L9 | What a command run by a local member can read of its own Claude Code process's environment, on Mac and Linux, inside the member's sandbox. |
 | L10 | With `DISABLE_TELEMETRY` and `DISABLE_ERROR_REPORTING` set, does Claude Code still export OpenTelemetry to our loopback collector? Each switch alone too. |
+| L11 | Qwen with a thinking chat template on LM Studio's latest version (one user reported `/v1/messages` breaking for those templates after 0.4.19, LM Studio bug tracker #2164), and on llama-server: does a turn finish? Over 20 turns, how often does the model emit a tool call Claude Code rejects, and what does the member do then (retry, end the turn, stall)? Measure the real prompt size of a member turn, to check the 64k warning line (OD12). |
 
 ## Implementation outline
 
@@ -515,13 +598,14 @@ Unknowns only a real run settles. Each records what Claude Code actually does.
 - `EditAgentModal.tsx`, `CommandCenterPanel.tsx`: the fields and the floor picker row.
 - Pulse cost cell: Local.
 - Behind a build flag (`SHOW_LOCAL_MODELS` in `src/shared/buildFeatures.ts`), on in dev, off in
-  release until L1 to L10 pass and the owner turns it on.
+  release until L1 to L11 pass and the owner turns it on.
 
 ## Tests
 
 Unit (pure, `src/shared/localModels.ts`):
 - Address rules: accepts `http://127.0.0.1:1234`, `http://[::1]:8080`, `http://192.168.1.20`,
-  `https://models.example.com`, and a trailing slash (stored without it); refuses
+  `https://models.example.com`, a trailing slash and a trailing `/v1` or `/v1/` (all stored
+  without them); refuses
   `http://user@host`, `http://user:pass@host`, percent encoded user info, a path, a query
   string, other schemes, empty host; classifies this computer, private and public correctly,
   IPv6 included.
@@ -587,7 +671,7 @@ Renderer:
   only; the token field never renders a saved value; status dot states.
 - Every new string passes the existing copy checks (no dashes, plain words).
 
-Live (before ship, recorded in the PR): L1 to L10.
+Live (before ship, recorded in the PR): L1 to L11.
 
 ## Failure modes
 
@@ -660,3 +744,19 @@ reviewed by a fresh pass; the owner's review is the next check.
 - Picking or suggesting a model for the owner, or moving members between Claude and local.
 - Load balancing several members across several servers beyond one address per member.
 - A cost figure for local hardware (Q7).
+
+## GSTACK REVIEW REPORT
+
+| Review | Trigger | Why | Runs | Status | Findings |
+|--------|---------|-----|------|--------|----------|
+| CEO Review | `/plan-ceo-review` | Scope & strategy | 1 | ISSUES OPEN | mode: HOLD_SCOPE, 0 critical gaps; Q1 to Q8 decided, Q9 held |
+| Outside Review | `codex exec -p deepseek-review` | Independent 2nd opinion | 2 (2026-12-09) | skipped this run | owner cap of two passes already used; no completed external review this run |
+| Eng Review | `/plan-eng-review` | Architecture & tests (required) | 0 | — | — |
+| Design Review | `/plan-design-review` | UI/UX gaps | 0 | — | — |
+| DX Review | `/plan-devex-review` | Developer experience gaps | 0 | — | — |
+
+- **OUTSIDE COVERAGE:** codex (DeepSeek V4 Pro), plan review, two completed passes on 2026-12-09 folded into this doc; none this run (owner cap).
+- **VERDICT:** not cleared; eng review required, after the live probes L1 to L11.
+
+**UNRESOLVED DECISIONS:**
+- Q9: offer local models on Windows before #187, held until the asker's operating system is known.
