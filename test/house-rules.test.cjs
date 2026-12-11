@@ -294,12 +294,12 @@ test('a card description is laid out: where it stands, facts, a dated timeline a
   const paths = { inbox: 'i', inboxDone: 'd', outbox: 'o', protocol: 'p', hiveRoot: 'h' };
   const text = michaelInstructions('Michael', { name: 'Northwind Cafe', city: 'Austin' }, paths);
   assert.ok(text.includes('so the owner can read it under See full context; the ask itself keeps only the decision. ' + CARD_DESCRIPTION_LAYOUT), 'right after where the background goes');
-  assert.match(CARD_DESCRIPTION_LAYOUT, /first where the card stands now, in a sentence or two;/);
+  assert.match(CARD_DESCRIPTION_LAYOUT, /first where the card stands now, in a sentence or two, naming in bold who it waits on \(\*\*Waiting on you:\*\*, \*\*Waiting on Dana:\*\*\);/);
   assert.match(CARD_DESCRIPTION_LAYOUT, /on its own line as \*\*Label:\*\* value, changed in place, never written twice;/);
-  assert.match(CARD_DESCRIPTION_LAYOUT, /\*\*Timeline\*\* with one bullet per event, oldest first, each starting with its date/);
-  assert.match(CARD_DESCRIPTION_LAYOUT, /a new event is a new bullet, never a longer paragraph;/);
+  assert.match(CARD_DESCRIPTION_LAYOUT, /\*\*Timeline\*\* with one bullet per event, newest first like the card\'s questions, each starting with the event\'s own date in bold/);
+  assert.match(CARD_DESCRIPTION_LAYOUT, /a new event is a new bullet at the top, never a longer paragraph; keep at most six, folding older ones into one last \*\*Earlier:\*\* bullet;/);
   assert.match(CARD_DESCRIPTION_LAYOUT, /\*\*Options\*\* with one bullet each\./);
-  assert.match(CARD_DESCRIPTION_LAYOUT, /never a bare email: address\./);
+  assert.match(CARD_DESCRIPTION_LAYOUT, /Link an email as \[its subject or a few words naming it\]\(email:\.\.\.\), never a bare email: address\./);
   assert.doesNotMatch(CARD_DESCRIPTION_LAYOUT, /[\u2013\u2014]| - /);
   const hive = fs.readFileSync(path.resolve(__dirname, '..', 'src/main/hive.ts'), 'utf8');
   assert.match(hive, /under See full context\. \$\{CARD_DESCRIPTION_LAYOUT\} Do NOT park human questions/, 'the protocol says it too');

@@ -4352,6 +4352,10 @@ async function spawnAgentCore(opts: AgentSpawnOptions, owner: Electron.WebConten
     try { hive.tellHouseRules(opts.hive.id, didResume); } catch (e) { console.error('[house-rules]', e); }
   }
   if (res.ok && opts.hive?.isGod) { standupOnOfficeOpen(); catchUpOwnerAnswers(); }
+  // Old card descriptions get the layout once (card-description-layout.md D1).
+  if (res.ok && opts.hive?.isGod && hive.enabled()) {
+    try { hive.tellDescriptionRelayout(); } catch (e) { console.error('[description-relayout]', e); }
+  }
   // Research's name is the app's, from its settings (ship 2 D17): the floor
   // takes it from here, so a card saved under an older name follows it.
   return { ...res, cwd: opts.cwd, ...(worktreePath ? { worktreePath } : {}), ...(resumeNotFound ? { resumeNotFound: true } : {}), ...(didResume ? { resumed: true } : {}), ...(isResearch ? { name: hive.researchName() } : {}) };

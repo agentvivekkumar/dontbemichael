@@ -99,6 +99,7 @@ import {
   privateOwnerSentDir, privateOwnerStatePath, privateRoot
 } from '../shared/agentPrivatePaths';
 import { HOUSE_RULES_CHANGED_SUBJECT, houseRulesNoticeBody, houseRulesToTell } from '../shared/houseRulesNotice';
+import { DESCRIPTION_RELAYOUT_SUBJECT, cardsToRelayout, descriptionRelayoutBody } from '../shared/descriptionRelayout';
 import { applyGuardFixes, restoreDone, dueReminders, guardSignature, emptyGuardState, guardCards, waitingChecks, type GuardCard, type GuardState } from '../shared/cardGuards';
 import { DURABLE_OPS, isHeldRename, NO_SYNC_OPS, NO_WAIT_OPS, RENAME_RETRY_MS, sleepSync, writeFileAtomic, type AtomicFileOps } from './atomicFile';
 import { appendHiveFile, isInside, plainFolderBelow, readHiveText, writeHiveFile } from './hiveFile';
@@ -420,7 +421,7 @@ const where = (b: PromptBusiness): string =>
 /** How a card's description is laid out (owner, 2026-12-11: a card's whole
  *  history in one paragraph, with bare email addresses, was hard to read).
  *  The Task detail renders it as Markdown. */
-export const CARD_DESCRIPTION_LAYOUT = 'Lay a description out in Markdown so it reads at a glance: first where the card stands now, in a sentence or two; then each fact that stays current (hours used and left, a budget, a deadline) on its own line as **Label:** value, changed in place, never written twice; then **Timeline** with one bullet per event, oldest first, each starting with its date (2 Dec: ...), so a new event is a new bullet, never a longer paragraph; then, when there are several ways forward still being weighed, **Options** with one bullet each. Link an email as the ready to paste [words](email:...) a mail read gives, never a bare email: address. Keep it background: what led here and what matters, not every message.';
+export const CARD_DESCRIPTION_LAYOUT = 'Lay a description out in Markdown so it reads at a glance: first where the card stands now, in a sentence or two, naming in bold who it waits on (**Waiting on you:**, **Waiting on Dana:**); then each fact that stays current (hours used and left, a budget, a deadline, a condition that must hold) on its own line as **Label:** value, changed in place, never written twice; then **Timeline** with one bullet per event, newest first like the card\'s questions, each starting with the event\'s own date in bold (- **7 Dec:** ...), so a new event is a new bullet at the top, never a longer paragraph; keep at most six, folding older ones into one last **Earlier:** bullet; then, when there are several ways forward still being weighed, **Options** with one bullet each. Link an email as [its subject or a few words naming it](email:...), never a bare email: address. Keep it background: what led here and what matters, not every message.';
 
 /** Who handles a prospect (owner, 2026-12-11: Ash Rao, a prospect, went to
  *  Customer Support because nobody held Sales). Sales first, then Marketing,
@@ -3630,6 +3631,31 @@ export class HiveManager {
     mkdirSync(dirname(file), { recursive: true });
     this.atomicWriteJson(file, { ...seenAll, [agentId]: keys });
     return tell;
+  }
+
+  /** Once per office, as Michael starts: the open cards whose description is
+   *  still an old paragraph, for him to rewrite in the layout
+   *  (card-description-layout.md D1). Marked done once the note is delivered,
+   *  or when there is nothing to rewrite, so it never comes twice. The ids
+   *  told, or none. */
+  tellDescriptionRelayout(): string[] {
+    const home = this.getHome();
+    if (!home || !this.root()) return [];
+    const file = join(privateRoot(home), 'description-relayout.json');
+    if (existsSync(file)) return [];
+    const reg = this.registry();
+    const godId = reg.godId ?? 'god';
+    if (!reg.agents[godId]) return [];
+    const cards = cardsToRelayout(this.tasks());
+    if (cards.length) {
+      try {
+        const msg = this.send({ to: godId, act: 'inform', subject: DESCRIPTION_RELAYOUT_SUBJECT, body: descriptionRelayoutBody(cards) }, 'system');
+        if (this.lastRouted?.id !== msg.id || !this.lastRouted.delivered.includes(godId)) return [];
+      } catch { return []; }
+    }
+    mkdirSync(dirname(file), { recursive: true });
+    this.atomicWriteJson(file, { at: new Date().toISOString(), cards: cards.map((c) => c.id) });
+    return cards.map((c) => c.id);
   }
 
   /** Inject a message directly (used by the orchestrator / UI / tests).

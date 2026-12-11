@@ -88,6 +88,8 @@ test('a bare email: address in a description becomes a link, so it shows as a ch
     `We promised Dana (email 'Re: Meeting', [Email](${href})) that we would.`);
   assert.equal(linkBareEmails(`Sent: ${href}.`, 'Email'), `Sent: [Email](${href}).`, 'the full stop stays outside');
   assert.equal(linkBareEmails(`${href}`, 'Email'), `[Email](${href})`, 'at the very start');
+  // owner, 2026-12-11: the 3 Dec email on the GammaTile card sat in brackets and stayed raw.
+  assert.equal(linkBareEmails(`reply sent (${href}), promising`, 'Email'), `reply sent ([Email](${href})), promising`, 'right after a bracket');
   const written = `See [Dana Ortiz, 27 Oct](${href}) and <${href}>.`;
   assert.equal(linkBareEmails(written, 'Email'), written, 'a link already written is left as it is');
   assert.equal(linkBareEmails('Write to email:not a link', 'Email'), 'Write to email:not a link', 'only a real address');
