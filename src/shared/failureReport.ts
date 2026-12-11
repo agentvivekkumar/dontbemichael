@@ -56,7 +56,10 @@ export const HIDDEN_ERRORS: Readonly<Record<string, string | null>> = {
   'unreadable': 'answer-unparseable',
   // A Work style change's answer, by the check it failed (issue 676).
   'unreadable: json': 'answer-not-json',
+  // 0.5.8 and earlier sent both as shape (#801).
   'unreadable: shape': 'answer-wrong-shape',
+  'unreadable: no-kind': 'answer-no-kind',
+  'unreadable: other-kind': 'answer-other-kind',
   'unreadable: opening': 'answer-wrong-opening',
   // 0.5.7 and earlier sent all three as missing-part (#792).
   'unreadable: missing-part': 'answer-missing-part',
