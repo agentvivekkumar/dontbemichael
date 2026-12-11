@@ -58,13 +58,13 @@ A humanQA entry on a card, like the foundation ask (hive.ts:459, rendered by Ask
 ```
 
 App checks when it reads the ask (a bad ask is shown as an ordinary question card, never dropped, and the app tells Michael once why it could not be drawn):
-- `member` is a current, unarchived member, not Michael or Research.
+- `member` is a current, unarchived member, not Michael or his assistant (review M3; Research may get one).
 - `duty` is 10 to 600 characters, no member names other than Michael's (the no agent names rule; the revise prompt already enforces it on output).
-- At most one open job change ask per member: a second one for the same member is refused with "add the duty to the open ask for <member>" so the owner reviews one change per member.
+- At most one open job change ask per member: a later one is drawn as an ordinary question and Michael is told once to add the duty to the open ask (review M8).
 
 ### The card
 
-The pack update card's review (WorkStyleUpdateCards.tsx: JobChangeReview with an update mode revise, `changes: [duty]`), with Michael's `q` as its first line:
+JobChangeReview drawn inline, as on the pack update card, but run as an owner change through `useJobChange` (review E1: no `update` flag), with Michael's `q` as its first line:
 
 - Title: "Change to {{name}}'s job".
 - First line: Michael's bold sentence.
@@ -73,7 +73,7 @@ The pack update card's review (WorkStyleUpdateCards.tsx: JobChangeReview with an
 - A clash the analysis finds asks its question in the card, as today.
 - Buttons: Use it, Not now. Nothing saves before Use it.
 
-Use it saves through the same path as the pack card (`adoptWorkStyleOffer`, workStyleOffers.ts:58): Work style and role line, the previous job kept for Undo, refused as "moved" when the member's job changed since the analysis began. It also records the duty in the member's change history (`jobChanges`), so a later pack update reapplies it. Then the app answers the ask ("Used: <first summary line>" or "Not now: <name>'s job stays as it is"), which sends Michael the usual OWNER ANSWER request.
+Use it saves through Edit agent's save, shared with the card through `useJobChange` (review M1, D4; the draft named `adoptWorkStyleOffer`, workStyleOffers.ts:58, which is pack only): Work style and role line, the previous job kept for Undo, refused as "moved" when the member's job changed since the analysis began. It also records the duty in the member's change history (`jobChanges`), so a later pack update reapplies it. Then the app answers the ask ("Used: <first summary line>" or "Not now: <name>'s job stays as it is"), which sends Michael the usual OWNER ANSWER request.
 
 ### Michael's rule (text change)
 
@@ -365,17 +365,216 @@ Stale diagram audit: the draft's flow diagram above says "update analysis" and "
 
 Approval readiness: PASS (M1 to M10 under the owner's standing rule of 2026-10-27 and the overlap advice rule; D1 "Hand over once (recommended)", D2 "A card for each (recommended)", D3 "When it shows up (recommended)", all 2026-12-10).
 
+## Eng review, 2026-12-10
+
+Target: this plan (named by the owner: "Yes, eng review"). Report file: this file.
+
+### Scope Challenge
+A. What already solves each part:
+- Opening Edit agent with a change already typed exists: the store's `editRequest` with `change` (AgentDetailPanel.tsx:46) passes `initialChange` to EditAgentModal (EditAgentModal.tsx:63, :488 `initialTyped={initialChange}`).
+- Edit agent's run is the owner change run: `runChange` (EditAgentModal.tsx:179) passes live handoffs, `askHome` and no `update` flag. The pack card's run passes `update: true` (WorkStyleUpdateCards.tsx:70), which main reads as "an app update (WORK_STYLE_UPDATES), not the owner's own change" (workStyleConvert.ts:145). The CEO review's test 4 (`update: true`) is therefore wrong for an owner decision: correction E1 below.
+- `applyChange`, `checkOverlap`, `homeChoices`, `undoChange` are closures over the modal's state (EditAgentModal.tsx:204 to 300), and test/edit-agent-change.test.cjs:75 reads `applyChange` from that file's source text.
+- The board pass already notes Michael on fixed cards (`tell`, hive.ts:4730, keyed by card conversation): the place for a bad ask note (refines M4).
+Complexity: the CEO plan's inline card needs 8 source files and 2 new pieces (the card and a shared job change hook): the gate trips. Structure is a code arrangement choice, auto decided under the owner's rule (never ask file or module layout; pick the recommended one): the arrangement follows D4.
+Scope Challenge result: scope accepted as is.
+
+### Decision ledger (eng)
+
+#### E1: run the analysis as an owner change, not an app update
+Finding: 1, CRITICAL, confidence 9/10, workStyleConvert.ts:145 `/** An app update (WORK_STYLE_UPDATES), not the owner's own change. */`, reviewer
+Plan baseline: CEO review Section 6 test 4, `changes:[duty]`, `update:true`
+Runtime evidence: `update` adds the pack routing lines and app update framing (workStyleConvert.ts:267); Edit agent's run omits it and passes handoffs and askHome (EditAgentModal.tsx:179 to 196)
+State: approved (factual correction, follows the owner approved M1 and M2: the card uses Edit agent's job change)
+Accepted scope: the run is Edit agent's `runChange` with the duty as the change; no `update` flag
+
+#### E2: the bad ask note comes from main's board pass
+Finding: 2, INFORMATIONAL, confidence 8/10, hive.ts:4730 `const tell = (note: { subject: string; body: string }, cardId: string): void => {`, reviewer
+Plan baseline: M4, "reuse the app note path (foundations.ts:903)"
+Runtime evidence: the renderer cannot message Michael; main's board pass already tells Michael about fixed cards, once per change of the guard state
+State: approved (standing rule 2026-10-27)
+Accepted scope: main checks job change asks with the shared `jobChangeAsk` when the board changes and tells Michael once per card and ask, plus the `job-change-ask-invalid` log entry
+
+#### D4: where the owner reviews the change
+Finding: 3, INFORMATIONAL, confidence 8/10, EditAgentModal.tsx:259 `const applyChange = async (ok: ReviseOk, change: string, from: string)`, reviewer
+Plan baseline: CEO plan "The card": the review drawn inline on the Needs you card, like the pack update card (not a separate owner answer)
+Runtime evidence: Edit agent already opens with a change typed (AgentDetailPanel.tsx:46, EditAgentModal.tsx:488); an inline card needs Edit agent's run, overlap check, save and home choices moved out of the modal into one shared piece, and the source text test at test/edit-agent-change.test.cjs:75 moved with them
+Comparison grid:
+Choice | Current | A | B
+Where the exact lines show | inline on the card (plan) | inline on the card | in Edit agent, opened from the card with the duty typed and the review started
+Overlap note, Undo, handoff lines | Edit agent's (M1, M2) | same, through a shared piece | same, Edit agent itself
+Not now | on the card (D1) | on the card | on the card
+Answering Michael | after Use it | after Use it on the card | after Apply in Edit agent, the card answers itself
+Code | | about 8 files, 2 new pieces, about 130 lines moved out of Edit agent | about 6 files, no new pieces, about 60 lines added
+Ways to change a job | one (Edit agent) | two screens, one shared piece | one
+Question D4:
+D4, where you review the change. When Michael raises "Change to Ryan's job", where should you see the exact lines and tap to save? Project: the job change card. In plain words: either the card shows the lines right there on Needs you, like a pack job update, or the card has one button that opens Ryan's Edit agent with the change already typed and the review running. Stakes: the inline card moves Edit agent's job change steps into a shared piece, so the job change code that just changed for #804 moves again. Recommendation: B, because Edit agent stays the one place a job changes, with its overlap note, Undo and the same saving steps, for less than half the code; the card still stays on Needs you until you decide.
+Header: Review where
+Options:
+A) On the card
+The card shows the added, changed and removed lines itself, with Use it and Not now, like a pack job update. Effort M (human about 1 day, CC about 45 min), medium risk: Edit agent's job change steps move into a shared piece both use. Pro: you never leave Needs you. Pro: looks like the pack update card. Con: more code to change and test, and two screens to keep alike.
+B) In Edit agent (recommended)
+The card shows Michael's sentence with Review the change and Not now; Review the change opens Ryan's Edit agent with the change typed and the review running, and Apply there answers the card. Effort S (human about 3 hours, CC about 20 min), low risk. Pro: one place to change a job, nothing moved. Pro: overlap note, Undo and saving are exactly Edit agent's. Con: one extra window to open.
+State: approved
+Actual answer: A) On the card (owner answer D4, 2026-12-10)
+Accepted scope: the review is drawn inline on the Needs you card with Use it and Not now; Edit agent's run, overlap check, save, Undo and home choices move into one shared piece (`useJobChange`) that Edit agent and the card both use, with Edit agent's behavior unchanged
+History: recommendation was B (In Edit agent); owner chose A
+
+#### Structure (auto decided)
+Original arrangement for A: one shared hook `src/renderer/src/shell/useJobChange.ts` (run, checkOverlap, apply, undo, homeChoices, nameOf for one member), EditAgentModal moved onto it, and `JobChangeAskCard.tsx` using it. No smaller arrangement keeps A without a second copy of the save. Decided under the owner's rule "never ask file or module layout; pick the recommended one" (memory, 2026-10). Pending remedies not decided here: none.
+
+#### E3: a one time task found on the card does not send a second task
+Finding: 4, INFORMATIONAL, confidence 8/10, EditAgentModal.tsx:273 `if (ok.oneTimeTask && !agent.isGod) {`, reviewer
+Plan baseline: M6 (the card says one time task and offers only Not now)
+Runtime evidence: Edit agent's save sends a first task card to Michael for a one time task; on the job change card Michael has already handed the work over, so a second card would duplicate it
+State: approved (standing rule 2026-10-27; keeps M6)
+Accepted scope: the hook's apply takes `sendOneTime` (Edit agent true, the card false)
+
+#### E4: regression contract for moving Edit agent's job change
+Finding: 5, CRITICAL (regression rule), confidence 9/10, test/edit-agent-change.test.cjs:75 `const apply = src.slice(src.indexOf('const applyChange = async'), src.indexOf('const undoChange = async'));`, reviewer
+Plan baseline: CEO review test 9, "Edit agent still saves exactly as before through the shared helper (regression)", approved under the owner's rule on test shape (2026-10-27)
+Runtime evidence: 8 tests in edit-agent-change.test.cjs and the job layout and convert progress tests read EditAgentModal.tsx source text
+State: approved (carried forward)
+Accepted scope: behavior to preserve: Edit agent's run (handoffs, askHome, lead), overlap note, role first save, Undo, one time task card, status lines; intended differences: none; assertions: every existing source text test is retargeted to useJobChange.ts with the same expectations and stays green, plus one test that EditAgentModal calls the hook rather than its own copies
+
+### Section 1, Architecture
+Two shapes compared in D4 (inline card with a shared hook, or a card that opens Edit agent); the owner picked inline. Depth argument for the hook: one module hides the run, overlap, save, Undo and home choices behind one call per member, and both screens become thin.
+Red flags checked: shallow module (no: one hook, five actions), information leakage (the save rule lives once), split ownership (the store stays the only owner of the member), two ways to do one task (avoided by the hook), hand synced list (none). No other flags.
+```
+ Michael ──tasks.json──> main board pass ──jobChangeAsk (shared)──> bad? tell Michael once + log (E2)
+                              │
+                              └─ memberDeleted withdraws (M9)
+ renderer AskMeTab ──jobChangeAsk──> JobChangeAskCard ──useJobChange(member)──┬─ run (owner change, E1)
+                                         │                                    ├─ checkOverlap
+                                         │                                    ├─ apply (sendOneTime false, E3)
+                                         │                                    └─ undo
+                                         └─ sendAnswer "Used: ..." | "Not now: ..." ──> Michael
+ EditAgentModal ──useJobChange(member)── same actions, sendOneTime true
+```
+Findings: [CRITICAL] (9/10) workStyleConvert.ts:145 run mode (E1, corrected). [INFORMATIONAL] (8/10) hive.ts:4730 note path (E2). Dispositions: E1 approved, E2 approved, D4 approved (A).
+
+### Section 2, Code quality
+[INFORMATIONAL] (8/10) EditAgentModal.tsx:273 one time task sends a second card (E3, approved). The hook removes about 130 lines from EditAgentModal and adds about 150 in the hook; the card adds about 120 (estimates). No other issues. Dispositions: E3 approved.
+
+### Section 3, Tests
+```
+CODE PATHS                                              USER FLOWS
+[+] hive.ts Michael prompt                              [+] Owner answers a no fit ask
+  └── [GAP] job change ask rule, both texts (T1)          └── [GAP] card appears for the member (T1, T3)
+[+] askMeRouting.ts jobChangeAsk                        [+] Card on Needs you
+  ├── [GAP] valid, unknown, archived, lead, Research      ├── [GAP] runs on open, shows lines (T4)
+  ├── [GAP] duty 9 / 10 / 600 / 601 characters            ├── [GAP] overlap note shown (T4)
+  └── [GAP] second ask for one member (T2)                ├── [GAP] Use it saves, answers Used (T5)
+[+] main board pass                                     ├── [GAP] Not now answers, saves nothing (T5)
+  └── [GAP] bad ask: one note, one log entry (T5)         ├── [GAP] moved: runs again (T5)
+[+] memberDeleted                                       ├── [GAP] one time task: Not now only (T6)
+  └── [GAP] withdraws job change ask (T8)                 └── [GAP] answer fails after save, retry (T7)
+[+] useJobChange (moved code)                           [+] Edit agent
+  ├── [★★★ TESTED, retarget] edit-agent-change.test.cjs  └── [★★★ TESTED, retarget] change, apply, undo (E4)
+  └── [GAP] Edit agent uses the hook (E4)
+LLM: prompt text only; no eval suite exists for Michael's prompt; prompt tests are the gate.
+COVERAGE: 2/17 paths tested today (12%) | after the plan: 17/17
+```
+Value cards (one per new test):
+- T1 Value: protects=Michael raises a job change ask after a member pick, Not now means once only; fails_when=the rule text is dropped or reverts to Edit agent only; why_new=no test reads the no fit rule's follow up; seam=none; no_claim=Michael's real behavior (prompt text only)
+- T2 Value: protects=only valid asks become cards; fails_when=a Michael, assistant or unknown member ask is drawn as a card; why_new=new predicate; seam=none; no_claim=none beyond protects
+- T3 Value: protects=a job change ask renders the card and a bad one a question; fails_when=AskMeTab drops the kind or shows it twice; why_new=new row kind; seam=none; no_claim=rendering in Electron (source and unit)
+- T4 Value: protects=the run is an owner change with overlap; fails_when=update:true or no checkOverlap is passed; why_new=E1; seam=none; no_claim=revise quality (mocked IPC)
+- T5 Value: protects=Use it saves then answers, Not now saves nothing, moved reruns, bad ask tells Michael once; fails_when=the answer goes before the save or Not now saves; why_new=new card; seam=none; no_claim=disk race with Michael (merge rules already tested)
+- T6 Value: protects=no second task for a one time duty; fails_when=sendOneTime is true on the card; why_new=E3; seam=none; no_claim=none beyond protects
+- T7 Value: protects=no double save after a failed answer; fails_when=reopening saves again; why_new=M10; seam=none; no_claim=none beyond protects
+- T8 Value: protects=archiving a member withdraws its job change ask; fails_when=memberDeleted only checks raisedBy; why_new=M9; seam=none; no_claim=none beyond protects
+- E4 Value: protects=Edit agent's job change unchanged after the move; fails_when=a moved line changes; why_new=retargets the existing source tests; seam=none; no_claim=none beyond protects
+Tests made obsolete: none (the Edit agent source tests are retargeted, not retired).
+
+### Section 4, Performance
+Opening a card runs the revise call and two overlap checks (hireCheckDistinct before and after), as Edit agent does; results kept for the app session per member and job fingerprint, so reopening costs nothing. Nothing runs for a card never opened. No issues found.
+
+### Outside voice
+See the report below.
+
+### Outside voice (codex, deepseek-review profile, completed)
+| # | Severity | Finding | Verdict | Disposition |
+|---|---|---|---|---|
+| OV1 | Critical | Used and Not now would go to the card's assignee, not Michael | false: `raiserOf` returns `raisedBy` first and `MICHAEL_ID` is `'god'` (askMeRouting.ts:12, :24 to 25); the department colour line it cited (AskMeTab.tsx:250) does not route answers | rejected with evidence; T5 also asserts the answer's recipient is Michael |
+| OV2 | High | E2's note path not named | partly right: the hook is `guardBoard` (hive.ts:4703), the fleet tick board pass whose `tell` is at :4730, deduped through guard state like `noticeAsked` (cardGuards.ts:64) | E2 refined: a `jobChangeTold` guard key, approved under the standing rule |
+| OV3 | Medium | Draft text still names `adoptWorkStyleOffer` and excludes Research | right | draft lines annotated in place (factual correction) |
+| OV4 | Medium | A second ask is still answerable as a question | right, by design (M8): the answer reaches Michael, who merges it | no change |
+| OV5 | Medium | Role words for Pam's duty versus the name check | no conflict: the owner rule and D2 both want role words, never names | no change |
+| OV6 | Low | The hook's boundary is unspecified | right | E5 below, approved under the standing rule |
+
+#### E5: the hook's boundary
+`useJobChange(agentId)` reads config, the manager's name, teammates, the QuickBooks role default and whether the member is a lead itself, and returns `run`, `checkOverlap`, `apply(ok, change, from, {sendOneTime})`, `undo`, `homeChoices`, `nameOf`. It returns results ('applied', 'moved', 'failed', 'undone', 'undoFailed'); each screen keeps its own status line and focus. State: approved (standing rule 2026-10-27).
+
+### Failure modes (eng)
+| Path | Production failure | Test | Owner sees |
+|---|---|---|---|
+| hook run | Windows timeout as in #803 and #804 | existing error state tests | error, Try again |
+| hook apply | role save fails | T5 | couldn't save, nothing changed |
+| card answer | send fails after save | T7 | card again, then Nothing changes |
+| board pass | Michael writes a malformed ask | T5 | an ordinary question |
+No critical gaps.
+
+### Worktree parallelization
+| Step | Modules touched | Depends on |
+|---|---|---|
+| Michael's rule | src/main (hive prompt) | none |
+| Ask check, board pass, memberDeleted | src/shared, src/main | none |
+| useJobChange and Edit agent | src/renderer/shell, components | none |
+| The card and Ask me | src/renderer/components | useJobChange, ask check |
+Lane A: Michael's rule, then the ask check and board pass (both src/main). Lane B: useJobChange and Edit agent, then the card. Launch A and B, merge both, then run the full suite. Conflict flag: none (disjoint folders). In practice one session builds it in order.
+
+### Implementation tasks (eng additions; CEO T1 to T6 stand, amended)
+- [ ] **T3 amended (P1, human: ~4h / CC: ~25min)** — useJobChange — move Edit agent's run, overlap, apply, undo, home choices into the hook; Edit agent uses it; retarget the source tests (E4)
+  - Surfaced by: D4, E4
+  - Files: src/renderer/src/shell/useJobChange.ts (new), src/renderer/src/components/EditAgentModal.tsx, test/edit-agent-change.test.cjs
+  - Verify: npm test, Edit agent change, apply and undo by hand
+- [ ] **T4 amended (P1, human: ~4h / CC: ~30min)** — JobChangeAskCard — inline review through the hook with owner change run (E1) and sendOneTime false (E3)
+  - Surfaced by: D4, E1, E3
+  - Files: src/renderer/src/components/JobChangeAskCard.tsx (new), AskMeTab.tsx, en.json
+  - Verify: tests T3 to T7
+- [ ] **T5 amended (P1, human: ~1h / CC: ~10min)** — main board pass bad ask note (E2) and memberDeleted (M9)
+  - Surfaced by: E2, M9
+  - Files: src/main/hive.ts
+  - Verify: tests T5, T8
+
+Approval readiness (eng): PASS (E1 correction of M1 and M2; E2 with OV2's refinement, E3, E5 under the standing rule 2026-10-27; E4 carried from CEO test 9 under the same rule; D4 owner answer "On the card", 2026-12-10; structure under the owner's no layout questions rule).
+
+### Completion summary (eng)
+- Step 0: Scope Challenge — scope accepted as-is
+- Reality rows: 7/7 applicable rows emitted, 0 unverified premises
+- Architecture Review: 2 issues found (E1, E2)
+- Code Quality Review: 1 issue found (E3)
+- Test Review: diagram produced, 15 gaps identified (all planned as T1 to T8 and E4)
+- Performance Review: 0 issues found
+- NOT in scope: written (CEO section stands; nothing new deferred)
+- What already exists: written (Scope Challenge A)
+- TODOS.md updates: 0 items proposed to user
+- Failure modes: 0 critical gaps flagged
+- Unresolved decisions: 0 in this review
+- Outside voice: codex (deepseek-review, deepseek-v4-pro), completed, 6 findings: 3 applied (OV2, OV3, OV6), 1 rejected with evidence (OV1), 2 no change (OV4, OV5)
+- Parallelization: 2 lanes, 2 parallel / 0 sequential
+- Lake Score: N/A (no completeness scored questions)
+
+REALITY: premise-table pass 11 claims checked, unverified=0 (EditAgentModal.tsx:63, :179, :204, :259, :273, :488; AgentDetailPanel.tsx:46; workStyleConvert.ts:145; hive.ts:4703, :4730; askMeRouting.ts:24)
+REALITY: already-done pass no useJobChange or job change ask on the branch (src/shared/askMeRouting.ts:156)
+REALITY: surface-check pass IPC reused: workStyleRevise, hireCheckDistinct, hivePatchAgentRole, hivePatchTask (EditAgentModal.tsx:186, :221, :268; AskMeTab.tsx:384)
+REALITY: binding-decisions pass D1 to D4 and the overlap advice rule kept; owner's no layout questions rule applied to structure (docs/designs/job-change-after-assignment.md ledger)
+REALITY: numbers pass duty 10 to 600 characters [design], line counts [estimated]
+REALITY: deferred-asks pass no linked issue
+REALITY: pr-count pass one change on the running branch for 0.5.9
+
 ## GSTACK REVIEW REPORT
 
 | Review | Trigger | Why | Runs | Status | Findings |
 |--------|---------|-----|------|--------|----------|
 | CEO Review | `/plan-ceo-review` | Scope & strategy | 1 | CLEAR | mode: HOLD_SCOPE, 0 critical gaps |
-| Outside Review | codex (deepseek-review), plan review | Independent 2nd opinion | 1 | unavailable | no complete report within five minutes; no completed external review |
-| Eng Review | `/plan-eng-review` | Architecture & tests (required) | 0 | — | — |
+| Outside Review | codex (deepseek-review), plan review | Independent 2nd opinion | 2 | completed (eng run); unavailable (CEO run, five minute limit) | 6 findings; 6 resolved; 0 unresolved |
+| Eng Review | `/plan-eng-review` | Architecture & tests (required) | 1 | ISSUES OPEN (all resolved into tasks) | 3 issues, 0 critical gaps |
 | Design Review | `/plan-design-review` | UI/UX gaps | 0 | — | — |
 | DX Review | `/plan-devex-review` | Developer experience gaps | 0 | — | — |
 
-- **OUTSIDE COVERAGE:** codex with the deepseek-review profile, plan review phase, unavailable (timed out at five minutes while reading code); no findings, no clean credit.
-- **VERDICT:** CEO CLEARED; eng review required.
+- **OUTSIDE COVERAGE:** codex with the deepseek-review profile (deepseek-v4-pro). CEO phase: unavailable (no report within five minutes). Eng phase: completed, 6 findings, all dispositioned.
+- **CROSS-MODEL:** both reviews flagged the hook boundary and the bad ask note path (agreement); the outside voice's answer routing claim was disproved by askMeRouting.ts:12 and :24 to 25.
+- **VERDICT:** CEO CLEARED. Eng Review logs ISSUES OPEN because its 3 findings count as mapped work (E1, E2, E3, each approved into T3 to T5); no open decisions, ready to implement.
 
 NO UNRESOLVED DECISIONS
