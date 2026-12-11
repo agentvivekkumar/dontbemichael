@@ -294,6 +294,14 @@ function ProposalCard({ p, all, refresh, look: lk, hide, fold: f }: { p: MailPro
         <span style={label}>{t('askMe.mailBody')}</span>
         <GrowingTextarea className="cth-input" value={body} onChange={(e) => setBody(e.target.value)} disabled={busy} maxHeight={320} dir="auto" style={field} />
       </label>
+      {/* An email that offers times: ask for the first free times from now
+          (owner, 2026-12-11). A link under the times it is about, so the
+          card's three buttons keep one line on a narrow panel. */}
+      {p.offersTimes && !asking && (
+        <button type="button" data-mail-earlier onClick={() => void decide('changes', EARLIER_TIMES_NOTE)} disabled={busy} style={{ alignSelf: 'flex-start', padding: 0, border: 0, background: 'transparent', cursor: 'pointer', fontFamily: 'var(--cth-font-ui)', fontSize: 12, fontWeight: 600, color: 'var(--cth-indigo-text)' }}>
+          {t('askMe.mailEarlierTimes')}
+        </button>
+      )}
       {group && blank && (
         <div role="alert" style={{ fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>⚠ {blank}</div>
       )}
@@ -364,9 +372,6 @@ function ProposalCard({ p, all, refresh, look: lk, hide, fold: f }: { p: MailPro
           <>
             <PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => void decide('decline')}>{t('askMe.mailDecline')}</PixelButton>
             <PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => setAsking(true)}>{t('askMe.mailChanges')}</PixelButton>
-            {p.offersTimes && (
-              <PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => void decide('changes', EARLIER_TIMES_NOTE)}>{t('askMe.mailEarlierTimes')}</PixelButton>
-            )}
             <PixelButton variant="primary" size="sm" disabled={busy || !subject.trim() || !body.trim() || (group && (!!blank || !keptPeople.length))} onClick={() => void decide('approve')}>{group ? t('askMe.approveCount', { count: keptPeople.length }) : t('askMe.approve')}</PixelButton>
           </>
         )}

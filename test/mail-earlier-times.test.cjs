@@ -82,7 +82,8 @@ test('the propose tool offers offers_times, and only a marked card shows Find ea
   assert.equal(tools.propose.offers_times.type, 'boolean');
   assert.match(tools.propose.offers_times.description, /Find earlier times/);
   const card = read('src/renderer/src/components/MailProposalCards.tsx');
-  assert.match(card, /\{p\.offersTimes && \(\n\s*<PixelButton variant="secondary" size="sm" disabled=\{busy\} onClick=\{\(\) => void decide\('changes', EARLIER_TIMES_NOTE\)\}>\{t\('askMe\.mailEarlierTimes'\)\}<\/PixelButton>/);
+  assert.match(card, /\{p\.offersTimes && !asking && \(\n\s*<button type="button" data-mail-earlier onClick=\{\(\) => void decide\('changes', EARLIER_TIMES_NOTE\)\} disabled=\{busy\}[^\n]*>\n\s*\{t\('askMe\.mailEarlierTimes'\)\}/);
+  assert.ok(card.indexOf('data-mail-earlier') < card.indexOf('data-mail-promises'), 'under the message, beside the times');
   assert.match(card, /decision === 'changes' \? changeNote : undefined/);
   const L = JSON.parse(read('src/renderer/src/i18n/locales/en.json')).askMe;
   assert.equal(L.mailEarlierTimes, 'Find earlier times');
