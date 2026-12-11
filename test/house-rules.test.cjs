@@ -211,6 +211,7 @@ test('times offered for a meeting are the earliest free ones, in a window only s
   assert.match(MEETING_TIMES_HOUSE_RULE, /only when the owner, the other person or a written rule gives one \(such as never the same day\)/);
   assert.match(MEETING_TIMES_HOUSE_RULE, /pass on only such a window, never one you chose/);
   assert.match(MEETING_TIMES_HOUSE_RULE, /as soon as possible, offer the first free time, even one within the next two hours/);
+  assert.match(MEETING_TIMES_HOUSE_RULE, /When you propose an email that offers times, set offers_times/, 'so the card shows Find earlier times');
   assert.doesNotMatch(MEETING_TIMES_HOUSE_RULE, /[\u2013\u2014]| - /);
   assert.doesNotMatch(MEETING_TIMES_HOUSE_RULE, /\b(MUST|NEVER|ALWAYS|CRITICAL)\b/);
 });

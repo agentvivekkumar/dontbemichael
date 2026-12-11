@@ -2235,7 +2235,7 @@ async function runMailRequest(
       }
       let p: MailProposal;
       try {
-        p = deps.proposals.file({ agentId, mailbox: mailbox!, to: input.to, cc: input.cc, subject: input.subject, body: input.body, replyTo: input.replyTo, forward: kept.forward, attachFrom: kept.attachFrom, ...(people ? { people } : {}), ...(files ? { files } : {}), ...(thread ? { thread } : {}), ...(answersLink ? { answers: answersLink } : {}), ...(offer ? { offerStanding: offer } : {}), ...(promises.length ? { promises } : {}) });
+        p = deps.proposals.file({ agentId, mailbox: mailbox!, to: input.to, cc: input.cc, subject: input.subject, body: input.body, replyTo: input.replyTo, forward: kept.forward, attachFrom: kept.attachFrom, ...(people ? { people } : {}), ...(files ? { files } : {}), ...(thread ? { thread } : {}), ...(answersLink ? { answers: answersLink } : {}), ...(offer ? { offerStanding: offer } : {}), ...(promises.length ? { promises } : {}), ...(body.offers_times === true ? { offersTimes: true } : {}) });
       } catch (e) {
         if (files) deps.outgoing!.drop(files.key);
         throw e;

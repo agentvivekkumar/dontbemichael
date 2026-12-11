@@ -318,7 +318,7 @@ test('a Send only member names the email it answers, and the owner\'s card keeps
   const bad = await call('dwight', 'propose', { mailbox: 'ceo', to: 'y@client.com', subject: 'Hi', body: 'b', answers: 'the email Rob sent' });
   assert.equal(bad.status, 400);
   assert.match(bad.body.error, /"answers" takes the email: link/);
-  assert.match(read('resources/md-mail-mcp.cjs'), /offer_standing: \{[^\n]*\}, answers, promises, people \}/);
+  assert.match(read('resources/md-mail-mcp.cjs'), /offer_standing: \{[^\n]*\}, answers, promises, people, offers_times: offersTimes \}/);
   assert.match(read('src/main/mail.ts'), /To answer an email a teammate passed you, give its email: link as answers on propose: the owner opens that email from the card, and once approved your reply goes out in its thread\./);
 });
 

@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { blankProblem, cardReplyEmail, fillBlanks, isGroup, overlaps, type MailProposal, type ProposalDecision } from '@shared/mailProposals';
+import { EARLIER_TIMES_NOTE, blankProblem, cardReplyEmail, fillBlanks, isGroup, overlaps, type MailProposal, type ProposalDecision } from '@shared/mailProposals';
 import { useStore } from '@/store/store';
 import { useHarnessConfig } from '@/hooks/useHarnessConfig';
 import { AgentAvatar } from './AgentAvatar';
@@ -115,7 +115,9 @@ function ProposalCard({ p, all, refresh, look: lk, hide, fold: f }: { p: MailPro
   const shownPerson = people[keptPeople.includes(previewOf) ? previewOf : keptPeople[0]];
   const toWords = group ? t('askMe.mailGroupTo', { count: keptPeople.length }) : t('askMe.mailTo', { to: isolate(p.to) });
 
-  const decide = async (decision: ProposalDecision): Promise<void> => {
+  // The note goes with Ask for changes: the owner's own, or Find earlier
+  // times' fixed one on an email that offers times (owner, 2026-12-11).
+  const decide = async (decision: ProposalDecision, changeNote: string = note): Promise<void> => {
     setBusy(true);
     setFailed(false);
     try {
@@ -129,7 +131,7 @@ function ProposalCard({ p, all, refresh, look: lk, hide, fold: f }: { p: MailPro
       // Ask for changes carries the card as the owner left it too: wording
       // edited on the card was lost when only the note went (a business
       // owner, 2026-12-01).
-      const res = await window.cth.decideMailProposal(p.id, decision, decision !== 'decline' ? { subject, body, ...left } : {}, decision === 'changes' ? note : undefined, standing);
+      const res = await window.cth.decideMailProposal(p.id, decision, decision !== 'decline' ? { subject, body, ...left } : {}, decision === 'changes' ? changeNote : undefined, standing);
       if (!res.ok) setFailed(true);
     } catch {
       setFailed(true);
@@ -362,6 +364,9 @@ function ProposalCard({ p, all, refresh, look: lk, hide, fold: f }: { p: MailPro
           <>
             <PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => void decide('decline')}>{t('askMe.mailDecline')}</PixelButton>
             <PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => setAsking(true)}>{t('askMe.mailChanges')}</PixelButton>
+            {p.offersTimes && (
+              <PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => void decide('changes', EARLIER_TIMES_NOTE)}>{t('askMe.mailEarlierTimes')}</PixelButton>
+            )}
             <PixelButton variant="primary" size="sm" disabled={busy || !subject.trim() || !body.trim() || (group && (!!blank || !keptPeople.length))} onClick={() => void decide('approve')}>{group ? t('askMe.approveCount', { count: keptPeople.length }) : t('askMe.approve')}</PixelButton>
           </>
         )}

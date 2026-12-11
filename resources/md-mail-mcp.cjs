@@ -48,6 +48,7 @@ const promises = { type: 'array', items: { type: 'string' }, description: 'Each 
 
 // The email a proposal answers, by its link, so the owner can open it from
 // the card (owner, 2026-12-08: a Send only member's reply showed no context).
+const offersTimes = { type: 'boolean', description: 'true when the email offers the recipient times to meet, call or see a demo. The owner then gets a Find earlier times button on the card, and pressing it asks you for the first free times from now.' };
 const answers = { type: 'string', description: 'The email this one answers or follows up on: its email: link as your mail read or a teammate gave it, like [Dana Ortiz, 27 Oct](email:...), copied as written. The owner opens that email from the card before approving, and once approved your email goes out in that email\'s thread. Give it whenever there is one, above all from a mailbox you send only from, where reply_to can\'t name it; the app keeps it for the owner and never reads that email for you.' };
 
 // One email for many people (one-approval-many-recipients.md): the owner
@@ -128,7 +129,7 @@ const TOOLS = [
   {
     name: 'propose',
     description: 'Put an email on Needs you for the owner to approve (Send on approval only; Can send and Draft only refuse it). Nothing is sent. The owner approves it (maybe after editing it), asks for changes, or chooses not to send it, and you get a message either way. When it is approved, call send with its proposal id. Learn from their edits and notes for next time. For the same new email to several people, give "people" instead of "to": one approval covers all of them.',
-    inputSchema: { type: 'object', properties: { ...compose, offer_standing: { type: 'string', description: 'Optional. Only when your memory notes show the owner approving this kind of email unchanged again and again: one narrow plain line naming the kind, for example "order status replies to existing customers, no prices or dates". The owner may tick it to let you send that kind without approval from now on.' }, answers, promises, people }, required: ['mailbox', 'subject', 'body'] }
+    inputSchema: { type: 'object', properties: { ...compose, offer_standing: { type: 'string', description: 'Optional. Only when your memory notes show the owner approving this kind of email unchanged again and again: one narrow plain line naming the kind, for example "order status replies to existing customers, no prices or dates". The owner may tick it to let you send that kind without approval from now on.' }, answers, promises, people, offers_times: offersTimes }, required: ['mailbox', 'subject', 'body'] }
   },
   {
     name: 'send',

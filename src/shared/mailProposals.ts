@@ -302,6 +302,9 @@ export interface MailProposal {
    *  November statement will follow"): shown on the owner's card, and each
    *  becomes a card for Michael once it is sent (owner, 2026-11-27). */
   promises?: string[];
+  /** The email offers the recipient times to meet: its card shows Find
+   *  earlier times (owner, 2026-12-11). */
+  offersTimes?: boolean;
   /** WhatsApp suggestions (docs/designs/whatsapp-channel.md): absent means
    *  email. A WhatsApp card has mailbox "whatsapp", `to` its contact key, no
    *  subject, and the reply as its body. */
@@ -794,6 +797,11 @@ export function parseStandingFit(answer: string): { fits: true } | { fits: false
   if (no && no[1].trim()) return { fits: false, reason: no[1].trim().replace(/\s+/g, ' ').slice(0, 300) };
   return null;
 }
+
+/** The owner's note when they press Find earlier times on an email that
+ *  offers times: the first free times from now, even within the two hours
+ *  house rule 12 otherwise leaves (owner, 2026-12-11). */
+export const EARLIER_TIMES_NOTE = 'Find earlier times: offer the first free times in the calendar starting now, even within the next two hours, unless the other person gave a window that rules them out. Ask the teammate who reads the calendar when that is not you, then propose the email again with those times.';
 
 /** At most this many promises on one email, each at most PROMISE_MAX long. */
 export const PROMISES_MAX = 5;

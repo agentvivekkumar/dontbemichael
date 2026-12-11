@@ -149,6 +149,7 @@
     "mailSubject": "Subject",
     "mailBody": "Message",
     "mailChanges": "Ask for changes",
+    "mailEarlierTimes": "Find earlier times",
     "mailDecline": "Don't send",
     "mailNote": "What should change?",
     "mailSendNote": "Send note",

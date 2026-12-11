@@ -290,7 +290,8 @@ moving, and brings you only the decisions that need you.
 - Meeting times offered in an email are the earliest free ones in the calendar the team can
   see, from two hours ahead and within your business hours. Nobody narrows the days unless you,
   the other person or a written rule does. Someone who wants it as soon as possible is offered
-  the first free time, even sooner.
+  the first free time, even sooner. An email that offers times has a Find earlier times button on
+  its card, which sends it back for the first free times from now.
 - A team member stuck on a prompt only a person could answer is restarted by the app, never
   handed to you for a 1:1. If the restart does not take, or it happens again within half an
   hour, Michael moves their work to a teammate and tells you once.
