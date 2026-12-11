@@ -576,6 +576,13 @@ export function plainParts(plain: string): PlainPart[] {
     .filter((p) => p.label || p.text);
 }
 
+/** Plain words read off Claude's screen while it writes them (issue 804): the
+ *  screen joins the parts into one paragraph, so each later part's label,
+ *  as the plain prompt writes it, starts its own line again. */
+export function plainPreview(shown: string): string {
+  return shown.replace(/\s+(?=(?:How the work is done|Asks (?:you|the owner) first)\s*[:：])/g, '\n');
+}
+
 /** A model answer cleaned for use: fences and a leading label dropped. */
 export function cleanAnswer(text: string): string {
   return text.trim().replace(/^```[a-z]*\n?/i, '').replace(/\n?```$/, '').trim();

@@ -265,6 +265,9 @@ export function AddAgentModal({ onClose, config, onConfigChange }: AddAgentModal
   // hire saves them with the job (eng D5); a rules rewrite is made again later.
   const [plainSaved, setPlainSaved] = useState(false);
   const [describing, setDescribing] = useState(false);
+  // How the rewrite is getting on: Claude thinking, then its words as written
+  // in place of the quick rewrite (issue 804, owner 2026-12-10).
+  const [rewriting, setRewriting] = useState<{ seconds?: number; text?: string } | null>(null);
   // The changes the owner applied to a pack job, kept with the hire so a
   // pack's next default keeps them (eng D7), and one-time work for Michael.
   const [hireChanges, setHireChanges] = useState<JobChangeEntry[]>([]);
@@ -286,16 +289,22 @@ export function AddAgentModal({ onClose, config, onConfigChange }: AddAgentModal
     setHireTask('');
     setPlainSaved(false);
     setPlain(next.trim() ? plainFallback(next, roleLabel(forTitle)) : '');
+    setRewriting(null);
     if (!next.trim()) { setDescribing(false); return; }
     setDescribing(true);
-    window.cth.workStyleConvert({ to: 'plain', text: next, ctx: { name: forName, title: forTitle || undefined, business, manager: godName } })
+    const requestId = `plain-${crypto.randomUUID()}`;
+    const off = window.cth.onWorkStyleConvertProgress?.(requestId, (p) => {
+      if (seq !== describeSeq.current) return;
+      setRewriting((r) => (p.stage === 'thinking' ? { seconds: p.seconds } : { seconds: r?.seconds, text: p.preview }));
+    });
+    window.cth.workStyleConvert({ requestId, to: 'plain', text: next, ctx: { name: forName, title: forTitle || undefined, business, manager: godName } })
       .then((res) => {
         if (seq !== describeSeq.current || res.source !== 'ai' || !res.text) return;
         setPlain(res.text);
         setPlainSaved(true);
       })
       .catch(() => { /* the quick rewrite stays */ })
-      .finally(() => { if (seq === describeSeq.current) setDescribing(false); });
+      .finally(() => { off?.(); if (seq === describeSeq.current) { setDescribing(false); setRewriting(null); } });
   };
   /** "See Jordan's job" or "See what changes": the same rewrite Edit agent
    *  runs, on the job as it stands here. */
@@ -1038,8 +1047,8 @@ export function AddAgentModal({ onClose, config, onConfigChange }: AddAgentModal
                     <div style={readBody(false)}>{routing}</div>
                   </ReadRow>
                   <ReadRow label={tr('jobChange.howWorks', { name: hireWho })} info={tr('jobChange.howWorksInfo', { name: hireWho })}>
-                    <JobParts plain={plain} folded={!plainAll} />
-                    {describing && <span aria-live="polite" style={helperStyle}>{tr('jobChange.describing')}</span>}
+                    <JobParts plain={(describing && rewriting?.text) || plain} folded={!plainAll} />
+                    {describing && <span aria-live="polite" style={helperStyle}>{rewriting?.seconds !== undefined && !rewriting.text ? tr('jobChange.describingThinking', { seconds: rewriting.seconds }) : tr('jobChange.describing')}</span>}
                     {jobPartsFold(plain) && (
                       <button type="button" aria-expanded={plainAll} onClick={() => setPlainAll((v) => !v)} style={{ ...linkStyle, alignSelf: 'flex-start' }}>{plainAll ? tr('jobChange.showLess') : tr('jobChange.showAll')}</button>
                     )}

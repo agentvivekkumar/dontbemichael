@@ -531,6 +531,8 @@ const api = {
   /** Rewrite a work style: the agent's instructions as the owner's plain
    *  description, or the owner's description as instructions. */
   workStyleConvert: (req: {
+    /** Names the progress channel onWorkStyleConvertProgress listens on. */
+    requestId?: string;
     to: 'plain' | 'instructions';
     text: string;
     ctx: { name: string; title?: string; business?: { name?: string; city?: string }; manager?: string };
@@ -575,6 +577,17 @@ const api = {
     cb: (p: { stage: 'starting' | 'reading' | 'writing'; preview?: { summary: string[]; plain: string; question: string } }) => void
   ): (() => void) => {
     const channel = `workStyle:progress:${requestId}`;
+    const listener = (_e: IpcRendererEvent, p: Parameters<typeof cb>[0]) => cb(p);
+    ipcRenderer.on(channel, listener);
+    return () => ipcRenderer.removeListener(channel, listener);
+  },
+  /** How a plain words rewrite is getting on, by its request id: Claude
+   *  thinking (seconds) or the words written so far. Returns the unsubscribe. */
+  onWorkStyleConvertProgress: (
+    requestId: string,
+    cb: (p: { stage: 'thinking'; seconds: number } | { stage: 'writing'; preview: string }) => void
+  ): (() => void) => {
+    const channel = `workStyle:convertProgress:${requestId}`;
     const listener = (_e: IpcRendererEvent, p: Parameters<typeof cb>[0]) => cb(p);
     ipcRenderer.on(channel, listener);
     return () => ipcRenderer.removeListener(channel, listener);

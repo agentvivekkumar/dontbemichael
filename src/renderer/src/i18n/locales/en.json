@@ -3094,6 +3094,7 @@
     "howWorksInfo": "What {{name}} follows on every task, scheduled jobs included, in plain words. To change it, say what should change below.",
     "noWorkStyle": "No work style yet. Say below what {{name}} should do.",
     "describing": "Putting the job into plain words…",
+    "describingThinking": "Claude is thinking ({{seconds}} s)…",
     "whatWillDo": "What will {{name}} do?",
     "whatWillDoInfo": "Say in your own words what {{name}} does, how you like it done and what needs your OK first. The app writes the job and shows it to you before hiring.",
     "whatWillDoPlaceholder": "For example: book client meetings, keep the shared calendar current, and ask me before booking anything on a weekend.",

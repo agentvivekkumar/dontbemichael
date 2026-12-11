@@ -9,7 +9,7 @@ import { projectDir, projectKey } from './transcript';
 import { lastAssistantText, transcriptFile } from './transcriptText';
 import { ensureKilled } from './procKill';
 import { Terminal } from '@xterm/headless';
-import { ANSWER_MARK, screenAnswer } from './screenAnswer';
+import { ANSWER_MARK, screenAnswer, screenThinking } from './screenAnswer';
 import { tokenizeCommand } from '../shared/commandLine';
 import { hiddenPromptInput, pasteSafe } from '../shared/pasteSafe';
 import { buildCmdCommandLine } from './pty';
@@ -74,6 +74,9 @@ export interface HiddenClaudeOptions {
    *  hit the timeout; with MAX_THINKING_TOKENS=0 the same verdict comes in
    *  about a second (measured 2026-10-03). Defaults to the CLI's own setting. */
   thinking?: boolean;
+  /** While Claude thinks, the seconds its status line shows (issue 804).
+   *  Claude Code never shows the thinking itself, only how long. */
+  onThinking?: (seconds: number) => void;
   /** The answer as it is being written, read off the session's screen through
    *  a headless terminal, for a live preview (screenAnswer.ts). The result
    *  still comes from the transcript. */
@@ -368,12 +371,21 @@ export function runHiddenClaude(prompt: string, opts: HiddenClaudeOptions): Prom
     let promptTimer: NodeJS.Timeout | null = null;
     // The live preview: the PTY output rendered by a headless terminal, read
     // a few times a second once the prompt is in.
-    const screen = opts.onScreenText ? new Terminal({ cols: COLS, rows: ROWS, scrollback: 2000, allowProposedApi: true }) : null;
+    const screen = opts.onScreenText || opts.onThinking ? new Terminal({ cols: COLS, rows: ROWS, scrollback: 2000, allowProposedApi: true }) : null;
     let screenTimer: NodeJS.Timeout | null = null;
     let lastScreenText = '';
+    let lastThinking: number | null = null;
     const readScreen = () => {
       if (!screen || !promptSent) return;
       const buf = screen.buffer.active;
+      // Thinking shows on the status line at the bottom, before any answer.
+      if (opts.onThinking) {
+        const bottom: string[] = [];
+        for (let i = Math.max(0, buf.length - ROWS); i < buf.length; i++) bottom.push(buf.getLine(i)?.translateToString(true) ?? '');
+        const seconds = screenThinking(bottom);
+        if (seconds !== null && seconds !== lastThinking) { lastThinking = seconds; try { opts.onThinking(seconds); } catch { /* a preview never breaks the call */ } }
+      }
+      if (!opts.onScreenText) return;
       // Only the answer being written counts, and it sits at the bottom: walk
       // back to its marker instead of translating the whole scrollback.
       let from = buf.length - 1;

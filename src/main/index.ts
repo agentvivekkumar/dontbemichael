@@ -82,7 +82,7 @@ import { MemoryManager } from './memory';
 import { KnowledgeManager } from './knowledge';
 import { MemoryTidy } from './memoryTidy';
 import { checkDistinct, readCheckPhase, readDistinctMode, readJobProfile } from './hireCheck';
-import { checkFocusArea, convertWorkStyle, readConvertRequest, readFocusCheckRequest, readReviseRequest, reviseWorkStyle, REVISE_THREW } from './workStyleConvert';
+import { checkFocusArea, convertWorkStyle, type ConvertProgress, readConvertRequest, readFocusCheckRequest, readReviseRequest, reviseWorkStyle, REVISE_THREW } from './workStyleConvert';
 import { SafeClearer, type SafeClearDeps } from './safeClearer';
 import { PersistStore } from './db';
 import { TelemetryStore } from './telemetryStore';
@@ -6268,7 +6268,13 @@ ipcMain.handle('workStyle:convert', async (evt, payload: unknown) => {
     cwd: jobCheckDir(),
     command: cfg.defaultCommand ?? 'claude',
     env: memory.env(),
-    log: (event) => { try { hive.appendLog(event); } catch { /* best-effort */ } }
+    log: (event) => { try { hive.appendLog(event); } catch { /* best-effort */ } },
+    // Claude thinking, then the words as written (issue 804, owner 2026-12-10).
+    ...(req.requestId ? {
+      onProgress: (p: ConvertProgress) => {
+        if (!evt.sender.isDestroyed()) evt.sender.send(`workStyle:convertProgress:${req.requestId}`, p);
+      }
+    } : {})
   });
 });
 

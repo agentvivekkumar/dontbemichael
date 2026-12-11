@@ -107,13 +107,22 @@ export function EditAgentModal({ agent, onClose, engineOpen: openEngine = false,
   const savedPlain = plainFor(live, instructions);
   const [quickPlain, setQuickPlain] = useState<{ of: string; text: string } | null>(null);
   const [describing, setDescribing] = useState(false);
-  const plain = savedPlain ?? (quickPlain?.of === jobFingerprint(instructions) ? quickPlain.text : plainFallback(instructions, roleLabel(saved.role)));
+  // How the rewrite is getting on: Claude thinking, then its words as written
+  // in place of the quick rewrite (issue 804, owner 2026-12-10).
+  const [rewriting, setRewriting] = useState<{ of: string; seconds?: number; text?: string } | null>(null);
+  const liveOf = rewriting?.of === jobFingerprint(instructions) ? rewriting : null;
+  const plain = savedPlain ?? (quickPlain?.of === jobFingerprint(instructions) ? quickPlain.text : liveOf?.text || plainFallback(instructions, roleLabel(saved.role)));
   useEffect(() => {
     if (savedPlain || !instructions.trim()) return;
     const of = jobFingerprint(instructions);
     let gone = false;
     setDescribing(true);
-    window.cth.workStyleConvert({ to: 'plain', text: instructions, ctx: { name: live.name, title: saved.role || undefined, manager: godName } })
+    const requestId = `plain-${crypto.randomUUID()}`;
+    const off = window.cth.onWorkStyleConvertProgress?.(requestId, (p) => {
+      if (gone) return;
+      setRewriting((r) => (p.stage === 'thinking' ? { of, seconds: p.seconds } : { of, seconds: r?.seconds, text: p.preview }));
+    });
+    window.cth.workStyleConvert({ requestId, to: 'plain', text: instructions, ctx: { name: live.name, title: saved.role || undefined, manager: godName } })
       .then((res) => {
         if (gone || res.source !== 'ai' || !res.text) return;
         setQuickPlain({ of, text: res.text });
@@ -122,8 +131,8 @@ export function EditAgentModal({ agent, onClose, engineOpen: openEngine = false,
         if (now && jobFingerprint(effectiveWorkStyle(now)) === of) updateAgent(agent.id, { goalPlain: { text: res.text, of } });
       })
       .catch(() => { /* the quick rewrite stays */ })
-      .finally(() => { if (!gone) setDescribing(false); });
-    return () => { gone = true; };
+      .finally(() => { off?.(); if (!gone) { setDescribing(false); setRewriting(null); } });
+    return () => { gone = true; off?.(); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agent.id, savedPlain ? '' : jobFingerprint(instructions)]);
   const [showAll, setShowAll] = useState(false);
@@ -490,7 +499,7 @@ export function EditAgentModal({ agent, onClose, engineOpen: openEngine = false,
       ) : (
         <span style={helperStyle}>{t('jobChange.noWorkStyle', { name: who })}</span>
       )}
-      {describing && <span aria-live="polite" style={helperStyle}>{t('jobChange.describing')}</span>}
+      {describing && <span aria-live="polite" style={helperStyle}>{liveOf?.seconds !== undefined && !liveOf.text ? t('jobChange.describingThinking', { seconds: liveOf.seconds }) : t('jobChange.describing')}</span>}
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
         {long && <button type="button" aria-expanded={showAll} onClick={() => setShowAll((v) => !v)} style={linkStyle}>{showAll ? t('jobChange.showLess') : t('jobChange.showAll')}</button>}
         {live.jobPrevious && <button type="button" onClick={() => { void undoChange(); }} disabled={changing} style={linkStyle}>{t('jobChange.undo')}</button>}

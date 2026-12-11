@@ -9,6 +9,7 @@ import { appendOnce, BINDING_LINE_RE, splitBindings } from '../shared/hireTempla
 import { handoffLine, JOB_CHANGES_MAX } from '../shared/jobChange';
 import {
   cleanAnswer,
+  plainPreview,
   focusCheckPrompt,
   instructionsFallback,
   parseFocusCheck,
@@ -39,9 +40,18 @@ export interface ConvertDeps extends HiddenModelEngine {
   command: string;
   env?: Record<string, string>;
   log?: (event: Record<string, unknown>) => void;
+  /** How the rewrite is getting on, for the owner while it runs (issue 804). */
+  onProgress?: (p: ConvertProgress) => void;
 }
 
+/** Claude thinking (the seconds its status line shows: the thinking itself is
+ *  never shown), then the words as they are written. Thinking stays on (owner,
+ *  2026-12-10), so the owner sees it working instead of a still line. */
+export type ConvertProgress = { stage: 'thinking'; seconds: number } | { stage: 'writing'; preview: string };
+
 export interface ConvertRequest {
+  /** Names this rewrite's progress channel. */
+  requestId?: string;
   to: 'plain' | 'instructions';
   text: string;
   ctx: WorkStyleContext;
@@ -62,6 +72,7 @@ export function readConvertRequest(v: unknown): ConvertRequest | null {
   const name = str(c.name, 60).trim();
   if (!text.trim() || !name) return null;
   return {
+    requestId: str(o.requestId, 80) || undefined,
     to: o.to,
     text,
     ctx: { name, title: str(c.title, 120) || undefined, business: { name: str(b.name, 120) || undefined, city: str(b.city, 120) || undefined }, manager: str(c.manager, 60).trim() || undefined },
@@ -88,7 +99,15 @@ export async function convertWorkStyle(req: ConvertRequest, deps: ConvertDeps): 
       settingSources: 'user',
       settingsJson: JSON.stringify({ disableAllHooks: true }),
       env: deps.env,
-      timeoutMs: TIMEOUT_MS
+      timeoutMs: TIMEOUT_MS,
+      ...(deps.onProgress ? {
+        onThinking: (seconds: number) => deps.onProgress?.({ stage: 'thinking', seconds }),
+        onScreenText: (shown: string) => {
+          const clean = cleanAnswer(shown);
+          const preview = (req.to === 'plain' ? plainPreview(clean) : clean).slice(0, MAX_TEXT);
+          if (preview) deps.onProgress?.({ stage: 'writing', preview });
+        }
+      } : {})
     });
     let text = result.ok && result.text ? cleanAnswer(result.text) : '';
     // Instructions must start with the house opening line: a refusal or a
