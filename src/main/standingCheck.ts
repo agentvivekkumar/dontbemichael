@@ -9,6 +9,7 @@ import { randomBytes } from 'node:crypto';
 import { runHiddenModel, type HiddenModelEngine } from './hiddenModel';
 import { parseStandingFit, standingFitPrompt } from '../shared/mailProposals';
 import type { StandingFitCheck } from './mail';
+import { hiddenFailReason } from '../shared/failureReport';
 
 const MODEL = 'claude-haiku-4-5';
 const TIMEOUT_MS = 60_000;
@@ -31,7 +32,7 @@ export function standingFitCheck(deps: { cwd: () => string; command: () => strin
         timeoutMs: TIMEOUT_MS
       });
       const verdict = result.ok && result.text ? parseStandingFit(result.text) : null;
-      if (!verdict) deps.log?.({ kind: 'standing-check-unread', reason: result.ok ? 'unreadable' : (result.error ?? 'failed') });
+      if (!verdict) deps.log?.({ kind: 'standing-check-unread', reason: result.ok ? 'unreadable' : hiddenFailReason(result) });
       return verdict;
     } catch (e) {
       deps.log?.({ kind: 'standing-check-unread', reason: String(e).slice(0, 200) });

@@ -118,7 +118,7 @@ import { MIN_BACKUP_PASSWORD } from './backupSecrets';
 import { photonQueryUrl, readPhoton, type AddressSuggestion } from '../shared/photon';
 import { dntSet } from './doNotTrack';
 import { createFailureReporter, FLUSH_MS } from './failureReport';
-import { breakerArm, crashContextFor, loopAgentContext, loopAgentDetail } from '../shared/failureReport';
+import { breakerArm, crashContextFor, hiddenFailReason, loopAgentContext, loopAgentDetail } from '../shared/failureReport';
 import { createFailureSender, SEND_EVERY_MS } from './failureSender';
 
 /** The failure reports key (docs/designs/auto-report-failures.md): injected by
@@ -1668,7 +1668,7 @@ const trustLayer = makeTrustLayer({
     });
     // Why a check got no answer, beside the layer's own deny line, so the next
     // failure says what happened (2026-10-15: launch checks lost their Enter).
-    if (!r.ok) { try { hive.appendLog({ kind: 'trust-check-failed', error: r.error ?? 'unknown' }); } catch { /* best-effort */ } }
+    if (!r.ok) { try { hive.appendLog({ kind: 'trust-check-failed', error: r.error ? hiddenFailReason(r) : 'unknown' }); } catch { /* best-effort */ } }
     // Why it failed rides on the deny, for Pulse's held list (owner, 2026-10-16).
     return r.ok && r.text ? r.text : r.ok ? null : { error: r.error ?? 'unknown' };
   },

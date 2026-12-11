@@ -24,6 +24,7 @@ import { extractJson } from './memoryTidy';
 import { INSTRUCTIONS_MODEL } from './workStyleConvert';
 import { inClaudeProjects } from './transcript';
 import { openNoFollowAsync } from './noFollow';
+import { hiddenFailReason } from '../shared/failureReport';
 
 export interface WentWrongRequest {
   runId: number;
@@ -230,7 +231,7 @@ export class RunCompare {
     const result = await this.d.runModel(prompt);
     const parsed = result.ok && result.text ? parseCompare(extractJson(result.text)) : null;
     if (!parsed) {
-      this.d.log?.({ kind: 'run-compare-failed', runId: bad.id, reason: result.ok ? 'unreadable' : (result.error ?? 'failed') });
+      this.d.log?.({ kind: 'run-compare-failed', runId: bad.id, reason: result.ok ? 'unreadable' : hiddenFailReason(result) });
       return { ...base, state: 'failed', goodRunId: good.id };
     }
     if (!parsed.change) return { ...base, state: 'none', reason: 'no-difference', goodRunId: good.id, why: parsed.why };

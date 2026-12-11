@@ -79,6 +79,11 @@ export const HIDDEN_ERRORS: Readonly<Record<string, string | null>> = {
   'ended without an answer: not-found': 'session-ended-not-found',
   'ended without an answer: stopped': 'session-ended-stopped',
   'ended without an answer: engine-crash': 'session-ended-engine-crash',
+  // Claude Code waiting on Anthropic's service when it ended (issue 803). A
+  // limit is the owner's, like a sign in.
+  'ended without an answer: overloaded': 'session-ended-overloaded',
+  'ended without an answer: retrying': 'session-ended-retrying',
+  'ended without an answer: rate-limited': null,
   'ended without an answer: signed-out': null,
   'threw': 'call-threw',
   'empty': 'answer-unparseable',
@@ -106,8 +111,23 @@ export const HIDDEN_ERRORS: Readonly<Record<string, string | null>> = {
  *  in, credit, limit) still reports nothing on any platform. */
 export const WINDOWS_STALLS: Readonly<Record<string, string>> = {
   'hidden session timed out': 'timed-out',
+  // ...with what its screen showed when time ran out (issue 803).
+  'hidden session timed out: overloaded': 'timed-out-overloaded',
+  'hidden session timed out: retrying': 'timed-out-retrying',
   'hidden session never took the prompt (signed out, or a screen is waiting)': 'prompt-not-taken'
 };
+
+const TIMED_OUT = 'hidden session timed out';
+/** A limit or a sign in on screen at the timeout is the owner's, never a report. */
+const TIMED_OUT_OWNERS = new Set(['rate-limited', 'signed-out']);
+
+/** The reason a background check caller logs for a failed call: its error,
+ *  and for a timeout what the screen showed, when it named something (issue
+ *  803). Every other error is logged exactly as before. */
+export function hiddenFailReason(result: { ok: boolean; error?: string; exitCause?: string }): string {
+  const error = result.error ?? 'failed';
+  return error === TIMED_OUT && result.exitCause && result.exitCause !== 'other' ? `${TIMED_OUT}: ${result.exitCause}` : error;
+}
 
 const CODE_SIDE: readonly string[] = [...new Set([
   ...Object.values(HIDDEN_ERRORS).filter((c): c is string => c !== null),
@@ -117,6 +137,9 @@ const CODE_SIDE: readonly string[] = [...new Set([
 export function hiddenErrorClass(reason: unknown, platform?: string): string | null {
   if (typeof reason !== 'string') return null;
   if (platform === 'win32' && Object.prototype.hasOwnProperty.call(WINDOWS_STALLS, reason)) return WINDOWS_STALLS[reason];
+  // A timeout whose screen named something not listed above still reports as
+  // a stall, unless the owner can fix it (issue 803).
+  if (platform === 'win32' && reason.startsWith(`${TIMED_OUT}: `)) return TIMED_OUT_OWNERS.has(reason.slice(TIMED_OUT.length + 2)) ? null : 'timed-out';
   return Object.prototype.hasOwnProperty.call(HIDDEN_ERRORS, reason) ? HIDDEN_ERRORS[reason] : null;
 }
 

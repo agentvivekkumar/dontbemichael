@@ -25,6 +25,7 @@ import {
   type ReviseProgress,
   type WorkStyleContext
 } from '../shared/workStyleText';
+import { hiddenFailReason } from '../shared/failureReport';
 
 /** Reading instructions back is a summary: Haiku. Writing them is the part the
  *  team member lives by: Sonnet. */
@@ -98,7 +99,7 @@ export async function convertWorkStyle(req: ConvertRequest, deps: ConvertDeps): 
       text = at >= 0 ? text.slice(at).trim() : '';
     }
     if (text) return { text, source: 'ai' };
-    deps.log?.({ kind: 'work-style-fallback', to: req.to, reason: result.ok ? 'empty' : (result.error ?? 'failed') });
+    deps.log?.({ kind: 'work-style-fallback', to: req.to, reason: result.ok ? 'empty' : hiddenFailReason(result) });
   } catch (e) {
     deps.log?.({ kind: 'work-style-fallback', to: req.to, reason: String(e).slice(0, 200) });
   }
@@ -161,7 +162,7 @@ export function reviseLogReason(result: { ok: boolean; error?: string; exitCause
   if (result.ok) return { reason: fail ? `unreadable: ${fail}` : 'empty' };
   // The startup question Claude stopped on, when its screen says (issue 712).
   if (reviseFailure(result) === 'stopped') return { reason: result.exitCause && result.exitCause !== 'other' ? `${REVISE_ENDED}: ${result.exitCause}` : REVISE_ENDED, error: result.error ?? '' };
-  return { reason: result.error ?? 'failed' };
+  return { reason: hiddenFailReason(result) };
 }
 
 export const REVISE_ENDED = 'ended without an answer';
@@ -371,7 +372,7 @@ export async function checkFocusArea(req: FocusCheckRequest, deps: ConvertDeps):
     });
     const verdict = result.ok && result.text ? parseFocusCheck(result.text) : null;
     if (verdict) return verdict.ok ? { checked: true } : { checked: true, conflict: verdict.conflict };
-    deps.log?.({ kind: 'focus-check-skipped', reason: result.ok ? 'unreadable' : (result.error ?? 'failed') });
+    deps.log?.({ kind: 'focus-check-skipped', reason: result.ok ? 'unreadable' : hiddenFailReason(result) });
   } catch (e) {
     deps.log?.({ kind: 'focus-check-skipped', reason: String(e).slice(0, 200) });
   }
