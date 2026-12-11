@@ -147,7 +147,7 @@ test('a second hire into a teammate\'s job gets the jobs that teammate already r
 });
 
 test('offices that already hired her are offered the new text once, never given it silently', () => {
-  // Value: protects=an owner's edited Work style is never overwritten without asking; fails_when=the offer is skipped, repeats after a decision, shows when the text is already current, or reaches Michael or another card; why_new=new offer; seam=none
+  // Value: protects=an owner's edited Work style is never overwritten without asking; fails_when=the offer is skipped, repeats after a decision, shows when the text is already current or already holds the duty, or reaches Michael or another card; why_new=new offer; seam=none
   const def = pack('saas-consulting').agents.find((a) => a.id === 'pam');
   const oscar = pack('saas-consulting').agents.find((a) => a.id === 'oscar');
   const cards = new Map([['saas-consulting/pam', def], ['saas-consulting/oscar', oscar]]);
@@ -163,6 +163,14 @@ test('offices that already hired her are offered the new text once, never given 
   assert.match(offers[0].description, /^Executive Admin: Runs the business inbox to zero/);
   assert.deepEqual(workStyleOffers(agents, cards, 'saas-consulting', { name: 'Sunrise Bakery' }, { [decisionId(offers[0].key, 'pam')]: 'keep' }).map((o) => o.agentId), ['pam-2'], 'decided once');
   assert.deepEqual(workStyleOffers([{ id: 'pam', goal: offers[0].goal }], cards, 'saas-consulting', { name: 'Sunrise Bakery' }, {}), [], 'already current');
+  // A member hired with the newer text whose job then gained a line (Edit
+  // agent, a job change card) holds every duty already: nothing to offer.
+  const ryan = pack('restaurant-food').agents.find((a) => a.id === 'ryan');
+  const rCards = new Map([['restaurant-food/ryan', ryan]]);
+  const [rOffer] = workStyleOffers([{ id: 'ryan', goal: 'old' }], rCards, 'restaurant-food', { name: 'Try Bakery' }, {});
+  assert.ok(rOffer, 'an older Ryan is offered the update');
+  const grown = `${rOffer.goal}\nEvery Friday, add the week's new catering enquiries to the list.`;
+  assert.deepEqual(workStyleOffers([{ id: 'ryan', goal: grown, jobChanges: [{ text: 'catering list' }] }], rCards, 'restaurant-food', { name: 'Try Bakery' }, {}), [], 'duty already in the job');
   assert.match(read('src/renderer/src/components/AskMeTab.tsx'), /<WorkStyleUpdateCards offers=\{offers\} look=\{memberLook\} hiddenIds=\{hiddenOf\('offer:'\)\} fold=\{foldFor\('offer:'\)\} \/>/);
   assert.match(read('src/renderer/src/App.tsx'), /setWorkStyleOffersSource\(readWorkStyleOffers\)/);
   const decide = read('src/renderer/src/shell/workStyleOffers.ts');

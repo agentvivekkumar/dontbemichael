@@ -34,10 +34,12 @@ async function michael(t, business) {
 }
 
 test('the job change rule says what to raise, for whom, and what each answer means', () => {
-  // Value: protects=Michael raises a job change ask after a member pick, one per other member whose job sends the work elsewhere, Not now means once only, and a mismatch found later raises it; fails_when=any part of the rule is dropped; why_new=no rule existed (Kenneth Chuah, 2026-12-10); seam=none; no_claim=Michael's live behavior (prompt text only)
+  // Value: protects=Michael raises a job change ask after a member pick, one per other member whose job sends the work elsewhere, Not now means once only, a mismatch found later raises it, and the owner is told the buttons by name; fails_when=any part of the rule is dropped; why_new=no rule existed (Kenneth Chuah, 2026-12-10); seam=none; no_claim=Michael's live behavior (prompt text only)
   assert.match(JOB_CHANGE_RULE, /in an option or in their own words/);
   assert.match(JOB_CHANGE_RULE, /"kind": "job-change", "member": "<their id>", "duty": "/);
   assert.match(JOB_CHANGE_RULE, /"raisedBy": "god"/);
+  // The owner is told the buttons by their names (2026-12-11 try: Michael said "Choose Used" for a button that reads Use it).
+  assert.match(JOB_CHANGE_RULE, /The card's buttons are Use it and Not now, so name those when you tell the owner about it\./);
   assert.match(JOB_CHANGE_RULE, /each other member whose job sends that work to another role/);
   assert.match(JOB_CHANGE_RULE, /naming roles, never people/);
   assert.match(JOB_CHANGE_RULE, /one open job change ask per member/);
