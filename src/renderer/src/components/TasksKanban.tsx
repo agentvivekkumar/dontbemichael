@@ -17,6 +17,7 @@ import { FileText, useAskFileChecks } from './FileChip';
 import { SourceRow } from './SourceRow';
 import { blockedWithNothingAsked, michaelCardState, type WorkHours } from '@shared/ownerRequests';
 import { askAsText, isAnswered, isWithdrawn, readAskShape } from '@shared/askMeRouting';
+import { linkBareEmails } from '@shared/emailLink';
 
 type Status = TaskStatus;
 
@@ -576,11 +577,13 @@ export function TaskDetail({ task, all, assigneeName, onMove, onReopen, onAssign
 
           {/* What the card is for, when a request gave it one. No running notes:
               an agent's activity lives in its conversation and the office log
-              (owner, 2026-10-11). */}
+              (owner, 2026-10-11). Markdown, so Michael's status line, facts,
+              timeline and choices read as such, its emails and files as chips
+              (owner, 2026-12-11: one long paragraph was hard to read). */}
           {task.description?.trim() && (
-            <div>{label(t('kanban.description'))}
-              <div style={{ fontSize: 12.5, lineHeight: '19px', color: 'var(--cth-ink)', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-                {task.description.trim()}
+            <div data-description>{label(t('kanban.description'))}
+              <div style={{ fontSize: 12.5, lineHeight: '19px', color: 'var(--cth-ink)', wordBreak: 'break-word' }}>
+                <FileText source={linkBareEmails(task.description.trim(), t('kanban.descriptionEmail'))} who={{ assignee: qaAssignee }} />
               </div>
             </div>
           )}

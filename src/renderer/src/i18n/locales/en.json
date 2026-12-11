@@ -1290,6 +1290,7 @@
     "priorityLabel": "Priority",
     "created": "Created",
     "description": "Description",
+    "descriptionEmail": "Email",
     "result": "Result",
     "question": "Question",
     "answer": "Answer",

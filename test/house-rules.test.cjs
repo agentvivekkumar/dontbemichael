@@ -18,7 +18,7 @@ require.cache[electron] = {
   exports: { Notification: class { show() {} static isSupported() { return false; } } }
 };
 
-const { HiveManager, HOUSE_RULES, CHANGES_COME_BACK_HOUSE_RULE, MEETING_TIMES_HOUSE_RULE, PROSPECT_ROUTING_RULE, michaelInstructions, teamMemberInstructions } = loadTs('src/main/hive.ts');
+const { HiveManager, HOUSE_RULES, CHANGES_COME_BACK_HOUSE_RULE, MEETING_TIMES_HOUSE_RULE, PROSPECT_ROUTING_RULE, CARD_DESCRIPTION_LAYOUT, michaelInstructions, teamMemberInstructions } = loadTs('src/main/hive.ts');
 
 const promptOf = require('./prompt-of.cjs');
 
@@ -287,4 +287,20 @@ test('what agents are told names the owner\'s panel Needs you, as the app labels
   // An office still on the Ask me wording gets the new one at launch.
   assert.ok(cfg.OPS_STANDUP_BUILT_IN_FOCUSES.some((t) => t === cfg.OPS_STANDUP_FOCUS.replace('ask it on Needs you', 'ask its question on Ask me')));
   assert.ok(cfg.FOUNDATIONS_CHECK_BUILT_IN_FOCUSES.some((t) => t === cfg.FOUNDATIONS_CHECK_FOCUS.replace('top of Needs you', 'top of Ask me')));
+});
+
+test('a card description is laid out: where it stands, facts, a dated timeline and options', () => {
+  // Value: protects=Michael writes a card's description as a status line, current facts, a dated timeline and options, with emails as links; fails_when=the layout leaves Michael's prompt or the protocol, loses a part, or gains a dash; why_new=owner, 2026-12-11: a card's history in one paragraph with bare email addresses was hard to read; seam=none; no_claim=how Michael writes a given card (prompt text only)
+  const paths = { inbox: 'i', inboxDone: 'd', outbox: 'o', protocol: 'p', hiveRoot: 'h' };
+  const text = michaelInstructions('Michael', { name: 'Northwind Cafe', city: 'Austin' }, paths);
+  assert.ok(text.includes('so the owner can read it under See full context; the ask itself keeps only the decision. ' + CARD_DESCRIPTION_LAYOUT), 'right after where the background goes');
+  assert.match(CARD_DESCRIPTION_LAYOUT, /first where the card stands now, in a sentence or two;/);
+  assert.match(CARD_DESCRIPTION_LAYOUT, /on its own line as \*\*Label:\*\* value, changed in place, never written twice;/);
+  assert.match(CARD_DESCRIPTION_LAYOUT, /\*\*Timeline\*\* with one bullet per event, oldest first, each starting with its date/);
+  assert.match(CARD_DESCRIPTION_LAYOUT, /a new event is a new bullet, never a longer paragraph;/);
+  assert.match(CARD_DESCRIPTION_LAYOUT, /\*\*Options\*\* with one bullet each\./);
+  assert.match(CARD_DESCRIPTION_LAYOUT, /never a bare email: address\./);
+  assert.doesNotMatch(CARD_DESCRIPTION_LAYOUT, /[\u2013\u2014]| - /);
+  const hive = fs.readFileSync(path.resolve(__dirname, '..', 'src/main/hive.ts'), 'utf8');
+  assert.match(hive, /under See full context\. \$\{CARD_DESCRIPTION_LAYOUT\} Do NOT park human questions/, 'the protocol says it too');
 });
