@@ -25,7 +25,7 @@ import type { ClaudeConnectorsState } from '../shared/claudeConnectors';
 import type { ScheduledMission, ScheduleRequest } from '../shared/missions';
 import type { MailProposal, ProposalDecision, StandingApproval } from '../shared/mailProposals';
 import type { WhatsAppAccount } from '../shared/whatsapp';
-import type { GoogleAccount } from '../shared/google';
+import type { GoogleAccount, HeldCalendarChange } from '../shared/google';
 import type { GitHubCapability, HeldWrite } from '../shared/github';
 import type { OwnerDock } from '../shared/ownerRequests';
 import type { AgentProvider } from '../shared/agentProvider';
@@ -1437,6 +1437,14 @@ const api = {
     const listener = (): void => cb();
     ipcRenderer.on('github:visibility', listener);
     return () => ipcRenderer.removeListener('github:visibility', listener);
+  },
+  /** Calendar changes held for the owner; Approve makes them at Google. */
+  listCalendarHeld: (): Promise<HeldCalendarChange[]> => ipcRenderer.invoke('calendarHeld:list'),
+  decideCalendarHeld: (id: string, decision: 'approve' | 'decline'): Promise<{ ok: boolean; reason?: string }> => ipcRenderer.invoke('calendarHeld:decide', id, decision),
+  onCalendarHeldUpdated: (cb: () => void): (() => void) => {
+    const listener = (): void => cb();
+    ipcRenderer.on('calendarHeld:updated', listener);
+    return () => ipcRenderer.removeListener('calendarHeld:updated', listener);
   },
   listGitHubHeld: (): Promise<HeldWrite[]> => ipcRenderer.invoke('githubHeld:list'),
   decideGitHubHeld: (id: string, decision: 'approve' | 'decline' | 'changes', note?: string): Promise<{ ok: boolean }> => ipcRenderer.invoke('githubHeld:decide', id, decision, note),

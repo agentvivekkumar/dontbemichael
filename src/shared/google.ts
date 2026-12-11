@@ -207,3 +207,39 @@ export function guestSending(cfg: GoogleAccessConfig, agentId: string): SendingM
   const email = cfg.agentCapabilities?.[agentId]?.email;
   return email && email.enabled !== false ? sendingMode({ send: email.send === true, sending: email.sending }) : 'draft';
 }
+
+/**
+ * A calendar change that reaches people outside the business, held for the
+ * owner because the member's email is set to Send on approval (owner,
+ * 2026-12-11). The card shows exactly what changes; Approve has the app make
+ * this change at Google, as the tool checked it, and tell the member.
+ */
+export interface HeldCalendarChange {
+  id: string;
+  agentId: string;
+  accountId: string;
+  /** The account's address, shown on the card. */
+  account: string;
+  /** As the member gave it (not encoded); primary when none. */
+  calendarId: string;
+  eventId: string;
+  /** The event's title when it was held, and its Google link. */
+  title: string;
+  link?: string;
+  /** change: edit the event; cancel: delete it and email the guests;
+   *  invite: add the outside guests left off a new event. */
+  kind: 'change' | 'cancel' | 'invite';
+  /** What the guests will see change, for the card. */
+  what: {
+    start?: string; end?: string; timeZone?: string;
+    title?: string; location?: string; description?: string;
+    invite?: string[]; remove?: string[]; meet?: boolean;
+  };
+  /** Google emails the guests about it. */
+  notify: boolean;
+  /** For change: the fields sent to Google on Approve. */
+  patch?: Record<string, unknown>;
+  /** making while the app makes it, so a second press does nothing. */
+  state: 'waiting' | 'making';
+  created: number;
+}

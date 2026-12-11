@@ -255,9 +255,12 @@ moving, and brings you only the decisions that need you.
   Google as not in this build.
 - Calendar guests outside the business follow the member's email Sending choice, since guests see
   an event's title, place and notes. Can send invites them as asked. Send on approval makes the
-  event without them and puts a card on Needs you listing who to add; Draft only, or no email,
-  makes it without them and the member tells Michael. Changing what outside guests see, or
-  emailing them about an event, waits the same way. A new time or a Meet link always goes through.
+  event without them and holds the invite for you on Needs you; Draft only, or no email,
+  makes it without them and the member tells Michael. Changing what outside guests see,
+  emailing them about an event or cancelling it with a notice waits the same way. The card shows
+  exactly what changes and whether Google emails the guests, and Approve has the app make it at
+  Google and tell the member; Don't change tells them too. Undecided after a day, it is not made.
+  A new time or a Meet link with no email to the guests always goes through.
 - GitHub through the app's own GitHub integration: connect GitHub on its own line in Settings, Connections, with a token from any
   GitHub account, limited to the repos the team may use, then give it to a member. The app keeps the token, and the member
   reaches GitHub without ever seeing it. Under GitHub on a member's Access tab, add the repos they may
@@ -426,7 +429,8 @@ moving, and brings you only the decisions that need you.
 - Calendar tools list, read, find free time, add, change and delete events, answer invitations and
   add a Google Meet link. Drive covers files the office creates or opens.
 - Calendar guests outside the business follow the member's email Sending choice: Can send invites
-  them, Send on approval brings you a card listing who to add, Draft only leaves them off.
+  them, Send on approval brings you a card with the exact invite or change, and Approve makes it,
+  Draft only leaves them off.
 - Lines in events and files that try to steer a member go to Michael, once each.
 - Settings, Connections opens with one Don't Be Michael connections group: Mailboxes, Google,
   GitHub, WhatsApp and Other services, each unfolding in place. A build without the Google key says

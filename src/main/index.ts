@@ -160,7 +160,8 @@ import { inboxNudgeText } from '../shared/hiveNudge';
 import { resolveGodName } from '../shared/godIdentity';
 import { SHOW_DELIVERY_SWITCH, SHOW_GOOGLE, SHOW_LOCAL_GIT, SHOW_MAILBOXES, SHOW_WHATSAPP } from '../shared/buildFeatures';
 import { GOOGLE_SERVICES, hasGoogleTools, scopesFor, secretRefForGoogle, type GoogleAccount, type GoogleLevel, type GoogleService } from '../shared/google';
-import { OTHER_BUILD_REASON, checkKeyFingerprints, handleGoogleRequest, markGoogleNeedsAttention, removeGoogleAccount, saveGoogleSignIn, setGoogleCapability, type GoogleAdminDeps } from './google';
+import { OTHER_BUILD_REASON, checkKeyFingerprints, handleGoogleRequest, makeHeldCalendarChange, markGoogleNeedsAttention, removeGoogleAccount, saveGoogleSignIn, setGoogleCapability, type GoogleAdminDeps, type GoogleRequestDeps } from './google';
+import { CalendarHeldStore } from './calendarHeld';
 import { GoogleAuthError, GoogleTokens, googleClientFrom, keyFingerprint, revokeToken, signIn as googleSignIn } from './googleAuth';
 import { hasWhatsAppTools, secretRefForWhatsApp, whatsappChatLink, whatsappHolder, windowOpen } from '../shared/whatsapp';
 import { BIRD_ERROR_WORDS, BirdClient, BirdError, WhatsAppSeenStore, birdAddress, WhatsAppService, handleWhatsAppRequest, removeWhatsApp, saveWhatsAppKey, setWhatsAppCapability, whatsappAddedNote, whatsappGrantedNote, type WhatsAppAdminDeps } from './whatsapp';
@@ -1520,6 +1521,26 @@ const githubHeld = new GitHubHeldStore({
 });
 hookServer.github = { visibility: (repo) => repoVisibility.get(repo), held: githubHeld };
 
+/** What the md-google tools run with. */
+function googleRequestDeps(): GoogleRequestDeps {
+  return {
+    getConfig: () => readConfig(),
+    tokens: googleTokens,
+    tellMichael: (subject, text) => { try { if (hive.enabled()) hive.send({ to: hiveGodId(), act: 'inform', subject: subject.slice(0, 200), body: text }, 'integrations'); } catch (e) { console.error('[google] tell', e); } },
+    // Outside guests under Send on approval: the exact change waits on Needs you.
+    hold: (h) => calendarHeld.hold(h),
+    audit: (event) => { try { hive.appendLog(event); } catch { /* best-effort */ } }
+  };
+}
+// Calendar changes that reach people outside the business, held for the
+// owner; Approve makes them (owner, 2026-12-11).
+const calendarHeld = new CalendarHeldStore({
+  path: officeDataPath('calendar-held.json'),
+  tell: (to, subject, body) => { try { if (hive.enabled()) hive.send({ to, act: 'inform', subject, body }, 'system'); } catch (e) { console.error('[calendar] tell', e); } },
+  changed: () => { try { liveWebContents()?.send('calendarHeld:updated'); } catch { /* window gone */ } },
+  make: (h) => makeHeldCalendarChange(googleRequestDeps(), h)
+});
+
 /** The token of the GitHub connection (an MCP server at GitHub's address) this
  *  member holds, or undefined. Local git pushes with it. */
 function githubTokenFor(agentId: string): string | undefined {
@@ -1567,6 +1588,7 @@ function listedRepos(): string[] {
 setInterval(() => {
   try { repoVisibility.refreshAll(listedRepos()); } catch (e) { console.error('[github] refresh', e); }
   try { githubHeld.sweep(); } catch (e) { console.error('[github] sweep', e); }
+  try { calendarHeld.sweep(); } catch (e) { console.error('[calendar] sweep', e); }
 }, VISIBILITY_REFRESH_MS).unref?.();
 setTimeout(() => { try { repoVisibility.refreshAll(listedRepos()); githubHeld.sweep(); } catch { /* next tick */ } }, 15_000).unref?.();
 
@@ -1773,20 +1795,7 @@ const integrationBroker = new IntegrationBroker({
     audit: (event) => { try { hive.appendLog(event); } catch { /* best-effort */ } },
     log: (line) => console.log(line)
   }, agentId, op, body) : undefined,
-  google: SHOW_GOOGLE ? (agentId, op, body) => handleGoogleRequest({
-    getConfig: () => readConfig(),
-    tokens: googleTokens,
-    tellMichael: (subject, text) => { try { if (hive.enabled()) hive.send({ to: hiveGodId(), act: 'inform', subject: subject.slice(0, 200), body: text }, 'integrations'); } catch (e) { console.error('[google] tell', e); } },
-    // Outside guests under Send on approval: a card on Needs you for the owner.
-    askOwner: (agentId, title, text) => {
-      try {
-        const name = silentName(agentId);
-        const q = { q: `**${name} ${text}`.replace('\n', '**\n'), askedAt: new Date().toISOString(), raisedBy: agentId };
-        return hive.addTask({ id: `google-guests-${randomBytes(4).toString('hex')}`, title: `${name}: ${title}`.slice(0, 200), status: 'blocked', dependsOn: [], priority: 1, createdAt: new Date().toISOString(), humanQA: [q] }) !== false;
-      } catch (e) { console.error('[google] ask owner', e); return false; }
-    },
-    audit: (event) => { try { hive.appendLog(event); } catch { /* best-effort */ } }
-  }, agentId, op, body) : undefined,
+  google: SHOW_GOOGLE ? (agentId, op, body) => handleGoogleRequest(googleRequestDeps(), agentId, op, body) : undefined,
   mail: SHOW_MAILBOXES ? (agentId, op, body) => handleMailRequest(mailService, { outgoing: outgoingFiles, memberFolder: attachmentFolder, documentText: attachmentText, getConfig: () => readConfig(), audit: (event) => { try { hive.appendLog(event); } catch { /* best-effort */ } }, organized: (moved) => hive.recordOrganized(moved), proposals: mailApprovals, fitCheck: standingFit, present: memberPresent, log: (line) => console.log(line), tellMichael: (subject, text) => { if (hive.enabled()) hive.send({ to: hiveGodId(), act: 'inform', subject, body: text }, 'mail'); } }, agentId, op, body) : undefined
 });
 
@@ -5458,6 +5467,11 @@ ipcMain.handle('github:setRepos', (_evt, agentId: unknown, cap: unknown) => {
   writeConfig({ agentCapabilities: { ...caps, [agentId]: { ...(caps[agentId] ?? {}), github } } });
   repoVisibility.refreshAll(github.repos.map((r) => r.repo));
   return { ok: true, github };
+});
+ipcMain.handle('calendarHeld:list', () => (SHOW_GOOGLE ? calendarHeld.waiting().filter((h) => memberPresent(h.agentId)) : []));
+ipcMain.handle('calendarHeld:decide', async (evt, id: unknown, decision: unknown) => {
+  if (!fromAppPage(evt) || typeof id !== 'string' || (decision !== 'approve' && decision !== 'decline')) return { ok: false };
+  try { return await calendarHeld.decide(id, decision); } catch (e) { console.error('[calendar] decide', e); return { ok: false }; }
 });
 ipcMain.handle('githubHeld:list', () => githubHeld.waiting().filter((h) => memberPresent(h.agentId)));
 ipcMain.handle('githubHeld:decide', (_evt, id: unknown, decision: unknown, note: unknown) => {

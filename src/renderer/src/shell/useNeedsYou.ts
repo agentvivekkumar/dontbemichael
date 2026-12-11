@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 import type { ScheduleRequest } from '@shared/missions';
 import type { MailProposal } from '@shared/mailProposals';
 import type { HeldWrite } from '@shared/github';
+import type { HeldCalendarChange } from '@shared/google';
 import type { OwnerRequest } from '@shared/ownerRequests';
 import type { WorkStyleOffer } from '@shared/workStyleUpdates';
 import type { EngineSetupStatus } from '@shared/engineSetup';
@@ -45,6 +46,8 @@ export interface NeedsYouFeed {
   proposals: MailProposal[];
   /** GitHub writes held for the owner (github-connector-modes.md). */
   githubHeld: HeldWrite[];
+  /** Calendar changes held for the owner (calendarHeld.ts). */
+  calendarHeld: HeldCalendarChange[];
   /** Where Michael's engine stands (get-michael-ready.md); null until read. */
   engineSetup: EngineSetupStatus | null;
   /** The office stop or break, if any (office-stopped-account.md). */
@@ -106,7 +109,7 @@ const CLI_LATER_KEY = 'cth.cliUpdateLaterFor';
 function readCliLater(): string | null {
   try { return window.localStorage.getItem(CLI_LATER_KEY); } catch { return null; }
 }
-let feed: NeedsYouFeed = { status: 'unknown', tasks: [], requests: [], researchKept: [], ownerRequests: [], offers: [], proposals: [], githubHeld: [], engineSetup: null, stop: null, silent: [], update: null, updateLater: null, cliUpdate: null, cliUpdateLater: readCliLater(), caseStudyWaiting: false, caseStudyOpen: false, updateRestarting: false, count: 0, reports: 0, researchNotice: false, knowledgeNotice: false, setupNotice: false, degraded: [], foundations: null, ontology: null };
+let feed: NeedsYouFeed = { status: 'unknown', tasks: [], requests: [], researchKept: [], ownerRequests: [], offers: [], proposals: [], githubHeld: [], calendarHeld: [], engineSetup: null, stop: null, silent: [], update: null, updateLater: null, cliUpdate: null, cliUpdateLater: readCliLater(), caseStudyWaiting: false, caseStudyOpen: false, updateRestarting: false, count: 0, reports: 0, researchNotice: false, knowledgeNotice: false, setupNotice: false, degraded: [], foundations: null, ontology: null };
 // The offers need the team and the packs, which this module does not import;
 // the app hands it the reader at start (App.tsx).
 let offersSource: (() => Promise<WorkStyleOffer[]>) | null = null;
@@ -137,6 +140,7 @@ let timer: ReturnType<typeof setInterval> | null = null;
 let offRequests: (() => void) | null = null;
 let offProposals: (() => void) | null = null;
 let offGitHub: (() => void) | null = null;
+let offCalendar: (() => void) | null = null;
 let offEngine: (() => void) | null = null;
 let engineReads = 0;
 // `claude auth status` starts a process, so the 5 s poll reads the engine at
@@ -155,7 +159,7 @@ let taskReads = 0;
 let requestReads = 0;
 let ownerReads = 0;
 
-function publish(next: Partial<Pick<NeedsYouFeed, 'status' | 'tasks' | 'requests' | 'researchKept' | 'ownerRequests' | 'offers' | 'proposals' | 'githubHeld' | 'engineSetup' | 'stop' | 'silent' | 'researchNotice' | 'knowledgeNotice' | 'setupNotice' | 'degraded' | 'foundations' | 'ontology' | 'update' | 'updateLater' | 'cliUpdate' | 'cliUpdateLater' | 'caseStudyWaiting' | 'caseStudyOpen' | 'updateRestarting'>>): void {
+function publish(next: Partial<Pick<NeedsYouFeed, 'status' | 'tasks' | 'requests' | 'researchKept' | 'ownerRequests' | 'offers' | 'proposals' | 'githubHeld' | 'calendarHeld' | 'engineSetup' | 'stop' | 'silent' | 'researchNotice' | 'knowledgeNotice' | 'setupNotice' | 'degraded' | 'foundations' | 'ontology' | 'update' | 'updateLater' | 'cliUpdate' | 'cliUpdateLater' | 'caseStudyWaiting' | 'caseStudyOpen' | 'updateRestarting'>>): void {
   // A poll that brings nothing new changes nothing, so nobody re-renders.
   const changed = (Object.keys(next) as Array<keyof typeof next>).some((k) => JSON.stringify(next[k]) !== JSON.stringify(feed[k]));
   if (!changed) return;
@@ -163,7 +167,7 @@ function publish(next: Partial<Pick<NeedsYouFeed, 'status' | 'tasks' | 'requests
   const merged = { ...feed, ...next };
   feed = {
     ...merged,
-    count: merged.tasks.reduce((n, t) => n + shownQuestions(t, merged.foundations).length, 0) + merged.requests.length + merged.researchKept.length + merged.offers.length + merged.proposals.length + merged.githubHeld.length,
+    count: merged.tasks.reduce((n, t) => n + shownQuestions(t, merged.foundations).length, 0) + merged.requests.length + merged.researchKept.length + merged.offers.length + merged.proposals.length + merged.githubHeld.length + merged.calendarHeld.length,
     reports: merged.tasks.reduce((n, t) => n + openReportIndexes(t.humanQA).length, 0) + (merged.researchNotice ? 1 : 0) + (merged.knowledgeNotice ? 1 : 0) + (merged.setupNotice ? 1 : 0) + merged.degraded.length
   };
   // One more while Michael cannot start for want of his engine (get-michael-ready.md),
@@ -295,6 +299,14 @@ function readProposals(): void {
     .catch(() => { /* keep the last value */ });
 }
 
+let calendarReads = 0;
+function readCalendarHeld(): void {
+  const mine = ++calendarReads;
+  void window.cth.listCalendarHeld?.()
+    .then((all) => { if (mine === calendarReads) publish({ calendarHeld: Array.isArray(all) ? all : [] }); })
+    .catch(() => { /* keep the last value */ });
+}
+
 function readGitHubHeld(): void {
   const mine = ++githubReads;
   void window.cth.listGitHubHeld?.()
@@ -383,10 +395,12 @@ export function subscribeNeedsYou(listener: () => void): () => void {
     readRequests();
     readProposals();
     readGitHubHeld();
+    readCalendarHeld();
     timer = setInterval(readTasks, POLL_MS);
     offRequests = window.cth.onScheduleRequestsUpdated(readRequests);
     offProposals = window.cth.onMailProposalsUpdated?.(readProposals) ?? null;
     offGitHub = window.cth.onGitHubHeldUpdated?.(readGitHubHeld) ?? null;
+    offCalendar = window.cth.onCalendarHeldUpdated?.(readCalendarHeld) ?? null;
     offEngine = window.cth.onEngineSetupChanged?.(() => readEngine()) ?? null;
     readStop();
     offStop = window.cth.onOfficeBreak?.((v) => publish({ stop: v ?? null })) ?? null;
@@ -419,6 +433,8 @@ export function subscribeNeedsYou(listener: () => void): () => void {
       offProposals = null;
       offGitHub?.();
       offGitHub = null;
+      offCalendar?.();
+      offCalendar = null;
       offEngine?.();
       offEngine = null;
       offStop?.();
@@ -468,6 +484,7 @@ export function refreshNeedsYou(): void {
   readKept();
   readProposals();
   readGitHubHeld();
+  readCalendarHeld();
   readOffers();
   readNotices();
   readFoundations();

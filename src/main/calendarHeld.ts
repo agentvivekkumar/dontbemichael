@@ -1,0 +1,135 @@
+/**
+ * Calendar changes held for the owner (owner, 2026-12-11): a member whose
+ * email is set to Send on approval asked to change, cancel or invite people
+ * outside the business to an event. The app keeps the exact change in its own
+ * data folder (never one agents can write), the owner sees it on Needs you,
+ * and Approve has the app make it at Google. The member is told either way.
+ */
+import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import type { HeldCalendarChange } from '../shared/google';
+
+export interface CalendarHeldDeps {
+  path: string;
+  /** A hive message to the member (from the app). */
+  tell(agentId: string, subject: string, body: string): void;
+  /** Needs you reads the list again. */
+  changed(): void;
+  /** Makes the change at Google. */
+  make(h: HeldCalendarChange): Promise<{ ok: true } | { ok: false; reason: string }>;
+  now?: () => number;
+}
+
+/** Undecided after a day: not made, and the member is told (as GitHub writes). */
+export const CALENDAR_HELD_EXPIRE_MS = 24 * 60 * 60 * 1000;
+const MAX_HELD = 200;
+
+export type CalendarHeldInput = Omit<HeldCalendarChange, 'id' | 'state' | 'created'>;
+
+const same = (a: CalendarHeldInput, b: HeldCalendarChange): boolean =>
+  a.agentId === b.agentId && a.accountId === b.accountId && a.calendarId === b.calendarId && a.eventId === b.eventId && a.kind === b.kind
+  && a.notify === b.notify && JSON.stringify(a.what) === JSON.stringify(b.what);
+
+const quoted = (s: string): string => (s ? `"${s.slice(0, 120)}"` : 'the event');
+
+export class CalendarHeldStore {
+  private list: HeldCalendarChange[] = [];
+  private loaded = false;
+  constructor(private readonly deps: CalendarHeldDeps) {}
+
+  private now(): number { return this.deps.now?.() ?? Date.now(); }
+
+  private load(): void {
+    if (this.loaded) return;
+    try {
+      const raw = JSON.parse(readFileSync(this.deps.path, 'utf8')) as { held?: unknown };
+      // A change the app was making when it stopped is shown again: making it
+      // twice sets the same fields, so Approve stays safe to press.
+      this.list = Array.isArray(raw.held)
+        ? (raw.held as HeldCalendarChange[]).filter((h) => h && typeof h.id === 'string' && typeof h.agentId === 'string' && typeof h.eventId === 'string').map((h) => ({ ...h, state: 'waiting' as const }))
+        : [];
+    } catch { this.list = []; }
+    this.loaded = true;
+  }
+
+  private save(): void {
+    const tmp = `${this.deps.path}.${randomBytes(3).toString('hex')}.tmp`;
+    writeFileSync(tmp, JSON.stringify({ held: this.list }, null, 2), { mode: 0o600 });
+    renameSync(tmp, this.deps.path);
+  }
+
+  /** Takes out the expired ones; true when any went. */
+  private expire(): boolean {
+    const cut = this.now() - CALENDAR_HELD_EXPIRE_MS;
+    const gone = this.list.filter((h) => h.state === 'waiting' && h.created < cut);
+    if (!gone.length) return false;
+    this.list = this.list.filter((h) => !gone.includes(h));
+    for (const h of gone) this.deps.tell(h.agentId, 'Calendar change expired', `The owner did not decide your change to ${quoted(h.title)} on ${h.account} within a day, so it was not made. Ask again if it is still needed.`);
+    return true;
+  }
+
+  /** Holds a change for the owner. The same change asked again keeps its one
+   *  card. Returns false when it could not be kept (the member is told so). */
+  hold(input: CalendarHeldInput): boolean {
+    try {
+      this.load();
+      this.expire();
+      if (this.list.some((h) => same(input, h))) return true;
+      if (this.list.length >= MAX_HELD) return false;
+      this.list.push({ ...input, id: `cal-${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`, state: 'waiting', created: this.now() });
+      this.save();
+      this.deps.changed();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** The changes waiting for the owner. */
+  waiting(): HeldCalendarChange[] {
+    this.load();
+    if (this.expire()) { try { this.save(); } catch { /* shown again next read */ } }
+    return this.list.map((h) => ({ ...h, what: { ...h.what } }));
+  }
+
+  /** Expire old ones and tell their members (on a timer). */
+  sweep(): void {
+    this.load();
+    if (!this.expire()) return;
+    try { this.save(); } catch { /* tried again next sweep */ }
+    this.deps.changed();
+  }
+
+  /**
+   * The owner's decision. Approve makes the change at Google first; when that
+   * fails the card stays, with the reason, and the member hears nothing yet.
+   */
+  async decide(id: string, decision: 'approve' | 'decline'): Promise<{ ok: boolean; reason?: string }> {
+    this.load();
+    const h = this.list.find((x) => x.id === id);
+    if (!h || h.state !== 'waiting') return { ok: false };
+    const what = `your change to ${quoted(h.title)} on ${h.account}`;
+    if (decision === 'decline') {
+      this.list = this.list.filter((x) => x !== h);
+      this.save();
+      this.deps.tell(h.agentId, 'Calendar change not approved', `The owner did not approve ${what}. Nothing was changed. Do not make it another way.`);
+      this.deps.changed();
+      return { ok: true };
+    }
+    h.state = 'making';
+    let res: { ok: true } | { ok: false; reason: string };
+    try { res = await this.deps.make({ ...h, what: { ...h.what } }); } catch { res = { ok: false, reason: 'The Google call failed in the app.' }; }
+    if (!res.ok) {
+      h.state = 'waiting';
+      this.deps.changed();
+      return { ok: false, reason: res.reason };
+    }
+    this.list = this.list.filter((x) => x !== h);
+    try { this.save(); } catch { /* made; a stale card would only make it again */ }
+    const told = h.notify ? ' Google emailed the guests about it.' : ' The guests were not emailed.';
+    const done = h.kind === 'cancel' ? 'cancelled the event' : h.kind === 'invite' ? 'invited the guests' : 'made the change';
+    this.deps.tell(h.agentId, 'Calendar change made', `The owner approved ${what}, and the app ${done}.${told} Do not make it again.`);
+    this.deps.changed();
+    return { ok: true };
+  }
+}
