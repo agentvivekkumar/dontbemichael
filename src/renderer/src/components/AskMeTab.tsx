@@ -11,7 +11,7 @@ import { AgentAvatar } from './AgentAvatar';
 import { AllClearTipCard, AnswersSent } from './AllClearTipCard';
 import { type HiveTask, type HumanQA } from './TasksKanban';
 import { compareByNewestAsk } from './askMeOrder';
-import { MICHAEL_ID, answerMessages, askAsText, isAnswered, isReport, isWithdrawn, labeledAnswer, openAskIndexes, openReportIndexes, partAnswerText, raiserOf, readAskShape, type AskShape } from '@shared/askMeRouting';
+import { MICHAEL_ID, answerMessages, askAsText, isAnswered, isReport, isWithdrawn, jobChangeAsk, labeledAnswer, openAskIndexes, openReportIndexes, partAnswerText, raiserOf, readAskShape, sortJobChangeAsks, type AskShape } from '@shared/askMeRouting';
 import { noticeKindOf } from '@shared/noticeCards';
 import { isComposingKey } from '@shared/imeGuard';
 import { ScheduleRequestCards } from './ScheduleRequestCards';
@@ -30,6 +30,7 @@ import { useResolvedGodName } from '@/hooks/useResolvedGodName';
 import { useResearchName } from '@/shell/research';
 import { FoundationCard } from './FoundationCard';
 import { OntologyCard } from './OntologyCard';
+import { JobChangeAskCard } from './JobChangeAskCard';
 import { ontologyAsk } from '@shared/ontology';
 import { foundationAsk, isSettled, isSnoozed } from '@shared/foundations';
 import { updateCardShown } from '@shared/updateState';
@@ -219,6 +220,10 @@ export function AskMeTab() {
   // A list stays while it is only known so far (foundation-answers-stay-open.md).
   const foundationRows = asks.filter((r) => { const id = foundationAsk(r.ask); return !!id && !isSnoozed(foundations?.snoozed, id, now) && !(foundations && isSettled(foundations, id, now)); });
   const waiting: AskRow[] = [...asks.filter((r) => !foundationAsk(r.ask)), ...foundationRows, ...rowsOf(openReportIndexes)];
+  // A job change ask is drawn as its card: the oldest valid one per member.
+  // Any other is an ordinary question, and main tells Michael why, once
+  // (docs/designs/job-change-after-assignment.md, M5, M8, E2).
+  const jobCards = new Set(sortJobChangeAsks(asks, agents).cards.map((r) => r.key));
   const rowsRef = useRef<AskRow[]>(waiting);
   rowsRef.current = waiting;
   // A card with several open questions has a row for each: their labels add
@@ -242,6 +247,8 @@ export function AskMeTab() {
   // A Company foundations card takes the area its question is about (design review D2, D3).
   const rowDept = (r: AskRow): OfficeDepartment | null => {
     const fid = foundationAsk(r.ask);
+    // A job change card wears the department of the member whose job it is.
+    if (jobCards.has(r.key)) return deptOf(jobChangeAsk(r.ask)?.member);
     return fid ? foundationDepartment(fid, deptOf(raiserOfRow(r))) : deptOf(assigneeOf(r.task));
   };
   // The board top to bottom: schedule changes, Work style updates, mail, then the rows.
@@ -514,6 +521,18 @@ export function AskMeTab() {
               ontology={ontology}
               memberName={(mid) => agents.find((a) => a.id === mid)?.name ?? restorable.find((a) => a.id === mid)?.name}
               isMichael={(mid) => !!agents.find((a) => a.id === mid)?.isGod}
+              onAnswer={(text) => sendAnswer(row, text)}
+            />
+          );
+        }
+        const change = jobCards.has(row.key) ? jobChangeAsk(open) : null;
+        const changeMember = change ? agents.find((a) => a.id === change.member) : undefined;
+        if (change && changeMember) {
+          const area = rowDept(row);
+          return (
+            <JobChangeAskCard
+              key={row.key} rowKey={row.key} member={changeMember} duty={change.duty} q={open.q}
+              hidden={isHidden} fold={foldFor('')(row.key)} dept={area ? deptName(area) : undefined}
               onAnswer={(text) => sendAnswer(row, text)}
             />
           );

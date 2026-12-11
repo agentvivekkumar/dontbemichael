@@ -1,6 +1,6 @@
 # A job change card after the owner gives a member new standing work
 
-Plan, 2026-12-10. Status: owner asked for the plan ("Yes, plan it"); CEO review done 2026-12-10 (HOLD SCOPE, D1 to D3 answered, see the review at the end, which wins where it differs from the draft above); not built.
+Plan, 2026-12-10. Status: owner asked for the plan ("Yes, plan it"); CEO review done 2026-12-10 (HOLD SCOPE, D1 to D3 answered, see the review at the end, which wins where it differs from the draft above); eng review done 2026-12-10 (D4 on the card); built 2026-12-11: rule `JOB_CHANGE_RULE` (hive.ts), checks in askMeRouting.ts, `useJobChange.ts`, `JobChangeAskCard.tsx`, the board pass note and `memberDeleted`; tests in test/job-change-ask.test.cjs and test/job-change-ask-rule.test.cjs.
 Related: `docs/designs/office-architecture-review.md` (R7b, records follow roles), `docs/designs/work-style-update-card-clarity.md` (the job update card this reuses), `docs/designs/ask-me-options.md`.
 
 ## The problem (owner, 2026-12-10)

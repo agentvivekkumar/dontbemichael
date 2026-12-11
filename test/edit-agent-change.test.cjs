@@ -72,15 +72,22 @@ test('Undo puts back the job and the change list as they were, once', () => {
 test('Edit agent: the job saves only through Apply, refused when it moved, routing line first, one-time work as a card', () => {
   // Value: protects=A3 stale base, Michael's routing line saved before the roster, and finding 4; fails_when=Apply saves over a job changed meanwhile, the role patch error is swallowed, or one-time work lands in the job; why_new=T4; seam=source pin
   const src = read('src/renderer/src/components/EditAgentModal.tsx');
-  const apply = src.slice(src.indexOf('const applyChange = async'), src.indexOf('const undoChange = async'));
+  // The steps live in the shared hook Edit agent and the job change card use
+  // (useJobChange.ts, eng E4); the status lines and focus stay on each screen.
+  const hook = read('src/renderer/src/shell/useJobChange.ts');
+  assert.match(src, /const job = useJobChange\(live\);/, 'Edit agent runs the shared steps');
+  const apply = hook.slice(hook.indexOf('const apply = async'), hook.indexOf('const undo = async'));
   assert.match(apply, /if \(jobBase\(cur\) !== from\) return 'moved';/);
   assert.match(apply, /const r = await window\.cth\.hivePatchAgentRole\(agent\.id, patch\.description\)\.catch\(\(\) => null\);\s*if \(!r\?\.ok\) return 'failed';/);
   assert.ok(apply.indexOf('hivePatchAgentRole') < apply.indexOf('updateAgent(agent.id, patch)'), 'the registry first');
-  assert.match(apply, /setStatus\(t\('jobChange\.applied', \{ name: cur\.name \}\)\);/);
-  const undo = src.slice(src.indexOf('const undoChange = async'), src.indexOf('const save = async'));
+  assert.match(src, /if \(r === 'applied'\) setStatus\(t\('jobChange\.applied', \{ name: current\(\)\.name \}\)\);/);
+  const undo = hook.slice(hook.indexOf('const undo = async'), hook.indexOf('return { lead'));
   assert.match(undo, /const patch = undoJob\(cur, nameOf\);/, 'Undo knows who is on the team, for handoffs (eng SC2)');
-  assert.match(undo, /setStatus\(t\('jobChange\.undone', \{ name: cur\.name \}\)\);\s*setFocusKey\(\(k\) => k \+ 1\);/, 'focus back in the box (DR10)');
-  assert.match(src, /current: \{ instructions: effectiveWorkStyle\(cur\), handles: lead \? '' : split\.roleDescription \},/);
+  const undoRow = src.slice(src.indexOf('const undoChange = async'), src.indexOf('const save = async'));
+  assert.match(undoRow, /if \(r === 'undoFailed'\) \{ setStatus\(t\('jobChange\.undoFailed'\)\); return; \}/);
+  assert.match(undoRow, /setStatus\(t\('jobChange\.undone', \{ name \}\)\);\s*setFocusKey\(\(k\) => k \+ 1\);/, 'focus back in the box (DR10)');
+  assert.match(hook, /current: \{ instructions: effectiveWorkStyle\(cur\), handles: lead \? '' : split\.roleDescription \},/);
+  assert.doesNotMatch(hook.slice(hook.indexOf('const run = '), hook.indexOf('const beforeCheck')), /update: true/, 'an owner change, never an app update (eng E1)');
   assert.match(src, /checkOverlap=\{lead \? undefined : checkOverlap\}/);
   assert.match(src, /\{live\.jobPrevious && <button type="button" onClick=\{\(\) => \{ void undoChange\(\); \}\}/, 'Undo shows only with something to undo');
   // DR3: Close until a typed field changes.

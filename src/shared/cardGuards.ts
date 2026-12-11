@@ -65,6 +65,9 @@ export interface GuardState {
   /** Later leftovers Michael was told have come due (askLeftovers.ts), so he
    *  is told once per time. Absent in older saves. */
   leftoversTold?: string[];
+  /** Job change asks Michael was told are shown as questions, by card and
+   *  ask index, so he is told once. Absent in older saves. */
+  jobChangeTold?: string[];
 }
 
 /** The state as it is saved, so a tick that changed nothing writes nothing.

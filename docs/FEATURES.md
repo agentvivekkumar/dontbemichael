@@ -31,6 +31,12 @@ moving, and brings you only the decisions that need you.
   answer them all: what you leave blank or answer "Not yet" goes back through Michael to whoever
   asked, and they decide it: drop it, settle it, ask again now, or ask again later. Michael keeps
   that decision on the card, and a later one comes back at its time, even after the card is done.
+- When you give a team member work that keeps coming back, Michael hands it over and puts a
+  "Change to Ryan's job" card on Needs you. Opening it works the work into their job and shows
+  the exact lines it adds, changes and takes out. Use it saves the job, with Undo in Edit agent;
+  Not now keeps the job as it is, and the hand off counts for this time only. Another member
+  whose job sends that work elsewhere gets a card too, so the team routes it the same way after
+  a restart.
 - A To do card shows when its next step is due, in your local time, and its person is reminded
   then, even after the app was closed.
 - A question stays on Ask me until you answer it, Michael withdraws it, or you delete the team

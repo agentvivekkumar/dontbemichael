@@ -39,7 +39,9 @@ test('an owner never sees a Claude mailbox: not listed, not new, not missing', (
   assert.deepEqual(C.offeredConnectors(null), []);
   assert.deepEqual(C.unseenKeys(list, ['HubSpot', 'Google Calendar']), [], 'nothing new to look at');
   assert.deepEqual(C.removedKeys({ ...saved, claudeConnectors: { list: [list[2]] } }), [], 'gone from the account: nothing to clear');
-  for (const f of ['ClaudeConnectorsSettings', 'AddAgentModal', 'EditAgentModal']) assert.match(read(`src/renderer/src/components/${f}.tsx`), /offeredConnectors\(/, f);
+  for (const f of ['ClaudeConnectorsSettings', 'AddAgentModal']) assert.match(read(`src/renderer/src/components/${f}.tsx`), /offeredConnectors\(/, f);
+  // Edit agent's job change (and the job change card) list them through the shared steps (eng E4).
+  assert.match(read('src/renderer/src/shell/useJobChange.ts'), /offeredConnectors\(/, 'useJobChange');
   assert.doesNotMatch(read('src/renderer/src/components/triggers/ScheduleList.tsx'), /Connector/);
 });
 

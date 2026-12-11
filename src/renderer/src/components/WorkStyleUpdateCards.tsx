@@ -1,8 +1,9 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { PixelButton } from './PixelButton';
 import { fieldLabel } from './fieldText';
-import { useStore } from '@/store/store';
+import { useStore, type Agent } from '@/store/store';
 import { AgentAvatar } from './AgentAvatar';
 import type { MemberLook } from './askMeFilter';
 import { ALWAYS_OPEN, FoldBody, FoldHeader, foldCardClass, foldCardStyle, type FoldControl } from './AskCardFold';
@@ -71,23 +72,8 @@ export function WorkStyleUpdateCards({ offers, look, hiddenIds, fold }: {
   };
 
   /** What the card lists: the exact lines, or that nothing changes. */
-  const changesOf = (offer: WorkStyleOffer, name: string) => (ok: ReviseOk): { node: ReactNode; none: boolean } => {
-    const agent = useStore.getState().agents.find((a) => a.id === offer.agentId);
-    const c = lineChanges(agent ? effectiveWorkStyle(agent) : '', ok.instructions);
-    const role = roleLineChange(splitAgentRole(agent?.description ?? '').roleDescription, ok.handles);
-    if (noLineChanges(c) && !role) return { none: true, node: <div style={lineText}>{t('jobChange.updateNothing', { name })}</div> };
-    return {
-      none: false,
-      node: (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {c.added.length > 0 && <Group label={t('jobChange.updateAdds', { name })} lines={c.added} kind="add" />}
-          {c.changed.length > 0 && <Changed label={t('jobChange.updateChanges')} pairs={c.changed} />}
-          {c.removed.length > 0 && <Group label={t('jobChange.updateRemoves')} lines={c.removed} kind="del" />}
-          {role && <Changed label={t('jobChange.handles', { name })} pairs={[role]} />}
-        </div>
-      )
-    };
-  };
+  const changesOf = (offer: WorkStyleOffer, name: string) => (ok: ReviseOk): { node: ReactNode; none: boolean } =>
+    jobLinesView(useStore.getState().agents.find((a) => a.id === offer.agentId), ok, name, t);
 
   /** Cards opened at least once: their analysis has started (eng review E4). */
   const opened = useRef(new Set<string>());
@@ -163,6 +149,26 @@ export function WorkStyleUpdateCards({ offers, look, hiddenIds, fold }: {
       })}
     </>
   );
+}
+
+/** The exact lines a worked out change adds, changes and takes out of a
+ *  member's job, or that nothing changes. The pack update card and the job
+ *  change card both show it. */
+export function jobLinesView(agent: Agent | undefined, ok: ReviseOk, name: string, t: TFunction): { node: ReactNode; none: boolean } {
+  const c = lineChanges(agent ? effectiveWorkStyle(agent) : '', ok.instructions);
+  const role = roleLineChange(splitAgentRole(agent?.description ?? '').roleDescription, ok.handles);
+  if (noLineChanges(c) && !role) return { none: true, node: <div style={lineText}>{t('jobChange.updateNothing', { name })}</div> };
+  return {
+    none: false,
+    node: (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {c.added.length > 0 && <Group label={t('jobChange.updateAdds', { name })} lines={c.added} kind="add" />}
+        {c.changed.length > 0 && <Changed label={t('jobChange.updateChanges')} pairs={c.changed} />}
+        {c.removed.length > 0 && <Group label={t('jobChange.updateRemoves')} lines={c.removed} kind="del" />}
+        {role && <Changed label={t('jobChange.handles', { name })} pairs={[role]} />}
+      </div>
+    )
+  };
 }
 
 // The group names use the shared field label (fieldText).

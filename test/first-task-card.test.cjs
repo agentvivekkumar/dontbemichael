@@ -174,8 +174,10 @@ test('a bare First task section ends at the old packs\' bare headings, a typed F
   assert.match(add, /if \(ok\.oneTimeTask\) \{ const task = ok\.oneTimeTask; setHireTask\(\(t\) => \(t\.trim\(\) \? `\$\{t\}\\n\$\{task\}` : task\)\); \}/, 'each applied change adds its one-time work');
   assert.match(add, /const typedFirstTask = hireTask\.trim\(\)\.slice\(0, FIRST_TASK_EDITED_MAX\);/);
   assert.match(add, /if \(typedFirstTask\) void sendTypedFirstTask\(sourceCard, id, name\.trim\(\), \{ ask: typedFirstTask, role: title\.trim\(\), existing: false \}\);/);
-  const edit = read('src/renderer/src/components/EditAgentModal.tsx');
-  assert.match(edit, /if \(ok\.oneTimeTask && !agent\.isGod\) \{\s*void sendTypedFirstTask\(cur\.sourceCard, agent\.id, cur\.name, \{ ask: ok\.oneTimeTask\.slice\(0, FIRST_TASK_EDITED_MAX\), role: title, existing: true \}\);/);
+  // Edit agent's job change runs in the shared hook (eng E4); only Edit agent sends the card.
+  const edit = read('src/renderer/src/shell/useJobChange.ts');
+  assert.match(read('src/renderer/src/components/EditAgentModal.tsx'), /job\.apply\(ok, change, from, \{ sendOneTime: true \}\)/);
+  assert.match(edit, /if \(opts\.sendOneTime && ok\.oneTimeTask && !agent\.isGod\) \{\s*void sendTypedFirstTask\(cur\.sourceCard, agent\.id, cur\.name, \{ ask: ok\.oneTimeTask\.slice\(0, FIRST_TASK_EDITED_MAX\), role: title, existing: true \}\);/);
   const main = read('src/main/index.ts');
   assert.match(main, /first\.card\.id = `\$\{first\.card\.id\}-\$\{now\.getTime\(\)\.toString\(36\)\}`;/);
   assert.match(main, /existing: p\.existing !== false/);

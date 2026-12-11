@@ -3141,7 +3141,15 @@
     "updateChanges": "Changes",
     "updateRemoves": "No longer in it",
     "updateNothing": "Nothing changes for {{name}}: the job already covers this.",
-    "updateAgain": "Work it out again"
+    "updateAgain": "Work it out again",
+    "askTitle": "Change to {{name}}'s job",
+    "askNotNow": "Not now",
+    "askNotNowAnswer": "Not now: {{name}}'s job stays as it is. The hand off was for this time only.",
+    "askOneTimeAnswer": "Not now: this is one time work, so {{name}}'s job stays as it is.",
+    "askCoveredAnswer": "Used: {{name}}'s job already covers this.",
+    "askUsedAnswer": "Used: {{name}}'s job now covers it. {{summary}}",
+    "askAnswerFailed": "The job is saved, but the answer did not reach {{manager}}.",
+    "askTryAgain": "Send again"
   },
   "runCompare": {
     "cardsLabel": "{{godName}}'s suggested job changes",

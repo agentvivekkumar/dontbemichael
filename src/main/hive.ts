@@ -72,7 +72,7 @@ import {
   type AgentProvider,
   ON_SHIFT_PROMPT
 } from '../shared/agentProvider';
-import { answeredAtOf, cardConversation, cardText, openAskIndexes, raiserOf } from '../shared/askMeRouting';
+import { answeredAtOf, cardConversation, cardText, jobChangeAsk, jobChangeAskNotes, openAskIndexes, raiserOf } from '../shared/askMeRouting';
 import { dueLeftovers, leftoverDueNote, leftoversToDecide } from '../shared/askLeftovers';
 import { GOT_IT, GOT_IT_STREAK, gotItStreak, keepShowingNote, NOT_NEEDED, noticeKey, noticeKindOf, skipNoticeLine } from '../shared/noticeCards';
 import { selectBroadcastTargets } from '../shared/broadcast';
@@ -427,6 +427,7 @@ export function michaelInstructions(name: string, b: PromptBusiness, p: PromptPa
     '',
     '## When no one fits',
     'If a request is outside every team member\'s role, do not do it yourself: ask the owner on Needs you, with "raisedBy": "god". Open with a bold sentence naming the job and why nobody covers it, then put these choices in the ask\'s "options", with "recommended": true on the one you recommend: ' + NO_FIT_OPTIONS + '. When the owner picks a team member, hand the work to them and say the owner assigned it. Small jobs (a fact you know, a short reply, a lookup) are not this: do or route them as usual.',
+    JOB_CHANGE_RULE,
     '',
     '## Systems the team can only read',
     'When a team member finds something a connected system is missing and no member may change that system, keep one open card on Needs you for that system (such as "Add to HubSpot") and add each item to its ask with what was seen and where, instead of a card per item. Once the owner clears it, the next item starts a new card. Nobody keeps a side list of what the system is missing.',
@@ -4476,7 +4477,8 @@ export class HiveManager {
     for (const t of tasks) {
       if (!t?.id) continue;
       // Who raised an ask: the same rule as openQuestionsRaisedBy.
-      const mine = openAskIndexes(t.humanQA).filter((i) => (t.humanQA![i].raisedBy ?? t.assignee) === id);
+      // A job change ask is about a member, raised by Michael: it goes with them too (M9).
+      const mine = openAskIndexes(t.humanQA).filter((i) => (t.humanQA![i].raisedBy ?? t.assignee) === id || jobChangeAsk(t.humanQA![i] as Parameters<typeof jobChangeAsk>[0])?.member === id);
       if (mine.length) {
         const humanQA = t.humanQA!.map((e, i) => (mine.includes(i) ? { ...e, dismissedAt: now, dismissedBy: 'member-deleted' as const } : e));
         if (this.patchTask(t.id, { humanQA })) withdrawn += mine.length;
@@ -4716,7 +4718,7 @@ export class HiveManager {
     const fixed = guardCards(tasks, before);
     // guardCards builds its state without the Waiting clocks: carry them over
     // before any save, so the file never lacks them and a quiet tick writes nothing.
-    const next: GuardState = { ...fixed.state, ...(before.waiting ? { waiting: before.waiting } : {}), ...(before.noticeAsked ? { noticeAsked: before.noticeAsked } : {}), ...(before.leftoversTold ? { leftoversTold: before.leftoversTold } : {}) };
+    const next: GuardState = { ...fixed.state, ...(before.waiting ? { waiting: before.waiting } : {}), ...(before.noticeAsked ? { noticeAsked: before.noticeAsked } : {}), ...(before.leftoversTold ? { leftoversTold: before.leftoversTold } : {}), ...(before.jobChangeTold ? { jobChangeTold: before.jobChangeTold } : {}) };
     const godId = this.registry().godId;
     // Every note and reminder of one tick shares one commit, so a restart
     // with many overdue steps never stalls the app on a commit per message.
@@ -4769,6 +4771,26 @@ export class HiveManager {
       }
     }
     const reg = this.registry();
+    // A job change ask that can't be its card is shown as a question; Michael
+    // is told once why (docs/designs/job-change-after-assignment.md, E2).
+    if (godId) {
+      const told = new Set(this.guard.jobChangeTold ?? []);
+      const team = Object.entries(reg.agents)
+        .filter(([, a]) => !a.closedByOwner)
+        .map(([id, a]) => ({ id, name: a.name, isGod: id === godId, isAssistant: !!a.isAssistant }));
+      const notes = jobChangeAskNotes(guarded as Parameters<typeof jobChangeAskNotes>[0], team, told);
+      if (notes.length) {
+        for (const n of notes) {
+          try {
+            post({ to: godId, act: 'inform', subject: n.subject, body: n.body, conversation: cardConversation(n.taskId) });
+            told.add(n.key);
+            this.appendLog({ kind: 'job-change-ask-invalid', card: n.taskId, reason: n.reason });
+          } catch { /* tried again on the next tick */ }
+        }
+        this.guard.jobChangeTold = [...told];
+        this.saveGuard();
+      }
+    }
     const godName = resolveGodName(reg.agents[godId ?? 'god']?.name);
     const reminders = dueReminders(guarded as GuardCard[], this.guard.reminders, Date.now());
     // The card's person, while they are on the team; otherwise Michael. Off the
@@ -6514,11 +6536,17 @@ const NO_FIT_CAST = Object.entries(OFFICE_ROLES)
  *  prompts (owner, CEO review D5 and eng E3, 2026-11-07): he never offers to
  *  do the work himself while a worker member exists. Recurring work given to a
  *  member is a job change the owner makes in Edit agent. */
-export const NO_FIT_OPTIONS = `give it to an existing team member (name them; for work that recurs, such as keeping a record or a standing job, that means changing their job, which the owner does in Edit agent, so link it as [<their name>'s job](dbm:member/<their id>/job)); add a team member for it (name the role and link it as [Add <role>](dbm:hire/<card>), the card from these: ${NO_FIT_CAST}; for a role not listed, dbm:hire alone); or drop it`;
+export const NO_FIT_OPTIONS = `give it to an existing team member (name them; for work that recurs, such as keeping a record or a standing job, that also changes their job, which the owner approves on the job change ask you raise once they answer); add a team member for it (name the role and link it as [Add <role>](dbm:hire/<card>), the card from these: ${NO_FIT_CAST}; for a role not listed, dbm:hire alone); or drop it`;
+
+/** After the owner gives standing work to a member, the member's job has to
+ *  say so, or a restarted Michael routes by the old job (owner, 2026-12-10,
+ *  docs/designs/job-change-after-assignment.md: D1 Not now hands it over once,
+ *  D2 a card for each member whose job sends the work elsewhere, D3 no sweep). */
+export const JOB_CHANGE_RULE = 'When the owner gives work that recurs (a record, a standing job, a kind of request that keeps coming) to an existing team member, in an option or in their own words, hand them the work and, in the same turn, raise one job change ask for that member on Needs you: a card assigned to them with one humanQA entry {"kind": "job-change", "member": "<their id>", "duty": "<the work in one to three sentences, saying you, naming roles, never people>", "q": "<one bold sentence: what they now do and when the owner decided it>", "askedAt": "<time>", "raisedBy": "god"}. Raise one more for each other member whose job sends that work to another role (such as one that routes it to a role nobody holds), with that duty in role words too. Keep one open job change ask per member: add a new duty to the open one. Never raise one for yourself or your assistant. While a job change ask is open for a member, route that work to them. When the answer comes, "Used" means their job now covers it, so close the card as done; "Not now" means the job stays as it is and this hand off was once only, so tell the member, close the card as done, and from then on route that work by the jobs. When you find a member doing work its job says is not theirs, or pointing work at a role nobody holds, raise the job change ask then.';
 
 /** Michael's rule for a job nobody on the team covers (owner, 2026-09-24).
  *  Replaces starting a temporary worker: the owner decides, on the ASK ME board. */
-const NO_FIT_LINE = `WHEN NO ONE FITS (this overrides anything above about spawning a fresh agent: you cannot start one): before you take on a request, check it against every team member's role (registry.json). If it is outside all of them, do NOT do it yourself and do NOT start a new agent. Put it on the owner's ASK ME board instead: add a card to tasks.json for the request with "status": "blocked" and one humanQA ask with "raisedBy": "god", written the short markdown way described above. Open with a bold sentence naming the job and why nobody on the team covers it, then give the choices in "options", with "recommended": true on the one you recommend: ${NO_FIT_OPTIONS}. When the answer arrives as a request, carry out their choice (when they pick a team member, hand the work to them and say the owner assigned it), then close the request with "done". Small jobs (a quick answer, a short reply, a lookup) are not this: do or route them as usual.`;
+const NO_FIT_LINE = `WHEN NO ONE FITS (this overrides anything above about spawning a fresh agent: you cannot start one): before you take on a request, check it against every team member's role (registry.json). If it is outside all of them, do NOT do it yourself and do NOT start a new agent. Put it on the owner's ASK ME board instead: add a card to tasks.json for the request with "status": "blocked" and one humanQA ask with "raisedBy": "god", written the short markdown way described above. Open with a bold sentence naming the job and why nobody on the team covers it, then give the choices in "options", with "recommended": true on the one you recommend: ${NO_FIT_OPTIONS}. When the answer arrives as a request, carry out their choice (when they pick a team member, hand the work to them and say the owner assigned it), then close the request with "done". Small jobs (a quick answer, a short reply, a lookup) are not this: do or route them as usual. ${JOB_CHANGE_RULE}`;
 
 const PROTOCOL_MD = `# Hive protocol
 
