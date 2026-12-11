@@ -666,7 +666,7 @@ test('Research\'s folder stays out of the hive\'s git history, and a link in an 
   fs.symlinkSync(secret, path.join(root, 'agents', 'pam', 'outbox', 'link.json'));
   hive.routeOnce();
   assert.equal(msgsIn(hive, 'pam').filter((m) => m.body === 'private').length, 0);
-  assert.match(fs.readFileSync(path.join(root, 'log.jsonl'), 'utf8'), /outbox-not-a-file/);
+  assert.match(fs.readFileSync(path.join(root, 'log.jsonl'), 'utf8'), /"reason":"outbox-link"/);
 });
 
 test('the app reads Research\'s files only as plain files inside its own folder', posixOnly('symlinks'), (t) => {
@@ -1380,7 +1380,7 @@ test('a repaired outbox file is written over only when it is the agent\'s own pl
   hive.routeOnce();
   assert.equal(fs.readFileSync(outside, 'utf8'), before);
   assert.equal(msgsIn(hive, 'god').filter((m) => /line one/.test(m.body)).length, 0, 'set aside before it is delivered');
-  assert.match(fs.readFileSync(path.join(hive.root(), 'log.jsonl'), 'utf8'), /outbox-not-a-file/);
+  assert.match(fs.readFileSync(path.join(hive.root(), 'log.jsonl'), 'utf8'), /outbox-linked-twice/);
 });
 
 test('a plain outbox file linked from elsewhere is set aside, never sent again as new or written through', posixOnly('hard links'), async (t) => {
@@ -1393,7 +1393,7 @@ test('a plain outbox file linked from elsewhere is set aside, never sent again a
   hive.routeOnce();
   assert.equal(fs.readFileSync(outside, 'utf8'), before, 'nothing written through the link');
   assert.equal(msgsIn(hive, 'god').filter((m) => m.subject === 'linked').length, 0, 'not delivered');
-  assert.match(fs.readFileSync(path.join(hive.root(), 'log.jsonl'), 'utf8'), /outbox-not-a-file/);
+  assert.match(fs.readFileSync(path.join(hive.root(), 'log.jsonl'), 'utf8'), /outbox-linked-twice/);
 });
 
 test('a time an agent typed is replaced by the app\'s', async (t) => {

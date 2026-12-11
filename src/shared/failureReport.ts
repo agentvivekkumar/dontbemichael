@@ -125,6 +125,10 @@ export const DROP_REASON_CLASS: Readonly<Record<string, FailureClass>> = {
   'hop-cap': 'repo',
   'malformed-json': 'repo',
   'outbox-not-a-file': 'repo',
+  'outbox-link': 'repo',
+  'outbox-too-big': 'repo',
+  'outbox-linked-twice': 'repo',
+  'outbox-read-failed': 'repo',
   // A folder under agents/ that is no team member's: an agent made it.
   'outbox-not-a-member': 'repo',
   'owner-outbox-not-routed': 'repo',
@@ -176,6 +180,9 @@ export const LOG_KIND_CLASS: Readonly<Record<string, FailureClass>> = {
 };
 
 const ERROR_CODE = /^([A-Z][A-Z0-9_]{1,23}|none)$/;
+/** The outbox drops a report carries, each cause its own word (issue 802). */
+const OUTBOX_BAD = new Set(['malformed-json', 'outbox-not-a-file', 'outbox-not-a-member', 'outbox-link', 'outbox-too-big', 'outbox-linked-twice', 'outbox-read-failed']);
+const SYSTEM_CODE = /^[A-Z][A-Z0-9_]{1,23}$/;
 const DETAIL: Readonly<Record<FailureKind, (d: string) => boolean>> = {
   'main-uncaught': (d) => ERROR_CODE.test(d),
   'main-rejection': (d) => ERROR_CODE.test(d),
@@ -188,7 +195,7 @@ const DETAIL: Readonly<Record<FailureKind, (d: string) => boolean>> = {
   'agent-exit': (d) => /^(SIG[A-Z0-9]{2,8}|code-([1-9]\d?|1\d\d|2[0-4]\d|25[0-5])|ntstatus-[89A-F][0-9A-F]{7}|other)(:(unknown-option|signed-out|not-found|engine-crash|stopped|other))?$/.test(d),
   'loop-messages': (d) => d === 'hop-cap',
   'loop-agent': (d) => /^(repeat|error-storm|velocity|no-progress):(constrained|stopped)$/.test(d),
-  'outbox-bad': (d) => d === 'malformed-json' || d === 'outbox-not-a-file' || d === 'outbox-not-a-member',
+  'outbox-bad': (d) => OUTBOX_BAD.has(d) || (d.startsWith('outbox-read-failed:') && SYSTEM_CODE.test(d.slice('outbox-read-failed:'.length))),
   'owner-outbox-unrouted': (d) => d === 'owner-outbox-not-routed',
   'research-inbox': (d) => d === 'unstamped-research-inbox' || d === 'research-unchecked',
   'proxy-degraded': (d) => d === 'proxy-bind',
@@ -239,7 +246,11 @@ export function classifyLogEvent(
     const reason = typeof e.reason === 'string' ? e.reason : '';
     if (DROP_REASON_CLASS[reason] !== 'repo') return null;
     if (reason === 'hop-cap') return { kind: 'loop-messages', detail: reason };
-    if (reason === 'malformed-json' || reason === 'outbox-not-a-file' || reason === 'outbox-not-a-member') return { kind: 'outbox-bad', detail: reason };
+    if (OUTBOX_BAD.has(reason)) {
+      // A failed open says which system code it was, when it is a plain one.
+      const code = reason === 'outbox-read-failed' && typeof e.code === 'string' && SYSTEM_CODE.test(e.code) ? e.code : null;
+      return { kind: 'outbox-bad', detail: code ? `${reason}:${code}` : reason };
+    }
     if (reason === 'owner-outbox-not-routed') return { kind: 'owner-outbox-unrouted', detail: reason };
     return { kind: 'research-inbox', detail: reason };
   }

@@ -54,7 +54,7 @@ import { join, dirname, basename, isAbsolute, relative, resolve, sep } from 'nod
 import { homedir, tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { randomBytes, createHash, createHmac } from 'node:crypto';
-import { readMessageFile, researchDeliveredId } from './messageFile';
+import { readMessageFile, readMessageFileOrWhy, researchDeliveredId, type MessageSkip } from './messageFile';
 import { asText, type InboundVerdict, type OutboundVerdict, type TrustLayer } from './trustLayer';
 import { CHECKED_ARCHIVE_DIR, CHECKED_FILE, keepText, splitForArchive, type CheckedOutcome, type CheckedRow } from '../shared/checkedRecord';
 import { openNoFollow } from './noFollow';
@@ -3945,17 +3945,34 @@ export class HiveManager {
   private quarantine(id: string, outbox: string, f: string, badDir = join(outbox, '.sent'), logFile = f): void {
     this.appendLog({ kind: 'drop', reason: 'malformed-json', from: id, file: logFile });
     this.archiveOutboxFile(join(outbox, f), badDir, `bad-${f}`);
+    this.tellNotDelivered(id, `Your outbox file ${f} is not valid JSON, so nobody received it. Write the message again as one valid JSON object, then check it left your outbox.${id === RESEARCH_ID ? '' : ` The unreadable copy is in your outbox/.sent as bad-${f}.`}`);
+  }
+
+  /** A "Message not delivered" note to the member, at most one per window. */
+  private tellNotDelivered(id: string, body: string): void {
     const last = this.quarantineNoticeAt.get(id) ?? 0;
     if (Date.now() - last < HiveManager.QUARANTINE_NOTICE_GAP_MS) return;
     this.quarantineNoticeAt.set(id, Date.now());
     try {
-      this.routeMessage(this.normalize({
-        to: id,
-        act: 'inform',
-        subject: 'Message not delivered',
-        body: `Your outbox file ${f} is not valid JSON, so nobody received it. Write the message again as one valid JSON object, then check it left your outbox.${id === RESEARCH_ID ? '' : ` The unreadable copy is in your outbox/.sent as bad-${f}.`}`
-      }, 'system'));
+      this.routeMessage(this.normalize({ to: id, act: 'inform', subject: 'Message not delivered', body }, 'system'));
     } catch { /* the drop is logged */ }
+  }
+
+  /** How long a member's outbox file that fails to open is tried again
+   *  before it is set aside (issue 802). */
+  static OUTBOX_READ_RETRY_MS = 60_000;
+  /** When each outbox file first failed to open, by its path. */
+  private readonly outboxReadFailedAt = new Map<string, number>();
+
+  /** A member's outbox file the router could not read, set aside under the
+   *  word for its cause (issue 802). The member hears about the causes it
+   *  can fix by writing again; a link or a second name stays the app's. */
+  private setAsideUnread(id: string, f: string, full: string, badDir: string, logFile: string, skip: MessageSkip, code?: string): void {
+    const reason = skip === 'link' ? 'outbox-link' : skip === 'too-big' ? 'outbox-too-big' : skip === 'failed' ? 'outbox-read-failed' : 'outbox-not-a-file';
+    this.appendLog({ kind: 'drop', reason, from: id, file: logFile, ...(skip === 'failed' && code ? { code } : {}) });
+    this.archiveOutboxFile(full, badDir, `bad-${f}`);
+    if (skip === 'too-big') this.tellNotDelivered(id, `Your outbox file ${f} is too big to be a message, so nobody received it. Write a shorter message as a new file.`);
+    if (skip === 'failed') this.tellNotDelivered(id, `Your outbox file ${f} could not be read, so nobody received it. Write the message again as a new file.`);
   }
 
   /** A folder under agents/ that is no team member's, logged once a run. Not
@@ -4024,13 +4041,38 @@ export class HiveManager {
           // A link is never read: the app would follow it to a file the agent
           // can't open itself (ship review pass 3). The link is set aside.
           // Research's is read the safe way too: no pipe is waited on.
-          const raw = lstatSync(full).isFile()
-            ? (research ? readResearchFile(this.agentDir(RESEARCH_ID), full) : readMessageFile(full))
-            : null;
-          if (raw === null) {
-            this.appendLog({ kind: 'drop', reason: 'outbox-not-a-file', from: id, file: logFile });
-            this.archiveOutboxFile(full, badDir, `bad-${f}`);
-            continue;
+          let raw: string;
+          if (research) {
+            const text = lstatSync(full).isFile() ? readResearchFile(this.agentDir(RESEARCH_ID), full) : null;
+            if (text === null) {
+              this.appendLog({ kind: 'drop', reason: 'outbox-not-a-file', from: id, file: logFile });
+              this.archiveOutboxFile(full, badDir, `bad-${f}`);
+              continue;
+            }
+            raw = text;
+          } else {
+            // Each cause its own way (issue 802): before, all of them set the
+            // file aside as outbox-not-a-file, so a message caught by a passing
+            // lock (another program holding the new file on Windows) was never
+            // delivered and its sender never heard.
+            const st = lstatSync(full);
+            const read = st.isSymbolicLink() ? { skip: 'link' as const } : st.isFile() ? this.outboxRead(full) : { skip: 'not-file' as const };
+            if ('skip' in read) {
+              // Removed or renamed since the listing: nothing to deliver.
+              if (read.skip === 'missing') { this.outboxReadFailedAt.delete(full); continue; }
+              // A failed open is tried again on later ticks, and set aside
+              // only once it has stayed unreadable for its wait.
+              if (read.skip === 'failed') {
+                const first = this.outboxReadFailedAt.get(full);
+                if (first === undefined) { this.outboxReadFailedAt.set(full, Date.now()); continue; }
+                if (Date.now() - first < HiveManager.OUTBOX_READ_RETRY_MS) continue;
+              }
+              this.outboxReadFailedAt.delete(full);
+              this.setAsideUnread(id, f, full, badDir, logFile, read.skip, 'code' in read ? read.code : undefined);
+              continue;
+            }
+            this.outboxReadFailedAt.delete(full);
+            raw = read.text;
           }
           let partial: Partial<HiveMessage>;
           // A repaired file is archived as repaired, so everything that reads
@@ -4071,7 +4113,7 @@ export class HiveManager {
           if (!research) {
             const st = lstatSync(full);
             if (!st.isFile() || st.nlink !== 1) {
-              this.appendLog({ kind: 'drop', reason: 'outbox-not-a-file', from: id, file: logFile });
+              this.appendLog({ kind: 'drop', reason: st.isFile() ? 'outbox-linked-twice' : 'outbox-not-a-file', from: id, file: logFile });
               this.archiveOutboxFile(full, badDir, `bad-${f}`);
               continue;
             }
@@ -4222,6 +4264,10 @@ export class HiveManager {
    *  placing it took a rebuild of that release. */
   private agentFolders(agentsDir: string): string[] {
     return readdirSync(agentsDir);
+  }
+  /** One member outbox file, or why it gave nothing. */
+  private outboxRead(full: string): { text: string } | { skip: MessageSkip; code?: string } {
+    return readMessageFileOrWhy(full);
   }
   /** A member's outbox file names; Research's refused folder is made first. */
   private outboxNames(outbox: string, refusedDir: string | null): string[] {

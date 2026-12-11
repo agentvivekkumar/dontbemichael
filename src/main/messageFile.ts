@@ -26,7 +26,7 @@ export function readMessageFile(path: string): string | null {
 
 /** readMessageFile, saying why when it gives nothing, so a caller that tells
  *  a skip on purpose from a miss by chance uses the same rules as the read. */
-export function readMessageFileOrWhy(path: string): { text: string } | { skip: MessageSkip } {
+export function readMessageFileOrWhy(path: string): { text: string } | { skip: MessageSkip; code?: string } {
   let fd = -1;
   try {
     fd = openNoFollow(path, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
@@ -40,7 +40,9 @@ export function readMessageFileOrWhy(path: string): { text: string } | { skip: M
     if (code === 'EISDIR') return { skip: 'not-file' };
     // A link whose target is gone, or one followed where O_NOFOLLOW is missing.
     try { if (lstatSync(path).isSymbolicLink()) return { skip: 'link' }; } catch { /* gone too */ }
-    return { skip: code === 'ENOENT' ? 'missing' : 'failed' };
+    // A failed open keeps its system code (EBUSY, EPERM), so the router can
+    // say which one in a report (issue 802).
+    return code === 'ENOENT' ? { skip: 'missing' } : { skip: 'failed', ...(typeof code === 'string' ? { code } : {}) };
   } finally {
     if (fd >= 0) try { closeSync(fd); } catch { /* closed */ }
   }

@@ -253,7 +253,7 @@ the mode: PR1 (D1 B), AP1 (D2 A).
 | `hive-setup` | the office's setup at launch throws (`ensureHive`, or the rest of `bootstrapHiveServices`), caught so the window still opens and the office starts on the files it has (#794: a held file left the app running with no window). Also, once per run, a hive commit skipped because the hive `.gitignore` lacks a rule (`HiveManager.commit`), detail `commit-skipped` | repo |
 | `loop-messages` | `drop` `hop-cap` (`hive.ts:3403`) | repo |
 | `loop-agent` | breaker reaches `constrained` or `stopped` (`breaker.ts`) | repo |
-| `outbox-bad` | `drop` `malformed-json`, `outbox-not-a-file`, `outbox-not-a-member` (`hive.ts:3736,3798`, `noteStrayOutbox`) | repo |
+| `outbox-bad` | `drop` `malformed-json`, `outbox-not-a-file`, `outbox-not-a-member`, and since issue 802 `outbox-link`, `outbox-too-big`, `outbox-linked-twice`, `outbox-read-failed` (`routeOnce`, `setAsideUnread`, `noteStrayOutbox`) | repo |
 | `research-inbox` | `drop` `unstamped-research-inbox`, `research-unchecked` (the app's own Research guard broke) | repo |
 | `canary` | filed only by the release workflow (Section 8); detail `release` | none (never promoted; the Action only checks that it arrived) |
 | `proxy-degraded` | `log.jsonl` kind `proxy-degraded` (`hive.ts:1558`, emitted with `hive:degraded` reason `proxy-bind`, `hive.ts:1559`) | repo |
@@ -276,7 +276,7 @@ Every kind carries a closed `detail` value (part of the fingerprint):
 | `agent-exit` | the signal name (`SIGSEGV`, `SIGABRT`, ...) if `^SIG[A-Z0-9]{2,8}$`, else `code-1` to `code-255`, else on Windows a crash code with the top bit set as `ntstatus-` and 8 uppercase hex digits (`ntstatus-C0000005`; node-pty gives it as a signed number, #790), else `other`; then `:` and what its last lines said: `unknown-option`, `signed-out`, `not-found`, `engine-crash` (the engine's own crash banner: a Bun panic or Node out of memory, #791), `stopped` (Claude's own goodbye, a clean stop on request, #771) or `other` |
 | `loop-messages` | `hop-cap` |
 | `loop-agent` | `repeat`, `error-storm`, `velocity`, `no-progress` (the breaker arm), joined with the level `constrained` or `stopped` |
-| `outbox-bad` | `malformed-json`, `outbox-not-a-file`, `outbox-not-a-member` |
+| `outbox-bad` | `malformed-json`, `outbox-not-a-file`, `outbox-not-a-member`, `outbox-link`, `outbox-too-big`, `outbox-linked-twice`, `outbox-read-failed` or `outbox-read-failed:` and a system code such as `EBUSY` (issue 802) |
 | `owner-outbox-unrouted` | `owner-outbox-not-routed` |
 | `research-inbox` | `unstamped-research-inbox`, `research-unchecked` |
 | `proxy-degraded` | `proxy-bind` |
