@@ -18,7 +18,7 @@ require.cache[electron] = {
   exports: { Notification: class { show() {} static isSupported() { return false; } } }
 };
 
-const { HiveManager, HOUSE_RULES, CHANGES_COME_BACK_HOUSE_RULE, michaelInstructions, teamMemberInstructions } = loadTs('src/main/hive.ts');
+const { HiveManager, HOUSE_RULES, CHANGES_COME_BACK_HOUSE_RULE, MEETING_TIMES_HOUSE_RULE, michaelInstructions, teamMemberInstructions } = loadTs('src/main/hive.ts');
 
 const promptOf = require('./prompt-of.cjs');
 
@@ -111,9 +111,9 @@ test('a resumed agent is told the house rules that changed, once; a fresh one is
   const inbox = (id) => fs.readdirSync(path.join(hive.root(), 'agents', id, 'inbox')).filter((f) => f.endsWith('.json'))
     .map((f) => JSON.parse(fs.readFileSync(path.join(hive.root(), 'agents', id, 'inbox', f), 'utf8')))
     .filter((m) => m.subject === N.HOUSE_RULES_CHANGED_SUBJECT);
-  // Every office's rules, rule 9 (owner, ship 2 D16) and rule 10 (CEO review D1 A, 2026-11-04) and rule 11 (connector lookup, owner 2026-11-22) included.
+  // Every office's rules, rule 9 (owner, ship 2 D16) and rule 10 (CEO review D1 A, 2026-11-04) and rule 11 (connector lookup, owner 2026-11-22) and rule 12 (meeting times, owner 2026-12-11) included.
   const all = N.houseRuleLines(hive.houseRules());
-  assert.equal(all.length, 11);
+  assert.equal(all.length, 12);
 
   assert.deepEqual(hive.tellHouseRules('oscar', false), [], 'a fresh conversation reads them in its instructions');
   assert.equal(inbox('oscar').length, 0);
@@ -196,6 +196,23 @@ test('a change the owner asks for comes back before it goes, for Michael and eve
   assert.match(CHANGES_COME_BACK_HOUSE_RULE, /only when the owner says so in their own words/);
   assert.doesNotMatch(CHANGES_COME_BACK_HOUSE_RULE, /[\u2013\u2014]| - /);
   assert.doesNotMatch(CHANGES_COME_BACK_HOUSE_RULE, /\b(MUST|NEVER|ALWAYS|CRITICAL)\b/);
+});
+
+test('times offered for a meeting are the earliest free ones, in a window only someone gave', async () => {
+  // Value: protects=whoever reads the calendar offers the earliest free times two hours out, Michael and teammates never invent a narrower window, and an as soon as possible request gets the first free time; fails_when=rule 12 is missing from a prompt or loses a clause; why_new=Michael limited Kenneth's demo slots to next week on his own (owner, 2026-12-11); seam=none; no_claim=agents' live behavior (prompt text only)
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'md-rules-times-'));
+  const hive = new HiveManager(() => home);
+  const god = promptOf(await hive.ensureAgent({ id: 'god', name: 'Michael', provider: 'claude', cwd: home, isGod: true }));
+  const pam = promptOf(await hive.ensureAgent({ id: 'pam', name: 'Pam', provider: 'claude', cwd: home, role: 'Executive Admin' }));
+  for (const [who, p] of [['Michael', god], ['a team member', pam]]) assert.ok(p.includes(MEETING_TIMES_HOUSE_RULE), who);
+  assert.match(MEETING_TIMES_HOUSE_RULE, /^12\. /);
+  assert.match(MEETING_TIMES_HOUSE_RULE, /finds the earliest free times in the calendars they can see, starting two hours from now/);
+  assert.match(MEETING_TIMES_HOUSE_RULE, /within the business hours in the company profile/);
+  assert.match(MEETING_TIMES_HOUSE_RULE, /only when the owner, the other person or a written rule gives one \(such as never the same day\)/);
+  assert.match(MEETING_TIMES_HOUSE_RULE, /pass on only such a window, never one you chose/);
+  assert.match(MEETING_TIMES_HOUSE_RULE, /as soon as possible, offer the first free time, even one within the next two hours/);
+  assert.doesNotMatch(MEETING_TIMES_HOUSE_RULE, /[\u2013\u2014]| - /);
+  assert.doesNotMatch(MEETING_TIMES_HOUSE_RULE, /\b(MUST|NEVER|ALWAYS|CRITICAL)\b/);
 });
 
 test("Michael's change option says the new version comes back, never that it goes out", () => {

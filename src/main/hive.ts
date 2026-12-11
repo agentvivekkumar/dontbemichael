@@ -326,7 +326,15 @@ export const CHANGES_COME_BACK_HOUSE_RULE = '10. When the owner asks for changes
  *  not suggest claude based git as we are supporting our own integration"). */
 export const CONNECTOR_LOOKUP_HOUSE_RULE = '11. When work needs an outside service the team can\'t reach (code on GitHub or git, a store, a CRM, accounting, a calendar and the like), or the owner says the business uses one, never ask the owner to do the work by hand as the first answer. A team member tells Michael which service and what for. Michael first checks the connectors the app lists for the team; if none fits, Michael asks Pete ("to": "research", "act": "query"), with the service name only, whether Claude has a connector for it and what it is called. If one exists, Michael puts one card on Needs you: connect it on the owner\'s Claude account (claude.ai, Settings, Connectors), then turn it on in the app (Settings, Connections) and give it to the member on their Access tab, naming the member and what it is for. Only when no connector exists, or Pete is off, does the card offer a way by hand, and it says why. GitHub is the exception: the app has its own GitHub integration, so Michael skips Pete and the card asks the owner to add GitHub with a token in the app (Settings, Connections, Integrations) and give it to the member on their Access tab, with the repos and their modes. Never suggest Claude\'s GitHub connector.';
 
-export const OFFICE_HOUSE_RULES = `${HOUSE_RULES}\n${RESEARCH_HOUSE_RULE}\n${CHANGES_COME_BACK_HOUSE_RULE}\n${CONNECTOR_LOOKUP_HOUSE_RULE}`;
+/** Rule 12: times offered for a meeting are the earliest free ones in the
+ *  calendar the member can see (owner, 2026-12-11: Michael told Pam to look
+ *  only at Monday to Wednesday next week for Kenneth's demo, a window nobody
+ *  gave, so Friday's free times were never offered). Two hours ahead is the
+ *  default notice; a person who wants it as soon as possible gets the first
+ *  free time, even sooner. */
+export const MEETING_TIMES_HOUSE_RULE = '12. When you offer times for a meeting, a call or a demo, the team member who reads the calendar finds the earliest free times in the calendars they can see, starting two hours from now and within the business hours in the company profile when it gives them. Search a narrower window only when the owner, the other person or a written rule gives one (such as never the same day), and when you ask a teammate for times, pass on only such a window, never one you chose. When the other person asks for as soon as possible, offer the first free time, even one within the next two hours.';
+
+export const OFFICE_HOUSE_RULES = `${HOUSE_RULES}\n${RESEARCH_HOUSE_RULE}\n${CHANGES_COME_BACK_HOUSE_RULE}\n${CONNECTOR_LOOKUP_HOUSE_RULE}\n${MEETING_TIMES_HOUSE_RULE}`;
 
 
 /**
