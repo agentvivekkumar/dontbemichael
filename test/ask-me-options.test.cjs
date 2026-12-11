@@ -247,7 +247,11 @@ test('an option that needs the owner\'s words asks for them, and Reply waits for
 
   const hive = read('src/main/hive.ts');
   assert.match(hive, /An option that needs the owner\\'s own words \(the changes to make, a date, a name\) adds "note" with a short question for them/);
-  assert.match(hive, /owner's own words adds \\`"note": "What should change\?"\\`, which the card asks when it is picked;/);
+  assert.match(hive, /owner's own words adds \\`"note": "What should change\?"\\`, which the card asks when it is picked \(never for\nwhat the team can find itself, such as free times in a calendar it can see\);/);
+  // A note makes Send wait for typed words, so it is only for words the owner
+  // alone has (owner, 2026-12-11: "Times from next week" asked which hours suit
+  // though Ryan reads the calendar).
+  assert.match(hive, /Add a note only for words the owner alone has, never for what the team can find itself, such as free times in a calendar it can see \(house rule 12\), a record or a file: the team member finds those after the owner picks\./);
 });
 
 test("each question's own answer grows with what is typed", () => {

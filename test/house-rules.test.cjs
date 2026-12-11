@@ -212,6 +212,7 @@ test('times offered for a meeting are the earliest free ones, in a window only s
   assert.match(MEETING_TIMES_HOUSE_RULE, /pass on only such a window, never one you chose/);
   assert.match(MEETING_TIMES_HOUSE_RULE, /as soon as possible, offer the first free time, even one within the next two hours/);
   assert.match(MEETING_TIMES_HOUSE_RULE, /When you propose an email that offers times, set offers_times/, 'so the card shows Find earlier times');
+  assert.match(MEETING_TIMES_HOUSE_RULE, /Never ask the owner which days or hours suit them: the free times in the calendar answer that\./, 'owner, 2026-12-11: a card asked which hours suit');
   assert.doesNotMatch(MEETING_TIMES_HOUSE_RULE, /[\u2013\u2014]| - /);
   assert.doesNotMatch(MEETING_TIMES_HOUSE_RULE, /\b(MUST|NEVER|ALWAYS|CRITICAL)\b/);
 });
