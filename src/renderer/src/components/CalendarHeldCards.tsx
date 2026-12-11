@@ -29,15 +29,33 @@ const label: CSSProperties = { color: 'var(--cth-ink-3)' };
 const value: CSSProperties = { overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' };
 
 /** A start or end as the owner reads it: in the event's time zone when it gave one. */
-export function calendarWhen(v: string, timeZone?: string): string {
+export function calendarWhen(v: string, timeZone?: string, zoneOnly?: string): string {
   if (/^\d{4}-\d{2}-\d{2}$/.test(v)) {
     const d = new Date(`${v}T12:00:00`);
     return Number.isNaN(d.getTime()) ? v : d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
   }
   const d = new Date(v);
   if (Number.isNaN(d.getTime())) return v;
+  // zoneOnly: shown in that zone, without naming it.
+  const zone = timeZone ?? zoneOnly;
   const opts: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZoneName: timeZone ? 'short' : undefined };
-  try { return d.toLocaleString(undefined, { ...opts, ...(timeZone ? { timeZone } : {}) }); } catch { return d.toLocaleString(undefined, { ...opts, timeZoneName: undefined }); }
+  try { return d.toLocaleString(undefined, { ...opts, ...(zone ? { timeZone: zone } : {}) }); } catch { return d.toLocaleString(undefined, { ...opts, timeZoneName: undefined }); }
+}
+
+/** The day a start or end falls on, in the event's time zone. */
+function dayOf(v: string, timeZone?: string): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
+  const d = new Date(v);
+  if (Number.isNaN(d.getTime())) return v;
+  try { return d.toLocaleDateString('en-CA', timeZone ? { timeZone } : {}); } catch { return d.toLocaleDateString('en-CA'); }
+}
+
+/** The end of a range: only its time when it ends the day it starts. */
+export function calendarEnd(start: string, end: string, timeZone?: string): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(end) || dayOf(start, timeZone) !== dayOf(end, timeZone)) return calendarWhen(end, timeZone);
+  const d = new Date(end);
+  const opts: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit', timeZoneName: timeZone ? 'short' : undefined };
+  try { return d.toLocaleTimeString(undefined, { ...opts, ...(timeZone ? { timeZone } : {}) }); } catch { return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); }
 }
 
 function HeldCard({ h, refresh, look: lk, hide, fold: f }: { h: HeldCalendarChange; refresh: () => void; look?: MemberLook; hide: boolean; fold: FoldControl }) {
@@ -62,8 +80,10 @@ function HeldCard({ h, refresh, look: lk, hide, fold: f }: { h: HeldCalendarChan
     }
   };
 
+  // The start without its zone when the end on the same day carries it.
+  const sameDay = !!(w.start && w.end && !/^\d{4}-\d{2}-\d{2}$/.test(w.end) && dayOf(w.start, w.timeZone) === dayOf(w.end, w.timeZone));
   const when = w.start && w.end
-    ? t('calendarHeld.range', { from: calendarWhen(w.start, w.timeZone), to: calendarWhen(w.end, w.timeZone) })
+    ? t('calendarHeld.range', { from: sameDay ? calendarWhen(w.start, undefined, w.timeZone) : calendarWhen(w.start, w.timeZone), to: calendarEnd(w.start, w.end, w.timeZone) })
     : w.start ? calendarWhen(w.start, w.timeZone) : w.end ? calendarWhen(w.end, w.timeZone) : null;
   const rows: Array<[string, string]> = [
     ...(when ? [[t('calendarHeld.when'), when] as [string, string]] : []),
