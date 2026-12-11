@@ -18,7 +18,7 @@ require.cache[electron] = {
   exports: { Notification: class { show() {} static isSupported() { return false; } } }
 };
 
-const { HiveManager, HOUSE_RULES, CHANGES_COME_BACK_HOUSE_RULE, MEETING_TIMES_HOUSE_RULE, michaelInstructions, teamMemberInstructions } = loadTs('src/main/hive.ts');
+const { HiveManager, HOUSE_RULES, CHANGES_COME_BACK_HOUSE_RULE, MEETING_TIMES_HOUSE_RULE, PROSPECT_ROUTING_RULE, michaelInstructions, teamMemberInstructions } = loadTs('src/main/hive.ts');
 
 const promptOf = require('./prompt-of.cjs');
 
@@ -215,6 +215,23 @@ test('times offered for a meeting are the earliest free ones, in a window only s
   assert.match(MEETING_TIMES_HOUSE_RULE, /Never ask the owner which days or hours suit them: the free times in the calendar answer that\./, 'owner, 2026-12-11: a card asked which hours suit');
   assert.doesNotMatch(MEETING_TIMES_HOUSE_RULE, /[\u2013\u2014]| - /);
   assert.doesNotMatch(MEETING_TIMES_HOUSE_RULE, /\b(MUST|NEVER|ALWAYS|CRITICAL)\b/);
+});
+
+test('a prospect goes to Sales, then Marketing, never to Customer Support by default', () => {
+  // Value: protects=Michael hands a prospect to Sales, to Marketing when no one holds Sales, and to Customer Support only when that job names prospects; fails_when=the rule leaves Michael's prompt or loses a clause, or the packs stop saying it; why_new=Ash Rao, a prospect, went to Customer Support because nobody held Sales (owner, 2026-12-11); seam=none; no_claim=Michael's live routing (prompt text only)
+  const paths = { inbox: 'i', inboxDone: 'd', outbox: 'o', protocol: 'p', hiveRoot: 'h' };
+  const text = michaelInstructions('Michael', { name: 'Northwind Cafe', city: 'Austin' }, paths);
+  assert.ok(text.includes('Route by those descriptions. ' + PROSPECT_ROUTING_RULE), 'right after routing by descriptions');
+  assert.match(PROSPECT_ROUTING_RULE, /is Sales work, even when the question is about the product: hand them to the member in Sales\./);
+  assert.match(PROSPECT_ROUTING_RULE, /With no one in Sales, hand them to the member in Marketing, whose job brings in leads, even when that job sends deals to Sales\./);
+  assert.match(PROSPECT_ROUTING_RULE, /Never hand a prospect to Customer Support unless that member's job names prospects, leads or new enquiries\./);
+  assert.match(PROSPECT_ROUTING_RULE, /With neither Sales nor Marketing on the team, use When no one fits\./);
+  assert.match(text, /## When no one fits/, 'the section the rule points to');
+  assert.doesNotMatch(PROSPECT_ROUTING_RULE, /[\u2013\u2014]| - /);
+  const role = (pack, id) => JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'resources/packs', pack + '.json'), 'utf8')).agents.find((a) => a.id === id).routing;
+  assert.match(role('saas-consulting', 'kelly'), /Not for prospects or leads; that goes to Sales Director\./);
+  assert.match(role('pro-services', 'kelly'), /Not for new prospects or referrals; that goes to Sales Director\./);
+  for (const pack of ['saas-consulting', 'pro-services']) assert.match(role(pack, 'ryan'), /With no Sales Director on the team, also answers prospects and leads\./, pack);
 });
 
 test("Michael's change option says the new version comes back, never that it goes out", () => {
