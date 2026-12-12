@@ -6,6 +6,7 @@ import type { GoogleAccount } from '../shared/google';
 import type { CompanyProfile } from '../shared/companyProfile';
 import type { ScheduledMission, ScheduleRequest } from '../shared/missions';
 import type { ClaudeConnectorsState } from '../shared/claudeConnectors';
+import type { LocalEngineConfig } from '../shared/localEngine';
 import { app } from 'electron';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -318,6 +319,12 @@ export interface HarnessConfig {
    *  secret store under `apikey:anthropic` and handed to each Claude agent as
    *  ANTHROPIC_API_KEY at start. */
   claudeAuth?: 'account' | 'apiKey';
+  /** A local model server that speaks the Anthropic Messages API (Strata,
+   *  LiteLLM, claude-code-router). When set, every Claude Code spawn points at
+   *  it: the office runs on that model and never signs in to Anthropic, so
+   *  `claudeAuth` and the whole Get Michael ready sign-in step do not apply.
+   *  See shared/localEngine.ts. */
+  localEngine?: LocalEngineConfig;
   /** This business's own Claude login (docs/designs/separate-businesses.md,
    *  BIZ-3, D4): 'own' keeps its sign in, connectors and conversations in its
    *  own Claude folder in the app's data folder; unset or 'shared' uses the

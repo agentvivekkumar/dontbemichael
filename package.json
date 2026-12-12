@@ -4,6 +4,8 @@
   "private": true,
   "description": "An AI office for small business owners: Michael, your office manager, runs a team of AI agents on your own computer.",
   "main": "out/main/index.js",
+  "license": "MIT",
+  "desktopName": "dontbemichael.desktop",
   "engines": {
     "node": ">=20"
   },

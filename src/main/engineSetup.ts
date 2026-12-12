@@ -132,6 +132,9 @@ export async function readEngineSetupStatus(i: {
   /** Where `claude` resolves, or null when it is not installed. */
   claudePath: string | null;
   claudeAuth?: 'account' | 'apiKey';
+  /** A local model server is configured: the CLI needs no account and no key,
+   *  so it is ready as soon as the binary is there. */
+  localEngine?: boolean;
   /** The Anthropic key is in the secret store. */
   hasKey: () => boolean;
   /** `claude auth status --json`, parsed; null when unreadable. */
@@ -140,6 +143,9 @@ export async function readEngineSetupStatus(i: {
   if (!i.isClaude && !i.teamNeedsClaude) return { applies: false, installed: true, signedIn: null, needed: false };
   const team = !i.isClaude ? { forTeam: true } : {};
   if (!i.claudePath) return { applies: true, ...team, installed: false, signedIn: false, needed: true };
+  // A local model server IS the sign in: there is no Anthropic account behind
+  // it, so nothing to check and nothing to ask the owner to do.
+  if (i.localEngine) return { applies: true, ...team, installed: true, signedIn: true, method: 'local', needed: false };
   // An API key the owner chose signs every Claude agent in; no account needed.
   if (i.claudeAuth === 'apiKey') {
     const has = i.hasKey();

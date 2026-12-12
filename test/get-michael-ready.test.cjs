@@ -151,11 +151,15 @@ test('an API key instead of a Claude account: checked with Anthropic, kept write
   assert.match(main, /import \{[^}]*\bcheckAnthropicKey\b[^}]*\} from '\.\/engineSetup';/);
   // Value: protects=an owner on a Claude account is never billed to an Anthropic key kept for Settings, AI engines; fails_when=claudeAuthEnv hands over the stored key without claudeAuth being apiKey, or a pasted key with spaces or a stub is sent to Anthropic; why_new=only the save order and the spawn call were pinned; seam=none (source pin, main has no IPC harness)
   const env = main.slice(main.indexOf('function claudeAuthEnv()'));
-  assert.match(env.slice(0, env.indexOf('\n}') + 2), /^function claudeAuthEnv\(\): Record<string, string> \{\s*if \(readConfig\(\)\.claudeAuth !== 'apiKey'\) return \{\};/);
+  // A local model server answers first and replaces the key entirely; an
+  // office on a Claude account still hands over nothing.
+  assert.match(env.slice(0, env.indexOf('\n}') + 2), /^function claudeAuthEnv\(\): Record<string, string> \{\s*const cfg = readConfig\(\);[\s\S]*?const local = localEngineEnv\(cfg\.localEngine\);[\s\S]*?if \(Object\.keys\(local\)\.length\) return local;[\s\S]*?if \(cfg\.claudeAuth !== 'apiKey'\) return \{\};/);
   assert.match(handler, /if \(!apiKeyShapeOk\(key\)\) return \{ ok: false, error: 'invalid' \};/);
   assert.ok(handler.indexOf("error: 'invalid'") < handler.indexOf('await checkAnthropicKey(key'), 'a malformed key never leaves the computer');
   // Every Claude start gets the key, approved first.
-  assert.match(main, /const authEnv = claudeAuthEnv\(\);\s*try \{ ensureClaudePermissionsAccepted\(opts\.cwd, \{ approveKey: authEnv\.ANTHROPIC_API_KEY \}\); \}[^\n]*\n\s*if \(authEnv\.ANTHROPIC_API_KEY\) opts\.env = \{ \.\.\.\(opts\.env \?\? \{\}\), \.\.\.authEnv \};/);
+  // Not keyed on ANTHROPIC_API_KEY alone: a local server's endpoint and model
+  // ride in the same map to the same spawns.
+  assert.match(main, /const authEnv = claudeAuthEnv\(\);\s*try \{ ensureClaudePermissionsAccepted\(opts\.cwd, \{ approveKey: authEnv\.ANTHROPIC_API_KEY \}\); \}[^\n]*\n(?:[^\n]*\n)*?\s*if \(Object\.keys\(authEnv\)\.length\) opts\.env = \{ \.\.\.\(opts\.env \?\? \{\}\), \.\.\.authEnv \};/);
   // Hidden checks approve the key too, or Claude's own question rejects it.
   // Once per key, not on every check.
   assert.match(main, /if \(key && key !== hiddenApprovedKey\) \{\s*try \{ if \(approveClaudeApiKey\(key\)\) hiddenApprovedKey = key; \}/);
@@ -165,7 +169,7 @@ test('an API key instead of a Claude account: checked with Anthropic, kept write
   assert.match(read('src/main/hiddenClaude.ts'), /isolatedConfigDir\(opts\.cwd, \{ \.\.\.auth, \.\.\.\(opts\.env \?\? \{\}\) \}\)/);
   // A key counts as signed in; signing in with an account switches back, once
   // the sign in finished (a half done one keeps the key).
-  assert.match(main, /const status = await readEngineSetupStatus\(\{[\s\S]*?claudeAuth: cfg\.claudeAuth,\s*hasKey: \(\) => integrations\.hasSecret\(providerKeyRef\('anthropic'\)\),/);
+  assert.match(main, /const status = await readEngineSetupStatus\(\{[\s\S]*?claudeAuth: cfg\.claudeAuth,\s*localEngine: localEngineReady\(cfg\.localEngine\),\s*hasKey: \(\) => integrations\.hasSecret\(providerKeyRef\('anthropic'\)\),/);
   const signIn = main.slice(main.indexOf("ipcMain.handle('engineSetup:signIn'"));
   assert.match(signIn.slice(0, signIn.indexOf('\n});')), /accountSignInFromKey = readConfig\(\)\.claudeAuth === 'apiKey';/);
   assert.doesNotMatch(signIn.slice(0, signIn.indexOf('\n});')), /writeConfig/, 'clicking Sign in never moves the team off its key');

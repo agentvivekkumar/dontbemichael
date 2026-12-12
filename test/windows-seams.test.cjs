@@ -25,10 +25,37 @@ test('a terminal opens at a folder on Windows: Windows Terminal, else cmd, never
     assert.deepEqual(terminalLaunches('win32', bad), { error: 'invalid cwd' }, bad);
   }
   assert.deepEqual(terminalLaunches('darwin', '/Users/x/50% done; final'), [{ file: 'open', args: ['-a', 'Terminal', '/Users/x/50% done; final'] }], 'only Windows refuses them');
-  assert.ok('error' in terminalLaunches('linux', '/home/x'));
   const main = read('src/main/index.ts');
   assert.match(main, /if \(!statSync\(cwd\)\.isDirectory\(\)\) return \{ ok: false, error: 'not a folder' \}/, 'only an existing folder reaches a launcher');
   assert.match(main, /if \(r\.ok \|\| !r\.missing\) return/, 'a missing launcher falls through to the next');
+});
+
+test('a terminal opens at a folder on Linux: each desktop terminal, with the folder as one argument', () => {
+  // Value: protects=Open in terminal works on Linux instead of dead-ending; fails_when=the Linux branch is dropped, a launcher gets a command line instead of arguments, or a detached terminal is waited on; why_new=the Linux beta shipped "not supported on this system yet"; seam=none
+  const cwd = '/home/ana/My Office';
+  const launches = terminalLaunches('linux', cwd);
+  assert.ok(Array.isArray(launches), 'Linux has launchers, not the old refusal');
+  assert.deepEqual(launches.map((l) => l.file), [
+    'x-terminal-emulator', 'gnome-terminal', 'konsole', 'xfce4-terminal', 'mate-terminal',
+    'tilix', 'kitty', 'alacritty', 'xterm'
+  ]);
+  for (const l of launches) {
+    assert.ok(l.args.includes(cwd) || l.args.includes(`--working-directory=${cwd}`), `${l.file} is told the folder`);
+    assert.equal(l.detached, true, `${l.file} is not waited on: a terminal stays open all session`);
+    assert.equal(l.windowsVerbatimArguments, undefined, 'no cmd.exe line on Linux');
+  }
+  // The shell fallback (xterm) cd's, and quotes the folder inside the script
+  // rather than pasting it into one.
+  const xterm = launches.find((l) => l.file === 'xterm');
+  assert.deepEqual(xterm.args, ['-e', 'sh', '-c', 'cd "$1" && exec "${SHELL:-/bin/sh}"', 'sh', cwd]);
+  // The shared guard still refuses a quote or a control character: a folder
+  // name is only ever a string here too.
+  assert.deepEqual(terminalLaunches('linux', '/home/x" & touch /tmp/pwned'), { error: 'invalid cwd' });
+  assert.deepEqual(terminalLaunches('linux', '/home/x\nnext'), { error: 'invalid cwd' });
+  assert.deepEqual(terminalLaunches('linux', '/home/50% done; final').length, 9, 'only Windows refuses % and ;');
+  const main = read('src/main/index.ts');
+  assert.match(main, /if \(l\.detached\) \{/, 'the caller answers on spawn for a detached terminal');
+  assert.match(main, /detached: true, stdio: 'ignore'/, 'a detached terminal gets its own session and no pipes');
 });
 
 test('the five already branched seams keep their Windows paths', async () => {

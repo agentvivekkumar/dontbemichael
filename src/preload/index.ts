@@ -294,6 +294,10 @@ export interface HarnessConfig {
    *  'claude' / 'claude-opus-5-5'. Mirrors src/main/config.ts. */
   godProvider?: AgentProvider;
   godModel?: string;
+  /** A local model server that speaks the Anthropic Messages API. When set,
+   *  every Claude spawn is pointed at it and there is no Anthropic sign in.
+   *  Mirrors src/main/config.ts (shared/localEngine.ts has the shape). */
+  localEngine?: { baseUrl: string; model: string; contextWindow?: number; apiToken?: string };
   mailboxes?: MailboxRecord[];
   whatsapp?: WhatsAppAccount;
   /** Google accounts signed in with the app's own Google sign-in
@@ -1008,6 +1012,10 @@ const api = {
   /** Which external tools (uv, mempalace, git, each agent engine) are actually
    *  present on this machine, with a platform-resolved install command each. */
   toolsStatus: (): Promise<ToolStatus[]> => ipcRenderer.invoke('tools:status'),
+  /** Ask the configured local model server what it serves (Settings > Agents). */
+  probeLocalEngine: (input: { baseUrl: string; model?: string; apiToken?: string }):
+    Promise<{ ok: boolean; models: string[]; error?: string; modelMissing?: boolean }> =>
+    ipcRenderer.invoke('localEngine:probe', input),
   // ─── Get Michael ready (docs/designs/get-michael-ready.md) ────────────────
   /** Where Claude stands: installed, signed in. `provider` is setup's pick
    *  before it is saved; otherwise Michael's saved engine. */

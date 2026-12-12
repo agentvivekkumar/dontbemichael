@@ -26,6 +26,7 @@ import { CompanyProfileSettings, type CompanyProfileDraft } from './CompanyProfi
 import { cityLine, cleanCompanyProfile, mergeEditedProfile } from '@shared/companyProfile';
 import { SetupPanel } from './SetupPanel';
 import { ClaudeSignInSettings } from './ClaudeSignInSettings';
+import { LocalModelSettings } from './LocalModelSettings';
 import { Icon } from './Icon';
 
 export interface SettingsModalProps {
@@ -870,9 +871,16 @@ export function SettingsModal({ config, onClose, initialSection, place }: Settin
                   {/* AGENTS: the model, autonomy, and the limits that stop them. */}
                   {activeSection === 'Agents' && (
                     <>
-                      <ClaudeSignInSettings />
+                      {/* Local model first: when it is set, the office needs no
+                          Claude account at all, so the sign in is not shown
+                          (replaced, not hidden behind a toggle). */}
+                      <LocalModelSettings cfg={config} stage={stage} />
+                      {!config.localEngine?.model && <ClaudeSignInSettings />}
 
-                      <div style={group}>
+                      {/* A local model server replaces the Claude model pickers
+                          too: the endpoint serves one model, and the spawn
+                          points every agent at it whatever is chosen here. */}
+                      {!config.localEngine?.model && <div style={group}>
                         <h3 style={groupName}>
                           {t('settings.agentsModels.defaultModel')}
                         </h3>
@@ -896,11 +904,11 @@ export function SettingsModal({ config, onClose, initialSection, place }: Settin
                             ))}
                           </div>
                         </div>
-                      </div>
+                      </div>}
 
                       {/* The Claude plan's price (owner, 2026-10-15): Pulse splits it
                           across the team by share of the work. Not on an API key. */}
-                      {cfgX.claudeAuth !== 'apiKey' && (
+                      {cfgX.claudeAuth !== 'apiKey' && !config.localEngine?.model && (
                         <>
                           <div style={group}>
                             <h3 style={{ ...groupName, display: 'flex', gap: 6, alignItems: 'center' }}>

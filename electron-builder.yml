@@ -176,6 +176,10 @@ nsis:
 # ---- Linux ----
 linux:
   executableName: dontbemichael
+  # Electron takes its app_id / WM_CLASS from package.json's desktopName, so the
+  # .desktop file must be named from it too or a running window never links to
+  # its launcher icon in the dock/taskbar (electron-builder warns without this).
+  syncDesktopName: true
   category: Development
   icon: build/icons
   # Shown by the package manager as the .deb's maintainer.

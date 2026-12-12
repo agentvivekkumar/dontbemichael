@@ -164,6 +164,11 @@ export interface ProcessLaunch {
   file: string;
   args: string[];
   windowsVerbatimArguments?: boolean;
+  /** Start it in its own session and stop watching it once it is running
+   *  (terminalAtFolder's Linux launchers: a desktop terminal hands the window
+   *  to a running terminal server and exits, or stays open all session — either
+   *  way the caller must not wait for it). */
+  detached?: boolean;
 }
 
 /** What an npm-style Windows `.cmd` shim actually runs, decoded from its text. */

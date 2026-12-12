@@ -49,6 +49,8 @@ import { terminalLaunches } from './terminalAtFolder';
 import { readFileBinary, statAbs, expandTilde, askFileVerdict, askFileByName, askFileRootsFor, resolveAskFileRoots, readAskFile, isPackageDir, type AskFileAgent } from './fs';
 import { cardConversation, mergeHumanQA, MICHAEL_ID } from '../shared/askMeRouting';
 import { FIRST_TASK_EDITED_MAX, firstTaskCard, firstTaskCardFromText } from '../shared/firstTask';
+import { localEngineEnv, localEngineModel, localEngineReady } from '../shared/localEngine';
+import { probeLocalEngine } from './localEngineProbe';
 import { cleanDetail, firstMinuteRequest, isFirstDayStep } from '../shared/firstDay';
 import { recordFirstDayStep } from './firstDay';
 import { answerKey, catchUpRequests, OwnerAnswerRetry, ownerWorkOrder } from '../shared/ownerRequests';
@@ -1930,7 +1932,13 @@ const providerKeyRef = (backend: string): string => `apikey:${backend}`;
  *  ready (docs/designs/get-michael-ready.md): ANTHROPIC_API_KEY from the secret
  *  store, read main only at start. Empty for a Claude account. */
 function claudeAuthEnv(): Record<string, string> {
-  if (readConfig().claudeAuth !== 'apiKey') return {};
+  const cfg = readConfig();
+  // A local model server replaces the sign in entirely: the CLI is pointed at
+  // that endpoint and at the one model it serves, so there is no account, no
+  // key, and nothing to log in to.
+  const local = localEngineEnv(cfg.localEngine);
+  if (Object.keys(local).length) return local;
+  if (cfg.claudeAuth !== 'apiKey') return {};
   const key = integrations.getSecret(providerKeyRef('anthropic'));
   return key ? { ANTHROPIC_API_KEY: key } : {};
 }
@@ -4135,7 +4143,18 @@ async function spawnAgentCore(opts: AgentSpawnOptions, owner: Electron.WebConten
     // else the user's global defaultModel; else the role-based default tier. The
     // GOD is special-cased: it has its own engine config (godProvider/godModel), so
     // modelForRole resolves it and that wins over the worker-oriented defaultModel.
-    if (!args.includes('--model')) {
+    //
+    // Local model server: the endpoint serves ONE model and does not know any
+    // of the Claude ids, so every picker's choice (the renderer's per-agent
+    // --model included) is replaced by it. Otherwise the first turn would ask
+    // for a model that is not there.
+    const localModel = localEngineModel(cfg.localEngine);
+    if (localModel) {
+      const at = args.findIndex((a) => a === '--model' || a.startsWith('--model='));
+      if (at < 0) args.push('--model', localModel);
+      else if (args[at] === '--model') args[at + 1] = localModel;
+      else args[at] = `--model=${localModel}`;
+    } else if (!args.includes('--model')) {
       const m = opts.hive.isGod
         ? modelForRole(opts.hive, cfg)
         : cfg.defaultModel ?? modelForRole(opts.hive, cfg);
@@ -4145,7 +4164,9 @@ async function spawnAgentCore(opts: AgentSpawnOptions, owner: Electron.WebConten
     // would be rejected and the agent would never start. Swap it for the
     // newest model this CLI knows. Applies to every Claude agent, whichever
     // picker chose the model, since this is the one door all spawns use.
-    {
+    // (Skipped for a local model: it is not one of the Claude ids the floor
+    // table knows, and there is no Anthropic CLI version to satisfy.)
+    if (!localModel) {
       const at = args.findIndex((a) => a === '--model' || a.startsWith('--model='));
       const requested = at < 0 ? undefined : args[at] === '--model' ? args[at + 1] : args[at].slice('--model='.length);
       if (requested && CLAUDE_MODEL_CLI_FLOOR[requested]) {
@@ -4286,7 +4307,9 @@ async function spawnAgentCore(opts: AgentSpawnOptions, owner: Electron.WebConten
     // approved in ~/.claude.json in the same pass, so Claude never stops to ask.
     const authEnv = claudeAuthEnv();
     try { ensureClaudePermissionsAccepted(opts.cwd, { approveKey: authEnv.ANTHROPIC_API_KEY }); } catch { /* never block spawn */ }
-    if (authEnv.ANTHROPIC_API_KEY) opts.env = { ...(opts.env ?? {}), ...authEnv };
+    // Not just the API key: a local model server's endpoint, model and context
+    // window ride in the same map, and they must reach EVERY Claude spawn.
+    if (Object.keys(authEnv).length) opts.env = { ...(opts.env ?? {}), ...authEnv };
     // Research's shell reaches the internet, so the commands it runs get no
     // keys or tokens: Claude Code removes them from every command's
     // environment (ship review: a web page could ask it to print them).
@@ -4501,11 +4524,29 @@ ipcMain.handle('terminal:openAtFolder', async (_evt, cwd: unknown) => {
   const launches = terminalLaunches(process.platform, cwd, process.env.ComSpec || 'cmd.exe');
   if (!Array.isArray(launches)) return { ok: false, error: launches.error };
   const run = (l: ProcessLaunch) => new Promise<{ ok: boolean; error?: string; missing?: boolean }>((resolve) => {
-    const p = spawn(l.file, l.args, { windowsVerbatimArguments: l.windowsVerbatimArguments, windowsHide: false });
+    const p = spawn(l.file, l.args, {
+      windowsVerbatimArguments: l.windowsVerbatimArguments,
+      windowsHide: false,
+      // A desktop terminal gets its own session and no pipes: it either hands
+      // the window to a running terminal server and exits, or stays open for
+      // the whole session.
+      ...(l.detached ? { detached: true, stdio: 'ignore' as const } : {})
+    });
     let err = '';
     p.stderr?.on('data', (d) => { err += d.toString(); });
-    p.on('error', (e) => resolve({ ok: false, error: e.message, missing: (e as NodeJS.ErrnoException).code === 'ENOENT' }));
-    p.on('close', (code) => resolve(code === 0 ? { ok: true } : { ok: false, error: err.trim() || `${l.file} exited ${code}` }));
+    // Answer once: a detached terminal can report a wrong flag and then close
+    // after the timeout below already said it started.
+    let settled = false;
+    const done = (r: { ok: boolean; error?: string; missing?: boolean }) => { if (!settled) { settled = true; resolve(r); } };
+    p.on('error', (e) => done({ ok: false, error: e.message, missing: (e as NodeJS.ErrnoException).code === 'ENOENT' }));
+    p.on('close', (code) => done(code === 0 ? { ok: true } : { ok: false, error: err.trim() || `${l.file} exited ${code}` }));
+    if (l.detached) {
+      // Waiting for `close` would wait for the user to shut that terminal. The
+      // grace period still lets a launcher that rejects its arguments answer
+      // first, which is how one desktop's flags fall through to the next.
+      p.unref();
+      setTimeout(() => done({ ok: true }), 400).unref();
+    }
   });
   let last: { ok: boolean; error?: string } = { ok: false, error: 'no terminal found' };
   for (const l of launches) {
@@ -6432,6 +6473,7 @@ ipcMain.handle('engineSetup:status', async (_e, provider?: unknown): Promise<Eng
     teamNeedsClaude,
     claudePath: isClaude || teamNeedsClaude ? claudePathFast() : null,
     claudeAuth: cfg.claudeAuth,
+    localEngine: localEngineReady(cfg.localEngine),
     hasKey: () => integrations.hasSecret(providerKeyRef('anthropic')),
     authStatus: (path) => claudeAuth.read(path)
   });
@@ -6525,6 +6567,18 @@ function runningClaudePtys(): string[] {
  * Finder-launched app) and knows whether the palace is initialised, so it is
  * authoritative and reused rather than re-probed differently here.
  */
+// ─── IPC: the local model server ────────────────────────────────────────────
+/** "Test connection" in Settings > Agents. Reaches the server from main, so
+ *  the renderer needs no network permission of its own and a wrong address
+ *  can never leave the app's own process list. */
+ipcMain.handle('localEngine:probe', (_evt, input: unknown) => {
+  const cfg = input && typeof input === 'object' ? input as { baseUrl?: unknown; model?: unknown; apiToken?: unknown } : {};
+  return probeLocalEngine({
+    baseUrl: typeof cfg.baseUrl === 'string' ? cfg.baseUrl : '',
+    model: typeof cfg.model === 'string' ? cfg.model : '',
+    apiToken: typeof cfg.apiToken === 'string' ? cfg.apiToken : undefined
+  });
+});
 ipcMain.handle('tools:status', (): ToolStatus[] => {
   const win = process.platform === 'win32';
   const mem = (() => { try { memory.resetBinCache(); return memory.status(); } catch { return null; } })();
@@ -8112,4 +8166,3 @@ app.on('window-all-closed', () => {
     teardownAndQuit();
   }
 });
-

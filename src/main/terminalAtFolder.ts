@@ -10,8 +10,35 @@
  * quote or a control character is refused before either runs: Windows forbids
  * those in folder names, and verbatim arguments must never carry them. On
  * Windows a path holding ';', '%', '^' or '!' is refused too (see below).
+ *
+ * Linux: the desktop's terminals, each given the folder the way that one
+ * spells it (`--working-directory=`, `--workdir`, `--directory`), then plain
+ * xterm running a shell that cd's first. Every entry is arguments-only, never
+ * a command line, so a folder name is only ever a string. They are marked
+ * `detached` because most desktops hand the window to an already running
+ * terminal server and exit: the caller then answers on spawn instead of
+ * waiting for a terminal that will stay open all session.
  */
 import type { ProcessLaunch } from './pty';
+
+/** The desktop terminals we know how to start at a folder, most likely first.
+ *  `x-terminal-emulator` is Debian/Ubuntu's alternatives symlink, so on those
+ *  systems it covers whatever terminal the machine actually ships. xterm is
+ *  the last resort: it has no working-directory flag, so its shell cd's. */
+function linuxTerminals(cwd: string): ProcessLaunch[] {
+  const shellCd = ['-e', 'sh', '-c', 'cd "$1" && exec "${SHELL:-/bin/sh}"', 'sh', cwd];
+  return [
+    { file: 'x-terminal-emulator', args: [`--working-directory=${cwd}`], detached: true },
+    { file: 'gnome-terminal', args: [`--working-directory=${cwd}`], detached: true },
+    { file: 'konsole', args: ['--workdir', cwd], detached: true },
+    { file: 'xfce4-terminal', args: [`--working-directory=${cwd}`], detached: true },
+    { file: 'mate-terminal', args: [`--working-directory=${cwd}`], detached: true },
+    { file: 'tilix', args: [`--working-directory=${cwd}`], detached: true },
+    { file: 'kitty', args: ['--directory', cwd], detached: true },
+    { file: 'alacritty', args: ['--working-directory', cwd], detached: true },
+    { file: 'xterm', args: shellCd, detached: true }
+  ];
+}
 
 export function terminalLaunches(platform: NodeJS.Platform, cwd: string, comSpec = 'cmd.exe'): ProcessLaunch[] | { error: string } {
   if (!cwd || /["\u0000-\u001f]/.test(cwd)) return { error: 'invalid cwd' };
@@ -26,5 +53,6 @@ export function terminalLaunches(platform: NodeJS.Platform, cwd: string, comSpec
       { file: comSpec, args: [`/c start "" /D "${cwd}" cmd`], windowsVerbatimArguments: true }
     ];
   }
+  if (platform === 'linux') return linuxTerminals(cwd);
   return { error: 'Opening a terminal at a folder is not supported on this system yet.' };
 }

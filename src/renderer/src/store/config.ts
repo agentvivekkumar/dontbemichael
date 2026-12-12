@@ -122,6 +122,11 @@ export interface HarnessConfig {
   godProvider?: AgentProvider;
   /** How Claude Code signs in: the owner's Claude account, or an Anthropic API key (mirrors src/main/config.ts). */
   claudeAuth?: 'account' | 'apiKey';
+  /** A local model server that speaks the Anthropic Messages API (Strata,
+   *  LiteLLM, claude-code-router). When set, every Claude spawn is pointed at
+   *  it and the Claude sign in no longer applies. Mirrors src/main/config.ts;
+   *  the shape lives in shared/localEngine.ts. */
+  localEngine?: { baseUrl: string; model: string; contextWindow?: number; apiToken?: string };
   /** The owner's monthly Claude plan price in USD; unset uses the detected plan's (mirrors src/main/config.ts). */
   planPriceMonthly?: number;
   godModel?: string;

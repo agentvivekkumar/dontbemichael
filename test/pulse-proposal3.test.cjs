@@ -344,7 +344,9 @@ test('Pulse shows the plan\'s cost with the pay per use figure behind the (i), a
   assert.match(svc, /scaleSnapshot\(raw, periodCost \/ raw\.totalUsd\)/);
   const settings = fs.readFileSync(path.join(__dirname, '..', 'src/renderer/src/components/SettingsModal.tsx'), 'utf8');
   assert.match(settings, /\.\.\.planPricePatch\(\),/);
-  assert.match(settings, /\{cfgX\.claudeAuth !== 'apiKey' && \(/);
+  // The plan's price is a Claude plan's: an API key office shows what it spent,
+  // and a local model server has no Claude plan at all.
+  assert.match(settings, /\{cfgX\.claudeAuth !== 'apiKey' && !config\.localEngine\?\.model && \(/);
   const en = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'src/renderer/src/i18n/locales/en.json'), 'utf8'));
   assert.match(en.pulse.plan.tip, /\{\{payPerUse\}\} at pay per use prices/);
 });
