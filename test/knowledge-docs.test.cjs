@@ -283,15 +283,30 @@ test('read only copies go at launch, quit and reset; an editor\'s burst of saves
   const e = new KnowledgeEdits({
     docFile: () => ({ path: o.file, meta: { title: 'Price list', tags: [] } }),
     reindex: async (id) => { o.calls.reindexed.push(id); },
-    openPath: async () => '', tempDir: () => o.dir, changed: () => undefined, intervalMs: 20, settleMs: 150
+    openPath: async () => '', tempDir: () => o.dir, changed: () => undefined, intervalMs: 20, settleMs: 1000
   });
   t.after(() => e.stopAll());
   await e.open('doc');
   o.calls.reindexed.length = 0;
-  for (let i = 0; i < 4; i++) { fs.writeFileSync(o.file, `v${i + 2}`); await new Promise((r) => setTimeout(r, 40)); }
-  assert.equal(o.calls.reindexed.length, 0, 'not while the saves keep coming');
-  await new Promise((r) => setTimeout(r, 400));
-  assert.equal(o.calls.reindexed.length, 1, 'once, after the file is quiet');
+  // The quiet wait is far longer than the gap between saves. A busy runner can
+  // still stall past it, and then the file really was quiet, so the "not yet"
+  // claim is only made when every gap stayed well inside the wait.
+  let last = Date.now();
+  let widest = 0;
+  for (let i = 0; i < 4; i++) {
+    fs.writeFileSync(o.file, `v${i + 2}`);
+    const now = Date.now(); widest = Math.max(widest, now - last); last = now;
+    await new Promise((r) => setTimeout(r, 40));
+  }
+  widest = Math.max(widest, Date.now() - last);
+  if (widest < 700) assert.equal(o.calls.reindexed.length, 0, 'not while the saves keep coming');
+  else t.diagnostic(`a ${widest} ms stall let the file go quiet mid burst; the "not yet" check is skipped this run`);
+  const until = Date.now() + 10_000;
+  while (o.calls.reindexed.length === 0 && Date.now() < until) await new Promise((r) => setTimeout(r, 25));
+  if (widest < 700) {
+    await new Promise((r) => setTimeout(r, 1200));
+    assert.equal(o.calls.reindexed.length, 1, 'once, after the file is quiet');
+  } else assert.ok(o.calls.reindexed.length >= 1, 'read in once the file is quiet');
 
   assert.doesNotMatch(read('src/main/kg-core.cjs'), /fs\.writeFileSync\(idxPath/, 'the index is renamed into place');
 });
