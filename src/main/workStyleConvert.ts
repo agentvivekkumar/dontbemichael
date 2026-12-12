@@ -9,6 +9,7 @@ import { appendOnce, BINDING_LINE_RE, splitBindings } from '../shared/hireTempla
 import { handoffLine, JOB_CHANGES_MAX } from '../shared/jobChange';
 import {
   cleanAnswer,
+  plainPreview,
   focusCheckPrompt,
   instructionsFallback,
   parseFocusCheck,
@@ -25,6 +26,7 @@ import {
   type ReviseProgress,
   type WorkStyleContext
 } from '../shared/workStyleText';
+import { hiddenFailReason } from '../shared/failureReport';
 
 /** Reading instructions back is a summary: Haiku. Writing them is the part the
  *  team member lives by: Sonnet. */
@@ -38,9 +40,18 @@ export interface ConvertDeps extends HiddenModelEngine {
   command: string;
   env?: Record<string, string>;
   log?: (event: Record<string, unknown>) => void;
+  /** How the rewrite is getting on, for the owner while it runs (issue 804). */
+  onProgress?: (p: ConvertProgress) => void;
 }
 
+/** Claude thinking (the seconds its status line shows: the thinking itself is
+ *  never shown), then the words as they are written. Thinking stays on (owner,
+ *  2026-12-10), so the owner sees it working instead of a still line. */
+export type ConvertProgress = { stage: 'thinking'; seconds: number } | { stage: 'writing'; preview: string };
+
 export interface ConvertRequest {
+  /** Names this rewrite's progress channel. */
+  requestId?: string;
   to: 'plain' | 'instructions';
   text: string;
   ctx: WorkStyleContext;
@@ -61,6 +72,7 @@ export function readConvertRequest(v: unknown): ConvertRequest | null {
   const name = str(c.name, 60).trim();
   if (!text.trim() || !name) return null;
   return {
+    requestId: str(o.requestId, 80) || undefined,
     to: o.to,
     text,
     ctx: { name, title: str(c.title, 120) || undefined, business: { name: str(b.name, 120) || undefined, city: str(b.city, 120) || undefined }, manager: str(c.manager, 60).trim() || undefined },
@@ -87,7 +99,15 @@ export async function convertWorkStyle(req: ConvertRequest, deps: ConvertDeps): 
       settingSources: 'user',
       settingsJson: JSON.stringify({ disableAllHooks: true }),
       env: deps.env,
-      timeoutMs: TIMEOUT_MS
+      timeoutMs: TIMEOUT_MS,
+      ...(deps.onProgress ? {
+        onThinking: (seconds: number) => deps.onProgress?.({ stage: 'thinking', seconds }),
+        onScreenText: (shown: string) => {
+          const clean = cleanAnswer(shown);
+          const preview = (req.to === 'plain' ? plainPreview(clean) : clean).slice(0, MAX_TEXT);
+          if (preview) deps.onProgress?.({ stage: 'writing', preview });
+        }
+      } : {})
     });
     let text = result.ok && result.text ? cleanAnswer(result.text) : '';
     // Instructions must start with the house opening line: a refusal or a
@@ -98,7 +118,7 @@ export async function convertWorkStyle(req: ConvertRequest, deps: ConvertDeps): 
       text = at >= 0 ? text.slice(at).trim() : '';
     }
     if (text) return { text, source: 'ai' };
-    deps.log?.({ kind: 'work-style-fallback', to: req.to, reason: result.ok ? 'empty' : (result.error ?? 'failed') });
+    deps.log?.({ kind: 'work-style-fallback', to: req.to, reason: result.ok ? 'empty' : hiddenFailReason(result) });
   } catch (e) {
     deps.log?.({ kind: 'work-style-fallback', to: req.to, reason: String(e).slice(0, 200) });
   }
@@ -161,7 +181,7 @@ export function reviseLogReason(result: { ok: boolean; error?: string; exitCause
   if (result.ok) return { reason: fail ? `unreadable: ${fail}` : 'empty' };
   // The startup question Claude stopped on, when its screen says (issue 712).
   if (reviseFailure(result) === 'stopped') return { reason: result.exitCause && result.exitCause !== 'other' ? `${REVISE_ENDED}: ${result.exitCause}` : REVISE_ENDED, error: result.error ?? '' };
-  return { reason: result.error ?? 'failed' };
+  return { reason: hiddenFailReason(result) };
 }
 
 export const REVISE_ENDED = 'ended without an answer';
@@ -371,7 +391,7 @@ export async function checkFocusArea(req: FocusCheckRequest, deps: ConvertDeps):
     });
     const verdict = result.ok && result.text ? parseFocusCheck(result.text) : null;
     if (verdict) return verdict.ok ? { checked: true } : { checked: true, conflict: verdict.conflict };
-    deps.log?.({ kind: 'focus-check-skipped', reason: result.ok ? 'unreadable' : (result.error ?? 'failed') });
+    deps.log?.({ kind: 'focus-check-skipped', reason: result.ok ? 'unreadable' : hiddenFailReason(result) });
   } catch (e) {
     deps.log?.({ kind: 'focus-check-skipped', reason: String(e).slice(0, 200) });
   }

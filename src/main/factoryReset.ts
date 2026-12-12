@@ -43,6 +43,8 @@ export const PRIVATE_ENTRIES = [
   // Grant notes waiting for a member's restart (settings-links-in-replies.md).
   'mailbox-grant-notes.json',
   'house-rules-seen.json',
+  // Michael was asked once to lay out the old card descriptions (card-description-layout.md D1).
+  'description-relayout.json',
   'ask-list-since.json',
   'leftovers-since.json',
   'research-stamp.key',
@@ -96,6 +98,8 @@ export const APP_DATA_ENTRIES = [
   'mail-proposals.json',
   // GitHub writes held for the owner (github-connector-modes.md).
   'github-held.json',
+  // Calendar changes held for the owner (calendarHeld.ts).
+  'calendar-held.json',
   // Attachments the owner opened from an email tab (source-attachments.md).
   'opened-attachments',
   'trigger-history.json',

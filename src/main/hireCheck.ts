@@ -18,6 +18,7 @@ import {
   type DistinctVerdict,
   type JobProfile
 } from '../shared/hireTemplates';
+import { hiddenFailReason } from '../shared/failureReport';
 
 const CHECK_MODEL = 'claude-haiku-4-5';
 const CHECK_TIMEOUT_MS = 60_000;
@@ -105,7 +106,7 @@ export async function checkDistinct(job: JobProfile, teamIn: JobProfile[], deps:
       return { ...verdict, distinct: overlapsWith.length === 0, overlapsWith };
     }
     // Which check failed, as a fixed word the failure report can carry (issue 677).
-    deps.log?.({ kind: 'hire-check-fallback', reason: !result.ok ? (result.error ?? 'failed') : read && 'fail' in read ? `no verdict: ${read.fail}` : 'empty' });
+    deps.log?.({ kind: 'hire-check-fallback', reason: !result.ok ? hiddenFailReason(result) : read && 'fail' in read ? `no verdict: ${read.fail}` : 'empty' });
   } catch (e) {
     deps.log?.({ kind: 'hire-check-fallback', reason: String(e).slice(0, 200) });
   }

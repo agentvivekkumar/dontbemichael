@@ -56,7 +56,10 @@ export const HIDDEN_ERRORS: Readonly<Record<string, string | null>> = {
   'unreadable': 'answer-unparseable',
   // A Work style change's answer, by the check it failed (issue 676).
   'unreadable: json': 'answer-not-json',
+  // 0.5.8 and earlier sent both as shape (#801).
   'unreadable: shape': 'answer-wrong-shape',
+  'unreadable: no-kind': 'answer-no-kind',
+  'unreadable: other-kind': 'answer-other-kind',
   'unreadable: opening': 'answer-wrong-opening',
   // 0.5.7 and earlier sent all three as missing-part (#792).
   'unreadable: missing-part': 'answer-missing-part',
@@ -76,6 +79,11 @@ export const HIDDEN_ERRORS: Readonly<Record<string, string | null>> = {
   'ended without an answer: not-found': 'session-ended-not-found',
   'ended without an answer: stopped': 'session-ended-stopped',
   'ended without an answer: engine-crash': 'session-ended-engine-crash',
+  // Claude Code waiting on Anthropic's service when it ended (issue 803). A
+  // limit is the owner's, like a sign in.
+  'ended without an answer: overloaded': 'session-ended-overloaded',
+  'ended without an answer: retrying': 'session-ended-retrying',
+  'ended without an answer: rate-limited': null,
   'ended without an answer: signed-out': null,
   'threw': 'call-threw',
   'empty': 'answer-unparseable',
@@ -103,8 +111,23 @@ export const HIDDEN_ERRORS: Readonly<Record<string, string | null>> = {
  *  in, credit, limit) still reports nothing on any platform. */
 export const WINDOWS_STALLS: Readonly<Record<string, string>> = {
   'hidden session timed out': 'timed-out',
+  // ...with what its screen showed when time ran out (issue 803).
+  'hidden session timed out: overloaded': 'timed-out-overloaded',
+  'hidden session timed out: retrying': 'timed-out-retrying',
   'hidden session never took the prompt (signed out, or a screen is waiting)': 'prompt-not-taken'
 };
+
+const TIMED_OUT = 'hidden session timed out';
+/** A limit or a sign in on screen at the timeout is the owner's, never a report. */
+const TIMED_OUT_OWNERS = new Set(['rate-limited', 'signed-out']);
+
+/** The reason a background check caller logs for a failed call: its error,
+ *  and for a timeout what the screen showed, when it named something (issue
+ *  803). Every other error is logged exactly as before. */
+export function hiddenFailReason(result: { ok: boolean; error?: string; exitCause?: string }): string {
+  const error = result.error ?? 'failed';
+  return error === TIMED_OUT && result.exitCause && result.exitCause !== 'other' ? `${TIMED_OUT}: ${result.exitCause}` : error;
+}
 
 const CODE_SIDE: readonly string[] = [...new Set([
   ...Object.values(HIDDEN_ERRORS).filter((c): c is string => c !== null),
@@ -114,6 +137,9 @@ const CODE_SIDE: readonly string[] = [...new Set([
 export function hiddenErrorClass(reason: unknown, platform?: string): string | null {
   if (typeof reason !== 'string') return null;
   if (platform === 'win32' && Object.prototype.hasOwnProperty.call(WINDOWS_STALLS, reason)) return WINDOWS_STALLS[reason];
+  // A timeout whose screen named something not listed above still reports as
+  // a stall, unless the owner can fix it (issue 803).
+  if (platform === 'win32' && reason.startsWith(`${TIMED_OUT}: `)) return TIMED_OUT_OWNERS.has(reason.slice(TIMED_OUT.length + 2)) ? null : 'timed-out';
   return Object.prototype.hasOwnProperty.call(HIDDEN_ERRORS, reason) ? HIDDEN_ERRORS[reason] : null;
 }
 
@@ -122,6 +148,10 @@ export const DROP_REASON_CLASS: Readonly<Record<string, FailureClass>> = {
   'hop-cap': 'repo',
   'malformed-json': 'repo',
   'outbox-not-a-file': 'repo',
+  'outbox-link': 'repo',
+  'outbox-too-big': 'repo',
+  'outbox-linked-twice': 'repo',
+  'outbox-read-failed': 'repo',
   // A folder under agents/ that is no team member's: an agent made it.
   'outbox-not-a-member': 'repo',
   'owner-outbox-not-routed': 'repo',
@@ -155,7 +185,7 @@ export const LOG_KIND_CLASS: Readonly<Record<string, FailureClass>> = {
   'case-study-draft': 'none', 'case-study-logo': 'none', 'case-study-pdf': 'none', 'case-study-send': 'none', 'case-study-sent': 'none',
   'agent-hold': 'none', 'app-start': 'none', 'archive': 'none', 'card-reopen': 'none', 'clear': 'none',
   'clear-cancelled': 'none', 'clear-handoff-asked': 'none', 'closed-by-owner': 'none', 'compact': 'none',
-  'distinct-check': 'none', 'drain': 'none', 'file-handed-over': 'none', 'files-handed-over': 'none', 'foundations': 'none', 'ontology': 'none', 'member-deleted': 'none',
+  'distinct-check': 'none', 'drain': 'none', 'file-handed-over': 'none', 'files-handed-over': 'none', 'foundations': 'none', 'ontology': 'none', 'member-deleted': 'none', 'job-change-ask-invalid': 'none',
   'memory-read': 'none', 'memory-reset': 'none', 'memory-reset-start': 'none', 'memory-tidy': 'none',
   'memory-tidy-abort': 'none', 'message': 'none', 'message-held-for-trust-layer': 'none',
   'message-held-not-reporting': 'none', 'outbox-repair': 'none', 'owner-reply-unmatched': 'none',
@@ -173,19 +203,22 @@ export const LOG_KIND_CLASS: Readonly<Record<string, FailureClass>> = {
 };
 
 const ERROR_CODE = /^([A-Z][A-Z0-9_]{1,23}|none)$/;
+/** The outbox drops a report carries, each cause its own word (issue 802). */
+const OUTBOX_BAD = new Set(['malformed-json', 'outbox-not-a-file', 'outbox-not-a-member', 'outbox-link', 'outbox-too-big', 'outbox-linked-twice', 'outbox-read-failed']);
+const SYSTEM_CODE = /^[A-Z][A-Z0-9_]{1,23}$/;
 const DETAIL: Readonly<Record<FailureKind, (d: string) => boolean>> = {
   'main-uncaught': (d) => ERROR_CODE.test(d),
   'main-rejection': (d) => ERROR_CODE.test(d),
   'screen-crash': (d) => ERROR_CODE.test(d),
   'renderer-error': (d) => ERROR_CODE.test(d),
   'router-throw': (d) => ERROR_CODE.test(d),
-  'hive-setup': (d) => ERROR_CODE.test(d),
+  'hive-setup': (d) => ERROR_CODE.test(d) || d === 'commit-skipped',
   'bridge-install': (d) => ERROR_CODE.test(d),
   'hook-server': (d) => ERROR_CODE.test(d),
   'agent-exit': (d) => /^(SIG[A-Z0-9]{2,8}|code-([1-9]\d?|1\d\d|2[0-4]\d|25[0-5])|ntstatus-[89A-F][0-9A-F]{7}|other)(:(unknown-option|signed-out|not-found|engine-crash|stopped|other))?$/.test(d),
   'loop-messages': (d) => d === 'hop-cap',
   'loop-agent': (d) => /^(repeat|error-storm|velocity|no-progress):(constrained|stopped)$/.test(d),
-  'outbox-bad': (d) => d === 'malformed-json' || d === 'outbox-not-a-file' || d === 'outbox-not-a-member',
+  'outbox-bad': (d) => OUTBOX_BAD.has(d) || (d.startsWith('outbox-read-failed:') && SYSTEM_CODE.test(d.slice('outbox-read-failed:'.length))),
   'owner-outbox-unrouted': (d) => d === 'owner-outbox-not-routed',
   'research-inbox': (d) => d === 'unstamped-research-inbox' || d === 'research-unchecked',
   'proxy-degraded': (d) => d === 'proxy-bind',
@@ -236,7 +269,11 @@ export function classifyLogEvent(
     const reason = typeof e.reason === 'string' ? e.reason : '';
     if (DROP_REASON_CLASS[reason] !== 'repo') return null;
     if (reason === 'hop-cap') return { kind: 'loop-messages', detail: reason };
-    if (reason === 'malformed-json' || reason === 'outbox-not-a-file' || reason === 'outbox-not-a-member') return { kind: 'outbox-bad', detail: reason };
+    if (OUTBOX_BAD.has(reason)) {
+      // A failed open says which system code it was, when it is a plain one.
+      const code = reason === 'outbox-read-failed' && typeof e.code === 'string' && SYSTEM_CODE.test(e.code) ? e.code : null;
+      return { kind: 'outbox-bad', detail: code ? `${reason}:${code}` : reason };
+    }
     if (reason === 'owner-outbox-not-routed') return { kind: 'owner-outbox-unrouted', detail: reason };
     return { kind: 'research-inbox', detail: reason };
   }
@@ -327,6 +364,29 @@ const CONTEXT_ANY: Readonly<Record<string, (v: string) => boolean>> = {
   uptime: ago
 };
 
+/** An agent's exit (issue 806: a Research stop in the app's first minute
+ *  said nothing of what was going on): how long its terminal had run, how many
+ *  other members ended abnormally in the few seconds before (a team stopped
+ *  at once points outside the member), whether the app was closing, and a
+ *  packaged app or a local dev build. */
+export const EXIT_OTHERS = ['0', '1', '2', '3+'] as const;
+export const EXIT_CLOSING = ['no', 'closing-time', 'quitting'] as const;
+export const EXIT_BUILD = ['packaged', 'dev'] as const;
+export const EXIT_OTHERS_WINDOW_MS = 5_000;
+
+/** The others bucket for how many members ended in the window before. */
+export function exitOthers(n: number): (typeof EXIT_OTHERS)[number] {
+  return !Number.isFinite(n) || n <= 0 ? '0' : n === 1 ? '1' : n === 2 ? '2' : '3+';
+}
+
+/** How much text a background check read, in characters, never the count
+ *  itself (issue 808: a trust check timed out and nothing said how long the
+ *  text was). */
+export const TEXT_SIZE = ['under-2k', '2-10k', '10-30k', 'over-30k'] as const;
+export function textSizeBucket(chars: number): (typeof TEXT_SIZE)[number] {
+  return !(chars >= 2_000) ? 'under-2k' : chars < 10_000 ? '2-10k' : chars < 30_000 ? '10-30k' : 'over-30k';
+}
+
 /** Keys per kind, each with the only values it may hold. */
 /** Where a main process error came from, read from its first stack frame
  *  (issue 675): `node` or `electron` internals, the app's own bundle, one of
@@ -353,6 +413,13 @@ const crashContext: Readonly<Record<string, (v: string) => boolean>> = {
 };
 
 const CONTEXT: Partial<Record<FailureKind, Readonly<Record<string, (v: string) => boolean>>>> = {
+  'agent-exit': { term: ago, others: oneOf(...EXIT_OTHERS), closing: oneOf(...EXIT_CLOSING), build: oneOf(...EXIT_BUILD) },
+  // Which check a file in Research's inbox failed (issue 807): it could not
+  // be read, was not JSON, or was not one the app delivered.
+  'research-inbox': { why: oneOf('unreadable', 'not-json', 'not-stamped') },
+  // A trust check that failed: a message to Research (in) or Research's own
+  // (out), and how much text it read (issue 808).
+  'trust-check-failed': { way: oneOf('in', 'out'), size: oneOf(...TEXT_SIZE) },
   'main-uncaught': crashContext,
   'main-rejection': crashContext,
   // The component the screen crashed in (componentFromStack).

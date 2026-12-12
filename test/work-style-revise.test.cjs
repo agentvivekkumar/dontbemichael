@@ -233,7 +233,7 @@ test('an unreadable answer says which check failed, and the report carries it (i
   // Value: protects=the next failure report names the failed check instead of "answer-unparseable"; fails_when=a fail code goes missing or is not reported; why_new=issue 676 could not be traced; seam=stubbed hidden model
   for (const [reply, fail] of [
     ['Sure! Here is the new job.', 'json'],
-    [okReply({ kind: 'done' }), 'shape'],
+    [okReply({ kind: 'done' }), 'other-kind'],
     [okReply({ instructions: 'You answer customers.' }), 'opening'],
     [okReply({ instructions: T.instructionsOpening({ name: 'Other Shop' }) + '\n\nWork.' }), 'opening'],
     [okReply({ plain: '' }), 'missing-plain'],
@@ -252,6 +252,32 @@ test('an unreadable answer says which check failed, and the report carries it (i
   // Each missing part is its own report (#792), and the old code still reads.
   for (const part of ['instructions', 'plain', 'summary', 'part']) {
     assert.deepEqual(R.classifyLogEvent({ kind: 'work-style-revise-failed', reason: `unreadable: missing-${part}` }), { kind: 'hidden-call-failed', detail: `work-style-revise-failed:answer-missing-${part}` }, part);
+  }
+});
+
+test('an answer with its kind in other letters, missing, or wrapped once still reads, and one that does not says which (issue 801)', () => {
+  // Value: protects=an owner's job change is saved when the model's answer differs from the asked shape only in its kind line or one wrapping object, and the next report says which shape came back; fails_when=a missing or differently cased kind, or a wrapped answer, is refused again, or every shape failure still reports as answer-wrong-shape; why_new=issue 801 reported answer-wrong-shape from 0.5.6 with no way to tell what came back; seam=none; no_claim=which of these the reported answer was (its text is never kept)
+  const full = JSON.parse(okReply());
+  const { kind, ...noKind } = full;
+  assert.equal(kind, 'ok');
+  assert.equal(T.parseRevise(okReply({ kind: 'OK' }), ctx).kind, 'ok', 'kind in capitals');
+  assert.equal(T.parseRevise(okReply({ kind: ' Ok ' }), ctx).kind, 'ok', 'kind with spaces');
+  assert.equal(T.parseRevise(JSON.stringify(noKind), ctx).kind, 'ok', 'no kind, but the new job is there');
+  assert.equal(T.parseRevise(JSON.stringify({ answer: full }), ctx).kind, 'ok', 'wrapped once');
+  assert.equal(T.parseRevise(JSON.stringify({ job: noKind }), ctx).kind, 'ok', 'wrapped once, no kind');
+  assert.equal(T.parseRevise(JSON.stringify({ kind: 'Question', question: 'Which rule wins?', choices: ['Ask first', 'Refund at once'] }), ctx).kind, 'question');
+  // The other checks still run on a leniently read answer.
+  assert.deepEqual(T.readRevise(JSON.stringify({ ...noKind, instructions: 'You answer customers.' }), ctx), { fail: 'opening' });
+  for (const [reply, fail] of [
+    [JSON.stringify({ summary: ['x'], plain: 'y' }), 'no-kind'],
+    [JSON.stringify({ a: { b: 1 }, c: 2 }), 'no-kind'],
+    [okReply({ kind: 'update' }), 'other-kind'],
+    [okReply({ kind: 3 }), 'other-kind'],
+    [JSON.stringify({ answer: { ...full, kind: 'done' } }), 'other-kind']
+  ]) assert.deepEqual(T.readRevise(reply, ctx), { fail }, reply);
+  const R = loadTs('src/shared/failureReport.ts');
+  for (const [reason, detail] of [['no-kind', 'answer-no-kind'], ['other-kind', 'answer-other-kind'], ['shape', 'answer-wrong-shape']]) {
+    assert.deepEqual(R.classifyLogEvent({ kind: 'work-style-revise-failed', reason: `unreadable: ${reason}` }), { kind: 'hidden-call-failed', detail: `work-style-revise-failed:${detail}` }, reason);
   }
 });
 

@@ -7,6 +7,7 @@
  */
 import type { DepartmentName } from '@/design/tokens';
 import { OFFICE_ROLES, departmentOf as sharedDepartmentOf } from '@shared/officeRoles';
+import { splitAgentRole } from '@shared/agentRole';
 import { G, P, type Pt } from './iso';
 
 /** The fields layout needs from an agent. */
@@ -18,10 +19,16 @@ const ROLES = OFFICE_ROLES as Record<string, { role: string }>;
  *  shared names are the studio's department names. */
 export const departmentOf = sharedDepartmentOf as (a: Seatable) => DepartmentName;
 
-/** A short job title for a card or a panel header: the hired job card's role,
- *  else the character's usual job, else the first phrase of the role line (a
- *  "Title: what they do" line gives its title). */
+/** A short job title for a card or a panel header: the title saved on the
+ *  role line ("Title: what they do", or a bare title), else the hired job
+ *  card's role, else the character's usual job, else the first phrase of the
+ *  role line. The saved title comes first because Edit writes the owner's
+ *  title there (#797: a clone renamed Service Architect still read IT
+ *  Engineer from the card it copied). */
 export function roleOf(a: Seatable): string {
+  const saved = splitAgentRole(a.description);
+  // A bare line is a title only when it is not a sentence.
+  if (saved.role && (saved.roleDescription || !/[.!?]/.test(saved.role))) return saved.role;
   const card = a.sourceCard?.split('/').pop();
   const fromCard = card ? ROLES[card]?.role : undefined;
   const usual = !a.sourceCard ? (ROLES[a.id]?.role ?? (a.character ? ROLES[a.character]?.role : undefined)) : undefined;

@@ -230,7 +230,11 @@ export function createFailureReporter(deps: FailureReporterDeps) {
         if ((kind === 'agent-exit' || kind === 'trust-check-failed' || (HIDDEN_CALL_KINDS as readonly string[]).includes(kind)) && deps.officeBreakActive()) return;
         const c = classifyLogEvent(e, deps.signalName, deps.platform);
         if (!c) return;
-        record(c.kind, c.detail, 'Error', [], typeof e.agentId === 'string' ? e.agentId : undefined);
+        // An event may carry closed facts (an exit, issue 806; a Research
+        // inbox drop, issue 807); contextFor keeps only the kind's own.
+        const given = e.context && typeof e.context === 'object' && !Array.isArray(e.context)
+          ? e.context as Record<string, string> : undefined;
+        record(c.kind, c.detail, 'Error', [], typeof e.agentId === 'string' ? e.agentId : undefined, given);
       });
     },
 

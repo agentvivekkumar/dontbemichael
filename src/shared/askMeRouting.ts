@@ -321,3 +321,101 @@ function answerDetail(disk: AskShapeFields, incoming: { picked?: unknown; partAn
   }
   return out;
 }
+
+/**
+ * A job change ask (docs/designs/job-change-after-assignment.md): after the
+ * owner gives a member standing work, Michael raises one so the member's job
+ * says so. The card shows the change worked into the member's own job; the
+ * owner uses it or not. These checks decide which asks become that card; any
+ * other is shown as an ordinary question and Michael is told why, once.
+ */
+export const JOB_CHANGE_DUTY_MIN = 10;
+export const JOB_CHANGE_DUTY_MAX = 600;
+
+export interface JobChangeAsk { member: string; duty: string }
+export interface JobChangeMember { id: string; name?: string; isGod?: boolean; isAssistant?: boolean }
+export type JobChangeProblem = 'unknown-member' | 'lead' | 'duty-short' | 'duty-long' | 'names-someone' | 'second-ask';
+
+/** The member and duty of a job change ask, or null for any other entry. */
+export function jobChangeAsk(e: { kind?: unknown; member?: unknown; duty?: unknown } | null | undefined): JobChangeAsk | null {
+  if (!e || e.kind !== 'job-change' || typeof e.member !== 'string' || typeof e.duty !== 'string') return null;
+  return { member: e.member.trim(), duty: e.duty.trim() };
+}
+
+const escapeName = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Why an ask cannot be drawn as a job change card, or null when it can.
+ *  `team` is the members on the floor now (an archived one is not there). */
+export function jobChangeProblem(ask: JobChangeAsk, team: readonly JobChangeMember[]): JobChangeProblem | null {
+  const member = team.find((m) => m.id === ask.member);
+  if (!member) return 'unknown-member';
+  if (member.isGod || member.isAssistant) return 'lead';
+  if (ask.duty.length < JOB_CHANGE_DUTY_MIN) return 'duty-short';
+  if (ask.duty.length > JOB_CHANGE_DUTY_MAX) return 'duty-long';
+  // Jobs name roles, never teammates: a name goes stale on a rename. The
+  // manager's name is how jobs say who to tell, so it may stay (plan, The ask).
+  for (const m of team) {
+    if (m.isGod) continue;
+    const name = m.name?.trim();
+    if (name && name.length >= 3 && new RegExp(`(^|[^\\p{L}\\p{N}])${escapeName(name)}($|[^\\p{L}\\p{N}])`, 'u').test(ask.duty)) return 'names-someone';
+  }
+  return null;
+}
+
+/** The open job change asks split into cards (the oldest valid one per
+ *  member) and the rest, which are shown as ordinary questions with why. */
+export function sortJobChangeAsks<R extends { ask: { kind?: unknown; member?: unknown; duty?: unknown; askedAt?: unknown } }>(
+  rows: readonly R[],
+  team: readonly JobChangeMember[]
+): { cards: R[]; questions: Array<{ row: R; reason: JobChangeProblem }> } {
+  const at = (r: R): number => (typeof r.ask.askedAt === 'string' ? Date.parse(r.ask.askedAt) : NaN) || 0;
+  const cards: R[] = [];
+  const questions: Array<{ row: R; reason: JobChangeProblem }> = [];
+  const taken = new Set<string>();
+  for (const row of [...rows].sort((a, b) => at(a) - at(b))) {
+    const ask = jobChangeAsk(row.ask);
+    if (!ask) continue;
+    const problem = jobChangeProblem(ask, team) ?? (taken.has(ask.member) ? 'second-ask' : null);
+    if (problem) { questions.push({ row, reason: problem }); continue; }
+    taken.add(ask.member);
+    cards.push(row);
+  }
+  return { cards, questions };
+}
+
+const JOB_CHANGE_WHY: Record<JobChangeProblem, (name: string) => string> = {
+  'unknown-member': () => 'its "member" is not anyone on the team now',
+  lead: () => 'job change asks are for team members, never for you or your assistant',
+  'duty-short': () => `its "duty" is shorter than ${JOB_CHANGE_DUTY_MIN} characters`,
+  'duty-long': () => `its "duty" is longer than ${JOB_CHANGE_DUTY_MAX} characters`,
+  'names-someone': () => 'its "duty" names a teammate; jobs name roles, never teammates',
+  'second-ask': (name) => `${name} already has an open job change ask; add this duty to that one`
+};
+
+/** Notes for Michael about job change asks shown as ordinary questions, one
+ *  per ask (`told` holds the keys already sent), oldest first. */
+export function jobChangeAskNotes(
+  cards: ReadonlyArray<{ id?: unknown; title?: unknown; humanQA?: unknown }>,
+  team: readonly JobChangeMember[],
+  told: ReadonlySet<string>
+): Array<{ key: string; taskId: string; reason: JobChangeProblem; subject: string; body: string }> {
+  const rows: Array<{ key: string; taskId: string; title: string; ask: Record<string, unknown> }> = [];
+  for (const c of cards) {
+    if (!c || typeof c.id !== 'string' || !Array.isArray(c.humanQA)) continue;
+    const qa = c.humanQA as (AskEntry | null | undefined)[];
+    for (const i of openAskIndexes(qa)) rows.push({ key: `${c.id}#${i}`, taskId: c.id, title: typeof c.title === 'string' ? c.title : c.id, ask: qa[i] as Record<string, unknown> });
+  }
+  return sortJobChangeAsks(rows, team).questions
+    .filter((q) => !told.has(q.row.key))
+    .map(({ row, reason }) => {
+      const member = jobChangeAsk(row.ask)?.member ?? '';
+      const name = team.find((m) => m.id === member)?.name ?? member;
+      return {
+        key: row.key,
+        taskId: row.taskId,
+        reason,
+        subject: `Job change ask shown as a question: ${cardText(row.title)}`,
+        body: `Your job change ask on "${cardText(row.title)}" can't be shown as a job change card: ${JOB_CHANGE_WHY[reason](name)}. The owner sees it as an ordinary question. Withdraw it and raise it again the way When no one fits says, or leave it if the owner's answer to the question is enough.`
+      };
+    });
+}

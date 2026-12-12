@@ -49,7 +49,7 @@ test('How X works shows its parts, folded to the first, in Edit agent, the hire 
   assert.match(ramp, /const shown = folded \? parts\.slice\(0, 1\) : parts;/);
   assert.match(ramp, /if \(parts\.length > 1\) return true;/, 'Show all whenever more parts wait');
   assert.match(read('src/renderer/src/components/EditAgentModal.tsx'), /<JobParts plain=\{plain\} wide=\{wide\} folded=\{!showAll\} \/>/);
-  assert.match(read('src/renderer/src/components/AddAgentModal.tsx'), /<JobParts plain=\{plain\} folded=\{!plainAll\} \/>/);
+  assert.match(read('src/renderer/src/components/AddAgentModal.tsx'), /<JobParts plain=\{\(describing && rewriting\?\.text\) \|\| plain\} folded=\{!plainAll\} \/>/);
   assert.match(read('src/renderer/src/components/JobChangeReview.tsx'), /<JobParts plain=\{ok\.plain\} \/>/, 'the preview shows them all, no fold');
 });
 

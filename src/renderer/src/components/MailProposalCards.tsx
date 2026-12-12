@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { cardReplyEmail, type MailProposal, type ProposalDecision } from '@shared/mailProposals';
+import { EARLIER_TIMES_NOTE, blankProblem, cardReplyEmail, fillBlanks, isGroup, overlaps, type MailProposal, type ProposalDecision } from '@shared/mailProposals';
 import { useStore } from '@/store/store';
 import { useHarnessConfig } from '@/hooks/useHarnessConfig';
 import { AgentAvatar } from './AgentAvatar';
@@ -16,7 +16,7 @@ import { sizeWords } from './EmailTabView';
 import { useResolvedGodName } from '@/hooks/useResolvedGodName';
 import { WhatsAppSuggestionCard } from './WhatsAppSuggestionCard';
 
-/** Rows shown before "Show all" on a card with many files. */
+/** Rows shown before "Show all" on a card with many files or people. */
 const FILES_SHOWN = 5;
 
 /** The last part of a folder path, on either system. */
@@ -42,7 +42,7 @@ export function MailProposalCards({ proposals, refresh, look, hiddenIds, fold }:
   // A WhatsApp suggestion has its own card (docs/designs/whatsapp-channel.md).
   return <>{proposals.map((p) => p.channel === 'whatsapp'
     ? <WhatsAppSuggestionCard key={p.id} p={p} refresh={refresh} look={look?.(p.agentId)} hide={!!hiddenIds?.has(p.id)} fold={fold?.(p.id) ?? ALWAYS_OPEN} />
-    : <ProposalCard key={p.id} p={p} refresh={refresh} look={look?.(p.agentId)} hide={!!hiddenIds?.has(p.id)} fold={fold?.(p.id) ?? ALWAYS_OPEN} />)}</>;
+    : <ProposalCard key={p.id} p={p} all={proposals} refresh={refresh} look={look?.(p.agentId)} hide={!!hiddenIds?.has(p.id)} fold={fold?.(p.id) ?? ALWAYS_OPEN} />)}</>;
 }
 
 /** Wraps text in a bidi isolate (FSI ... PDI) for use inside a translated line. */
@@ -58,7 +58,7 @@ const field: CSSProperties = {
 const label: CSSProperties = { fontSize: 11, fontWeight: 600, color: 'var(--cth-ink-3)' };
 const meta: CSSProperties = { fontSize: 11.5, lineHeight: '16px', color: 'var(--cth-ink-2)', overflowWrap: 'anywhere' };
 
-function ProposalCard({ p, refresh, look: lk, hide, fold: f }: { p: MailProposal; refresh: () => void; look?: MemberLook; hide: boolean; fold: FoldControl }) {
+function ProposalCard({ p, all, refresh, look: lk, hide, fold: f }: { p: MailProposal; all: MailProposal[]; refresh: () => void; look?: MemberLook; hide: boolean; fold: FoldControl }) {
   // The email the member named as the one this answers, else the reply's
   // thread record (cardReplyEmail). A Send only member's answer to mail a
   // teammate read has only the first (owner, 2026-12-08); a card filed while
@@ -100,18 +100,38 @@ function ProposalCard({ p, refresh, look: lk, hide, fold: f }: { p: MailProposal
     });
   };
   const keptFolders = Array.from(new Set(kept.map((i) => folderName(files[i].from))));
+  // A group email (one-approval-many-recipients.md): one text, the people it
+  // goes to, each as their own email. The owner may take people off, and sees
+  // any person also on another waiting email (OV2) or taken off last time (OV3).
+  const group = isGroup(p);
+  const people = p.people ?? [];
+  const [keptPeople, setKeptPeople] = useState<number[]>(() => people.map((_, i) => i));
+  const [allPeople, setAllPeople] = useState(false);
+  const [previewing, setPreviewing] = useState(false);
+  const [previewOf, setPreviewOf] = useState(0);
+  const others = group ? overlaps(all, p) : {};
+  const before = new Set(p.removedBefore ?? []);
+  const blank = group ? blankProblem([subject, body, ...(p.promises ?? [])], keptPeople.map((i) => people[i])) : null;
+  const shownPerson = people[keptPeople.includes(previewOf) ? previewOf : keptPeople[0]];
+  const toWords = group ? t('askMe.mailGroupTo', { count: keptPeople.length }) : t('askMe.mailTo', { to: isolate(p.to) });
 
-  const decide = async (decision: ProposalDecision): Promise<void> => {
+  // The note goes with Ask for changes: the owner's own, or Find earlier
+  // times' fixed one on an email that offers times (owner, 2026-12-11).
+  const decide = async (decision: ProposalDecision, changeNote: string = note): Promise<void> => {
     setBusy(true);
     setFailed(false);
     try {
       const standing = decision === 'approve' && standOn && kind.trim() ? kind : undefined;
       // The files left on it go only when the owner took some off.
-      const left = files.length && kept.length < files.length ? { files: kept } : {};
+      const left = {
+        ...(files.length && kept.length < files.length ? { files: kept } : {}),
+        // A group's people go by position, the ones left on the card.
+        ...(group ? { people: keptPeople } : {})
+      };
       // Ask for changes carries the card as the owner left it too: wording
       // edited on the card was lost when only the note went (a business
       // owner, 2026-12-01).
-      const res = await window.cth.decideMailProposal(p.id, decision, decision !== 'decline' ? { subject, body, ...left } : {}, decision === 'changes' ? note : undefined, standing);
+      const res = await window.cth.decideMailProposal(p.id, decision, decision !== 'decline' ? { subject, body, ...left } : {}, decision === 'changes' ? changeNote : undefined, standing);
       if (!res.ok) setFailed(true);
     } catch {
       setFailed(true);
@@ -123,23 +143,23 @@ function ProposalCard({ p, refresh, look: lk, hide, fold: f }: { p: MailProposal
 
   return (
     <section
-      aria-label={lk ? `${t('askMe.mailTitle', { name })}, ${lk.dept}` : t('askMe.mailTitle', { name })}
+      aria-label={`${group ? t('askMe.mailGroupTitle', { name, count: keptPeople.length }) : t('askMe.mailTitle', { name })}${lk ? `, ${lk.dept}` : ''}`}
       data-askme-hidden={hide || undefined}
       className={foldCardClass(f.open)}
       style={foldCardStyle(f.open, hide)}
     >
       {/* Folded: who it goes to and the subject as it stands (owner, 2026-11-05). */}
-      <FoldHeader open={f.open} toggle={f.toggle} summary={<>{t('askMe.mailTo', { to: isolate(p.to) })}<br />{subject}{kept.length > 0 && <><br />{t('askMe.mailFilesCount', { count: kept.length })}</>}</>} title={
+      <FoldHeader open={f.open} toggle={f.toggle} summary={<>{toWords}<br />{subject}{kept.length > 0 && <><br />{t('askMe.mailFilesCount', { count: kept.length })}</>}</>} title={
         <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12.5, fontWeight: 600, lineHeight: '17px', color: 'var(--cth-ink)' }}>
           <AgentAvatar id={p.agentId} name={name} size={17} />
-          {t('askMe.mailTitle', { name })}
+          {group ? t('askMe.mailGroupTitle', { name, count: keptPeople.length }) : t('askMe.mailTitle', { name })}
         </div>
       } />
       <FoldBody open={f.open} pin={f.pin}>
       <div style={meta}>
         {/* Addresses isolated, so they read left to right inside an Arabic line. */}
         <div>{t('askMe.mailFrom', { from: isolate(from) })}</div>
-        <div>{t('askMe.mailTo', { to: isolate(p.to) })}</div>
+        <div>{toWords}</div>
         {p.cc && <div>{t('askMe.mailCc', { cc: isolate(p.cc) })}</div>}
         {/* The email this reply answers, one click away (original-email-view.md, E1). */}
         {replying && (
@@ -153,6 +173,57 @@ function ProposalCard({ p, refresh, look: lk, hide, fold: f }: { p: MailProposal
         <span style={label}>{t('askMe.mailSubject')}</span>
         <input className="cth-input" value={subject} onChange={(e) => setSubject(e.target.value)} disabled={busy} dir="auto" style={field} />
       </label>
+      {group && (
+        <div data-mail-people style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+          <span style={{ ...label, display: 'flex', alignItems: 'center', gap: 5 }}>
+            {t('askMe.mailPeople', { count: keptPeople.length })}
+            <InfoTip text={t('askMe.mailPeopleTip')} />
+          </span>
+          <ul style={{ listStyle: 'none', margin: 0, padding: 0, borderRadius: 'var(--cth-r-md)', boxShadow: 'inset 0 0 0 1px var(--cth-line-2)' }}>
+            {(allPeople ? keptPeople : keptPeople.slice(0, FILES_SHOWN)).map((i, row) => {
+              const person = people[i];
+              const also = others[person.email.toLowerCase()];
+              const who = person.name || person.email;
+              return (
+                <li key={i} style={{ display: 'flex', flexDirection: 'column', padding: '3px 6px 3px 9px', boxShadow: row ? 'inset 0 1px 0 var(--cth-line)' : undefined }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 24, fontSize: 11.5 }}>
+                    <span dir="auto" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--cth-ink)' }}>
+                      {person.name && <span style={{ fontWeight: 600 }}>{person.name} </span>}
+                      <span style={{ color: 'var(--cth-ink-2)' }}>{isolate(person.email)}</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setKeptPeople((k) => k.filter((x) => x !== i))}
+                      disabled={busy}
+                      aria-label={t('askMe.mailPersonRemove', { name: who })}
+                      title={t('askMe.mailPersonRemove', { name: who })}
+                      style={{ display: 'grid', placeItems: 'center', width: 22, height: 22, flexShrink: 0, marginInlineStart: 'auto', padding: 0, border: 0, borderRadius: 'var(--cth-r-sm)', background: 'transparent', color: 'var(--cth-ink-3)', cursor: 'pointer' }}
+                    >
+                      <Icon name="x" size={0.75} />
+                    </button>
+                  </div>
+                  {person.line && <span dir="auto" style={{ fontSize: 11, lineHeight: '15px', color: 'var(--cth-ink-2)' }}>{person.line}</span>}
+                  {/* Warnings are coral lines, never a tint (house pattern). */}
+                  {also !== undefined && <span role="note" style={{ fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>⚠ {t('askMe.mailPersonOverlap', { subject: isolate(also) })}</span>}
+                  {before.has(person.email.toLowerCase()) && <span role="note" style={{ fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>⚠ {t('askMe.mailPersonRemovedBefore')}</span>}
+                </li>
+              );
+            })}
+            {!allPeople && keptPeople.length > FILES_SHOWN && (
+              <li style={{ boxShadow: 'inset 0 1px 0 var(--cth-line)' }}>
+                <button type="button" onClick={() => setAllPeople(true)} style={{ padding: '4px 9px', border: 0, background: 'transparent', cursor: 'pointer', fontFamily: 'var(--cth-font-ui)', fontSize: 11, fontWeight: 600, color: 'var(--cth-indigo-text)' }}>
+                  {t('askMe.mailFilesAll', { count: keptPeople.length })}
+                </button>
+              </li>
+            )}
+          </ul>
+          {keptPeople.length < people.length && (
+            <button type="button" onClick={() => setKeptPeople(people.map((_, i) => i))} disabled={busy} style={{ alignSelf: 'flex-start', padding: 0, border: 0, background: 'transparent', cursor: 'pointer', fontFamily: 'var(--cth-font-ui)', fontSize: 11, fontWeight: 600, color: 'var(--cth-indigo-text)' }}>
+              {t('askMe.mailPeoplePutBack', { count: people.length - keptPeople.length })}
+            </button>
+          )}
+        </div>
+      )}
       {/* What else leaves with it (eng review D2): the owner approves seeing it. */}
       {(p.forward || (p.attachFrom?.length ?? 0) > 0) && (
         <div style={meta}>
@@ -223,6 +294,41 @@ function ProposalCard({ p, refresh, look: lk, hide, fold: f }: { p: MailProposal
         <span style={label}>{t('askMe.mailBody')}</span>
         <GrowingTextarea className="cth-input" value={body} onChange={(e) => setBody(e.target.value)} disabled={busy} maxHeight={320} dir="auto" style={field} />
       </label>
+      {/* An email that offers times: ask for the first free times from now
+          (owner, 2026-12-11). A link under the times it is about, so the
+          card's three buttons keep one line on a narrow panel. */}
+      {p.offersTimes && !asking && (
+        <button type="button" data-mail-earlier onClick={() => void decide('changes', EARLIER_TIMES_NOTE)} disabled={busy} style={{ alignSelf: 'flex-start', padding: 0, border: 0, background: 'transparent', cursor: 'pointer', fontFamily: 'var(--cth-font-ui)', fontSize: 12, fontWeight: 600, color: 'var(--cth-indigo-text)' }}>
+          {t('askMe.mailEarlierTimes')}
+        </button>
+      )}
+      {group && blank && (
+        <div role="alert" style={{ fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>⚠ {blank}</div>
+      )}
+      {group && !keptPeople.length && (
+        <div role="alert" style={{ fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>⚠ {t('askMe.mailNoPeople')}</div>
+      )}
+      {group && shownPerson && (
+        <div data-mail-preview style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <button type="button" onClick={() => setPreviewing((v) => !v)} aria-expanded={previewing} style={{ alignSelf: 'flex-start', padding: 0, border: 0, background: 'transparent', cursor: 'pointer', fontFamily: 'var(--cth-font-ui)', fontSize: 11, fontWeight: 600, color: 'var(--cth-indigo-text)' }}>
+            {t(previewing ? 'askMe.mailPreviewHide' : 'askMe.mailPreviewShow')}
+          </button>
+          {previewing && (
+            <>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6, ...label }}>
+                {t('askMe.mailPreview')}
+                <select className="cth-input" value={people.indexOf(shownPerson)} onChange={(e) => setPreviewOf(Number(e.target.value))} style={{ ...field, width: 'auto' }}>
+                  {keptPeople.map((i) => <option key={i} value={i}>{people[i].name || people[i].email}</option>)}
+                </select>
+              </label>
+              <div dir="auto" style={{ ...meta, whiteSpace: 'pre-wrap', padding: '6px 8px', borderRadius: 'var(--cth-r-md)', boxShadow: 'inset 0 0 0 1px var(--cth-line-2)' }}>
+                <div style={{ fontWeight: 600, color: 'var(--cth-ink)' }}>{fillBlanks(subject, shownPerson)}</div>
+                {fillBlanks(body, shownPerson)}
+              </div>
+            </>
+          )}
+        </div>
+      )}
       {/* What the email promises for later: each becomes a card Michael keeps
           once it is sent (owner, 2026-11-27). */}
       {(p.promises?.length ?? 0) > 0 && (
@@ -236,7 +342,7 @@ function ProposalCard({ p, refresh, look: lk, hide, fold: f }: { p: MailProposal
           </ul>
         </div>
       )}
-      {p.offerStanding && !asking && (
+      {p.offerStanding && !group && !asking && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--cth-ink)' }}>
             <input type="checkbox" checked={standOn} onChange={(e) => setStandOn(e.target.checked)} disabled={busy} />
@@ -266,7 +372,7 @@ function ProposalCard({ p, refresh, look: lk, hide, fold: f }: { p: MailProposal
           <>
             <PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => void decide('decline')}>{t('askMe.mailDecline')}</PixelButton>
             <PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => setAsking(true)}>{t('askMe.mailChanges')}</PixelButton>
-            <PixelButton variant="primary" size="sm" disabled={busy || !subject.trim() || !body.trim()} onClick={() => void decide('approve')}>{t('askMe.approve')}</PixelButton>
+            <PixelButton variant="primary" size="sm" disabled={busy || !subject.trim() || !body.trim() || (group && (!!blank || !keptPeople.length))} onClick={() => void decide('approve')}>{group ? t('askMe.approveCount', { count: keptPeople.length }) : t('askMe.approve')}</PixelButton>
           </>
         )}
       </div>

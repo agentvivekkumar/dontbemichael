@@ -240,7 +240,7 @@ test('screens: the dock polls only while open and shown, and the badge, inputs a
   assert.match(read('src/renderer/src/shell/BottomBar.tsx'), /color: waiting \? 'var\(--cth-on-coral\)' : 'var\(--cth-on-indigo\)'/);
   assert.equal((read('src/renderer/src/design/tokens.css').match(/--cth-on-indigo:/g) || []).length, 2, 'light and dark');
   const card = read('src/renderer/src/components/MailProposalCards.tsx');
-  assert.equal((card.match(/className="cth-input"/g) || []).length, 4, 'all four fields');
+  assert.equal((card.match(/className="cth-input"/g) || []).length, 5, 'all four fields and the group preview picker');
   assert.match(card, /t\('askMe\.mailFailed'\)/);
   const tab = read('src/renderer/src/components/CapabilitiesTab.tsx');
   assert.match(tab, /if \(senders\.length\) setConfirmRemove\(true\); else stopWatching\(\);/);

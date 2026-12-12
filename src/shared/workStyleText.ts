@@ -294,7 +294,7 @@ export interface ReviseParseOpts {
 
 /** Why an answer did not read (issue 676): a fixed code the failure report
  *  carries, so the next report says which check failed, never the text. */
-export type ReviseParseFail = 'json' | 'shape' | 'opening' | 'missing-instructions' | 'missing-plain' | 'missing-summary' | 'question' | 'home';
+export type ReviseParseFail = 'json' | 'no-kind' | 'other-kind' | 'opening' | 'missing-instructions' | 'missing-plain' | 'missing-summary' | 'question' | 'home';
 
 /** Typographic quotes and spacing as plain ones, for finding the house line. */
 const plainQuotes = (t: string): string => t.replace(/[‘’ʼ]/g, "'").replace(/[“”]/g, '"').replace(/[ \t ]+/g, ' ');
@@ -322,6 +322,26 @@ function readInstructions(raw: string, opening: string): string | null {
   return null;
 }
 
+/**
+ * The answer object, taken out of one wrapping object ({"answer": {...}}) when
+ * it came that way (issue 801).
+ */
+function unwrapAnswer(o: Record<string, unknown>): Record<string, unknown> {
+  const keys = Object.keys(o);
+  if (o.kind !== undefined || keys.length !== 1) return o;
+  const inner = o[keys[0]];
+  return inner && typeof inner === 'object' && !Array.isArray(inner) ? inner as Record<string, unknown> : o;
+}
+
+/**
+ * The answer's kind in any letter case. No kind with the new job's
+ * instructions is the new job (issue 801); otherwise null.
+ */
+function answerKind(o: Record<string, unknown>): string | null {
+  if (typeof o.kind === 'string') return o.kind.trim().toLowerCase();
+  return o.kind === undefined && typeof o.instructions === 'string' ? 'ok' : null;
+}
+
 /** A string list, or one string as a list of one. */
 const listOf = (v: unknown): unknown[] => (Array.isArray(v) ? v : typeof v === 'string' ? [v] : []);
 
@@ -331,9 +351,11 @@ const listOf = (v: unknown): unknown[] => (Array.isArray(v) ? v : typeof v === '
  * that saves nothing (a free text change has no rules fallback; plan A1).
  */
 export function readRevise(answer: string, ctx: WorkStyleContext, lead = false, opts: ReviseParseOpts = {}): { answer: ReviseAnswer } | { fail: ReviseParseFail } {
-  const o = readObject(cleanAnswer(answer));
-  if (!o) return { fail: 'json' };
-  if (o.kind === 'question') {
+  const read = readObject(cleanAnswer(answer));
+  if (!read) return { fail: 'json' };
+  const o = unwrapAnswer(read);
+  const kind = answerKind(o);
+  if (kind === 'question') {
     const question = line(o.question, 400);
     // A choice may come as an object with its label, or as the label alone.
     const choices = listOf(o.choices)
@@ -346,12 +368,13 @@ export function readRevise(answer: string, ctx: WorkStyleContext, lead = false, 
     const first = choices.findIndex((c) => c.suggested);
     return { answer: { kind: 'question', question, choices: choices.map((c, i) => (i === first ? c : { label: c.label })) } };
   }
-  if (o.kind === 'home') {
+  if (kind === 'home') {
     // Only where it was asked for: a pack update's replay never asks (eng re-run).
     const question = line(o.question, 300);
     return opts.askHome && !lead && question ? { answer: { kind: 'home', question } } : { fail: 'home' };
   }
-  if (o.kind !== 'ok') return { fail: 'shape' };
+  // Which shape came back, as a fixed word for the failure report (issue 801).
+  if (kind !== 'ok') return { fail: o.kind === undefined ? 'no-kind' : 'other-kind' };
   const raw = typeof o.instructions === 'string' ? o.instructions.trim() : '';
   const opening = instructionsOpening(ctx.business);
   const instructions = readInstructions(raw, opening);
@@ -551,6 +574,13 @@ export function plainParts(plain: string): PlainPart[] {
   return parts
     .map((p) => ({ label: p.label.charAt(0).toUpperCase() + p.label.slice(1), text: p.text.replace(/\n{3,}/g, '\n\n').trim() }))
     .filter((p) => p.label || p.text);
+}
+
+/** Plain words read off Claude's screen while it writes them (issue 804): the
+ *  screen joins the parts into one paragraph, so each later part's label,
+ *  as the plain prompt writes it, starts its own line again. */
+export function plainPreview(shown: string): string {
+  return shown.replace(/\s+(?=(?:How the work is done|Asks (?:you|the owner) first)\s*[:：])/g, '\n');
 }
 
 /** A model answer cleaned for use: fences and a leading label dropped. */

@@ -102,7 +102,7 @@ const cal = (sending) => {
     if (method === 'PATCH') { patches.push(JSON.parse(init.body)); return json(200, { id: 'e1', htmlLink: 'https://calendar.google.com/e1' }); }
     return json(200, { id: 'e1', summary: 'Intro call', htmlLink: 'https://calendar.google.com/e1', attendees: [{ email: 'office@acme.example', self: true }, { email: 'lee@client.example' }] });
   };
-  const deps = { getConfig: () => cfg, tokens, fetchImpl, sleep: async () => {}, askOwner: (agentId, title, text) => cards.push({ agentId, title, text }) };
+  const deps = { getConfig: () => cfg, tokens, fetchImpl, sleep: async () => {}, hold: (h) => { cards.push(h); return true; } };
   return { deps, posts, patches, cards };
 };
 const call = { title: 'Intro call', start: '2026-12-12T10:00:00-05:00', end: '2026-12-12T10:30:00-05:00', attendees: ['dana@acme.example', 'lee@client.example'], notify_attendees: true };
@@ -124,8 +124,10 @@ test('Send on approval makes the event without outside guests and puts a card on
   assert.deepEqual(r.body.guests_not_invited, ['lee@client.example']);
   assert.equal(r.body.attendees_told, true, 'the inside guest kept on the event is still emailed');
   assert.equal(c.cards.length, 1);
-  assert.match(c.cards[0].text, /lee@client\.example/);
-  assert.match(c.cards[0].text, /calendar\.google\.com\/e9/);
+  assert.equal(c.cards[0].kind, 'invite');
+  assert.deepEqual(c.cards[0].what.invite, ['lee@client.example']);
+  assert.equal(c.cards[0].eventId, 'e9');
+  assert.equal(c.cards[0].link, 'https://calendar.google.com/e9');
 });
 
 test('Draft only, or no email at all, makes the event without outside guests and raises no card', async () => {
@@ -147,7 +149,8 @@ test('under Send on approval, a change outside guests would see waits for the ow
   assert.equal(notes.body.waiting_for_owner, true);
   assert.equal(c.patches.length, 0, 'nothing was changed at Google');
   assert.equal(c.cards.length, 2);
-  assert.match(c.cards[0].text, /kim@other\.example/);
+  assert.deepEqual(c.cards[0].what.invite, ['kim@other.example']);
+  assert.equal(c.cards[1].what.description, 'Agenda attached');
   const moved = await google.handleGoogleRequest(c.deps, 'ana', 'calendar_update_event', { event_id: 'e1', start: '2026-12-12T11:00:00-05:00', end: '2026-12-12T11:30:00-05:00' });
   assert.equal(moved.status, 200);
   assert.equal(c.patches.length, 1);
@@ -184,7 +187,8 @@ test('deleting an event with outside guests and a cancellation email follows the
   const held = await google.handleGoogleRequest(a.deps, 'ana', 'calendar_delete_event', { event_id: 'e1', notify_attendees: true });
   assert.equal(held.body.waiting_for_owner, true);
   assert.equal(a.cards.length, 1);
-  assert.match(a.cards[0].text, /cancel it/);
+  assert.equal(a.cards[0].kind, 'cancel');
+  assert.equal(a.cards[0].notify, true);
   const d = mk('draft');
   const refused = await google.handleGoogleRequest(d.deps, 'ana', 'calendar_delete_event', { event_id: 'e1', notify_attendees: true });
   assert.equal(refused.status, 403);
@@ -210,12 +214,12 @@ test('removing an outside guest with a notice follows the Sending choice; withou
   assert.equal(quiet.status, 200);
   const a = cal('approval');
   await google.handleGoogleRequest(a.deps, 'ana', 'calendar_update_event', { event_id: 'e1', attendees: [], notify_attendees: true });
-  assert.match(a.cards[0].text, /remove lee@client\.example/);
+  assert.ok(a.cards[0].what.remove.includes('lee@client.example'));
 });
 
 test('when the owner card cannot be made, the member is told so', async () => {
   const a = cal('approval');
-  a.deps.askOwner = () => false;
+  a.deps.hold = () => false;
   const made = await google.handleGoogleRequest(a.deps, 'ana', 'calendar_create_event', call);
   assert.match(made.body.why, /could not be made/);
   const change = await google.handleGoogleRequest(a.deps, 'ana', 'calendar_update_event', { event_id: 'e1', description: 'x' });

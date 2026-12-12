@@ -14,7 +14,7 @@ import { promises as fsPromises } from 'node:fs';
 import { randomBytes, createHash } from 'node:crypto';
 import { join, resolve, sep, basename, dirname, isAbsolute } from 'node:path';
 import { homedir, tmpdir, constants as osConstants } from 'node:os';
-import { PtyManager, type ProcessLaunch, type SpawnOptions } from './pty';
+import { PtyManager, type ProcessLaunch, type PtyExitInfo, type SpawnOptions } from './pty';
 import { resolveCommand as resolveCliCommand, userShellPath, userShellDoNotTrack } from './shellEnv';
 import { buildPtyEnv } from './ptyEnv';
 import { isSameOrInside } from './pathInside';
@@ -82,7 +82,7 @@ import { MemoryManager } from './memory';
 import { KnowledgeManager } from './knowledge';
 import { MemoryTidy } from './memoryTidy';
 import { checkDistinct, readCheckPhase, readDistinctMode, readJobProfile } from './hireCheck';
-import { checkFocusArea, convertWorkStyle, readConvertRequest, readFocusCheckRequest, readReviseRequest, reviseWorkStyle, REVISE_THREW } from './workStyleConvert';
+import { checkFocusArea, convertWorkStyle, type ConvertProgress, readConvertRequest, readFocusCheckRequest, readReviseRequest, reviseWorkStyle, REVISE_THREW } from './workStyleConvert';
 import { SafeClearer, type SafeClearDeps } from './safeClearer';
 import { PersistStore } from './db';
 import { TelemetryStore } from './telemetryStore';
@@ -97,7 +97,7 @@ import { parseModelCatalog, type ModelCatalog } from '../shared/modelCatalogPayl
 import { isPeriod } from '../shared/teamPerformance';
 import { makeResearchGoal } from './researchGoal';
 import { ownResearchDir } from './researchNotes';
-import { backfilled, runBackfill } from './pulseBackfill';
+import { backfilled, runBackfill, SENT_LOG_KINDS } from './pulseBackfill';
 import { readTeamMemory } from './teamMemory';
 import { readClaudePlan } from './claudeAccount';
 import { planPrice, PLAN_LABELS, PLAN_PRICES } from '../shared/claudePlan';
@@ -118,7 +118,7 @@ import { MIN_BACKUP_PASSWORD } from './backupSecrets';
 import { photonQueryUrl, readPhoton, type AddressSuggestion } from '../shared/photon';
 import { dntSet } from './doNotTrack';
 import { createFailureReporter, FLUSH_MS } from './failureReport';
-import { breakerArm, crashContextFor, loopAgentContext, loopAgentDetail } from '../shared/failureReport';
+import { agoBucket, breakerArm, crashContextFor, EXIT_OTHERS_WINDOW_MS, exitOthers, hiddenFailReason, loopAgentContext, loopAgentDetail, textSizeBucket } from '../shared/failureReport';
 import { createFailureSender, SEND_EVERY_MS } from './failureSender';
 
 /** The failure reports key (docs/designs/auto-report-failures.md): injected by
@@ -160,7 +160,8 @@ import { inboxNudgeText } from '../shared/hiveNudge';
 import { resolveGodName } from '../shared/godIdentity';
 import { SHOW_DELIVERY_SWITCH, SHOW_GOOGLE, SHOW_LOCAL_GIT, SHOW_MAILBOXES, SHOW_WHATSAPP } from '../shared/buildFeatures';
 import { GOOGLE_SERVICES, hasGoogleTools, scopesFor, secretRefForGoogle, type GoogleAccount, type GoogleLevel, type GoogleService } from '../shared/google';
-import { OTHER_BUILD_REASON, checkKeyFingerprints, handleGoogleRequest, markGoogleNeedsAttention, removeGoogleAccount, saveGoogleSignIn, setGoogleCapability, type GoogleAdminDeps } from './google';
+import { OTHER_BUILD_REASON, checkKeyFingerprints, handleGoogleRequest, makeHeldCalendarChange, markGoogleNeedsAttention, removeGoogleAccount, saveGoogleSignIn, setGoogleCapability, type GoogleAdminDeps, type GoogleRequestDeps } from './google';
+import { CalendarHeldStore } from './calendarHeld';
 import { GoogleAuthError, GoogleTokens, googleClientFrom, keyFingerprint, revokeToken, signIn as googleSignIn } from './googleAuth';
 import { hasWhatsAppTools, secretRefForWhatsApp, whatsappChatLink, whatsappHolder, windowOpen } from '../shared/whatsapp';
 import { BIRD_ERROR_WORDS, BirdClient, BirdError, WhatsAppSeenStore, birdAddress, WhatsAppService, handleWhatsAppRequest, removeWhatsApp, saveWhatsAppKey, setWhatsAppCapability, whatsappAddedNote, whatsappGrantedNote, type WhatsAppAdminDeps } from './whatsapp';
@@ -1156,7 +1157,7 @@ const pulse = new PulseService({
     return fsPromises.readFile(join(privateRoot(home), ORGANIZED_FILE), 'utf8').catch((e: unknown) => { if ((e as NodeJS.ErrnoException)?.code === 'ENOENT') return ''; throw e; });
   }
 });
-hive.failureObserver = (kind, e) => failures.reportFailure(kind, e);
+hive.failureObserver = (kind, e, detail) => failures.reportFailure(kind, e, { detail });
 // Files what the reporter keeps into the private reports repo, every 10
 // minutes and a minute after start. Dev builds have no key: nothing is sent.
 const failureSender = createFailureSender({
@@ -1184,7 +1185,7 @@ hive.logObserver = (e) => {
     if (from && hive.registry().agents[from]) pulseTelemetry.record({ agentId: from, kind: 'message', ts: e.ts, attrs: { act: typeof e.act === 'string' ? e.act : null } });
   } else if (kind === 'mail-organize' && typeof e.agentId === 'string') {
     pulseTelemetry.record({ agentId: e.agentId, kind: 'email', ts: e.ts, value: Array.isArray(e.ids) ? e.ids.length : 1 });
-  } else if (kind === 'mail-sent' && typeof e.agentId === 'string') {
+  } else if (SENT_LOG_KINDS.has(kind) && typeof e.agentId === 'string') {
     pulseTelemetry.record({ agentId: e.agentId, kind: 'sent', ts: e.ts });
   } else if (kind === 'card-reopen') {
     pulseTelemetry.record({ agentId: typeof e.agentId === 'string' ? e.agentId : null, kind: 'card-reopen', ts: e.ts, attrs: { id: e.id } });
@@ -1352,7 +1353,8 @@ const mailApprovals = new MailApprovals({
   canSend: (agentId, mailbox, proposalId) => memberPresent(agentId) && mailAccess(readConfig(), agentId, mailbox, 'send', proposalId, { present: memberPresent }).ok,
   onDecision: (agentId, decision) => pulseTelemetry.record({ agentId, kind: 'mail-decision', ts: Date.now(), attrs: { decision } }),
   // An email's file copies go once it leaves waiting or approved, whatever the move.
-  filesLive: (keys) => outgoingFiles.sweep(keys)
+  filesLive: (keys) => outgoingFiles.sweep(keys),
+  audit: (event) => { try { hive.appendLog(event); } catch { /* best-effort */ } }
 });
 
 // ─── WhatsApp through Bird (docs/designs/whatsapp-channel.md) ────────────────
@@ -1519,6 +1521,26 @@ const githubHeld = new GitHubHeldStore({
 });
 hookServer.github = { visibility: (repo) => repoVisibility.get(repo), held: githubHeld };
 
+/** What the md-google tools run with. */
+function googleRequestDeps(): GoogleRequestDeps {
+  return {
+    getConfig: () => readConfig(),
+    tokens: googleTokens,
+    tellMichael: (subject, text) => { try { if (hive.enabled()) hive.send({ to: hiveGodId(), act: 'inform', subject: subject.slice(0, 200), body: text }, 'integrations'); } catch (e) { console.error('[google] tell', e); } },
+    // Outside guests under Send on approval: the exact change waits on Needs you.
+    hold: (h) => calendarHeld.hold(h),
+    audit: (event) => { try { hive.appendLog(event); } catch { /* best-effort */ } }
+  };
+}
+// Calendar changes that reach people outside the business, held for the
+// owner; Approve makes them (owner, 2026-12-11).
+const calendarHeld = new CalendarHeldStore({
+  path: officeDataPath('calendar-held.json'),
+  tell: (to, subject, body) => { try { if (hive.enabled()) hive.send({ to, act: 'inform', subject, body }, 'system'); } catch (e) { console.error('[calendar] tell', e); } },
+  changed: () => { try { liveWebContents()?.send('calendarHeld:updated'); } catch { /* window gone */ } },
+  make: (h) => makeHeldCalendarChange(googleRequestDeps(), h)
+});
+
 /** The token of the GitHub connection (an MCP server at GitHub's address) this
  *  member holds, or undefined. Local git pushes with it. */
 function githubTokenFor(agentId: string): string | undefined {
@@ -1566,6 +1588,7 @@ function listedRepos(): string[] {
 setInterval(() => {
   try { repoVisibility.refreshAll(listedRepos()); } catch (e) { console.error('[github] refresh', e); }
   try { githubHeld.sweep(); } catch (e) { console.error('[github] sweep', e); }
+  try { calendarHeld.sweep(); } catch (e) { console.error('[calendar] sweep', e); }
 }, VISIBILITY_REFRESH_MS).unref?.();
 setTimeout(() => { try { repoVisibility.refreshAll(listedRepos()); githubHeld.sweep(); } catch { /* next tick */ } }, 15_000).unref?.();
 
@@ -1644,7 +1667,7 @@ function sweepOldCheckTranscripts(): void {
 }
 
 const trustLayer = makeTrustLayer({
-  run: async (prompt) => {
+  run: async (prompt, info) => {
     sweepOldCheckTranscripts();
     const dir = officeDataPath(TRUST_CHECK_DIR);
     mkdirSync(dir, { recursive: true });
@@ -1667,7 +1690,16 @@ const trustLayer = makeTrustLayer({
     });
     // Why a check got no answer, beside the layer's own deny line, so the next
     // failure says what happened (2026-10-15: launch checks lost their Enter).
-    if (!r.ok) { try { hive.appendLog({ kind: 'trust-check-failed', error: r.error ?? 'unknown' }); } catch { /* best-effort */ } }
+    // Which way it ran and how much it read, for the report (issue 808).
+    if (!r.ok) {
+      try {
+        hive.appendLog({
+          kind: 'trust-check-failed',
+          error: r.error ? hiddenFailReason(r) : 'unknown',
+          context: { ...(info?.way ? { way: info.way } : {}), size: textSizeBucket(prompt.length) }
+        });
+      } catch { /* best-effort */ }
+    }
     // Why it failed rides on the deny, for Pulse's held list (owner, 2026-10-16).
     return r.ok && r.text ? r.text : r.ok ? null : { error: r.error ?? 'unknown' };
   },
@@ -1772,20 +1804,7 @@ const integrationBroker = new IntegrationBroker({
     audit: (event) => { try { hive.appendLog(event); } catch { /* best-effort */ } },
     log: (line) => console.log(line)
   }, agentId, op, body) : undefined,
-  google: SHOW_GOOGLE ? (agentId, op, body) => handleGoogleRequest({
-    getConfig: () => readConfig(),
-    tokens: googleTokens,
-    tellMichael: (subject, text) => { try { if (hive.enabled()) hive.send({ to: hiveGodId(), act: 'inform', subject: subject.slice(0, 200), body: text }, 'integrations'); } catch (e) { console.error('[google] tell', e); } },
-    // Outside guests under Send on approval: a card on Needs you for the owner.
-    askOwner: (agentId, title, text) => {
-      try {
-        const name = silentName(agentId);
-        const q = { q: `**${name} ${text}`.replace('\n', '**\n'), askedAt: new Date().toISOString(), raisedBy: agentId };
-        return hive.addTask({ id: `google-guests-${randomBytes(4).toString('hex')}`, title: `${name}: ${title}`.slice(0, 200), status: 'blocked', dependsOn: [], priority: 1, createdAt: new Date().toISOString(), humanQA: [q] }) !== false;
-      } catch (e) { console.error('[google] ask owner', e); return false; }
-    },
-    audit: (event) => { try { hive.appendLog(event); } catch { /* best-effort */ } }
-  }, agentId, op, body) : undefined,
+  google: SHOW_GOOGLE ? (agentId, op, body) => handleGoogleRequest(googleRequestDeps(), agentId, op, body) : undefined,
   mail: SHOW_MAILBOXES ? (agentId, op, body) => handleMailRequest(mailService, { outgoing: outgoingFiles, memberFolder: attachmentFolder, documentText: attachmentText, getConfig: () => readConfig(), audit: (event) => { try { hive.appendLog(event); } catch { /* best-effort */ } }, organized: (moved) => hive.recordOrganized(moved), proposals: mailApprovals, fitCheck: standingFit, present: memberPresent, log: (line) => console.log(line), tellMichael: (subject, text) => { if (hive.enabled()) hive.send({ to: hiveGodId(), act: 'inform', subject, body: text }, 'mail'); } }, agentId, op, body) : undefined
 });
 
@@ -2011,6 +2030,27 @@ function teardownPty(id: string, opts: { keepWorktree?: boolean } = {}): void {
 // installs where the owner can see it (engineSetup.ts). Idempotent by construction: the
 // relaunch carries `noAutoInstall`, so the installer can never fire (let alone loop) a
 // second time — a binary that's somehow still missing just spawns and exits normally.
+/** When members' terminals ended abnormally, for the next exit's report. */
+const recentAbnormalExits: number[] = [];
+/** The closed facts an agent exit's report carries (issue 806): how long its
+ *  terminal ran, how many members ended abnormally just before, whether the
+ *  app was closing, and the kind of build. Only abnormal exits are counted. */
+function agentExitContext(exitCode: number | undefined, info: PtyExitInfo | undefined): Record<string, string> {
+  const now = Date.now();
+  const abnormal = (typeof info?.signal === 'number' && info.signal !== 0) || (typeof exitCode === 'number' && exitCode !== 0);
+  while (recentAbnormalExits.length && now - recentAbnormalExits[0] > EXIT_OTHERS_WINDOW_MS) recentAbnormalExits.shift();
+  const others = exitOthers(recentAbnormalExits.length);
+  if (abnormal) recentAbnormalExits.push(now);
+  let closing: string = 'no';
+  try { closing = closingTime.isActive() ? 'closing-time' : allowQuit || pendingSwitch ? 'quitting' : 'no'; } catch { /* before closing time exists */ }
+  return {
+    term: agoBucket(typeof info?.startedAt === 'number' ? now - info.startedAt : null),
+    others,
+    closing,
+    build: app.isPackaged ? 'packaged' : 'dev'
+  };
+}
+
 ptyManager.setExitHandler((id, exitCode, info) => {
   // The Get Michael ready terminals (engineSetup.ts): the step re-reads where
   // Claude stands. They are not agents, so nothing else applies.
@@ -2045,7 +2085,8 @@ ptyManager.setExitHandler((id, exitCode, info) => {
         exitCode,
         signal: info?.signal,
         tail: info?.tail,
-        command: info?.command
+        command: info?.command,
+        context: agentExitContext(exitCode, info)
       });
     }
   } catch (e) { console.error('[pty] recordAgentExit failed:', e); }
@@ -4342,6 +4383,10 @@ async function spawnAgentCore(opts: AgentSpawnOptions, owner: Electron.WebConten
     try { hive.tellHouseRules(opts.hive.id, didResume); } catch (e) { console.error('[house-rules]', e); }
   }
   if (res.ok && opts.hive?.isGod) { standupOnOfficeOpen(); catchUpOwnerAnswers(); }
+  // Old card descriptions get the layout once (card-description-layout.md D1).
+  if (res.ok && opts.hive?.isGod && hive.enabled()) {
+    try { hive.tellDescriptionRelayout(); } catch (e) { console.error('[description-relayout]', e); }
+  }
   // Research's name is the app's, from its settings (ship 2 D17): the floor
   // takes it from here, so a card saved under an older name follows it.
   return { ...res, cwd: opts.cwd, ...(worktreePath ? { worktreePath } : {}), ...(resumeNotFound ? { resumeNotFound: true } : {}), ...(didResume ? { resumed: true } : {}), ...(isResearch ? { name: hive.researchName() } : {}) };
@@ -5458,6 +5503,11 @@ ipcMain.handle('github:setRepos', (_evt, agentId: unknown, cap: unknown) => {
   repoVisibility.refreshAll(github.repos.map((r) => r.repo));
   return { ok: true, github };
 });
+ipcMain.handle('calendarHeld:list', () => (SHOW_GOOGLE ? calendarHeld.waiting().filter((h) => memberPresent(h.agentId)) : []));
+ipcMain.handle('calendarHeld:decide', async (evt, id: unknown, decision: unknown) => {
+  if (!fromAppPage(evt) || typeof id !== 'string' || (decision !== 'approve' && decision !== 'decline')) return { ok: false };
+  try { return await calendarHeld.decide(id, decision); } catch (e) { console.error('[calendar] decide', e); return { ok: false }; }
+});
 ipcMain.handle('githubHeld:list', () => githubHeld.waiting().filter((h) => memberPresent(h.agentId)));
 ipcMain.handle('githubHeld:decide', (_evt, id: unknown, decision: unknown, note: unknown) => {
   if (typeof id !== 'string' || (decision !== 'approve' && decision !== 'decline' && decision !== 'changes')) return { ok: false };
@@ -6267,7 +6317,13 @@ ipcMain.handle('workStyle:convert', async (evt, payload: unknown) => {
     cwd: jobCheckDir(),
     command: cfg.defaultCommand ?? 'claude',
     env: memory.env(),
-    log: (event) => { try { hive.appendLog(event); } catch { /* best-effort */ } }
+    log: (event) => { try { hive.appendLog(event); } catch { /* best-effort */ } },
+    // Claude thinking, then the words as written (issue 804, owner 2026-12-10).
+    ...(req.requestId ? {
+      onProgress: (p: ConvertProgress) => {
+        if (!evt.sender.isDestroyed()) evt.sender.send(`workStyle:convertProgress:${req.requestId}`, p);
+      }
+    } : {})
   });
 });
 
@@ -7256,7 +7312,7 @@ ipcMain.handle('scheduleRequests:decide', (_evt, id: unknown, approve: unknown):
 ipcMain.handle('mailProposals:list', () => mailApprovals.waiting().filter((p) => memberPresent(p.agentId)));
 ipcMain.handle('mailProposals:decide', (_evt, id: unknown, decision: unknown, edit: unknown, note: unknown, standing: unknown) => {
   if (typeof id !== 'string' || (decision !== 'approve' && decision !== 'changes' && decision !== 'decline')) return { ok: false, error: 'invalid' };
-  const e = (edit && typeof edit === 'object' ? edit : {}) as { subject?: unknown; body?: unknown; files?: unknown };
+  const e = (edit && typeof edit === 'object' ? edit : {}) as { subject?: unknown; body?: unknown; files?: unknown; people?: unknown };
   return mailApprovals.decide(id, decision, e, note, standing);
 });
 /** One file on an email card, opened in its own app: the copy the app kept

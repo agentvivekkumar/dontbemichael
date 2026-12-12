@@ -55,7 +55,7 @@ import { ATTACHMENT_MAX_BYTES, AttachmentSaveError, saveAttachmentFile } from '.
 
 export { ATTACHMENT_MAX_BYTES };
 import { emailLinkFor, readEmailLink, type OriginalEmail } from '../shared/emailLink';
-import { OWN_SENDS_ONLY, approvedFiles, approvedThread, readPromises, proposalSendProblem, standingProblem, standingTooLong, threadFrom, STANDING_KIND_MAX, type MailProposal, type SendRecord, type StandingApproval, type StandingCheckEmail, type ThreadHeaders } from '../shared/mailProposals';
+import { OWN_SENDS_ONLY, GROUP_BODY_MAX, blankProblem, readPeople, approvedFiles, approvedThread, readPromises, proposalSendProblem, standingProblem, standingTooLong, threadFrom, STANDING_KIND_MAX, type GroupPerson, type MailProposal, type SendRecord, type StandingApproval, type StandingCheckEmail, type ThreadHeaders } from '../shared/mailProposals';
 import { unfoundedMoneyReason } from '../shared/standingFacts';
 import { OUTGOING_HELD_MAX, OutgoingFileError, contentTypeOf, parseAttachPaths, type OutgoingFile, type OutgoingFiles } from './outgoingFiles';
 
@@ -458,6 +458,10 @@ export interface MailRef { mailbox: string; id: string; messageId?: string }
 
 export interface ComposeInput {
   to: string;
+  /** The name for a one person `to`, from a group email (one-approval-many-
+   *  recipients.md): sent as a name and address pair, never joined into the
+   *  header text, so a name can never add a recipient. */
+  toName?: string;
   cc?: string;
   subject: string;
   body: string;
@@ -1352,7 +1356,7 @@ export class MailService {
   /** Build the MIME for a draft or send. References are fetched here, from the
    *  sending mailbox only (MB-8 is checked by the caller first). */
   private async compose(id: string, from: string, input: ComposeInput, messageId: string): Promise<Record<string, unknown>> {
-    const msg: Record<string, unknown> = { from, to: input.to, cc: input.cc, subject: input.subject, text: input.body, messageId };
+    const msg: Record<string, unknown> = { from, to: input.toName ? { name: input.toName, address: input.to } : input.to, cc: input.cc, subject: input.subject, text: input.body, messageId };
     if (input.thread) {
       msg.inReplyTo = input.thread.inReplyTo;
       msg.references = [...input.thread.references];
@@ -1614,6 +1618,8 @@ export interface ProposalStore {
   recentSends(agentId: string, mailbox: string, limit?: number): SendRecord[];
   /** Bytes of file copies the member holds for emails not yet sent. */
   heldFileBytes?(agentId: string): number;
+  /** The emails a group was split into (one-approval-many-recipients.md). */
+  children?(groupId: string): MailProposal[];
   /** A sent email told its recipient the office will do more later: Michael
    *  tracks each promise on the board (owner, 2026-11-27). False when they
    *  could not be handed to him. */
@@ -1634,7 +1640,7 @@ export type StandingFitCheck = (kind: string, email: StandingCheckEmail) => Prom
  *  changed notice says the same in shared/mailProposals.ts SENDING_CHANGE; change both. */
 const SENDING_HOW: Record<SendingMode, string> = {
   send: 'send goes out at once. propose is refused: nothing goes on Needs you, so you decide, and you ask Michael when you are unsure about an email.',
-  approval: 'propose puts the email on Needs you for the owner; when they approve it you get a message, then call send with its proposal id. For a kind listed in standing_approvals, call send with the full email and that standing id instead. When your memory notes show the owner approving one kind of email unchanged again and again, offer it with offer_standing on your next proposal.',
+  approval: 'propose puts the email on Needs you for the owner; when they approve it you get a message, then call send with its proposal id. For a kind listed in standing_approvals, call send with the full email and that standing id instead. When your memory notes show the owner approving one kind of email unchanged again and again, offer it with offer_standing on your next proposal. The same new email to several people (an intro to each lead, say) is one proposal with "people" instead of "to": the owner approves it once, then you send each person\'s email with its own id.',
   draft: 'draft saves the email in the mailbox\'s Drafts for the owner to send; send and propose are refused.'
 };
 
@@ -1935,7 +1941,7 @@ async function runMailRequest(
       const unrecorded = p && p.agentId === agentId ? sentUnrecorded.get(p.id) : undefined;
       if (unrecorded !== undefined) return { status: 200, body: { sent: true, repeated: true, messageId: unrecorded } };
       if (p && p.agentId === agentId && sendingProposals.has(p.id)) return { status: 409, body: { error: 'This email is being sent right now. Do not send it again.' } };
-      const problem = proposalSendProblem(p, agentId, mailbox!);
+      const problem = proposalSendProblem(p, agentId, mailbox!, p?.state === 'split' ? deps.proposals.children?.(p.id) ?? [] : []);
       if (problem) return { status: 409, body: { error: problem } };
       if (p!.state === 'sent') return { status: 200, body: { sent: true, repeated: true, messageId: p!.messageId } };
       // The references stored on the card meet the same rules as a call's
@@ -1949,7 +1955,7 @@ async function runMailRequest(
         deps.proposals.cancel({ id: p!.id }, refused);
         return { status: 403, body: { error: `${refused} The email was withdrawn; write it again without that.` } };
       }
-      const approved: ComposeInput = { to: p!.to, cc: p!.cc, subject: p!.approved?.subject ?? p!.subject, body: p!.approved?.body ?? p!.body, replyTo: p!.replyTo, forward: p!.forward, attachFrom: p!.attachFrom, thread: approvedThread(p!) };
+      const approved: ComposeInput = { to: p!.to, ...(p!.toName ? { toName: p!.toName } : {}), cc: p!.cc, subject: p!.approved?.subject ?? p!.subject, body: p!.approved?.body ?? p!.body, replyTo: p!.replyTo, forward: p!.forward, attachFrom: p!.attachFrom, thread: approvedThread(p!) };
       // The copies taken when it was proposed, the ones the owner left on it,
       // each checked against its hash. Gone or changed: withdrawn, never sent
       // without them.
@@ -2000,7 +2006,9 @@ async function runMailRequest(
       // The promises given to propose, and any the member added at the send:
       // Michael checks each against the text as sent.
       const told = tellPromises(out, approved, readPromises([...(p!.promises ?? []), ...promises]));
-      try { deps.audit?.({ kind: 'mail-sent-approved', agentId, mailbox, proposal: p!.id, ...grantFlag, ...(approved.files?.length ? { files: approved.files.length, bytes: approved.files.reduce((n, f) => n + f.content.length, 0) } : {}) }); } catch { /* the send stands */ }
+      // A repeat sent nothing new, so it is not logged again: each row is one
+      // email in Pulse (eng review R1).
+      if (!(out as { repeated?: boolean }).repeated) try { deps.audit?.({ kind: 'mail-sent-approved', agentId, mailbox, proposal: p!.id, ...(p!.group ? { group: p!.group } : {}), ...grantFlag, ...(approved.files?.length ? { files: approved.files.length, bytes: approved.files.reduce((n, f) => n + f.content.length, 0) } : {}) }); } catch { /* the send stands */ }
       return { status: 200, body: told };
     }
     // A standing approval: fixed facts first, then the separate check. An email
@@ -2048,9 +2056,10 @@ async function runMailRequest(
             const a = mailAccess(deps.getConfig(), agentId, mailbox, 'send', undefined, { present: deps.present });
             return a.ok ? null : a.reason;
           });
-          if (underGrant && !(out as { repeated?: boolean }).repeated) {
+          if (!(out as { repeated?: boolean }).repeated) {
             recordGrantSend(out, input);
-            try { deps.audit?.({ kind: 'mail-sent', agentId, mailbox, messageId: String(out.messageId ?? ''), grant: true }); } catch { /* the send stands */ }
+            // Every member send is one Pulse "emails sent" (eng review R1).
+            try { deps.audit?.({ kind: 'mail-sent', agentId, mailbox, messageId: String(out.messageId ?? ''), ...grantFlag }); } catch { /* the send stands */ }
           }
           return { status: 200, body: tellPromises(out, input, promises) };
         }
@@ -2168,7 +2177,23 @@ async function runMailRequest(
       try { deps.organized?.({ agentId, mailbox: mailbox!, action: op, folder, messages: about, ...(kept ? { kept: true } : {}) }); } catch { /* the move stands */ }
       return { status: 200, body: kept ? { ...done, kept_in_inbox: KEPT_NOTE } : done };
     }
-    if (!input.to || !input.subject) return { status: 400, body: { error: `${op} needs "to" and "subject".` } };
+    // A group email (one-approval-many-recipients.md): one text with the
+    // blanks {name} and {line}, and the people it goes to, each as their own
+    // email once the owner approves it. New outreach only, on propose only.
+    let people: GroupPerson[] | undefined;
+    if (body.people !== undefined && body.people !== null) {
+      if (op !== 'propose') return { status: 400, body: { error: '"people" works only with propose (Send on approval). Write to one person at a time here.' } };
+      if (input.to || input.cc) return { status: 400, body: { error: 'Give "people" or "to", not both. A group email has no "cc": each person gets their own email.' } };
+      if (input.replyTo || input.thread || input.forward || input.attachFrom?.length || answersLink) return { status: 400, body: { error: 'A group email is new outreach: it can\'t reply to, answer, forward or attach from an email. Propose a reply to one person with "to".' } };
+      if (body.offer_standing !== undefined && body.offer_standing !== null && body.offer_standing !== '') return { status: 400, body: { error: 'A group email always goes to the owner, so "offer_standing" can\'t go with "people".' } };
+      const read = readPeople(body.people);
+      if (!read.ok) return { status: 400, body: { error: read.error } };
+      if (input.body.length > GROUP_BODY_MAX) return { status: 400, body: { error: `A group email's "body" is at most ${GROUP_BODY_MAX} characters, since each person gets a copy. Shorten it, or propose single emails.` } };
+      const blank = blankProblem([input.subject, input.body, ...promises], read.people);
+      if (blank) return { status: 400, body: { error: blank } };
+      people = read.people;
+    }
+    if ((!input.to && !people) || !input.subject) return { status: 400, body: { error: op === 'propose' ? 'propose needs "subject" and either "to" or "people".' : `${op} needs "to" and "subject".` } };
     // Read inside the member's walls before anything is drafted, filed or sent,
     // so one refused file stops the email and the member hears which and why.
     let read: OutgoingFile[] = [];
@@ -2210,7 +2235,7 @@ async function runMailRequest(
       }
       let p: MailProposal;
       try {
-        p = deps.proposals.file({ agentId, mailbox: mailbox!, to: input.to, cc: input.cc, subject: input.subject, body: input.body, replyTo: input.replyTo, forward: kept.forward, attachFrom: kept.attachFrom, ...(files ? { files } : {}), ...(thread ? { thread } : {}), ...(answersLink ? { answers: answersLink } : {}), ...(offer ? { offerStanding: offer } : {}), ...(promises.length ? { promises } : {}) });
+        p = deps.proposals.file({ agentId, mailbox: mailbox!, to: input.to, cc: input.cc, subject: input.subject, body: input.body, replyTo: input.replyTo, forward: kept.forward, attachFrom: kept.attachFrom, ...(people ? { people } : {}), ...(files ? { files } : {}), ...(thread ? { thread } : {}), ...(answersLink ? { answers: answersLink } : {}), ...(offer ? { offerStanding: offer } : {}), ...(promises.length ? { promises } : {}), ...(body.offers_times === true ? { offersTimes: true } : {}) });
       } catch (e) {
         if (files) deps.outgoing!.drop(files.key);
         throw e;
@@ -2226,11 +2251,12 @@ async function runMailRequest(
     if (read.length && !out.repeated) {
       try { deps.audit?.({ kind: 'mail-sent-files', agentId, mailbox, messageId: String(out.messageId ?? ''), files: read.length, bytes: readBytes }); } catch { /* the send stands */ }
     }
-    if (underGrant && !out.repeated) {
+    if (!out.repeated) {
       recordGrantSend(out, input);
-      // Who wrote as another member's address, by id only: the office log is
-      // committed to git and agents read it, so no recipient or subject (D14).
-      try { deps.audit?.({ kind: 'mail-sent', agentId, mailbox, messageId: String(out.messageId ?? ''), grant: true }); } catch { /* the send stands */ }
+      // Who sent, by id only: the office log is committed to git and agents
+      // read it, so no recipient or subject (D14). Every member send is one
+      // Pulse "emails sent" (eng review R1); a grant send is marked so.
+      try { deps.audit?.({ kind: 'mail-sent', agentId, mailbox, messageId: String(out.messageId ?? ''), ...grantFlag }); } catch { /* the send stands */ }
     }
     return { status: 200, body: tellPromises(out, input, promises) };
   } catch (e) {

@@ -38,7 +38,7 @@ const eventFields = {
   time_zone: { type: 'string', description: 'An IANA time zone such as America/New_York, used with start and end.' },
   description: { type: 'string', description: 'Notes on the event.' },
   location: { type: 'string', description: 'Where it is.' },
-  attendees: { type: 'array', items: { type: 'string' }, description: 'Email addresses to invite. People outside the business are invited only when your email is set to Can send; under Send on approval the owner is asked on Needs you, under Draft only you tell Michael.' },
+  attendees: { type: 'array', items: { type: 'string' }, description: 'Email addresses to invite. People outside the business are invited only when your email is set to Can send; under Send on approval the invite waits for the owner on Needs you and the app sends it if they approve, under Draft only you tell Michael.' },
   add_meet_link: { type: 'boolean', description: 'true to give the event a Google Meet video link. The link comes back as meet; on a change, an event that has one keeps it.' },
   notify_attendees: notify
 };

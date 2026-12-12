@@ -40,7 +40,17 @@ export function liveFileKeys(list: MailProposal[]): string[] {
  *  stuck sending after an uncertain send is not counted, so it never blocks
  *  the member's next email with files. */
 export function heldFileBytes(list: MailProposal[], agentId: string): number {
-  return list.filter((p) => p.agentId === agentId && (p.state === 'waiting' || p.state === 'approved')).reduce((n, p) => n + (p.files?.items ?? []).reduce((m, f) => m + (f.size || 0), 0), 0);
+  // The emails of one group share their copies (one key), so a key is
+  // counted once however many emails hold it.
+  const seen = new Set<string>();
+  let n = 0;
+  for (const p of list) {
+    if (p.agentId !== agentId || (p.state !== 'waiting' && p.state !== 'approved') || !p.files) continue;
+    if (seen.has(p.files.key)) continue;
+    seen.add(p.files.key);
+    n += p.files.items.reduce((m, f) => m + (f.size || 0), 0);
+  }
+  return n;
 }
 
 /** The files that go out with an approved email: those the owner left on it. */
@@ -49,13 +59,180 @@ export function approvedFiles(p: MailProposal): number[] | undefined {
   return p.approved?.files ?? p.files.items.map((_, i) => i);
 }
 
+// ── Group emails (docs/designs/one-approval-many-recipients.md) ────────────
+
+/** One person on a group email. `line` fills the {line} blank. */
+export interface GroupPerson { name: string; email: string; line?: string }
+
+export const GROUP_MIN = 2;
+export const GROUP_MAX = 50;
+/** A group's body is copied into each person's email, and the store is
+ *  rewritten whole on every change, so it is kept short (eng review R2). */
+export const GROUP_BODY_MAX = 20_000;
+export const PERSON_NAME_MAX = 100;
+export const PERSON_LINE_MAX = 300;
+/** The blanks a group email may use; the tool text names the same two. */
+export const GROUP_BLANKS: readonly string[] = ['name', 'line'];
+
+/** One word in braces: a blank, or a mistake like {Company}. Braces around
+ *  anything else (spaces, punctuation, JSON) are plain text. */
+const BLANK = /\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
+/** Characters a name may not hold: they could split the To header. */
+const NAME_BAD = /[",<>;\\\r\n]/;
+const ONE_ADDRESS = /^[^\s@,;<>"()[\]\\]+@[^\s@,;<>"()[\]\\]+\.[^\s@,;<>"()[\]\\]+$/;
+
+export function isGroup(p: Pick<MailProposal, 'people'>): boolean {
+  return Array.isArray(p.people) && p.people.length > 0;
+}
+
+/** The blanks used in a text that are not {name} or {line}. */
+export function unknownBlanks(text: string): string[] {
+  const out = new Set<string>();
+  for (const m of text.matchAll(BLANK)) if (!GROUP_BLANKS.includes(m[1])) out.add(`{${m[1]}}`);
+  return [...out];
+}
+
+const uses = (text: string, blank: string): boolean => text.includes(`{${blank}}`);
+
+/** The text for one person: {name} and {line} filled. */
+export function fillBlanks(text: string, person: GroupPerson): string {
+  // One pass with a function, so a $ in a name or line is kept as written and
+  // a name holding {line} is never filled (0.5.9 ship review).
+  return text.replace(/\{(name|line)\}/g, (_m, k: string) => (k === 'name' ? person.name : person.line ?? ''));
+}
+
+/** Why these texts can't go to these people, or null. The broker and the
+ *  owner's card both ask this (eng review R3). */
+export function blankProblem(texts: readonly string[], people: readonly GroupPerson[]): string | null {
+  const unknown = [...new Set(texts.flatMap(unknownBlanks))];
+  if (unknown.length) return `${unknown.join(', ')} ${unknown.length === 1 ? 'is not a blank' : 'are not blanks'} you can use: only {name} and {line}.`;
+  if (texts.some((t) => uses(t, 'name'))) {
+    const nameless = people.filter((p) => !p.name.trim()).map((p) => p.email);
+    if (nameless.length) return `{name} is used, but these people have no name: ${nameless.slice(0, 5).join(', ')}.`;
+  }
+  if (texts.some((t) => uses(t, 'line'))) {
+    const lineless = people.filter((p) => !p.line?.trim()).map((p) => p.name || p.email);
+    if (lineless.length) return `{line} is used, but these people have no line: ${lineless.slice(0, 5).join(', ')}.`;
+  }
+  return null;
+}
+
+/** The people a member gave to propose, checked, or why they can't be used. */
+export function readPeople(raw: unknown): { ok: true; people: GroupPerson[] } | { ok: false; error: string } {
+  if (!Array.isArray(raw)) return { ok: false, error: '"people" must be a list of {name, email, line}.' };
+  if (raw.length < GROUP_MIN) return { ok: false, error: `A group email needs at least ${GROUP_MIN} people; for one person, propose with "to".` };
+  if (raw.length > GROUP_MAX) return { ok: false, error: `A group email takes at most ${GROUP_MAX} people. Split the list into several group emails.` };
+  const people: GroupPerson[] = [];
+  const seen = new Set<string>();
+  for (const [i, v] of raw.entries()) {
+    const at = `Person ${i + 1}`;
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return { ok: false, error: `${at} must be {name, email, line}.` };
+    const r = v as Record<string, unknown>;
+    const email = typeof r.email === 'string' ? r.email.trim() : '';
+    if (!ONE_ADDRESS.test(email)) return { ok: false, error: `${at} needs one email address in "email"${email ? `, not "${email.slice(0, 80)}"` : ''}.` };
+    const key = email.toLowerCase();
+    if (seen.has(key)) return { ok: false, error: `${email} is on the list twice.` };
+    seen.add(key);
+    if (r.name !== undefined && typeof r.name !== 'string') return { ok: false, error: `${at} (${email}): "name" must be text.` };
+    const name = typeof r.name === 'string' ? r.name.trim() : '';
+    if (name.length > PERSON_NAME_MAX) return { ok: false, error: `${at} (${email}): a name is at most ${PERSON_NAME_MAX} characters.` };
+    if (NAME_BAD.test(name)) return { ok: false, error: `${at} (${email}): a name can't hold quotes, commas, semicolons, angle brackets, backslashes or line breaks.` };
+    if (r.line !== undefined && r.line !== null && typeof r.line !== 'string') return { ok: false, error: `${at} (${email}): "line" must be text.` };
+    const line = typeof r.line === 'string' ? r.line.trim() : '';
+    if (line.length > PERSON_LINE_MAX) return { ok: false, error: `${at} (${email}): a line is at most ${PERSON_LINE_MAX} characters.` };
+    if (/[\r\n]/.test(line)) return { ok: false, error: `${at} (${email}): a line is one line, without line breaks.` };
+    people.push({ name, email, ...(line ? { line } : {}) });
+  }
+  return { ok: true, people };
+}
+
+/** A group named for messages and memory: "3 people at a.com, b.com". The
+ *  domains only, since memory notes and the office log are committed (D6). */
+export function groupLabel(p: Pick<MailProposal, 'people'>): string {
+  const people = p.people ?? [];
+  return `${people.length} ${people.length === 1 ? 'person' : 'people'} ${recipientDomains(people.map((x) => x.email).join(',')).replace(/^a recipient |^recipients /, '')}`;
+}
+
+/** Who an email goes to, for the member's messages: the address, or a group's
+ *  people (so a group handed back still names them). */
+export function groupTo(p: MailProposal): string {
+  if (!isGroup(p)) return p.to.slice(0, 120);
+  return `${(p.people ?? []).length} people: ${(p.people ?? []).map((x) => (x.name ? `${x.name} <${x.email}>` : x.email)).join(', ').slice(0, 2000)}`;
+}
+
+/**
+ * The owner approved a group: one ordinary approved email per person left on
+ * it (`keep`, positions), each filled for that person (S1). Built only from
+ * the group as the member proposed it and the owner's edited text, never
+ * from values the card sends, so no address can be added (OV1).
+ */
+export function splitGroup(group: MailProposal, keep: readonly number[], approved: { subject: string; body: string; files?: number[] }, now: number, newId: (i: number) => string): MailProposal[] {
+  const people = group.people ?? [];
+  return keep.map((pos, i) => {
+    const person = people[pos];
+    const subject = fillBlanks(approved.subject, person);
+    const body = fillBlanks(approved.body, person);
+    return {
+      id: newId(i),
+      agentId: group.agentId,
+      mailbox: group.mailbox,
+      to: person.email,
+      ...(person.name ? { toName: person.name } : {}),
+      subject,
+      body,
+      ...(group.files ? { files: group.files } : {}),
+      createdAt: now,
+      state: 'approved' as const,
+      decidedAt: now,
+      approved: { subject, body, ...(approved.files ? { files: approved.files } : {}) },
+      group: group.id,
+      ...(group.promises?.length ? { promises: group.promises.map((x) => fillBlanks(x, person)) } : {})
+    };
+  });
+}
+
+/** The positions the owner kept on a group card, checked: unique, in range,
+ *  at least one. Null when the list can't be trusted (OV1). */
+export function keptPeople(raw: unknown, count: number): number[] | null {
+  if (raw === undefined) return Array.from({ length: count }, (_, i) => i);
+  if (!Array.isArray(raw) || !raw.length) return null;
+  if (raw.some((n) => !Number.isInteger(n) || n < 0 || n >= count) || new Set(raw).size !== raw.length) return null;
+  return [...(raw as number[])].sort((a, b) => a - b);
+}
+
+/** The people on a waiting group card who are also on another waiting email
+ *  from the same member, by address, with that email's subject (OV2). */
+export function overlaps(list: readonly MailProposal[], group: MailProposal): Record<string, string> {
+  const out: Record<string, string> = {};
+  const mine = new Set((group.people ?? []).map((x) => x.email.toLowerCase()));
+  for (const p of list) {
+    if (p.id === group.id || p.state !== 'waiting' || p.agentId !== group.agentId || isWhatsApp(p)) continue;
+    const theirs = isGroup(p) ? (p.people ?? []).map((x) => x.email) : p.to.split(/[,;]/).map((a) => (/[^\s<>"]+@[^\s<>"]+/.exec(a)?.[0] ?? '').trim());
+    for (const a of theirs) if (a && mine.has(a.toLowerCase()) && !out[a.toLowerCase()]) out[a.toLowerCase()] = p.subject;
+  }
+  return out;
+}
+
+/** The addresses the owner removed from this member's last group, kept on
+ *  its Ask for changes, that are on this group again (OV3). */
+export function removedLastTime(list: readonly MailProposal[], group: MailProposal): string[] {
+  const last = list
+    .filter((p) => p.agentId === group.agentId && p.mailbox === group.mailbox && p.state === 'changes' && p.removedPeople?.length && p.id !== group.id)
+    .sort((a, b) => (b.decidedAt ?? 0) - (a.decidedAt ?? 0))[0];
+  if (!last) return [];
+  const removed = new Set(last.removedPeople!.map((a) => a.toLowerCase()));
+  return (group.people ?? []).map((x) => x.email.toLowerCase()).filter((a) => removed.has(a));
+}
+
 /** `cancelled`: withdrawn by the app, never by the owner's no: its grant ended
  *  or was set to Draft only, or it names mail from another mailbox
  *  (shared-mailboxes.md, ER6). `sending`: recorded before the email goes out,
  *  so if the app stops before it is marked sent it is never sent again.
  *  `handed`: a WhatsApp reply the owner copied to WhatsApp on the phone; it
- *  becomes sent when the owner's reply shows up (docs/designs/whatsapp-channel.md). */
-export type ProposalState = 'waiting' | 'approved' | 'changes' | 'declined' | 'sending' | 'sent' | 'cancelled' | 'handed';
+ *  becomes sent when the owner's reply shows up (docs/designs/whatsapp-channel.md).
+ *  `split`: a group email the owner approved, turned into one approved email
+ *  per person (docs/designs/one-approval-many-recipients.md, S1). */
+export type ProposalState = 'waiting' | 'approved' | 'changes' | 'declined' | 'sending' | 'sent' | 'cancelled' | 'handed' | 'split';
 
 /** The WhatsApp chat a suggestion answers: its contact key (E.164 phone or
  *  bsuid:<id>), the phone when there is one, and the name the customer set. */
@@ -92,7 +269,22 @@ export interface MailProposal {
   decidedAt?: number;
   /** What the owner approved: the subject and body as they left the card,
    *  and the positions of the files left on it when the owner took any off. */
-  approved?: { subject: string; body: string; files?: number[] };
+  approved?: { subject: string; body: string; files?: number[]; people?: number[] };
+  /** A group email (one-approval-many-recipients.md): the people it goes to,
+   *  each as their own email; `to` is empty. */
+  people?: GroupPerson[];
+  /** A group the owner approved: its emails, one per person, by id. */
+  children?: string[];
+  /** One person's email split from a group: the group's id. */
+  group?: string;
+  /** That person's name, for the To header beside `to` (the bare address). */
+  toName?: string;
+  /** The addresses the owner took off a group before Ask for changes, so the
+   *  member's next group marks them (OV3). */
+  removedPeople?: string[];
+  /** On a new group: its people the owner took off the member's last group
+   *  (OV3), by lowercased address, so the card marks them. */
+  removedBefore?: string[];
   /** The owner's note with Ask for changes. */
   note?: string;
   sentAt?: number;
@@ -112,6 +304,9 @@ export interface MailProposal {
    *  November statement will follow"): shown on the owner's card, and each
    *  becomes a card for Michael once it is sent (owner, 2026-11-27). */
   promises?: string[];
+  /** The email offers the recipient times to meet: its card shows Find
+   *  earlier times (owner, 2026-12-11). */
+  offersTimes?: boolean;
   /** WhatsApp suggestions (docs/designs/whatsapp-channel.md): absent means
    *  email. A WhatsApp card has mailbox "whatsapp", `to` its contact key, no
    *  subject, and the reply as its body. */
@@ -303,9 +498,14 @@ const subjectKey = (s: string): string => norm(s).replace(/^((re|fwd?|aw|sv):\s*
  * and subject is replaced by it, so the owner sees one card for one email.
  */
 export function fileProposal(list: MailProposal[], incoming: MailProposal): MailProposal[] {
+  // A group matches only a group to the same people (eng review): its `to` is
+  // empty, so two groups with one subject to different people both stay.
+  const people = (x: MailProposal): string => (x.people ?? []).map((y) => y.email.toLowerCase()).sort().join(',');
   const same = (p: MailProposal): boolean =>
     p.state === 'waiting' && p.agentId === incoming.agentId && p.mailbox === incoming.mailbox
-    && norm(p.to) === norm(incoming.to) && subjectKey(p.subject) === subjectKey(incoming.subject);
+    && isGroup(p) === isGroup(incoming)
+    && (isGroup(p) ? people(p) === people(incoming) : norm(p.to) === norm(incoming.to))
+    && subjectKey(p.subject) === subjectKey(incoming.subject);
   return [...list.filter((p) => !same(p)), incoming];
 }
 
@@ -314,7 +514,10 @@ export function fileProposal(list: MailProposal[], incoming: MailProposal): Mail
 export function pruneProposals(list: MailProposal[], now: number): MailProposal[] {
   // A card being sent is kept too: dropping it would lose an approved email
   // (and, after a restart, the record that it may already have gone out).
-  return list.filter((p) => p.state === 'waiting' || p.state === 'approved' || p.state === 'sending' || now - (p.sentAt ?? p.decidedAt ?? p.createdAt) < PROPOSAL_KEEP_MS);
+  // A split group is kept while any of its emails may still go, so a send
+  // with its id still lists them and the sweep can name it (OV4).
+  const open = new Set(list.filter((p) => p.group && (p.state === 'approved' || p.state === 'sending')).map((p) => p.group!));
+  return list.filter((p) => p.state === 'waiting' || p.state === 'approved' || p.state === 'sending' || (p.state === 'split' && open.has(p.id)) || now - (p.sentAt ?? p.decidedAt ?? p.createdAt) < PROPOSAL_KEEP_MS);
 }
 
 /** The proposals waiting for the owner on Ask me, oldest first. */
@@ -370,8 +573,27 @@ const CLEARED = '(the owner cleared this on the card: write it anew as the note 
 
 /** The message the agent gets for the owner's decision. Approve and Ask for
  *  changes need the agent to act, so they are requests. */
-export function decisionMessage(p: MailProposal, decision: ProposalDecision, edits: string, note: string, standing?: StandingApproval, removed: string[] = [], edited?: { subject: string; body: string; cleared?: readonly ('subject' | 'body')[] }): { act: 'request' | 'inform'; subject: string; body: string } {
-  const about = `your email to ${p.to.slice(0, 200)}, ${quote(p.subject)}`;
+export function decisionMessage(p: MailProposal, decision: ProposalDecision, edits: string, note: string, standing?: StandingApproval, removed: string[] = [], edited?: { subject: string; body: string; cleared?: readonly ('subject' | 'body')[] }, group?: { children: MailProposal[]; removedPeople: GroupPerson[] }): { act: 'request' | 'inform'; subject: string; body: string } {
+  const about = `your email to ${isGroup(p) ? `${(p.people ?? []).length} people` : p.to.slice(0, 200)}, ${quote(p.subject)}`;
+  const gone = group?.removedPeople.length
+    ? `The owner took ${group.removedPeople.length === 1 ? 'this person' : 'these people'} off: ${group.removedPeople.map((x) => (x.name ? `${x.name}, ${x.email}` : x.email)).join('; ')}.`
+    : '';
+  // A group the owner approved was split into one email per person (S1):
+  // each goes with its own id, one send at a time.
+  if (decision === 'approve' && isGroup(p)) {
+    const children = group?.children ?? [];
+    return {
+      act: 'request',
+      subject: 'Email approved',
+      body: [
+        `The owner approved ${about}${edits ? ', with changes' : ''}. It is now one email per person, each with the blanks filled. Send each now, one call at a time: call send with mailbox "${p.mailbox}" and its proposal id. Each sends the approved version exactly as the owner left it.`,
+        ...children.map((c) => `- proposal "${c.id}": ${c.toName ? `${c.toName}, ` : ''}${c.to}`),
+        ...(gone ? [`${gone} Do not send to them another way.`] : []),
+        ...(edits ? ['What the owner changed, so you can write it their way next time (it is in your memory notes):', edits] : []),
+        ...(removed.length ? [`The owner took ${removed.length === 1 ? 'this file' : 'these files'} off the email, so ${removed.length === 1 ? 'it does' : 'they do'} not go: ${removed.map((n) => quote(n)).join(', ')}.`] : [])
+      ].join('\n')
+    };
+  }
   // Fixed subjects: message subjects are written to the office log, which is
   // committed to git, so the email's own subject stays in the body (D14).
   if (decision === 'approve') {
@@ -402,6 +624,7 @@ export function decisionMessage(p: MailProposal, decision: ProposalDecision, edi
           edited.cleared?.includes('body') ? CLEARED : edited.body
         ] : []),
         ...(removed.length ? [`The owner took ${removed.length === 1 ? 'this file' : 'these files'} off the email: ${removed.map((n) => quote(n)).join(', ')}. Leave ${removed.length === 1 ? 'it' : 'them'} off unless the note says otherwise.`] : []),
+        ...(gone ? [`${gone} Leave them off the new version unless the note says otherwise.`] : []),
         `Write a new version and propose it again. Nothing was sent. The note${edited ? ' and the owner\'s edits are' : ' is'} in your memory notes.`
       ].join('\n')
     };
@@ -420,7 +643,7 @@ export function memoryLine(p: MailProposal, decision: ProposalDecision, edits: s
   const one = (s: string): string => s.replace(/\s+/g, ' ').trim();
   // Memory notes are committed with the office, so the recipient is named by
   // domain only; the subject and the owner's edits carry the lesson (ship D6).
-  const what = `your email to ${recipientDomains(p.to)}, ${quote(p.subject)}`;
+  const what = `your email to ${isGroup(p) ? groupLabel(p) : recipientDomains(p.to)}, ${quote(p.subject)}`;
   // A plain approval is noted too, so the agent can see which kinds the owner
   // always approves unchanged and offer to send them without asking.
   if (decision === 'approve') return edits ? `- From the owner (${today}), approving ${what} after editing it: ${one(edits)}\n` : `- From the owner (${today}): approved ${what} unchanged.\n`;
@@ -436,7 +659,7 @@ export function recipientDomains(to: string): string {
 }
 
 /** Why a send with this proposal id can't go out, or null when it can. */
-export function proposalSendProblem(p: MailProposal | undefined, agentId: string, mailbox: string): string | null {
+export function proposalSendProblem(p: MailProposal | undefined, agentId: string, mailbox: string, children: readonly MailProposal[] = []): string | null {
   if (!p || p.agentId !== agentId || p.mailbox !== mailbox || isWhatsApp(p)) return 'No proposal of yours from this mailbox has that id. Use propose to put the email on Needs you.';
   // Only an approved email (or one already sent, which repeats) goes; any
   // other state is refused, so a new state can never fall through (EV2).
@@ -447,6 +670,12 @@ export function proposalSendProblem(p: MailProposal | undefined, agentId: string
   if (p.state === 'declined') return 'The owner chose not to send this email. Do not send it another way.';
   if (p.state === 'cancelled') return `This email was withdrawn: ${p.cancelReason ?? 'it can no longer be sent'}. Do not send it another way.`;
   if (p.state === 'sending') return 'This email may already have gone out: sending it was interrupted. Look in the mailbox\'s Sent folder; do not send it again.';
+  if (p.state === 'split') {
+    const left = children.filter((c) => c.state === 'approved');
+    return left.length
+      ? `This group email was approved as one email per person. Send each with its own id, not this one: ${left.map((c) => `"${c.id}" (${c.to})`).join(', ')}.`
+      : 'This group email was approved as one email per person, and none is left to send. Do not send it again.';
+  }
   return 'This email cannot be sent. Propose it again.';
 }
 
@@ -454,7 +683,7 @@ export function proposalSendProblem(p: MailProposal | undefined, agentId: string
  *  list_mailboxes says the same per mode in mail.ts SENDING_HOW; change both. */
 const SENDING_CHANGE: Record<SendingMode, string> = {
   send: 'Send each email yourself with send; propose is refused and nothing goes on Needs you.',
-  approval: 'Propose each email; it goes out only after the owner approves it on Needs you, then you send it with its proposal id. A kind the owner let you send without approval still goes with its standing id (list_mailboxes lists them).',
+  approval: 'Propose each email; it goes out only after the owner approves it on Needs you, then you send it with its proposal id. A kind the owner let you send without approval still goes with its standing id (list_mailboxes lists them). The same new email to several people is one proposal with "people", approved once.',
   draft: 'Save each email as a draft for the owner to send; send and propose are refused.'
 };
 const SENDING_NAME: Record<SendingMode, string> = { send: 'Can send', approval: 'Send on approval', draft: 'Draft only' };
@@ -470,7 +699,7 @@ export function sendingMemoryLine(address: string, sending: SendingMode, today: 
 }
 
 export function sendingChangeMessage(address: string, sending: SendingMode, handedBack: MailProposal[]): { act: 'inform'; subject: string; body: string } {
-  const lines = handedBack.map((p) => `"${p.subject.slice(0, 80)}" to ${p.to.slice(0, 120)} (${p.id})`).join('\n');
+  const lines = handedBack.map((p) => `"${p.subject.slice(0, 80)}" to ${groupTo(p)} (${p.id})`).join('\n');
   return {
     act: 'inform',
     subject: 'Sending changed',
@@ -570,6 +799,11 @@ export function parseStandingFit(answer: string): { fits: true } | { fits: false
   if (no && no[1].trim()) return { fits: false, reason: no[1].trim().replace(/\s+/g, ' ').slice(0, 300) };
   return null;
 }
+
+/** The owner's note when they press Find earlier times on an email that
+ *  offers times: the first free times from now, even within the two hours
+ *  house rule 12 otherwise leaves (owner, 2026-12-11). */
+export const EARLIER_TIMES_NOTE = 'Find earlier times: offer the first free times in the calendar starting now, even within the next two hours, unless the other person gave a window that rules them out. Ask the teammate who reads the calendar when that is not you, then propose the email again with those times.';
 
 /** At most this many promises on one email, each at most PROMISE_MAX long. */
 export const PROMISES_MAX = 5;

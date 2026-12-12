@@ -18,7 +18,7 @@ require.cache[electron] = {
   exports: { Notification: class { show() {} static isSupported() { return false; } } }
 };
 
-const { HiveManager, HOUSE_RULES, CHANGES_COME_BACK_HOUSE_RULE, michaelInstructions, teamMemberInstructions } = loadTs('src/main/hive.ts');
+const { HiveManager, HOUSE_RULES, CHANGES_COME_BACK_HOUSE_RULE, MEETING_TIMES_HOUSE_RULE, PROSPECT_ROUTING_RULE, CARD_DESCRIPTION_LAYOUT, michaelInstructions, teamMemberInstructions } = loadTs('src/main/hive.ts');
 
 const promptOf = require('./prompt-of.cjs');
 
@@ -111,9 +111,9 @@ test('a resumed agent is told the house rules that changed, once; a fresh one is
   const inbox = (id) => fs.readdirSync(path.join(hive.root(), 'agents', id, 'inbox')).filter((f) => f.endsWith('.json'))
     .map((f) => JSON.parse(fs.readFileSync(path.join(hive.root(), 'agents', id, 'inbox', f), 'utf8')))
     .filter((m) => m.subject === N.HOUSE_RULES_CHANGED_SUBJECT);
-  // Every office's rules, rule 9 (owner, ship 2 D16) and rule 10 (CEO review D1 A, 2026-11-04) and rule 11 (connector lookup, owner 2026-11-22) included.
+  // Every office's rules, rule 9 (owner, ship 2 D16) and rule 10 (CEO review D1 A, 2026-11-04) and rule 11 (connector lookup, owner 2026-11-22) and rule 12 (meeting times, owner 2026-12-11) included.
   const all = N.houseRuleLines(hive.houseRules());
-  assert.equal(all.length, 11);
+  assert.equal(all.length, 12);
 
   assert.deepEqual(hive.tellHouseRules('oscar', false), [], 'a fresh conversation reads them in its instructions');
   assert.equal(inbox('oscar').length, 0);
@@ -198,6 +198,42 @@ test('a change the owner asks for comes back before it goes, for Michael and eve
   assert.doesNotMatch(CHANGES_COME_BACK_HOUSE_RULE, /\b(MUST|NEVER|ALWAYS|CRITICAL)\b/);
 });
 
+test('times offered for a meeting are the earliest free ones, in a window only someone gave', async () => {
+  // Value: protects=whoever reads the calendar offers the earliest free times two hours out, Michael and teammates never invent a narrower window, and an as soon as possible request gets the first free time; fails_when=rule 12 is missing from a prompt or loses a clause; why_new=Michael limited Kenneth's demo slots to next week on his own (owner, 2026-12-11); seam=none; no_claim=agents' live behavior (prompt text only)
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'md-rules-times-'));
+  const hive = new HiveManager(() => home);
+  const god = promptOf(await hive.ensureAgent({ id: 'god', name: 'Michael', provider: 'claude', cwd: home, isGod: true }));
+  const pam = promptOf(await hive.ensureAgent({ id: 'pam', name: 'Pam', provider: 'claude', cwd: home, role: 'Executive Admin' }));
+  for (const [who, p] of [['Michael', god], ['a team member', pam]]) assert.ok(p.includes(MEETING_TIMES_HOUSE_RULE), who);
+  assert.match(MEETING_TIMES_HOUSE_RULE, /^12\. /);
+  assert.match(MEETING_TIMES_HOUSE_RULE, /finds the earliest free times in the calendars they can see, starting two hours from now/);
+  assert.match(MEETING_TIMES_HOUSE_RULE, /within the business hours in the company profile/);
+  assert.match(MEETING_TIMES_HOUSE_RULE, /only when the owner, the other person or a written rule gives one \(such as never the same day\)/);
+  assert.match(MEETING_TIMES_HOUSE_RULE, /pass on only such a window, never one you chose/);
+  assert.match(MEETING_TIMES_HOUSE_RULE, /as soon as possible, offer the first free time, even one within the next two hours/);
+  assert.match(MEETING_TIMES_HOUSE_RULE, /When you propose an email that offers times, set offers_times/, 'so the card shows Find earlier times');
+  assert.match(MEETING_TIMES_HOUSE_RULE, /Never ask the owner which days or hours suit them: the free times in the calendar answer that\./, 'owner, 2026-12-11: a card asked which hours suit');
+  assert.doesNotMatch(MEETING_TIMES_HOUSE_RULE, /[\u2013\u2014]| - /);
+  assert.doesNotMatch(MEETING_TIMES_HOUSE_RULE, /\b(MUST|NEVER|ALWAYS|CRITICAL)\b/);
+});
+
+test('a prospect goes to Sales, then Marketing, never to Customer Support by default', () => {
+  // Value: protects=Michael hands a prospect to Sales, to Marketing when no one holds Sales, and to Customer Support only when that job names prospects; fails_when=the rule leaves Michael's prompt or loses a clause, or the packs stop saying it; why_new=Ash Rao, a prospect, went to Customer Support because nobody held Sales (owner, 2026-12-11); seam=none; no_claim=Michael's live routing (prompt text only)
+  const paths = { inbox: 'i', inboxDone: 'd', outbox: 'o', protocol: 'p', hiveRoot: 'h' };
+  const text = michaelInstructions('Michael', { name: 'Northwind Cafe', city: 'Austin' }, paths);
+  assert.ok(text.includes('Route by those descriptions. ' + PROSPECT_ROUTING_RULE), 'right after routing by descriptions');
+  assert.match(PROSPECT_ROUTING_RULE, /is Sales work, even when the question is about the product: hand them to the member in Sales\./);
+  assert.match(PROSPECT_ROUTING_RULE, /With no one in Sales, hand them to the member in Marketing, whose job brings in leads, even when that job sends deals to Sales\./);
+  assert.match(PROSPECT_ROUTING_RULE, /Never hand a prospect to Customer Support unless that member's job names prospects, leads or new enquiries\./);
+  assert.match(PROSPECT_ROUTING_RULE, /With neither Sales nor Marketing on the team, use When no one fits\./);
+  assert.match(text, /## When no one fits/, 'the section the rule points to');
+  assert.doesNotMatch(PROSPECT_ROUTING_RULE, /[\u2013\u2014]| - /);
+  const role = (pack, id) => JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'resources/packs', pack + '.json'), 'utf8')).agents.find((a) => a.id === id).routing;
+  assert.match(role('saas-consulting', 'kelly'), /Not for prospects or leads; that goes to Sales Director\./);
+  assert.match(role('pro-services', 'kelly'), /Not for new prospects or referrals; that goes to Sales Director\./);
+  for (const pack of ['saas-consulting', 'pro-services']) assert.match(role(pack, 'ryan'), /With no Sales Director on the team, also answers prospects and leads\./, pack);
+});
+
 test("Michael's change option says the new version comes back, never that it goes out", () => {
   // Value: protects=Michael copies his example label onto live cards; fails_when=the example says it sends with the changes; why_new=the live card copied the old example word for word; seam=none
   const paths = { inbox: 'i', inboxDone: 'd', outbox: 'o', protocol: 'p', hiveRoot: 'h' };
@@ -251,4 +287,20 @@ test('what agents are told names the owner\'s panel Needs you, as the app labels
   // An office still on the Ask me wording gets the new one at launch.
   assert.ok(cfg.OPS_STANDUP_BUILT_IN_FOCUSES.some((t) => t === cfg.OPS_STANDUP_FOCUS.replace('ask it on Needs you', 'ask its question on Ask me')));
   assert.ok(cfg.FOUNDATIONS_CHECK_BUILT_IN_FOCUSES.some((t) => t === cfg.FOUNDATIONS_CHECK_FOCUS.replace('top of Needs you', 'top of Ask me')));
+});
+
+test('a card description is laid out: where it stands, facts, a dated timeline and options', () => {
+  // Value: protects=Michael writes a card's description as a status line, current facts, a dated timeline and options, with emails as links; fails_when=the layout leaves Michael's prompt or the protocol, loses a part, or gains a dash; why_new=owner, 2026-12-11: a card's history in one paragraph with bare email addresses was hard to read; seam=none; no_claim=how Michael writes a given card (prompt text only)
+  const paths = { inbox: 'i', inboxDone: 'd', outbox: 'o', protocol: 'p', hiveRoot: 'h' };
+  const text = michaelInstructions('Michael', { name: 'Northwind Cafe', city: 'Austin' }, paths);
+  assert.ok(text.includes('so the owner can read it under See full context; the ask itself keeps only the decision. ' + CARD_DESCRIPTION_LAYOUT), 'right after where the background goes');
+  assert.match(CARD_DESCRIPTION_LAYOUT, /first where the card stands now, in a sentence or two, naming in bold who it waits on \(\*\*Waiting on you:\*\*, \*\*Waiting on Dana:\*\*\);/);
+  assert.match(CARD_DESCRIPTION_LAYOUT, /on its own line as \*\*Label:\*\* value, changed in place, never written twice;/);
+  assert.match(CARD_DESCRIPTION_LAYOUT, /\*\*Timeline\*\* with one bullet per event, newest first like the card\'s questions, each starting with the event\'s own date in bold/);
+  assert.match(CARD_DESCRIPTION_LAYOUT, /a new event is a new bullet at the top, never a longer paragraph; keep at most six, folding older ones into one last \*\*Earlier:\*\* bullet;/);
+  assert.match(CARD_DESCRIPTION_LAYOUT, /\*\*Options\*\* with one bullet each\./);
+  assert.match(CARD_DESCRIPTION_LAYOUT, /Link an email as \[its subject or a few words naming it\]\(email:\.\.\.\), never a bare email: address\./);
+  assert.doesNotMatch(CARD_DESCRIPTION_LAYOUT, /[\u2013\u2014]| - /);
+  const hive = fs.readFileSync(path.resolve(__dirname, '..', 'src/main/hive.ts'), 'utf8');
+  assert.match(hive, /under See full context\. \$\{CARD_DESCRIPTION_LAYOUT\} Do NOT park human questions/, 'the protocol says it too');
 });

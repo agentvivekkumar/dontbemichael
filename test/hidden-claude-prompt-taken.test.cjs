@@ -46,6 +46,15 @@ if (process.env.FAKE_MODE === 'signin' || process.env.FAKE_MODE === 'unknown') {
     fs.mkdirSync(dir, { recursive: true });
     const file = path.join(dir, id + '.jsonl');
     fs.writeFileSync(file, line('user', 'check'));
+    // Claude Code retrying an overloaded API: the prompt is in, no answer comes.
+    // Claude Code thinking: its status line, then the answer on screen and in the transcript.
+    if (process.env.FAKE_MODE === 'thinker') {
+      process.stdout.write('\\r\\n\u2733 Orchestrating\u2026 (1s \u00b7 thinking)\\r\\n');
+      setTimeout(() => process.stdout.write('\\r\\n\u2733 Orchestrating\u2026 (2s \u00b7 \u2193 40 tokens \u00b7 thinking)\\r\\n'), 600);
+      setTimeout(() => { process.stdout.write('\\r\\n\u23fa slow answer\\r\\n'); fs.appendFileSync(file, line('assistant', 'slow answer')); }, 1400);
+      return;
+    }
+    if (process.env.FAKE_MODE === 'overloaded') { process.stdout.write('\\r\\n  API Error (529 overloaded_error) \\u00b7 Retrying in 4 seconds (attempt 2/10)\\r\\n'); return; }
     setTimeout(() => fs.appendFileSync(file, line('assistant', 'slow answer')), Number(process.env.FAKE_ANSWER_MS));
   });
 }
@@ -131,4 +140,27 @@ test('promptWait gives up at once only on a sign-in screen, and on slowness only
   assert.deepEqual(at('> ', 20_000), { verdict: 'give-up' });
   // Trust and bypass questions end the session themselves on the Enter.
   assert.deepEqual(at('Quick\x1b[1Csafety\x1b[1Ccheck\n❯ No,\x1b[1Cexit\n  Yes,\x1b[1CI\x1b[1Ctrust\x1b[1Cthis\x1b[1Cfolder', 0), { verdict: 'wait' });
+});
+
+test('a check that times out says what its screen showed (issue 803)', { skip: !POSIX }, async () => {
+  // Value: protects=the next timed out background check report says whether Claude was retrying an overloaded or limited API or showed nothing; fails_when=a timeout carries no cause, as on 0.5.8; why_new=issue 803, a Windows hire check timed out with no way to tell why; seam=fake claude in a real PTY that takes the prompt and shows Claude Code's retry line; no_claim=the exact retry words of every Claude Code version
+  const { bin, cwd } = fakeClaude();
+  const r = await runHiddenClaude('Is this a distinct job?', {
+    model: 'haiku', cwd, command: bin, noTools: true, promptTakenMs: 3000, timeoutMs: 4000,
+    env: { FAKE_MODE: 'overloaded', FAKE_PROJECT_DIR: projectDir(cwd) }
+  });
+  assert.deepEqual(r, { ok: false, error: 'hidden session timed out', exitCause: 'overloaded' });
+});
+
+test('while Claude thinks, its seconds are read off the screen (issue 804)', { skip: !POSIX }, async () => {
+  // Value: protects=the plain words rewrite can say "Claude is thinking (2 s)" from Claude Code's own status line; fails_when=no screen is read without onScreenText, or the status line is missed; why_new=issue 804, owner 2026-12-10; seam=fake claude in a real PTY; no_claim=the real Claude Code's timing
+  const { bin, cwd } = fakeClaude();
+  const seconds = [];
+  const r = await runHiddenClaude('Put this job in plain words', {
+    model: 'haiku', cwd, command: bin, noTools: true, promptTakenMs: 3000, timeoutMs: 20_000,
+    env: { FAKE_MODE: 'thinker', FAKE_PROJECT_DIR: projectDir(cwd) },
+    onThinking: (s) => seconds.push(s)
+  });
+  assert.deepEqual(r, { ok: true, text: 'slow answer' });
+  assert.ok(seconds.includes(1) || seconds.includes(2), `seconds seen: ${seconds}`);
 });

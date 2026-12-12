@@ -1,6 +1,6 @@
 # Don't Be Michael: features and changes
 
-Everything the app does today, and every release that got it here (0.0.1 to 0.5.8). Part 1 is
+Everything the app does today, and every release that got it here (0.0.1 to 0.5.9). Part 1 is
 written to be lifted onto the GitHub page and the website as it is; Part 2 is the full list, release
 by release.
 
@@ -31,6 +31,17 @@ moving, and brings you only the decisions that need you.
   answer them all: what you leave blank or answer "Not yet" goes back through Michael to whoever
   asked, and they decide it: drop it, settle it, ask again now, or ask again later. Michael keeps
   that decision on the card, and a later one comes back at its time, even after the card is done.
+- When you give a team member work that keeps coming back, Michael hands it over and puts a
+  "Change to Ryan's job" card on Needs you. Opening it works the work into their job and shows
+  the exact lines it adds, changes and takes out. Use it saves the job, with Undo in Edit agent;
+  Not now keeps the job as it is, and the hand off counts for this time only. Another member
+  whose job sends that work elsewhere gets a card too, so the team routes it the same way after
+  a restart.
+- A card's description reads at a glance: who it waits on first, the facts that stay current
+  on their own lines, a dated timeline with the newest event on top, and the options when
+  there are several ways forward. Emails in it open as chips.
+- A prospect goes to Sales; with no Sales, to Marketing. Customer Support gets them only when
+  its job says so.
 - A To do card shows when its next step is due, in your local time, and its person is reminded
   then, even after the app was closed.
 - A question stays on Ask me until you answer it, Michael withdraws it, or you delete the team
@@ -126,6 +137,9 @@ moving, and brings you only the decisions that need you.
 - Give each team member the one mailbox that fits its job: the Admin watches the CEO's inbox,
   Support answers support@, Sales follows up from sales@. One team member per mailbox.
 - Choose Can send, Send on approval or Draft only for each one; a newly added mailbox starts on Send on approval. Send on approval puts each email on Needs you to edit and approve; the team member then sends exactly what you approved. Can send never puts an email on Needs you, and moving a team member to it hands back the emails still waiting there, unless it sends only from a mailbox nobody on the team watches right now. A team member can't reach a mailbox you didn't give it.
+- The same new email to several people, such as an intro to each lead, comes as one card. You
+  edit the text once, take off anyone it should not go to, preview it for any one person, and
+  approve it once. Each person then gets their own email with their name and their own line.
 - When you keep approving the same kind of email unchanged, the team member can offer to send that
   kind without asking. You tick it on the card and can revoke it on its Access tab; a separate quick
   check reads each such email first, and anything that doesn't fit comes to you.
@@ -246,9 +260,12 @@ moving, and brings you only the decisions that need you.
   Google as not in this build.
 - Calendar guests outside the business follow the member's email Sending choice, since guests see
   an event's title, place and notes. Can send invites them as asked. Send on approval makes the
-  event without them and puts a card on Needs you listing who to add; Draft only, or no email,
-  makes it without them and the member tells Michael. Changing what outside guests see, or
-  emailing them about an event, waits the same way. A new time or a Meet link always goes through.
+  event without them and holds the invite for you on Needs you; Draft only, or no email,
+  makes it without them and the member tells Michael. Changing what outside guests see,
+  emailing them about an event or cancelling it with a notice waits the same way. The card shows
+  exactly what changes and whether Google emails the guests, and Approve has the app make it at
+  Google and tell the member; Don't change tells them too. Undecided after a day, it is not made.
+  A new time or a Meet link with no email to the guests always goes through.
 - GitHub through the app's own GitHub integration: connect GitHub on its own line in Settings, Connections, with a token from any
   GitHub account, limited to the repos the team may use, then give it to a member. The app keeps the token, and the member
   reaches GitHub without ever seeing it. Under GitHub on a member's Access tab, add the repos they may
@@ -278,6 +295,11 @@ moving, and brings you only the decisions that need you.
   tools, but shell commands are not limited yet.
 - House rules for every agent: say where a fact came from, say when it doesn't know, never make up
   people, customers or quotes. A looping agent is steered, then held, then stopped.
+- Meeting times offered in an email are the earliest free ones in the calendar the team can
+  see, from two hours ahead and within your business hours. Nobody narrows the days unless you,
+  the other person or a written rule does. Someone who wants it as soon as possible is offered
+  the first free time, even sooner. An email that offers times has a Find earlier times link on
+  its card, which sends it back for the first free times from now.
 - A team member stuck on a prompt only a person could answer is restarted by the app, never
   handed to you for a 1:1. If the restart does not take, or it happens again within half an
   hour, Michael moves their work to a teammate and tells you once.
@@ -393,6 +415,22 @@ moving, and brings you only the decisions that need you.
 
 ## Part 2: Every change, release by release
 
+### 0.5.9 (2026-12-12)
+- The same new email to up to 50 people comes as one card: edit once, take anyone off, preview it
+  for one person, approve once, and each person gets their own email with their name and line.
+- When you give a member work that keeps coming back, Michael raises a job change card for them,
+  and for any member whose job sends that work elsewhere. Use it saves the job; Not now keeps it a
+  one time hand off.
+- Approve on Needs you makes a held calendar change at Google and tells the member; undecided
+  after a day, it is not made. A guest added since it was held stays.
+- Offered meeting times are the earliest free ones, an email that offers times has a Find earlier
+  times link, and a card never asks you what the calendar answers.
+- A card's description leads with who it waits on, then a dated timeline, newest first; Michael
+  lays out old open cards once. A prospect goes to Sales, then Marketing.
+- A member's or Research's message briefly held by Windows is tried again instead of lost; a job
+  change saves when Claude's answer is shaped a little differently; a member's saved job title
+  shows on the floor. Failure reports say more about stops, timeouts and Research's checks.
+
 ### 0.5.8 (2026-12-10)
 - The office window opens even when antivirus or a sync tool holds one of its setup files. The
   failure is reported, and nothing is saved to the office's shared history while its list of
@@ -412,7 +450,8 @@ moving, and brings you only the decisions that need you.
 - Calendar tools list, read, find free time, add, change and delete events, answer invitations and
   add a Google Meet link. Drive covers files the office creates or opens.
 - Calendar guests outside the business follow the member's email Sending choice: Can send invites
-  them, Send on approval brings you a card listing who to add, Draft only leaves them off.
+  them, Send on approval brings you a card with the exact invite or change, and Approve makes it,
+  Draft only leaves them off.
 - Lines in events and files that try to steer a member go to Michael, once each.
 - Settings, Connections opens with one Don't Be Michael connections group: Mailboxes, Google,
   GitHub, WhatsApp and Other services, each unfolding in place. A build without the Google key says

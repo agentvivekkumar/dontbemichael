@@ -103,6 +103,20 @@ export function readEmailLink(v: unknown): (EmailRef & { label?: string }) | nul
   return label ? { ...ref, label } : ref;
 }
 
+/** A description that names an email by its bare `email:` address (older
+ *  cards do) gets it as a link with `words`, so it shows as an Email chip.
+ *  One already inside a Markdown link or angle brackets is left as it is, and
+ *  a sentence's closing mark after it stays outside the link. */
+export function linkBareEmails(text: string, words: string): string {
+  // Not a Markdown link's own target, `](email:`: only that "(" is skipped,
+  // so an address in brackets in a sentence, "(email:...)", is still linked.
+  return text.replace(/(^|\]\(|[^<\w/:])(email:[a-z0-9][a-z0-9-]{0,59}\/[^\s()<>[\]]+)/gi, (all: string, pre: string, href: string) => {
+    if (pre === '](') return all;
+    const [, address, tail] = /^(.*?)([.,;:!?'"]*)$/.exec(href) as RegExpExecArray;
+    return parseEmailHref(address) ? `${pre}[${words}](${address})${tail}` : all;
+  });
+}
+
 /** A tab's key for one email, the same however the link was spelled. */
 export function emailTabId(ref: EmailRef): string {
   return `${EMAIL_SCHEME}${ref.mailbox}/${ref.messageId.toLowerCase()}`;

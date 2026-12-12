@@ -9,6 +9,14 @@ import { randomBytes } from 'node:crypto';
 import {
   addSendRecord,
   approvedUnsent,
+  blankProblem,
+  groupTo,
+  isGroup,
+  keptPeople,
+  recipientDomains,
+  removedLastTime,
+  splitGroup,
+  GROUP_BODY_MAX,
   decisionMessage,
   describeEdits,
   fileProposal,
@@ -65,6 +73,8 @@ export interface MailApprovalDeps {
    *  so the copies of an email that left waiting or approved, whatever the
    *  move, are deleted in this one place. */
   filesLive?: (keys: string[]) => void;
+  /** A line in the office log (ids and counts only, D14). */
+  audit?: (entry: Record<string, unknown>) => void;
   now?: () => number;
 }
 
@@ -218,7 +228,7 @@ export class MailApprovals implements ProposalStore {
     const gone = this.withdraw(match, reason, (p) => p.state === 'waiting' || p.state === 'approved' || p.state === 'sending');
     if (!gone.length) return 0;
     const agentId = gone[0].agentId;
-    const lines = gone.map((p) => `"${p.subject.slice(0, 80)}" to ${p.to.slice(0, 120)} (${p.id})`).join('\n');
+    const lines = gone.map((p) => `"${p.subject.slice(0, 80)}" to ${groupTo(p)} (${p.id})`).join('\n');
     try {
       this.deps.send({ to: agentId, act: 'inform', subject: gone.length === 1 ? 'Email withdrawn' : `${gone.length} emails withdrawn`, body: `Not sent, and not to be sent another way: ${reason}\n${lines}` });
     } catch (e) { console.error('[mail] cancel message:', e); }
@@ -232,7 +242,14 @@ export class MailApprovals implements ProposalStore {
     if (!gone.length) return [];
     const ids = new Set(gone.map((p) => p.id));
     this.write(list.map((p) => (ids.has(p.id) ? { ...p, state: 'cancelled' as const, decidedAt: this.now(), cancelReason: reason } : p)));
-    for (const p of gone) { try { this.deps.onDecision?.(p.agentId, 'cancelled'); } catch { /* best-effort */ } }
+    // A group's emails withdrawn together count as one decision in Pulse.
+    const counted = new Set<string>();
+    for (const p of gone) {
+      const key = p.group ?? p.id;
+      if (counted.has(key)) continue;
+      counted.add(key);
+      try { this.deps.onDecision?.(p.agentId, 'cancelled'); } catch { /* best-effort */ }
+    }
     return gone;
   }
 
@@ -338,6 +355,9 @@ export class MailApprovals implements ProposalStore {
 
   get(id: string): MailProposal | undefined { return this.read().find((p) => p.id === id); }
 
+  /** The emails a group was split into, in order. */
+  children(groupId: string): MailProposal[] { return this.read().filter((p) => p.group === groupId); }
+
   /** Bytes of file copies this member holds for emails not yet sent. */
   heldFileBytes(agentId: string): number { return heldFileBytes(this.read(), agentId); }
 
@@ -351,13 +371,20 @@ export class MailApprovals implements ProposalStore {
   file(p: Omit<MailProposal, 'id' | 'createdAt' | 'state'>): MailProposal {
     const list = this.read();
     const draft: MailProposal = { ...p, id: `mp_${this.now().toString(36)}_${randomBytes(3).toString('hex')}`, createdAt: this.now(), state: 'waiting' };
+    // People the owner took off this member's last group come back marked (OV3).
+    if (isGroup(draft)) {
+      const again = removedLastTime(list, draft);
+      if (again.length) draft.removedBefore = again;
+    }
     const next = fileProposal(list, draft);
     // The card it replaced (same email still waiting), so the agent is told
     // its earlier id no longer works.
     const replaced = list.find((x) => x.state === 'waiting' && !next.some((y) => y.id === x.id));
     const proposal: MailProposal = replaced ? { ...draft, replaces: replaced.id } : draft;
     this.write(next.map((x) => (x.id === draft.id ? proposal : x)));
-    this.deps.toast(`${this.deps.agentName(p.agentId)} has an email for you to approve in ASK ME.`);
+    this.deps.toast(isGroup(p)
+      ? `${this.deps.agentName(p.agentId)} has an email to ${p.people!.length} people for you to approve in ASK ME.`
+      : `${this.deps.agentName(p.agentId)} has an email for you to approve in ASK ME.`);
     return proposal;
   }
 
@@ -394,7 +421,7 @@ export class MailApprovals implements ProposalStore {
    * owner left them; the agent is told, and anything the owner changed or
    * said goes into its memory notes so it learns their way of writing.
    */
-  decide(id: string, decision: ProposalDecision, edit: { subject?: unknown; body?: unknown; files?: unknown }, rawNote: unknown, rawStanding?: unknown): { ok: true } | { ok: false; error: string } {
+  decide(id: string, decision: ProposalDecision, edit: { subject?: unknown; body?: unknown; files?: unknown; people?: unknown }, rawNote: unknown, rawStanding?: unknown): { ok: true } | { ok: false; error: string } {
     const list = this.read();
     const p = list.find((x) => x.id === id);
     if (!p) return { ok: false, error: 'not found' };
@@ -429,6 +456,7 @@ export class MailApprovals implements ProposalStore {
       if (raw.length < items.length) keptFiles = [...(raw as number[])].sort((a, b) => a - b);
     }
     const removed = keptFiles ? items.filter((_, i) => !keptFiles!.includes(i)).map((f) => f.name) : [];
+    if (isGroup(p)) return this.decideGroup(list, p, decision, { subject, body, keptFiles, removed, edits, cleared, note, rawPeople: edit.people });
     // The owner ticked the agent's offer: this kind goes out without asking
     // from now on, in the words the owner left on the card.
     const kind = decision === 'approve' && typeof rawStanding === 'string' ? rawStanding.replace(/\s+/g, ' ').trim().slice(0, STANDING_KIND_MAX) : '';
@@ -450,6 +478,50 @@ export class MailApprovals implements ProposalStore {
     const line = memoryLine(p, decision, edits, note, this.today(), cleared);
     if (line) { try { this.deps.remember(p.agentId, line, `you decided proposal ${p.id} on Needs you, ${this.today()}`); } catch { /* the decision stands */ } }
     if (standing) { try { this.deps.remember(p.agentId, standingMemoryLine(standing, true, this.today()), `you granted standing approval ${standing.id} on Needs you, ${this.today()}`); } catch { /* the approval stands */ } }
+    return { ok: true };
+  }
+
+  /**
+   * The owner's decision on a group email (one-approval-many-recipients.md).
+   * Approve splits it into one approved email per person left on the card,
+   * in the same save as the group's own change, so an app that stops between
+   * never leaves half a group (S1). The people come from the group as the
+   * member proposed it, by position only (OV1). Never a standing approval.
+   */
+  private decideGroup(
+    list: MailProposal[], p: MailProposal, decision: ProposalDecision,
+    d: { subject: string; body: string; keptFiles?: number[]; removed: string[]; edits: string; cleared: ('subject' | 'body')[]; note: string; rawPeople: unknown }
+  ): { ok: true } | { ok: false; error: string } {
+    const people = p.people ?? [];
+    const keep = decision === 'decline' ? people.map((_, i) => i) : keptPeople(d.rawPeople, people.length);
+    if (!keep) return { ok: false, error: 'people not understood' };
+    const gone = people.filter((_, i) => !keep.includes(i));
+    let children: MailProposal[] = [];
+    let next: MailProposal;
+    if (decision === 'approve') {
+      if (d.body.length > GROUP_BODY_MAX) return { ok: false, error: 'body too long' };
+      const blank = blankProblem([d.subject, d.body, ...(p.promises ?? [])], keep.map((i) => people[i]));
+      if (blank) return { ok: false, error: blank };
+      const approved = { subject: d.subject, body: d.body, ...(d.keptFiles ? { files: d.keptFiles } : {}) };
+      children = splitGroup(p, keep, approved, this.now(), () => `mp_${this.now().toString(36)}_${randomBytes(3).toString('hex')}`);
+      next = { ...p, state: 'split', decidedAt: this.now(), approved: { ...approved, people: keep }, children: children.map((c) => c.id), ...(d.note ? { note: d.note } : {}) };
+    } else {
+      next = {
+        ...p, state: decision === 'changes' ? 'changes' : 'declined', decidedAt: this.now(),
+        ...(d.note ? { note: d.note } : {}),
+        ...(decision === 'changes' && gone.length ? { removedPeople: gone.map((x) => x.email) } : {})
+      };
+    }
+    this.save({ proposals: [...list.map((x) => (x.id === p.id ? next : x)), ...children] });
+    if (children.length) { try { this.deps.audit?.({ kind: 'mail-group-split', agentId: p.agentId, mailbox: p.mailbox, group: p.id, count: children.length }); } catch { /* the split stands */ } }
+    const edited = d.edits || d.cleared.length ? { subject: d.subject, body: d.body, cleared: d.cleared } : undefined;
+    const msg = decisionMessage(p, decision, d.edits, d.note, undefined, d.removed, edited, { children, removedPeople: decision === 'decline' ? [] : gone });
+    try { this.deps.send({ to: p.agentId, ...msg }); } catch (e) { console.error('[mail] approval message:', e); }
+    try { this.deps.onDecision?.(p.agentId, decision === 'approve' ? (d.edits ? 'approve-edited' : 'approve') : decision === 'changes' ? 'changes' : 'decline'); } catch { /* best-effort */ }
+    const line = memoryLine(p, decision, d.edits, d.note, this.today(), d.cleared);
+    // Who the owner took off, as a count and domains only (D6).
+    const off = gone.length && decision !== 'decline' ? ` They took ${gone.length} ${gone.length === 1 ? 'person' : 'people'} off (${recipientDomains(gone.map((x) => x.email).join(','))}).` : '';
+    if (line) { try { this.deps.remember(p.agentId, off ? `${line.replace(/\n$/, '')}${off}\n` : line, `you decided proposal ${p.id} on Needs you, ${this.today()}`); } catch { /* the decision stands */ } }
     return { ok: true };
   }
 
@@ -584,13 +656,22 @@ export class MailApprovals implements ProposalStore {
     const late = approvedUnsent(list, this.now()).filter((p) => this.deps.canSend?.(p.agentId, p.mailbox, p.id) ?? true);
     if (!late.length) return;
     const told = new Set<string>();
+    // A group's late emails go to Michael as one reminder naming the people
+    // still unsent; one whose group record is gone is reminded on its own (OV4).
+    const batches = new Map<string, MailProposal[]>();
     for (const p of late) {
-      const sent = this.deps.send({
-        to: this.deps.godId(), act: 'request',
-        subject: 'Approved email not sent',
-        body: `The owner approved ${this.deps.agentName(p.agentId)}'s email to ${p.to.slice(0, 200)}, "${p.subject.slice(0, 120)}", over an hour ago and it has not gone out. Ask ${this.deps.agentName(p.agentId)} to send it: send with mailbox "${p.mailbox}" and proposal "${p.id}".`
-      });
-      if (sent !== false) told.add(p.id);
+      const key = p.group && list.some((g) => g.id === p.group) ? p.group : p.id;
+      batches.set(key, [...(batches.get(key) ?? []), p]);
+    }
+    for (const [key, batch] of batches) {
+      const p = batch[0];
+      const who = this.deps.agentName(p.agentId);
+      const group = batch.length && p.group === key ? list.find((g) => g.id === key) : undefined;
+      const body = group
+        ? `The owner approved ${who}'s email "${group.subject.slice(0, 120)}" to ${(group.people ?? []).length} people over an hour ago, and ${batch.length === 1 ? '1 of them has' : `${batch.length} of them have`} not gone out. Ask ${who} to send ${batch.length === 1 ? 'it' : 'each'}: send with mailbox "${p.mailbox}" and ${batch.length === 1 ? 'this' : 'its'} proposal id:\n${batch.map((c) => `- "${c.id}": ${c.to}`).join('\n')}`
+        : `The owner approved ${who}'s email to ${p.to.slice(0, 200)}, "${p.subject.slice(0, 120)}", over an hour ago and it has not gone out. Ask ${who} to send it: send with mailbox "${p.mailbox}" and proposal "${p.id}".`;
+      const sent = this.deps.send({ to: this.deps.godId(), act: 'request', subject: 'Approved email not sent', body });
+      if (sent !== false) for (const c of batch) told.add(c.id);
     }
     if (!told.size) return;
     this.write(list.map((p) => (told.has(p.id) ? { ...p, remindedMichael: true } : p)));

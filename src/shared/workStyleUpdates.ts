@@ -111,8 +111,16 @@ export function workStyleOffers(
     const bindings = splitBindings(a.description ?? '').lines;
     const description = bindings.reduce((d, line) => appendOnce(d, line), swapName(teamMemberRole(def), cardName, name));
     if ((a.goal ?? '').trim() === goal.trim()) continue;
+    // A duty already in the job is not offered again: a member hired after
+    // the update has it, and an edit since (Edit agent, a job change card)
+    // only makes the text differ from the card's (2026-12-11: Ryan, hired
+    // with the newer text, was offered it after his job gained a line).
+    const flat = (s: string): string => s.replace(/\s+/g, ' ').trim();
+    const job = flat(a.goal ?? '');
+    const duties = pending.map((u) => swapName(u.duty, cardName, name)).filter((d) => !job.includes(flat(d)));
+    if (duties.length === 0) continue;
     const changes = (a.jobChanges ?? []).map((c) => c.text).filter(Boolean);
-    out.push({ key: update.key, keys: pending.map((u) => u.key), duties: pending.map((u) => swapName(u.duty, cardName, name)).reverse(), whyKey: update.whyKey, agentId: a.id, sourceCard, goal, description, changes, olderEdits: changes.length === 0 });
+    out.push({ key: update.key, keys: pending.map((u) => u.key), duties: duties.reverse(), whyKey: update.whyKey, agentId: a.id, sourceCard, goal, description, changes, olderEdits: changes.length === 0 });
   }
   return out;
 }

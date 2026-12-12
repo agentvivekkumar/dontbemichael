@@ -9,7 +9,7 @@ import { projectDir, projectKey } from './transcript';
 import { lastAssistantText, transcriptFile } from './transcriptText';
 import { ensureKilled } from './procKill';
 import { Terminal } from '@xterm/headless';
-import { ANSWER_MARK, screenAnswer } from './screenAnswer';
+import { ANSWER_MARK, screenAnswer, screenThinking } from './screenAnswer';
 import { tokenizeCommand } from '../shared/commandLine';
 import { hiddenPromptInput, pasteSafe } from '../shared/pasteSafe';
 import { buildCmdCommandLine } from './pty';
@@ -74,6 +74,9 @@ export interface HiddenClaudeOptions {
    *  hit the timeout; with MAX_THINKING_TOKENS=0 the same verdict comes in
    *  about a second (measured 2026-10-03). Defaults to the CLI's own setting. */
   thinking?: boolean;
+  /** While Claude thinks, the seconds its status line shows (issue 804).
+   *  Claude Code never shows the thinking itself, only how long. */
+  onThinking?: (seconds: number) => void;
   /** The answer as it is being written, read off the session's screen through
    *  a headless terminal, for a live preview (screenAnswer.ts). The result
    *  still comes from the transcript. */
@@ -138,14 +141,21 @@ export function setHiddenClaudeAuthEnv(source: () => Record<string, string>): vo
 /** Why a session ended before it answered, from the screen it left, as a
  *  closed word for the office log and the failure report: a startup question
  *  it stopped on, or what agentExit reads from its last lines. */
-export type HiddenExitCause = 'trust-folder' | 'bypass-warning' | ReturnType<typeof exitCause>;
+export type HiddenExitCause = 'trust-folder' | 'bypass-warning' | 'overloaded' | 'rate-limited' | 'retrying' | ReturnType<typeof exitCause>;
 export function hiddenExitCause(tail: string): HiddenExitCause {
   // Claude Code draws words with cursor moves, so the plain text has no spaces.
   const text = plainLines(tail).slice(-30).join('\n').toLowerCase().replace(/\s+/g, '');
   if (text.includes('itrustthisfolder')) return 'trust-folder';
   if (text.includes('bypasspermissionsmode') && text.includes('no,exit')) return 'bypass-warning';
   if (text.includes('selectloginmethod')) return 'signed-out';
-  return exitCause(tail);
+  const named = exitCause(tail);
+  if (named !== 'other') return named;
+  // Claude Code waiting on Anthropic's service, not on us (issue 803): a busy
+  // service, a limit, or a retry for another reason. Only the API's own words.
+  if (/overloaded_error|apierror\(529/.test(text)) return 'overloaded';
+  if (/rate_limit_error|apierror\(429|usagelimitreached/.test(text)) return 'rate-limited';
+  if (/retryingin\d/.test(text)) return 'retrying';
+  return 'other';
 }
 
 /** What to do about a prompt not yet seen in the session's transcript: keep
@@ -361,12 +371,21 @@ export function runHiddenClaude(prompt: string, opts: HiddenClaudeOptions): Prom
     let promptTimer: NodeJS.Timeout | null = null;
     // The live preview: the PTY output rendered by a headless terminal, read
     // a few times a second once the prompt is in.
-    const screen = opts.onScreenText ? new Terminal({ cols: COLS, rows: ROWS, scrollback: 2000, allowProposedApi: true }) : null;
+    const screen = opts.onScreenText || opts.onThinking ? new Terminal({ cols: COLS, rows: ROWS, scrollback: 2000, allowProposedApi: true }) : null;
     let screenTimer: NodeJS.Timeout | null = null;
     let lastScreenText = '';
+    let lastThinking: number | null = null;
     const readScreen = () => {
       if (!screen || !promptSent) return;
       const buf = screen.buffer.active;
+      // Thinking shows on the status line at the bottom, before any answer.
+      if (opts.onThinking) {
+        const bottom: string[] = [];
+        for (let i = Math.max(0, buf.length - ROWS); i < buf.length; i++) bottom.push(buf.getLine(i)?.translateToString(true) ?? '');
+        const seconds = screenThinking(bottom);
+        if (seconds !== null && seconds !== lastThinking) { lastThinking = seconds; try { opts.onThinking(seconds); } catch { /* a preview never breaks the call */ } }
+      }
+      if (!opts.onScreenText) return;
       // Only the answer being written counts, and it sits at the bottom: walk
       // back to its marker instead of translating the whole scrollback.
       let from = buf.length - 1;
@@ -490,10 +509,12 @@ export function runHiddenClaude(prompt: string, opts: HiddenClaudeOptions): Prom
     };
 
     bootMaxTimer = setTimeout(sendPrompt, bootCapMs);
-    globalTimer = setTimeout(
-      () => finish({ ok: false, error: 'hidden session timed out' }),
-      timeoutMs,
-    );
+    // What the screen showed when time ran out, so a report can tell Claude
+    // retrying a busy service from a slow answer (issue 803).
+    globalTimer = setTimeout(() => {
+      const cause = hiddenExitCause(tail);
+      finish(cause === 'other' ? { ok: false, error: 'hidden session timed out' } : { ok: false, error: 'hidden session timed out', exitCause: cause });
+    }, timeoutMs);
 
     const onAbort = () => finish({ ok: false, error: 'cancelled' });
     if (opts.signal?.aborted) { finish({ ok: false, error: 'cancelled' }); return; }

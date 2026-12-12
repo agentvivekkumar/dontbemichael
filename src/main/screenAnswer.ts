@@ -36,3 +36,19 @@ export function screenAnswer(lines: string[]): string {
   if (current.length) paragraphs.push(current.join(' '));
   return paragraphs.join('\n\n').trim();
 }
+
+/** Claude Code's spinner line while it thinks: "✻ Orchestrating… (12s · ↓ 31
+ *  tokens · thinking)". It never shows the thinking itself (checked live with
+ *  2.1.345, issue 804), only that it is thinking and for how long. */
+const THINKING_LINE = /^\s*[✻✶✳✢✽·*]\s.*\((?:(\d+)m\s*)?(\d+)s\b[^)]*\bthinking\)\s*$/;
+
+/** How many seconds Claude has been thinking, from its status line, or null
+ *  when it is not thinking or has started its answer. */
+export function screenThinking(lines: string[]): number | null {
+  if (lines.some((l) => l.includes(ANSWER_MARK))) return null;
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const m = THINKING_LINE.exec(lines[i]);
+    if (m) return Number(m[1] ?? 0) * 60 + Number(m[2]);
+  }
+  return null;
+}

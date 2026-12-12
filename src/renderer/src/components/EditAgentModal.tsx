@@ -1,6 +1,5 @@
 import { RESEARCH_ID } from '../../../shared/research';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { FIRST_TASK_EDITED_MAX } from '@shared/firstTask';
 import { useTranslation } from 'react-i18next';
 import { PixelButton } from './PixelButton';
 import { InfoTip } from './InfoTip';
@@ -21,13 +20,11 @@ import {
 import { BUILD_ENGINES } from '@shared/agentProvider';
 import { splitAgentRole, joinAgentRole } from '@shared/agentRole';
 import { roleLabel, plainFallback } from '@shared/workStyleText';
-import { addedOverlaps, applyJob, handoffsTo, handoffsWithout, jobBase, jobFingerprint, liveHandoffs, plainFor, undoJob } from '@shared/jobChange';
-import { connectorGranted, connectorOn, offeredConnectors, type ConnectorConfig } from '@shared/claudeConnectors';
-import { JobChangeReview, type HomeChoice, type ReviseOk, type ReviseRun, type Teammate } from './JobChangeReview';
+import { handoffsTo, handoffsWithout, jobBase, jobFingerprint, plainFor } from '@shared/jobChange';
+import { JobChangeReview, type ReviseOk } from './JobChangeReview';
 import { Field, JobParts, Panel as SoftPanel, fieldLabel, hint, jobPartsFold, readBody } from './fieldText';
 import { effectiveWorkStyle } from '@shared/michaelWorkStyle';
 import { ScheduledJobsList } from './ScheduledJobs';
-import { sendTypedFirstTask } from '@/shell/typedFirstTask';
 import { useResearchName } from '@/shell/research';
 import { canDeleteTeamMember, deleteTeamMember } from '@/shell/deleteTeamMember';
 import { releaseBindingsOf } from '@/shell/releaseBindings';
@@ -37,6 +34,7 @@ import { WideButton } from '@/shell/PanelChrome';
 import { PersonAvatar } from '@/scene/office/props';
 import { roleOf } from '@/scene/studio/layout';
 import { answerLeave, setLeaveGuard } from '@/store/leaveGuard';
+import { useJobChange } from '@/shell/useJobChange';
 
 export interface EditAgentModalProps {
   agent: Agent;
@@ -107,13 +105,22 @@ export function EditAgentModal({ agent, onClose, engineOpen: openEngine = false,
   const savedPlain = plainFor(live, instructions);
   const [quickPlain, setQuickPlain] = useState<{ of: string; text: string } | null>(null);
   const [describing, setDescribing] = useState(false);
-  const plain = savedPlain ?? (quickPlain?.of === jobFingerprint(instructions) ? quickPlain.text : plainFallback(instructions, roleLabel(saved.role)));
+  // How the rewrite is getting on: Claude thinking, then its words as written
+  // in place of the quick rewrite (issue 804, owner 2026-12-10).
+  const [rewriting, setRewriting] = useState<{ of: string; seconds?: number; text?: string } | null>(null);
+  const liveOf = rewriting?.of === jobFingerprint(instructions) ? rewriting : null;
+  const plain = savedPlain ?? (quickPlain?.of === jobFingerprint(instructions) ? quickPlain.text : liveOf?.text || plainFallback(instructions, roleLabel(saved.role)));
   useEffect(() => {
     if (savedPlain || !instructions.trim()) return;
     const of = jobFingerprint(instructions);
     let gone = false;
     setDescribing(true);
-    window.cth.workStyleConvert({ to: 'plain', text: instructions, ctx: { name: live.name, title: saved.role || undefined, manager: godName } })
+    const requestId = `plain-${crypto.randomUUID()}`;
+    const off = window.cth.onWorkStyleConvertProgress?.(requestId, (p) => {
+      if (gone) return;
+      setRewriting((r) => (p.stage === 'thinking' ? { of, seconds: p.seconds } : { of, seconds: r?.seconds, text: p.preview }));
+    });
+    window.cth.workStyleConvert({ requestId, to: 'plain', text: instructions, ctx: { name: live.name, title: saved.role || undefined, manager: godName } })
       .then((res) => {
         if (gone || res.source !== 'ai' || !res.text) return;
         setQuickPlain({ of, text: res.text });
@@ -122,8 +129,8 @@ export function EditAgentModal({ agent, onClose, engineOpen: openEngine = false,
         if (now && jobFingerprint(effectiveWorkStyle(now)) === of) updateAgent(agent.id, { goalPlain: { text: res.text, of } });
       })
       .catch(() => { /* the quick rewrite stays */ })
-      .finally(() => { if (!gone) setDescribing(false); });
-    return () => { gone = true; };
+      .finally(() => { off?.(); if (!gone) { setDescribing(false); setRewriting(null); } });
+    return () => { gone = true; off?.(); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agent.id, savedPlain ? '' : jobFingerprint(instructions)]);
   const [showAll, setShowAll] = useState(false);
@@ -157,127 +164,24 @@ export function EditAgentModal({ agent, onClose, engineOpen: openEngine = false,
   };
 
   const preset = providerPreset(provider);
-  const business = { name: config?.businessName, city: config?.businessCity };
-  const current = () => useStore.getState().agents.find((a) => a.id === agent.id) ?? live;
-  /** The teammates on the floor (never Michael or his assistant). */
-  const teammates = () => useStore.getState().agents.filter((a) => a.id !== agent.id && !a.isGod && !a.isAssistant);
-  /** A teammate's name now; undefined when they are not on the team. */
-  const nameOf = (id: string): string | undefined => teammates().find((a) => a.id === id)?.name;
-
-  /** "What should change?": main rewrites the job from this one change. With
-   *  an explanation, the teammates the check named and the member's live
-   *  handoffs go too, so the rewrite can write and take back handoffs
-   *  (overlap split plan). */
-  const runChange = ({ typed, extras, answers, explanation, teammates: named, requestId }: ReviseRun) => {
-    const cur = current();
-    const split = splitAgentRole(cur.description);
-    const handoffList = lead ? [] : liveHandoffs(cur, teammates())
-      .map((h) => ({ toId: h.toId, scope: h.scope, line: h.line, toTitle: splitAgentRole(h.to.description).role || undefined }));
-    return window.cth.workStyleRevise({
-      requestId,
-      ctx: { name: cur.name, title: split.role || undefined, business, manager: godName },
-      current: { instructions: effectiveWorkStyle(cur), handles: lead ? '' : split.roleDescription },
-      changes: [typed, ...extras],
-      answers,
-      lead,
-      ...(explanation && named?.length ? { explanation, teammates: named } : {}),
-      ...(handoffList.length ? { handoffList } : {}),
-      askHome: !lead
-    });
-  };
-  /** The job as it was, checked once per job: an overlap it already had is
-   *  teamwork the owner set up before, never charged to this change. */
-  const beforeCheck = useRef<{ of: string; names: Promise<string[]> } | null>(null);
-  /** New duties are checked against every teammate's, as a hire is (D6), in
-   *  the check's change mode: work handed on between them is not an overlap.
-   *  Only teammates the change adds are returned, and they never block Apply:
-   *  the preview names them with a way to explain the split (owner, 2026-10-24). */
-  const checkOverlap = async (ok: ReviseOk): Promise<{ names: string[]; why: string; suggestion?: string; teammates: Teammate[] } | null> => {
-    const cur = current();
-    const mailboxes = config?.mailboxes ?? [];
-    const mates = teammates();
-    const team = mates.map((a) => {
-      const split = splitAgentRole(a.description);
-      const email = config?.agentCapabilities?.[a.id]?.email;
-      return { name: a.name, title: split.role, routing: split.roleDescription, workStyle: a.goal, mailbox: email?.enabled ? mailboxes.find((m) => m.id === email.mailboxes[0])?.address : undefined };
-    });
-    if (!team.length || !ok.handles) return null;
-    const title = splitAgentRole(cur.description).role;
-    const was = splitAgentRole(cur.description).roleDescription;
-    const of = jobBase(cur);
-    if (beforeCheck.current?.of !== of) {
-      beforeCheck.current = {
-        of,
-        names: was.trim()
-          ? window.cth.hireCheckDistinct({ name: cur.name, title, routing: was, workStyle: cur.goal }, team, undefined, 'change', 'before')
-            .then((v) => v.overlapsWith).catch(() => [])
-          : Promise.resolve([])
-      };
-    }
-    const [v, before] = await Promise.all([
-      window.cth.hireCheckDistinct({ name: cur.name, title, routing: ok.handles, workStyle: ok.instructions }, team, undefined, 'change', 'after'),
-      beforeCheck.current.names
-    ]);
-    const added = addedOverlaps(v.overlapsWith, before);
-    if (!added.length) return null;
-    // Names are unique on the floor (a rename refuses a taken name).
-    const named = added.flatMap((n) => {
-      const a = mates.find((m) => m.name === n);
-      return a ? [{ id: a.id, name: a.name, title: splitAgentRole(a.description).role || undefined }] : [];
-    });
-    return { names: added, why: v.why, suggestion: v.suggestion, teammates: named };
-  };
-  /** Where tracked numbers can live (design D5): the member's own folder,
-   *  then every connector on the Claude account but a mailbox; switched off in Settings
-   *  greyed, on but not given to this member flagged in the preview. */
-  const homeChoices = (): HomeChoice[] => {
-    const cfg = (config ?? {}) as ConnectorConfig;
-    const tools = offeredConnectors(cfg.claudeConnectors?.list).map((c): HomeChoice => {
-      const on = connectorOn(cfg, c.key);
-      return { label: c.key, tool: c.key, off: !on, noAccess: on && !connectorGranted(cfg, agent.id, c.key, readsBooks) };
-    });
-    return [{ label: t('jobChange.homeFolder', { name: current().name }) }, ...tools];
-  };
-  // QuickBooks's grant has a role default main knows (as on Access).
-  const [readsBooks, setReadsBooks] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    void window.cth.quickbooksRoleDefaults?.().then((ids) => { if (alive) setReadsBooks(ids.includes(agent.id)); }).catch(() => {});
-    return () => { alive = false; };
-  }, [agent.id]);
-  /** Apply saves the job at once (DR3): the instructions, the plain words,
-   *  "What X handles" and Michael's routing line, the change kept for Undo and
-   *  a pack's next default. Refused when the job moved since the run began (A3). */
+  // The job changes through the shared steps the job change card uses too
+  // (useJobChange.ts, eng E4): same rewrite, overlap check, Apply and Undo.
+  const job = useJobChange(live);
+  const { current, nameOf, checkOverlap, homeChoices } = job;
+  const runChange = job.run;
+  /** Apply saves the job at once (DR3); one-time work goes to Michael as a card. */
   const applyChange = async (ok: ReviseOk, change: string, from: string): Promise<'applied' | 'moved' | 'failed'> => {
-    const cur = current();
-    if (jobBase(cur) !== from) return 'moved';
-    const title = splitAgentRole(cur.description).role;
-    const patch = applyJob(cur, ok, { title, change, now: new Date().toISOString() });
-    // Michael routes work by the role in the office registry: it goes first,
-    // and nothing saves if it can't (as a pack update does).
-    if (patch.description !== cur.description) {
-      const r = await window.cth.hivePatchAgentRole(agent.id, patch.description).catch(() => null);
-      if (!r?.ok) return 'failed';
-    }
-    updateAgent(agent.id, patch);
-    // One-time work is a card for Michael, never part of the job (finding 4).
-    if (ok.oneTimeTask && !agent.isGod) {
-      void sendTypedFirstTask(cur.sourceCard, agent.id, cur.name, { ask: ok.oneTimeTask.slice(0, FIRST_TASK_EDITED_MAX), role: title, existing: true });
-    }
-    setStatus(t('jobChange.applied', { name: cur.name }));
-    return 'applied';
+    const r = await job.apply(ok, change, from, { sendOneTime: true });
+    if (r === 'applied') setStatus(t('jobChange.applied', { name: current().name }));
+    return r;
   };
   /** Undo: the job before the last change, at once, routing line too (DR7). */
   const undoChange = async (): Promise<void> => {
-    const cur = current();
-    const patch = undoJob(cur, nameOf);
-    if (!patch) return;
-    if (patch.description !== cur.description) {
-      const r = await window.cth.hivePatchAgentRole(agent.id, patch.description).catch(() => null);
-      if (!r?.ok) { setStatus(t('jobChange.undoFailed')); return; }
-    }
-    updateAgent(agent.id, patch);
-    setStatus(t('jobChange.undone', { name: cur.name }));
+    const name = current().name;
+    const r = await job.undo();
+    if (r === 'none') return;
+    if (r === 'undoFailed') { setStatus(t('jobChange.undoFailed')); return; }
+    setStatus(t('jobChange.undone', { name }));
     setFocusKey((k) => k + 1);
   };
 
@@ -490,7 +394,7 @@ export function EditAgentModal({ agent, onClose, engineOpen: openEngine = false,
       ) : (
         <span style={helperStyle}>{t('jobChange.noWorkStyle', { name: who })}</span>
       )}
-      {describing && <span aria-live="polite" style={helperStyle}>{t('jobChange.describing')}</span>}
+      {describing && <span aria-live="polite" style={helperStyle}>{liveOf?.seconds !== undefined && !liveOf.text ? t('jobChange.describingThinking', { seconds: liveOf.seconds }) : t('jobChange.describing')}</span>}
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
         {long && <button type="button" aria-expanded={showAll} onClick={() => setShowAll((v) => !v)} style={linkStyle}>{showAll ? t('jobChange.showLess') : t('jobChange.showAll')}</button>}
         {live.jobPrevious && <button type="button" onClick={() => { void undoChange(); }} disabled={changing} style={linkStyle}>{t('jobChange.undo')}</button>}

@@ -81,12 +81,24 @@ test('an exit says why on screen, and the failure report carries the closed caus
   assert.match(read('src/main/hive.ts'), /cause: exitCause\(tail\),/);
 });
 
+test('the exit cause is decided by where the goodbye sits, not by the order of the checks', () => {
+  // Value: protects=a member's own tool errors above Claude's clean goodbye never mislabel a stop, and a crash or failed relaunch after the goodbye is never hidden as a stop; fails_when=exitCause goes back to a fixed order of checks over the whole tail, or stops finding the last goodbye; why_new=ship review of 0.5.8 (four readers: a Bun panic during shutdown read as stopped, ENOENT from a build above a goodbye read as not-found); seam=none; no_claim=what the member was doing
+  const bye = 'Resume this session with:\r\nclaude --resume 1234\r\n';
+  assert.equal(exitCause('Error: ENOENT: no such file or directory, open dist/x\r\nnpm ERR! build failed\r\n' + bye), 'stopped', 'a missing file in the member\'s own build');
+  assert.equal(exitCause('Error from the shipping service: invalid api key\r\n' + bye), 'stopped', 'another service\'s key error');
+  assert.equal(exitCause(bye + '============================================================\r\nBun has crashed. This indicates a bug in Bun\r\npanic(main thread): x\r\n'), 'engine-crash', 'a crash while shutting down');
+  assert.equal(exitCause(bye + "error: unknown option '--x'\r\n"), 'unknown-option', 'a relaunch that failed after the old session ended');
+  assert.equal(exitCause(bye + 'panic(main thread): x\r\n' + bye), 'stopped', 'only the last goodbye counts');
+  assert.equal(exitCause("error: unknown option '--x'\r\n"), 'unknown-option', 'with no goodbye the named cause stands');
+  assert.equal(exitCause('Segmentation fault'), 'other', 'with no goodbye and no named cause it stays other');
+});
+
 test('#771: Claude shutting down on a stop request is reported as stopped, never as a crash', () => {
-  // Value: protects=a whole team stopped from outside reads as a clean stop, not a Research crash; fails_when=Claude's goodbye is read as other, spaces drawn by cursor moves hide it, it outranks a real cause, or the report rejects the new cause; why_new=#771 (code-143:other, 12 members in one second); seam=none; no_claim=who sent the stop
+  // Value: protects=a whole team stopped from outside reads as a clean stop, not a Research crash; fails_when=Claude's goodbye is read as other, spaces drawn by cursor moves hide it, or the report rejects the new cause; why_new=#771 (code-143:other, 12 members in one second); seam=none; no_claim=who sent the stop
   const goodbye = '\x1b[?1049l\x1b[?25h\r\n\x1b]0;\x07\r\nResume this session with:\r\nclaude --resume ea855ddc-1642-484a-a8f4-9db484b66174\r\n';
   assert.equal(exitCause(`Wednesday 10:21 PM\r\n◐ medium · /effort\r\nChecking for updates\r\n${goodbye}`), 'stopped');
   assert.equal(exitCause('\x1b[1GResume\x1b[8Gthis\x1b[13Gsession\x1b[21Gwith:\r\nclaude --resume abc\r\n'), 'stopped', 'words drawn with cursor moves');
-  assert.equal(exitCause(`error: unknown option '--x'\r\n${goodbye}`), 'unknown-option', 'a real cause still wins');
+  assert.equal(exitCause(`error: unknown option '--x'\r\n${goodbye}`), 'stopped', 'an error above a clean goodbye came from inside the session, not from this exit');
   assert.equal(exitCause('I will resume this session with the client tomorrow.\r\n' + 'line\r\n'.repeat(20) + 'Segmentation fault'), 'other', 'the words long before the end are business text');
 
   const c = classifyLogEvent({ kind: 'agent-exit', exitCode: 143, cause: 'stopped' });

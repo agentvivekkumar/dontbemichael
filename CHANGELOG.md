@@ -6,6 +6,29 @@ All notable changes to this project are documented here. The format is based on
 
 Don't Be Michael keeps its own version line, starting at 0.0.1.
 
+## [0.5.9] (2026-12-12)
+
+### Added
+- **One approval for the same email to many people.** A member can now propose one new email for up to 50 people as a single card on Needs you. You edit the text once, take anyone off, preview it for any person, and approve once. Each person then gets their own email with their name and line filled in. The card marks anyone already on another waiting email, or someone you took off last time.
+- **A job change card when you give a member standing work.** When you hand a member work that recurs, Michael gives it to them and puts a Change to their job card on Needs you, plus one for any member whose job sends that work elsewhere. Opening it shows the exact lines that change; Use it saves the new job with Undo, Not now keeps it a one time hand off.
+- **Approve makes a held calendar change.** A calendar change that reaches people outside the business, under Send on approval, no longer asks you to make it by hand in Google Calendar. The card shows what changes and whether Google emails the guests, and Approve has the app make it and tell the member.
+- **Find earlier times.** An email that offers meeting times has a Find earlier times link on its card. It sends the email back for the first free times from now, before it goes out.
+- **Plain words for a job show Claude thinking.** Edit agent and the hire screen say "Claude is thinking" with its seconds, then show the words as they are written.
+
+### Changed
+- **Offered meeting times are the earliest free ones.** Michael and every member now look for the first free times the calendar shows, from two hours ahead and within business hours, unless you, the other person or a written rule gives a narrower window. A card never asks you which days or hours suit you when the calendar can answer.
+- **A prospect goes to Sales, then Marketing.** With no Sales member, a prospect goes to Marketing; Customer Support only when its job names prospects.
+- **Card descriptions read at a glance.** A card's description now opens with who it waits on, keeps current facts on their own lines, lists events in a dated timeline with the newest first, and shows options when there are several ways forward. Emails show as chips you can open. After the update, Michael lays out the open cards that still have an old paragraph, once.
+- **Automatic failure reports say more.** A member that stops says how long it ran, whether others stopped with it, and whether the office was closing. A background check that times out says what Claude's screen showed, and a privacy check says which way it ran and how much text it read.
+
+### Fixed
+- **A message a member sends is no longer lost when Windows holds the file for a moment.** The app tries it again for a minute before setting it aside, and tells the member if it cannot.
+- **A message to Research is no longer lost when Windows holds the file for a moment.** It waits, the same way a file still being written does.
+- **A job change saves when Claude's answer is shaped a little differently.**
+- **A member's saved job title shows on the floor**, not the title of the card they were hired from.
+- **No pack update for a duty a member's job already holds.**
+- **A held calendar change that ends the day it starts shows its end as a time only.**
+
 ## [0.5.8] (2026-12-10)
 
 ### Fixed

@@ -11,7 +11,7 @@ import { AgentAvatar } from './AgentAvatar';
 import { AllClearTipCard, AnswersSent } from './AllClearTipCard';
 import { type HiveTask, type HumanQA } from './TasksKanban';
 import { compareByNewestAsk } from './askMeOrder';
-import { MICHAEL_ID, answerMessages, askAsText, isAnswered, isReport, isWithdrawn, labeledAnswer, openAskIndexes, openReportIndexes, partAnswerText, raiserOf, readAskShape, type AskShape } from '@shared/askMeRouting';
+import { MICHAEL_ID, answerMessages, askAsText, isAnswered, isReport, isWithdrawn, jobChangeAsk, labeledAnswer, openAskIndexes, openReportIndexes, partAnswerText, raiserOf, readAskShape, sortJobChangeAsks, type AskShape } from '@shared/askMeRouting';
 import { noticeKindOf } from '@shared/noticeCards';
 import { isComposingKey } from '@shared/imeGuard';
 import { ScheduleRequestCards } from './ScheduleRequestCards';
@@ -19,6 +19,7 @@ import { ResearchKeptCards } from './ResearchKeptCards';
 import { WorkStyleUpdateCards } from './WorkStyleUpdateCards';
 import { MailProposalCards } from './MailProposalCards';
 import { GitHubHeldCards } from './GitHubHeldCards';
+import { CalendarHeldCards } from './CalendarHeldCards';
 import { EngineSetupCard } from './EngineSetupCard';
 import { OfficeBreakCard, useOfficeBreak } from './OfficeBreakNotice';
 import { SilentEngineCards } from './SilentEngine';
@@ -30,6 +31,7 @@ import { useResolvedGodName } from '@/hooks/useResolvedGodName';
 import { useResearchName } from '@/shell/research';
 import { FoundationCard } from './FoundationCard';
 import { OntologyCard } from './OntologyCard';
+import { JobChangeAskCard } from './JobChangeAskCard';
 import { ontologyAsk } from '@shared/ontology';
 import { foundationAsk, isSettled, isSnoozed } from '@shared/foundations';
 import { updateCardShown } from '@shared/updateState';
@@ -94,7 +96,7 @@ export function AskMeTab() {
   const agents = useStore((s) => s.agents);
   const restorable = useStore((s) => s.restorableAgents);
   // One shared read with the pill, the strip and the chips (D3, eng R4).
-  const { tasks, requests: scheduleRequests, researchKept, offers, proposals, githubHeld, engineSetup, stop, researchNotice, knowledgeNotice, setupNotice, degraded, silent, foundations, ontology, update, updateLater, cliUpdate, cliUpdateLater, caseStudyWaiting, count: needsCount, reports: noticeCount } = useNeedsYou();
+  const { tasks, requests: scheduleRequests, researchKept, offers, proposals, githubHeld, calendarHeld, engineSetup, stop, researchNotice, knowledgeNotice, setupNotice, degraded, silent, foundations, ontology, update, updateLater, cliUpdate, cliUpdateLater, caseStudyWaiting, count: needsCount, reports: noticeCount } = useNeedsYou();
   // Michael's team upgrade card (docs/designs/team-upgrade-card.md) keeps All clear away too.
   const cliShown = cliUpdateToastVisible(cliUpdate, cliUpdateLater);
   // Michael's card for a new version (UpdateCard) keeps All clear away too.
@@ -219,6 +221,10 @@ export function AskMeTab() {
   // A list stays while it is only known so far (foundation-answers-stay-open.md).
   const foundationRows = asks.filter((r) => { const id = foundationAsk(r.ask); return !!id && !isSnoozed(foundations?.snoozed, id, now) && !(foundations && isSettled(foundations, id, now)); });
   const waiting: AskRow[] = [...asks.filter((r) => !foundationAsk(r.ask)), ...foundationRows, ...rowsOf(openReportIndexes)];
+  // A job change ask is drawn as its card: the oldest valid one per member.
+  // Any other is an ordinary question, and main tells Michael why, once
+  // (docs/designs/job-change-after-assignment.md, M5, M8, E2).
+  const jobCards = new Set(sortJobChangeAsks(asks, agents).cards.map((r) => r.key));
   const rowsRef = useRef<AskRow[]>(waiting);
   rowsRef.current = waiting;
   // A card with several open questions has a row for each: their labels add
@@ -242,6 +248,8 @@ export function AskMeTab() {
   // A Company foundations card takes the area its question is about (design review D2, D3).
   const rowDept = (r: AskRow): OfficeDepartment | null => {
     const fid = foundationAsk(r.ask);
+    // A job change card wears the department of the member whose job it is.
+    if (jobCards.has(r.key)) return deptOf(jobChangeAsk(r.ask)?.member);
     return fid ? foundationDepartment(fid, deptOf(raiserOfRow(r))) : deptOf(assigneeOf(r.task));
   };
   // The board top to bottom: schedule changes, Work style updates, mail, then the rows.
@@ -251,6 +259,7 @@ export function AskMeTab() {
     ...offers.map((o) => ({ key: `offer:${decisionId(o.key, o.agentId)}`, dept: deptOf(o.agentId) })),
     ...proposals.map((p) => ({ key: `mail:${p.id}`, dept: deptOf(p.agentId) })),
     ...githubHeld.map((h) => ({ key: `github:${h.id}`, dept: deptOf(h.agentId) })),
+    ...calendarHeld.map((h) => ({ key: `calendar:${h.id}`, dept: deptOf(h.agentId) })),
     ...waiting.map((r) => ({ key: r.key, dept: rowDept(r), keep: isReport(r.ask) }))
   ];
   const cardsRef = useRef(cards);
@@ -307,7 +316,7 @@ export function AskMeTab() {
     return { open: openKey === key, toggle: () => setOpenId(openKey === key ? null : key), pin: () => setOpenId(key) };
   };
   // The whole board, whatever is picked: All clear and the answered list read it.
-  const boardEmpty = !engineCard && !updateWaiting && !caseShown && !silentShown && !cliShown && waiting.length === 0 && scheduleRequests.length === 0 && researchKept.length === 0 && offers.length === 0 && proposals.length === 0 && githubHeld.length === 0;
+  const boardEmpty = !engineCard && !updateWaiting && !caseShown && !silentShown && !cliShown && waiting.length === 0 && scheduleRequests.length === 0 && researchKept.length === 0 && offers.length === 0 && proposals.length === 0 && githubHeld.length === 0 && calendarHeld.length === 0;
   // All clear shows, and with it Michael's one tip (owner, 2026-11-10).
   const showAllClear = boardEmpty && !onBreak && !researchNotice && !knowledgeNotice && !setupNotice && degraded.length === 0;
 
@@ -476,6 +485,7 @@ export function AskMeTab() {
       <WorkStyleUpdateCards offers={offers} look={memberLook} hiddenIds={hiddenOf('offer:')} fold={foldFor('offer:')} />
       <MailProposalCards proposals={proposals} refresh={refreshNeedsYou} look={memberLook} hiddenIds={hiddenOf('mail:')} fold={foldFor('mail:')} />
       <GitHubHeldCards held={githubHeld} refresh={refreshNeedsYou} look={memberLook} hiddenIds={hiddenOf('github:')} fold={foldFor('github:')} />
+      <CalendarHeldCards held={calendarHeld} refresh={refreshNeedsYou} look={memberLook} hiddenIds={hiddenOf('calendar:')} fold={foldFor('calendar:')} />
       {/* Always mounted, so screen readers announce the line when it fills. */}
       <div key={foundationSaved?.at} role={foundationSaved?.how === 'failed' ? 'alert' : 'status'} className={foundationSaved ? undefined : 'cth-sr-only'}
         style={foundationSaved ? { fontSize: 12, lineHeight: '17px', color: foundationSaved.how === 'failed' ? 'var(--cth-coral-text)' : 'var(--cth-ink-3)', padding: '0 2px' } : undefined}>
@@ -514,6 +524,18 @@ export function AskMeTab() {
               ontology={ontology}
               memberName={(mid) => agents.find((a) => a.id === mid)?.name ?? restorable.find((a) => a.id === mid)?.name}
               isMichael={(mid) => !!agents.find((a) => a.id === mid)?.isGod}
+              onAnswer={(text) => sendAnswer(row, text)}
+            />
+          );
+        }
+        const change = jobCards.has(row.key) ? jobChangeAsk(open) : null;
+        const changeMember = change ? agents.find((a) => a.id === change.member) : undefined;
+        if (change && changeMember) {
+          const area = rowDept(row);
+          return (
+            <JobChangeAskCard
+              key={row.key} rowKey={row.key} member={changeMember} duty={change.duty} q={open.q}
+              hidden={isHidden} fold={foldFor('')(row.key)} dept={area ? deptName(area) : undefined}
               onAnswer={(text) => sendAnswer(row, text)}
             />
           );

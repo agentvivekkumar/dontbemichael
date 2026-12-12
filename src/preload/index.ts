@@ -25,7 +25,7 @@ import type { ClaudeConnectorsState } from '../shared/claudeConnectors';
 import type { ScheduledMission, ScheduleRequest } from '../shared/missions';
 import type { MailProposal, ProposalDecision, StandingApproval } from '../shared/mailProposals';
 import type { WhatsAppAccount } from '../shared/whatsapp';
-import type { GoogleAccount } from '../shared/google';
+import type { GoogleAccount, HeldCalendarChange } from '../shared/google';
 import type { GitHubCapability, HeldWrite } from '../shared/github';
 import type { OwnerDock } from '../shared/ownerRequests';
 import type { AgentProvider } from '../shared/agentProvider';
@@ -531,6 +531,8 @@ const api = {
   /** Rewrite a work style: the agent's instructions as the owner's plain
    *  description, or the owner's description as instructions. */
   workStyleConvert: (req: {
+    /** Names the progress channel onWorkStyleConvertProgress listens on. */
+    requestId?: string;
     to: 'plain' | 'instructions';
     text: string;
     ctx: { name: string; title?: string; business?: { name?: string; city?: string }; manager?: string };
@@ -575,6 +577,17 @@ const api = {
     cb: (p: { stage: 'starting' | 'reading' | 'writing'; preview?: { summary: string[]; plain: string; question: string } }) => void
   ): (() => void) => {
     const channel = `workStyle:progress:${requestId}`;
+    const listener = (_e: IpcRendererEvent, p: Parameters<typeof cb>[0]) => cb(p);
+    ipcRenderer.on(channel, listener);
+    return () => ipcRenderer.removeListener(channel, listener);
+  },
+  /** How a plain words rewrite is getting on, by its request id: Claude
+   *  thinking (seconds) or the words written so far. Returns the unsubscribe. */
+  onWorkStyleConvertProgress: (
+    requestId: string,
+    cb: (p: { stage: 'thinking'; seconds: number } | { stage: 'writing'; preview: string }) => void
+  ): (() => void) => {
+    const channel = `workStyle:convertProgress:${requestId}`;
     const listener = (_e: IpcRendererEvent, p: Parameters<typeof cb>[0]) => cb(p);
     ipcRenderer.on(channel, listener);
     return () => ipcRenderer.removeListener(channel, listener);
@@ -1425,6 +1438,14 @@ const api = {
     ipcRenderer.on('github:visibility', listener);
     return () => ipcRenderer.removeListener('github:visibility', listener);
   },
+  /** Calendar changes held for the owner; Approve makes them at Google. */
+  listCalendarHeld: (): Promise<HeldCalendarChange[]> => ipcRenderer.invoke('calendarHeld:list'),
+  decideCalendarHeld: (id: string, decision: 'approve' | 'decline'): Promise<{ ok: boolean; reason?: string }> => ipcRenderer.invoke('calendarHeld:decide', id, decision),
+  onCalendarHeldUpdated: (cb: () => void): (() => void) => {
+    const listener = (): void => cb();
+    ipcRenderer.on('calendarHeld:updated', listener);
+    return () => ipcRenderer.removeListener('calendarHeld:updated', listener);
+  },
   listGitHubHeld: (): Promise<HeldWrite[]> => ipcRenderer.invoke('githubHeld:list'),
   decideGitHubHeld: (id: string, decision: 'approve' | 'decline' | 'changes', note?: string): Promise<{ ok: boolean }> => ipcRenderer.invoke('githubHeld:decide', id, decision, note),
   onGitHubHeldUpdated: (cb: () => void): (() => void) => {
@@ -1433,7 +1454,7 @@ const api = {
     return () => ipcRenderer.removeListener('githubHeld:updated', listener);
   },
   listMailProposals: (): Promise<MailProposal[]> => ipcRenderer.invoke('mailProposals:list'),
-  decideMailProposal: (id: string, decision: ProposalDecision, edit: { subject?: string; body?: string; files?: number[] }, note?: string, standing?: string): Promise<{ ok: boolean; error?: string }> =>
+  decideMailProposal: (id: string, decision: ProposalDecision, edit: { subject?: string; body?: string; files?: number[]; people?: number[] }, note?: string, standing?: string): Promise<{ ok: boolean; error?: string }> =>
     ipcRenderer.invoke('mailProposals:decide', id, decision, edit, note, standing),
   /** One file on an email card, opened in its own app from the copy the app kept (agent-attach-files.md). */
   openMailProposalFile: (id: string, index: number): Promise<{ ok: boolean; reason?: 'gone' | 'failed' }> => ipcRenderer.invoke('mailProposals:openFile', id, index),

@@ -295,3 +295,14 @@ test('a check that hit its time limit is never run twice, even when the timer fi
   } finally { Date.now = realNow; }
   assert.equal(calls, 1);
 });
+
+test('each check tells its runner which way it goes, for a failure report (issue 808)', async () => {
+  // Value: protects=a failed trust check can say whether it checked a message to Research or one from it; fails_when=run gets no way or the wrong one, including on the retry; why_new=issue 808 could not place a Windows timeout; seam=fake runner
+  const ways = [];
+  let calls = 0;
+  const l = T.makeTrustLayer({ retryAfterMs: 1, settings: () => dataClassSettings(undefined),
+    run: async (_p, info) => { ways.push(info?.way); calls++; return calls === 1 ? null : json({ decision: 'PASS', flag: false }); } });
+  await l.inbound({ subject: 'q', body: 'Pizza trends' });
+  await l.outbound({ subject: 'a', body: 'An answer' });
+  assert.deepEqual(ways, ['in', 'in', 'out'], 'the retry keeps its way');
+});

@@ -117,3 +117,17 @@ test('a death is still recorded when there is no output to dump', async (t) => {
   assert.equal(rows[0].signal, 9);
   assert.equal(rows[0].tailPath, null);
 });
+
+test('an exit\'s closed report facts go into its log event (issue 806)', async (t) => {
+  // Value: protects=the facts the exit handler gathers reach the log event the report reads; fails_when=recordAgentExit drops them or writes an empty context; why_new=issue 806; seam=none
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'md-exit-ctx-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const hive = new HiveManager(() => home);
+  await hive.ensureAgent({ id: 'research', name: 'Pete', provider: 'claude', cwd: home });
+  const events = () => fs.readFileSync(path.join(hive.root(), 'log.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((e) => e.kind === 'agent-exit');
+  hive.recordAgentExit('research', { exitCode: 143, context: { term: 'under-1m', others: '0', closing: 'no', build: 'dev' } });
+  hive.recordAgentExit('research', { exitCode: 1, context: {} });
+  const ev = events();
+  assert.deepEqual(ev[0].context, { term: 'under-1m', others: '0', closing: 'no', build: 'dev' });
+  assert.equal('context' in ev[1], false, 'no empty context');
+});

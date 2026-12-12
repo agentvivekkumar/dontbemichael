@@ -254,7 +254,7 @@ test('only overlaps the change adds count, and every verdict is logged', () => {
   assert.equal(C.readCheckPhase('before'), 'before');
   assert.equal(C.readCheckPhase('after'), 'after');
   assert.equal(C.readCheckPhase('x'), 'hire');
-  const modal = read('src/renderer/src/components/EditAgentModal.tsx');
+  const modal = read('src/renderer/src/shell/useJobChange.ts'); // Edit agent's checks, in the shared hook (eng E4)
   assert.match(modal, /window\.cth\.hireCheckDistinct\(\{ name: cur\.name, title, routing: was, workStyle: cur\.goal \}, team, undefined, 'change', 'before'\)/);
   assert.match(modal, /window\.cth\.hireCheckDistinct\(\{ name: cur\.name, title, routing: ok\.handles, workStyle: ok\.instructions \}, team, undefined, 'change', 'after'\)/);
   assert.match(modal, /if \(beforeCheck\.current\?\.of !== of\) \{/, 'the job before is checked once per job');
@@ -267,9 +267,10 @@ test('only overlaps the change adds count, and every verdict is logged', () => {
 test('Edit agent sends the split, checks in change mode, asks where numbers live, and shows who sends work here', () => {
   // Value: protects=the wiring between the card, main and the store; fails_when=the check runs in hire mode, the handoff list or askHome is not sent, Undo forgets the team, or the line moves to the Profile tab; why_new=T4, T5; seam=source pin
   const src = read('src/renderer/src/components/EditAgentModal.tsx');
-  assert.match(src, /askHome: !lead/);
-  assert.match(src, /\.\.\.\(handoffList\.length \? \{ handoffList \} : \{\}\)/);
-  assert.match(src, /return \{ label: c\.key, tool: c\.key, off: !on, noAccess: on && !connectorGranted\(cfg, agent\.id, c\.key, readsBooks\) \};/, 'off means off in Settings; on but not given is flagged');
+  const hook = read('src/renderer/src/shell/useJobChange.ts'); // the job change steps (eng E4)
+  assert.match(hook, /askHome: !lead/);
+  assert.match(hook, /\.\.\.\(handoffList\.length \? \{ handoffList \} : \{\}\)/);
+  assert.match(hook, /return \{ label: c\.key, tool: c\.key, off: !on, noAccess: on && !connectorGranted\(cfg, agent\.id, c\.key, readsBooks\) \};/, 'off means off in Settings; on but not given is flagged');
   assert.match(src, /const sendersKey = useStore\(\(s\) => \(lead \? '' : JSON\.stringify\(handoffsTo\(agent\.id, s\.agents\)/, 'only the senders, never the whole floor (ship review)');
   assert.match(src, /t\('editAgent\.getsFrom', \{ name: from\.name \}\)/);
   assert.doesNotMatch(read('src/renderer/src/components/ProfileTab.tsx'), /handoff|getsFrom/, 'no routing on the Profile tab (owner, 2026-09-25; eng D2)');

@@ -479,3 +479,59 @@ test('#795: a failure with no stack names the system call that failed, from a fi
   assert.equal(rows.find((x) => x.kind === 'main-rejection').context.syscall, 'rename');
   assert.equal('syscall' in rows.find((x) => x.kind === 'main-uncaught').context, false, 'a value outside the list is dropped');
 });
+
+// Issue 806: Research stopped (code 143, Claude's goodbye) in the app's first
+// minute, and the report said nothing of what was going on around it.
+test('an agent exit carries how long it ran, who ended with it, whether the app was closing, and the build', () => {
+  // Value: protects=an exit report says how long the terminal ran, how many members ended just before, whether closing or quitting, and packaged or dev; fails_when=the facts are dropped on the way to the ledger or a bad value is kept; why_new=issue 806 could not tell an outside stop of the whole team from one member; seam=none; no_claim=what sent the stop
+  const F = loadTs('src/shared/failureReport.ts');
+  assert.deepEqual(F.cleanContext('agent-exit', { term: 'under-1m', others: '3+', closing: 'no', build: 'dev', role: 'research', uptime: 'under-1m' }),
+    { build: 'dev', closing: 'no', others: '3+', role: 'research', term: 'under-1m', uptime: 'under-1m' });
+  assert.deepEqual(F.cleanContext('agent-exit', { term: '30s', others: '7', closing: 'maybe', build: '/Users/me/app' }), {}, 'only the closed values');
+  assert.deepEqual(F.cleanContext('drop', { term: 'under-1m' }), {}, 'other kinds do not take them');
+  assert.deepEqual([0, 1, 2, 3, 9, -1, NaN].map(F.exitOthers), ['0', '1', '2', '3+', '3+', '0', '0']);
+
+  const { r, files } = make({ deps: { roleFor: () => 'research', uptimeMs: () => 20_000 } });
+  r.observe({ kind: 'agent-exit', agentId: 'research', exitCode: 143, cause: 'stopped', context: { term: 'under-1m', others: '0', closing: 'no', build: 'packaged', extra: 'x' } });
+  r.flush();
+  const rows = ledger(files);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].detail, 'code-143:stopped');
+  assert.deepEqual(rows[0].context, { build: 'packaged', closing: 'no', others: '0', role: 'research', term: 'under-1m', uptime: 'under-1m' });
+
+  const src = read('src/main/index.ts');
+  assert.match(src, /context: agentExitContext\(exitCode, info\)/, 'the exit handler sends them');
+  assert.match(src, /closingTime\.isActive\(\) \? 'closing-time' : allowQuit \|\| pendingSwitch \? 'quitting' : 'no'/);
+  assert.match(src, /build: app\.isPackaged \? 'packaged' : 'dev'/);
+  assert.match(read('src/main/pty.ts'), /startedAt: session\.startedAt/, 'the terminal says when it started');
+});
+
+test('a Research inbox drop says which check the file failed (issue 807)', () => {
+  // Value: protects=the report tells an unreadable file from one not delivered by the app; fails_when=why is dropped or a bad value kept; why_new=issue 807 could not tell a Windows lock from a direct write; seam=none
+  const { r, files } = make();
+  r.observe({ kind: 'drop', reason: 'unstamped-research-inbox', file: 'abc', context: { why: 'unreadable', term: 'under-1m' } });
+  r.flush();
+  const rows = ledger(files);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].kind, 'research-inbox');
+  assert.equal(rows[0].context.why, 'unreadable');
+  assert.equal('term' in rows[0].context, false, 'only this kind\'s own facts');
+  const F = loadTs('src/shared/failureReport.ts');
+  assert.deepEqual(F.cleanContext('research-inbox', { why: 'C:\\Users\\me' }), {});
+});
+
+test('a failed trust check says which way it ran and how much it read (issue 808)', () => {
+  // Value: protects=a trust check report carries way and a size band, never the count or text; fails_when=the facts are dropped, a raw count is kept, or the bands drift; why_new=issue 808 timed out on Windows with nothing to place it; seam=none
+  const F = loadTs('src/shared/failureReport.ts');
+  assert.deepEqual([0, 1999, 2000, 9999, 10_000, 29_999, 30_000, NaN].map(F.textSizeBucket),
+    ['under-2k', 'under-2k', '2-10k', '2-10k', '10-30k', '10-30k', 'over-30k', 'under-2k']);
+  assert.deepEqual(F.cleanContext('trust-check-failed', { way: 'sideways', size: '4123' }), {});
+  const { r, files } = make({ deps: { platform: 'win32' } });
+  r.observe({ kind: 'trust-check-failed', error: 'hidden session timed out', context: { way: 'in', size: '2-10k' } });
+  r.flush();
+  const rows = ledger(files);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].detail, 'trust-check-failed:timed-out');
+  assert.deepEqual(rows[0].context, { size: '2-10k', way: 'in' });
+  assert.match(read('src/main/index.ts'), /context: \{ \.\.\.\(info\?\.way \? \{ way: info\.way \} : \{\}\), size: textSizeBucket\(prompt\.length\) \}/, 'the trust check sends them');
+});
