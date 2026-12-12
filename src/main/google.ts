@@ -410,6 +410,9 @@ export async function makeHeldCalendarChange(deps: GoogleRequestDeps, h: HeldCal
   const op = h.kind === 'cancel' ? 'calendar_delete_event' : 'calendar_update_event';
   const d = googleAccess(cfg, h.agentId, op, h.account);
   if (!d.ok || d.account?.id !== h.accountId) return { ok: false, reason: 'This member no longer has calendar access to this account, so nothing was changed.' };
+  // Set to Draft only since it was held: the member may no longer reach
+  // outside guests, so nothing is made (as a waiting email is withdrawn).
+  if (guestSending(cfg, h.agentId) === 'draft') return { ok: false, reason: 'This member\'s email is now set to Draft only, so this change to outside guests was not made.' };
   const cal = deps.calendarApi ?? CALENDAR_API;
   const at = `${cal}/calendars/${enc(h.calendarId)}/events/${enc(h.eventId)}`;
   const send = `sendUpdates=${h.notify ? 'all' : 'none'}`;
@@ -424,10 +427,17 @@ export async function makeHeldCalendarChange(deps: GoogleRequestDeps, h: HeldCal
       if (add.length) await api(deps, h.accountId, `${at}?${send}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ attendees: [...had, ...add].map((email) => ({ email })) }) });
     } else {
       const patch = { ...(h.patch ?? {}) };
-      if (patch.conferenceData) {
-        // An event with a Meet link keeps it.
-        const now = await api(deps, h.accountId, at) as GEvent;
-        if (meetOf(now, false).meet) delete patch.conferenceData;
+      const now = patch.conferenceData || patch.attendees ? await api(deps, h.accountId, at) as GEvent : undefined;
+      // An event with a Meet link keeps it.
+      if (patch.conferenceData && meetOf(now, false).meet) delete patch.conferenceData;
+      if (patch.attendees) {
+        // Today's guests with only the card's changes: a guest added or taken
+        // off since the change was held stays as it is now, so Approve does
+        // nothing the card did not show.
+        const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
+        const cur = (now?.attendees ?? []).filter((a) => a.email && !(h.what.remove ?? []).some((r) => same(r, a.email!)));
+        const add = (h.what.invite ?? []).filter((x) => !cur.some((a) => same(a.email!, x)));
+        patch.attendees = [...cur, ...add.map((email) => ({ email }))];
       }
       if (Object.keys(patch).length) await api(deps, h.accountId, `${at}?${send}${patch.conferenceData ? '&conferenceDataVersion=1' : ''}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(patch) });
     }

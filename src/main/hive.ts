@@ -3658,7 +3658,11 @@ export class HiveManager {
     const reg = this.registry();
     const godId = reg.godId ?? 'god';
     if (!reg.agents[godId]) return [];
-    const cards = cardsToRelayout(this.tasks());
+    // A board that does not parse yet (Michael mid-write) is tried at the next
+    // opening, never marked done with nothing to rewrite (0.5.9 ship review).
+    const ledger = this.readLedger();
+    if (!ledger) return [];
+    const cards = cardsToRelayout(ledger);
     if (cards.length) {
       try {
         const msg = this.send({ to: godId, act: 'inform', subject: DESCRIPTION_RELAYOUT_SUBJECT, body: descriptionRelayoutBody(cards) }, 'system');
@@ -4122,7 +4126,13 @@ export class HiveManager {
               // only once it has stayed unreadable for its wait.
               if (read.skip === 'failed') {
                 const first = this.outboxReadFailedAt.get(full);
-                if (first === undefined) { this.outboxReadFailedAt.set(full, Date.now()); continue; }
+                if (first === undefined) {
+                  // A file that went away while waiting is never listed again:
+                  // its entry goes once it is well past its wait.
+                  for (const [k, at] of this.outboxReadFailedAt) if (Date.now() - at > 10 * HiveManager.OUTBOX_READ_RETRY_MS) this.outboxReadFailedAt.delete(k);
+                  this.outboxReadFailedAt.set(full, Date.now());
+                  continue;
+                }
                 if (Date.now() - first < HiveManager.OUTBOX_READ_RETRY_MS) continue;
               }
               this.outboxReadFailedAt.delete(full);

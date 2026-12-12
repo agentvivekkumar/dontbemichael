@@ -258,3 +258,9 @@ test('the group card and tool text: Approve with a count, remove only, and no da
   assert.match(tool, /required: \['mailbox', 'subject', 'body'\] \}\n  \},\n  \{\n    name: 'send'/, 'propose no longer requires "to"');
   assert.match(tool, /name: 'draft'[\s\S]*?required: \['mailbox', 'to', 'subject', 'body'\]/, 'draft still requires "to"');
 });
+
+test('a $ or a blank inside a name or line is sent as written (0.5.9 ship review)', () => {
+  // Value: protects=each person's email says exactly their name and line; fails_when=$& $` $' or $$ are read as replacement patterns, or a name holding {line} is filled; why_new=ship review reproduced the corruption; seam=none
+  assert.equal(fillBlanks('Hi {name}, {line} Thanks', { name: 'Lee {line}', email: 'l@x.example', line: "saves $' and $& on fees $$" }),
+    "Hi Lee {line}, saves $' and $& on fees $$ Thanks");
+});

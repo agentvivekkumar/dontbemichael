@@ -39,7 +39,7 @@ function office() {
     make: (h) => google.makeHeldCalendarChange(deps, h)
   });
   deps.hold = (h) => store.hold(h);
-  return { dir, cfg, deps, store, calls, told, changed: () => changed, done: () => rmSync(dir, { recursive: true, force: true }) };
+  return { dir, cfg, deps, store, calls, told, changed: () => changed, guests: (list) => { event = { ...event, attendees: list.map((email) => ({ email })) }; }, done: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
 const move = { account: 'hello@acme.example', event_id: 'ev1', start: '2026-12-11T14:30:00-06:00', end: '2026-12-11T15:00:00-06:00', time_zone: 'America/Chicago', description: 'Intro call. 2:30 PM Austin.', notify_attendees: true };
@@ -179,4 +179,72 @@ test('the card is on Needs you with Approve and Don\'t change, and its words hav
   for (const v of Object.values(en)) assert.doesNotMatch(v, /[–—]| - /);
   const main = read('src/main/index.ts');
   assert.match(main, /ipcMain\.handle\('calendarHeld:decide', async \(evt, id: unknown, decision: unknown\) => \{\n  if \(!fromAppPage\(evt\)/);
+});
+
+test('Approve on a guest change keeps a guest added or taken off since it was held (ship review)', async () => {
+  // Value: protects=Approve does only what the card showed, against today's guests; fails_when=the guest list saved at hold time is sent back, dropping a new guest or re-adding a removed one; why_new=0.5.9 ship review; seam=fake Google
+  const o = office();
+  try {
+    const r = await google.handleGoogleRequest(o.deps, 'pam', 'calendar_update_event', { account: 'hello@acme.example', event_id: 'ev1', attendees: ['hello@acme.example', 'lee@other.example'], notify_attendees: true });
+    assert.equal(r.body.waiting_for_owner, true);
+    const [h] = o.store.waiting();
+    assert.deepEqual(h.what.invite, ['lee@other.example']);
+    assert.deepEqual(h.what.remove, ['founder@client.example']);
+    // Since then, someone added Kim and took the owner's own address off.
+    o.guests(['founder@client.example', 'kim@partner.example']);
+    assert.deepEqual(await o.store.decide(h.id, 'approve'), { ok: true });
+    const patch = o.calls.filter((c) => c.method === 'PATCH').pop();
+    assert.deepEqual(patch.body.attendees.map((a) => a.email), ['kim@partner.example', 'lee@other.example'], 'Kim stays, founder goes as the card said, the owner is not put back');
+  } finally { o.done(); }
+});
+
+test('the held list is never saved over when it could not be read, a failed save keeps nothing, and a change past its day is not made (0.5.9 ship review)', async () => {
+  // Value: protects=held changes survive a passing read failure, a card the member was told could not be made never shows, and Approve after a day makes nothing; fails_when=an unreadable file is replaced by an empty list, a failed hold lingers, or a late Approve reaches Google; why_new=ship review (Windows lock wipes the store); seam=real files, fake Google
+  const { writeFileSync } = require('node:fs');
+  const dir = mkdtempSync(join(tmpdir(), 'cal-held-read-'));
+  try {
+    const path = join(dir, 'calendar-held.json');
+    const keep = { held: [{ id: 'cal-1', agentId: 'pam', accountId: 'g1', account: 'a@x.example', calendarId: 'primary', eventId: 'ev1', title: 'T', kind: 'cancel', what: {}, notify: false, state: 'waiting', created: Date.now() }] };
+    writeFileSync(path, '{"held": [');
+    const told = [];
+    let made = 0;
+    const store = new CalendarHeldStore({ path, tell: (...a) => told.push(a), changed: () => {}, make: async () => { made++; return { ok: true }; } });
+    const input = { agentId: 'pam', accountId: 'g1', account: 'a@x.example', calendarId: 'primary', eventId: 'ev2', title: 'U', kind: 'cancel', what: {}, notify: false };
+    assert.equal(store.hold(input), false, 'not kept while the list cannot be read');
+    assert.equal(readFileSync(path, 'utf8'), '{"held": [', 'the file is never saved over');
+    assert.deepEqual(store.waiting(), []);
+    writeFileSync(path, JSON.stringify(keep));
+    assert.deepEqual(store.waiting().map((h) => h.id), ['cal-1'], 'read once it can be');
+
+    // A save that fails takes the new card back out.
+    // (Its folder is missing: read as empty, then the write fails.)
+    const blocked = join(dir, 'nowhere', 'calendar-held.json');
+    const s2 = new CalendarHeldStore({ path: blocked, tell: () => {}, changed: () => {}, make: async () => ({ ok: true }) });
+    assert.equal(s2.hold(input), false);
+    assert.deepEqual(s2.waiting(), [], 'the card the member was told could not be made never shows');
+
+    // Past its day before the sweep: Approve makes nothing and the member hears it expired.
+    let now = Date.now();
+    const s3 = new CalendarHeldStore({ path: join(dir, 'late.json'), now: () => now, tell: (...a) => told.push(a), changed: () => {}, make: async () => { made++; return { ok: true }; } });
+    assert.equal(s3.hold(input), true);
+    const [h] = s3.waiting();
+    now += CALENDAR_HELD_EXPIRE_MS + 1;
+    assert.deepEqual(await s3.decide(h.id, 'approve'), { ok: false });
+    assert.equal(made, 0);
+    assert.match(told.pop()[1], /expired/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('a member set to Draft only since the change was held: Approve makes nothing and says why (0.5.9 ship review)', async () => {
+  // Value: protects=Approve never reaches outside guests for a member who may no longer do so, as a waiting email is withdrawn; fails_when=only calendar access is checked; why_new=ship review; seam=fake Google
+  const o = office();
+  try {
+    await google.handleGoogleRequest(o.deps, 'pam', 'calendar_update_event', move);
+    const [h] = o.store.waiting();
+    o.cfg.agentCapabilities.pam.email.sending = 'draft';
+    const res = await o.store.decide(h.id, 'approve');
+    assert.equal(res.ok, false);
+    assert.match(res.reason, /Draft only/);
+    assert.equal(o.calls.filter((c) => c.method === 'PATCH').length, 0);
+  } finally { o.done(); }
 });

@@ -88,3 +88,16 @@ test('an office with nothing to rewrite is marked done without a note', async (t
   fs.writeFileSync(path.join(hive.root(), 'tasks.json'), JSON.stringify({ tasks: [{ id: 'late', status: 'todo', description: LONG }] }));
   assert.deepEqual(hive.tellDescriptionRelayout(), [], 'once checked, an office is not asked again');
 });
+
+test('a board that does not parse yet leaves the note for later, and a long title is cut (0.5.9 ship review)', async (t) => {
+  // Value: protects=a half-written tasks.json never marks the relayout done with nothing sent, and an outside title stays short in the app's note; fails_when=the marker is written on an unreadable board or a title runs unbounded; why_new=ship review; seam=none
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'md-relayout-bad-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const hive = new HiveManager(() => home);
+  await hive.ensureAgent({ id: 'god', name: 'Michael', provider: 'claude', cwd: home, isGod: true });
+  fs.writeFileSync(path.join(hive.root(), 'tasks.json'), '{"tasks": [');
+  assert.deepEqual(hive.tellDescriptionRelayout(), []);
+  assert.equal(fs.existsSync(path.join(home, 'private', 'description-relayout.json')), false, 'tried again at the next opening');
+  const [c] = R.cardsToRelayout({ tasks: [{ id: 'x', title: 'Re: '.repeat(100), status: 'todo', description: LONG }] });
+  assert.ok(c.title.length <= 120);
+});

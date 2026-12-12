@@ -96,7 +96,9 @@ const uses = (text: string, blank: string): boolean => text.includes(`{${blank}}
 
 /** The text for one person: {name} and {line} filled. */
 export function fillBlanks(text: string, person: GroupPerson): string {
-  return text.replace(/\{name\}/g, person.name).replace(/\{line\}/g, person.line ?? '');
+  // One pass with a function, so a $ in a name or line is kept as written and
+  // a name holding {line} is never filled (0.5.9 ship review).
+  return text.replace(/\{(name|line)\}/g, (_m, k: string) => (k === 'name' ? person.name : person.line ?? ''));
 }
 
 /** Why these texts can't go to these people, or null. The broker and the

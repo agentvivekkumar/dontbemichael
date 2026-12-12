@@ -30,7 +30,8 @@ export function cardsToRelayout(ledger: unknown): RelayoutCard[] {
     if (typeof id !== 'string' || !id || status === 'done' || typeof description !== 'string') continue;
     const d = description.trim();
     if (d.length < RELAYOUT_MIN_CHARS || /\*\*Timeline\*\*/i.test(d)) continue;
-    out.push({ id, title: typeof title === 'string' ? title.replace(/\s+/g, ' ').trim() : '' });
+    // A title can come from outside mail: kept short in the app's note.
+    out.push({ id, title: typeof title === 'string' ? title.replace(/\s+/g, ' ').trim().slice(0, 120) : '' });
     if (out.length >= RELAYOUT_MAX_CARDS) break;
   }
   return out;

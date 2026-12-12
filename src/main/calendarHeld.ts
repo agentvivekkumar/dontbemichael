@@ -5,9 +5,10 @@
  * data folder (never one agents can write), the owner sees it on Needs you,
  * and Approve has the app make it at Google. The member is told either way.
  */
-import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import type { HeldCalendarChange } from '../shared/google';
+import { writeFileAtomic } from './atomicFile';
 
 export interface CalendarHeldDeps {
   path: string;
@@ -28,7 +29,10 @@ export type CalendarHeldInput = Omit<HeldCalendarChange, 'id' | 'state' | 'creat
 
 const same = (a: CalendarHeldInput, b: HeldCalendarChange): boolean =>
   a.agentId === b.agentId && a.accountId === b.accountId && a.calendarId === b.calendarId && a.eventId === b.eventId && a.kind === b.kind
-  && a.notify === b.notify && JSON.stringify(a.what) === JSON.stringify(b.what);
+  && a.notify === b.notify && JSON.stringify(a.what) === JSON.stringify(b.what)
+  // The change itself too: one that differs only where the card shows nothing
+  // is its own card, never answered by another's (0.5.9 ship review).
+  && JSON.stringify(a.patch ?? null) === JSON.stringify(b.patch ?? null);
 
 const quoted = (s: string): string => (s ? `"${s.slice(0, 120)}"` : 'the event');
 
@@ -48,14 +52,19 @@ export class CalendarHeldStore {
       this.list = Array.isArray(raw.held)
         ? (raw.held as HeldCalendarChange[]).filter((h) => h && typeof h.id === 'string' && typeof h.agentId === 'string' && typeof h.eventId === 'string').map((h) => ({ ...h, state: 'waiting' as const }))
         : [];
-    } catch { this.list = []; }
+    } catch (e) {
+      // Only a file that is not there yet is an empty list. One that could
+      // not be read (a passing lock on Windows) or parsed is tried again on
+      // the next call and never saved over (0.5.9 ship review).
+      this.list = [];
+      if ((e as NodeJS.ErrnoException)?.code !== 'ENOENT') return;
+    }
     this.loaded = true;
   }
 
   private save(): void {
-    const tmp = `${this.deps.path}.${randomBytes(3).toString('hex')}.tmp`;
-    writeFileSync(tmp, JSON.stringify({ held: this.list }, null, 2), { mode: 0o600 });
-    renameSync(tmp, this.deps.path);
+    if (!this.loaded) throw new Error('calendar held list not read');
+    writeFileAtomic(this.deps.path, JSON.stringify({ held: this.list }, null, 2), 0o600);
   }
 
   /** Takes out the expired ones; true when any went. */
@@ -76,8 +85,10 @@ export class CalendarHeldStore {
       this.expire();
       if (this.list.some((h) => same(input, h))) return true;
       if (this.list.length >= MAX_HELD) return false;
-      this.list.push({ ...input, id: `cal-${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`, state: 'waiting', created: this.now() });
-      this.save();
+      const h: HeldCalendarChange = { ...input, id: `cal-${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`, state: 'waiting', created: this.now() };
+      this.list.push(h);
+      // Not kept, not shown: the member is told the card could not be made.
+      try { this.save(); } catch (e) { this.list = this.list.filter((x) => x !== h); throw e; }
       this.deps.changed();
       return true;
     } catch {
@@ -106,12 +117,18 @@ export class CalendarHeldStore {
    */
   async decide(id: string, decision: 'approve' | 'decline'): Promise<{ ok: boolean; reason?: string }> {
     this.load();
+    // A change past its day is never made, even before the sweep reaches it.
+    if (this.expire()) { try { this.save(); } catch { /* shown again next read */ } this.deps.changed(); }
     const h = this.list.find((x) => x.id === id);
     if (!h || h.state !== 'waiting') return { ok: false };
     const what = `your change to ${quoted(h.title)} on ${h.account}`;
     if (decision === 'decline') {
+      const before = this.list;
       this.list = this.list.filter((x) => x !== h);
-      this.save();
+      try { this.save(); } catch {
+        this.list = before;
+        return { ok: false, reason: 'The decision could not be saved. Try again.' };
+      }
       this.deps.tell(h.agentId, 'Calendar change not approved', `The owner did not approve ${what}. Nothing was changed. Do not make it another way.`);
       this.deps.changed();
       return { ok: true };
