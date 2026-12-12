@@ -42,10 +42,18 @@ test('the link a read gives names the sender and a short date', () => {
   assert.equal(senderName('<dana@northwind.example>'), 'dana@northwind.example');
 });
 
+test('a quoted sender name with a comma is read whole', () => {
+  assert.equal(senderName('"Ortiz, Dana" <dana@northwind.example>'), 'Ortiz, Dana');
+  const link = emailLinkFor('sales', { from: '"Ortiz, Dana" <dana@northwind.example>', date: '2026-10-27T12:00:00Z', messageId: '<m1@northwind.example>' });
+  assert.match(link, /^\[Ortiz, Dana, 2[67] Oct\]\(email:sales\//);
+  assert.equal(senderName('"Ortiz, Dana" <dana@northwind.example>, "Lee, Rob" <rob@northwind.example>'), 'Ortiz, Dana', 'a list names only the first sender');
+});
+
 test('a sender name with quotes inside it keeps the name, never the raw header', () => {
   assert.equal(senderName('"Dana "DJ" Ortiz" <dana@northwind.example>'), 'Dana "DJ" Ortiz');
   assert.equal(senderName('"" <dana@northwind.example>'), 'dana@northwind.example');
   assert.equal(senderName('"Dana <dana@northwind.example>'), 'Dana', 'a quote that never closes');
+  assert.equal(senderName('"Ortiz, "DJ" Dana" <dana@northwind.example>'), 'Ortiz, "DJ" Dana', 'a comma and a quote inside one name');
 });
 
 test('a long hostile From header is read in linear time', () => {
