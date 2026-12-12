@@ -1742,3 +1742,28 @@ test('rule 11: an outside service the team cannot reach is a Claude connector qu
   const { researchText } = loadTs('src/shared/research.ts');
   assert.match(researchText(OFFICE_HOUSE_RULES, 'Quinn'), /Michael asks Quinn \("to": "research"/);
 });
+
+// Issue 807: on Windows a scan can hold a fresh delivery for a moment, and a
+// file Research's inbox could not read was removed at once, losing a real
+// message. An unreadable file is now waited on like one still being written.
+test('a Research inbox file that can\'t be read yet is waited on, then swept with why it failed', async (t) => {
+  // Value: protects=a delivery that is briefly unreadable is not lost, while a link or second name is still swept; fails_when=an unreadable fresh file is removed on the first tick, or never removed, or the report lacks why; why_new=issue 807; seam=a hard link stands in for a file the app cannot read (Windows scan lock)
+  const { hive } = await office(t);
+  const inbox = path.join(hive.root(), 'agents', 'research', 'inbox');
+  fs.mkdirSync(inbox, { recursive: true });
+  const outside = path.join(hive.root(), 'outside.json');
+  fs.writeFileSync(outside, JSON.stringify({ id: 'held', from: 'pam', body: 'x' }));
+  const held = path.join(inbox, 'held.json');
+  fs.linkSync(outside, held);
+  fs.writeFileSync(path.join(inbox, 'bad.json'), JSON.stringify({ id: 'bad', from: 'pam', body: 'x' }));
+  const drops = () => fs.readFileSync(path.join(hive.root(), 'log.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((e) => e.reason === 'unstamped-research-inbox');
+  hive.routeOnce();
+  assert.ok(fs.existsSync(held), 'a fresh unreadable file waits');
+  assert.equal(fs.existsSync(path.join(inbox, 'bad.json')), false, 'a readable unstamped file goes at once');
+  assert.deepEqual(drops().map((e) => e.context), [{ why: 'not-stamped' }]);
+  const old = new Date(Date.now() - 60_000);
+  fs.utimesSync(held, old, old);
+  hive.routeOnce();
+  assert.equal(fs.existsSync(held), false, 'swept once the wait is over');
+  assert.deepEqual(drops().map((e) => e.context), [{ why: 'not-stamped' }, { why: 'unreadable' }]);
+});

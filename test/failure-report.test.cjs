@@ -505,3 +505,17 @@ test('an agent exit carries how long it ran, who ended with it, whether the app 
   assert.match(src, /build: app\.isPackaged \? 'packaged' : 'dev'/);
   assert.match(read('src/main/pty.ts'), /startedAt: session\.startedAt/, 'the terminal says when it started');
 });
+
+test('a Research inbox drop says which check the file failed (issue 807)', () => {
+  // Value: protects=the report tells an unreadable file from one not delivered by the app; fails_when=why is dropped or a bad value kept; why_new=issue 807 could not tell a Windows lock from a direct write; seam=none
+  const { r, files } = make();
+  r.observe({ kind: 'drop', reason: 'unstamped-research-inbox', file: 'abc', context: { why: 'unreadable', term: 'under-1m' } });
+  r.flush();
+  const rows = ledger(files);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].kind, 'research-inbox');
+  assert.equal(rows[0].context.why, 'unreadable');
+  assert.equal('term' in rows[0].context, false, 'only this kind\'s own facts');
+  const F = loadTs('src/shared/failureReport.ts');
+  assert.deepEqual(F.cleanContext('research-inbox', { why: 'C:\\Users\\me' }), {});
+});

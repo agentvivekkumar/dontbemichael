@@ -406,6 +406,9 @@ const crashContext: Readonly<Record<string, (v: string) => boolean>> = {
 
 const CONTEXT: Partial<Record<FailureKind, Readonly<Record<string, (v: string) => boolean>>>> = {
   'agent-exit': { term: ago, others: oneOf(...EXIT_OTHERS), closing: oneOf(...EXIT_CLOSING), build: oneOf(...EXIT_BUILD) },
+  // Which check a file in Research's inbox failed (issue 807): it could not
+  // be read, was not JSON, or was not one the app delivered.
+  'research-inbox': { why: oneOf('unreadable', 'not-json', 'not-stamped') },
   'main-uncaught': crashContext,
   'main-rejection': crashContext,
   // The component the screen crashed in (componentFromStack).

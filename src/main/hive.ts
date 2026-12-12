@@ -2684,16 +2684,28 @@ export class HiveManager {
       // never followed or waited on, and is swept.
       const raw = readResearchFile(this.agentDir(RESEARCH_ID), full);
       let m: Partial<HiveMessage> & { stamp?: unknown } = {};
-      if (raw !== null) {
+      // Which check it failed, for the report (issue 807).
+      let why: 'unreadable' | 'not-json' | 'not-stamped' = 'unreadable';
+      if (raw === null) {
+        // A plain file that can't be read yet is waited on like one still
+        // being written: on Windows a scan holds a fresh delivery for a
+        // moment, and dropping it then lost a real message (issue 807). A link
+        // or a pipe is swept at once; a file with a second name once the wait
+        // is over. Never read either way.
+        let plain = false;
+        try { plain = lstatSync(full).isFile(); } catch { /* gone */ }
+        if (plain && this.stillBeingWritten(full)) continue;
+      } else {
         let parsed: unknown = null;
-        try { parsed = JSON.parse(raw); } catch {
+        why = 'not-json';
+        try { parsed = JSON.parse(raw); why = 'not-stamped'; } catch {
           if (this.stillBeingWritten(full)) continue;
         }
         if (this.isResearchDelivered(f, raw, parsed)) continue;
         if (parsed && typeof parsed === 'object') m = parsed as typeof m;
       }
       this.dropResearchEntry(inbox, f, 'inbox');
-      this.appendLog({ kind: 'drop', reason: 'unstamped-research-inbox', file: createHash('sha256').update(f).digest('hex').slice(0, 16) });
+      this.appendLog({ kind: 'drop', reason: 'unstamped-research-inbox', file: createHash('sha256').update(f).digest('hex').slice(0, 16), context: { why } });
       if (typeof m.from === 'string' && m.from !== RESEARCH_ID && this.registry().agents[m.from]) {
         this.tellSender(m.from, typeof m.id === 'string' ? m.id : null, m.conversation, NOT_SENT_SUBJECT, REFUSAL_CHECK_FAILED);
       }

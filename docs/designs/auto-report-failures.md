@@ -337,7 +337,9 @@ time band), `others`, how many members ended abnormally in the 5 seconds before
 (`0`, `1`, `2`, `3+`: a whole team stopped at once points outside the member),
 `closing` (`no`, `closing-time`, `quitting`) and `build` (`packaged`, `dev`),
 because a Research stop in the app's first minute could not be placed (issue
-806). Times are bands only (`under-1m`, `1-5m`, `5-15m`, `15-60m`,
+806). `research-inbox` adds `why` (`unreadable`, `not-json`, `not-stamped`),
+which check the swept file failed, so a delivery a Windows scan held for a
+moment is told from a direct write (issue 807). Times are bands only (`under-1m`, `1-5m`, `5-15m`, `15-60m`,
 `1-4h`, `over-4h`, `never`). Context is rendered as `context.<key>` rows, is
 not in the fingerprint (a failure groups the same whatever its context), and a
 bad entry is dropped by the app rather than losing the report; the validator
