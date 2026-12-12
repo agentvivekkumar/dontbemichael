@@ -5,6 +5,8 @@ on:
     branches: [main, 'release/**']
   pull_request:
     branches: [main, 'release/**']
+  # By hand on any branch, for example to get a Linux .deb before a PR exists.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -15,9 +17,10 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# Every job blocks: a red job fails the run. All four are required checks on
-# main in the "protect main" ruleset (a repository setting the owner changes),
-# so renaming a job here also means renaming its required check there.
+# Every job but the Linux beta blocks: a red job fails the run. Those four are
+# required checks on main in the "protect main" ruleset (a repository setting
+# the owner changes), so renaming a job here also means renaming its required
+# check there.
 jobs:
   typecheck:
     name: Typecheck
@@ -100,3 +103,47 @@ jobs:
         run: npm ci
       - name: Test suite
         run: npm run test:focused
+
+  # Linux beta, stages 1 and 2 of #35: the tests on Ubuntu, then the .deb built
+  # from this commit and kept as a download for a real install test. Advisory:
+  # not a required check, and a red Linux job never fails the run, until it has
+  # run green for a while.
+  test-linux:
+    name: Tests and .deb (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      # Install scripts must run: they finish the Electron runtime and node-pty.
+      - name: Install dependencies
+        run: npm ci
+      # Tests that start Electron need a display; xvfb is on the runner image.
+      # Ubuntu 24.04 blocks the Chromium sandbox for an app without an AppArmor
+      # profile, so the npm copy of Electron aborts ("SUID sandbox helper").
+      # Tests only, as CONTRIBUTING.md says for npm run dev; the .deb installs
+      # a profile and keeps the sandbox on.
+      - name: Test suite
+        run: xvfb-run -a npm run test:focused
+        env:
+          ELECTRON_DISABLE_SANDBOX: "1"
+      # Built even when a test fails, so a package to try is there either way.
+      - name: Build the .deb
+        if: success() || failure()
+        run: |
+          npm run build
+          npx electron-builder --linux deb --x64 --publish never
+      # Kept only for this repository's own branches: a .deb's install scripts
+      # run as root, so one built from a fork's pull request is never offered
+      # as a download.
+      - name: Keep the .deb
+        if: (success() || failure()) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-deb
+          path: dist/*.deb
+          retention-days: 14

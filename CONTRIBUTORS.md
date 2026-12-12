@@ -20,7 +20,7 @@ warns us. Some addresses can never be attached at all, because they point at a l
 rather than a real domain. The table below is the list to go by. It is built from merged pull
 requests, and a pull request always has a real account behind it.
 
-| Contributor | Contributions | First | Most recent |
+| Contributor | Contributions | First (UTC) | Most recent (UTC) |
 |---|---:|---|---|
 | [@agentvivekkumar](https://github.com/agentvivekkumar) | 112 | 2026-09-15 | 2026-12-12 |
 | [@amartya1523](https://github.com/amartya1523) | 93 | 2026-10-10 | 2026-11-10 |

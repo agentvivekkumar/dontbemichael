@@ -1,6 +1,6 @@
 # Don't Be Michael: features and changes
 
-Everything the app does today, and every release that got it here (0.0.1 to 0.5.9). Part 1 is
+Everything the app does today, and every release that got it here (0.0.1 to 0.6.0). Part 1 is
 written to be lifted onto the GitHub page and the website as it is; Part 2 is the full list, release
 by release.
 
@@ -414,6 +414,17 @@ moving, and brings you only the decisions that need you.
   as a picture, and a part you select pastes as clean as the whole, in light or dark mode.
 
 ## Part 2: Every change, release by release
+
+### 0.6.0 (2026-12-12)
+- An email with a very long From line no longer stalls its link: the sender's name is read in one
+  pass, and a name with quotes inside it keeps them.
+- A To do reminder is kept only when both of a card's next step times are sound and the same, so a
+  broken time no longer keeps one.
+- A Linux .deb for Ubuntu and Debian starts on stock Ubuntu 24.04, where the AppImage does not. On
+  Debian, Ubuntu and Ubuntu based systems a manual update offers the .deb, and the install steps
+  cover both kinds of file. Linux releases are not published yet; every CI run builds a .deb to
+  test. Thanks to ZezinhoGoiano (#279).
+- The contributors list counts each pull request once and says its dates are UTC.
 
 ### 0.5.9 (2026-12-12)
 - The same new email to up to 50 people comes as one card: edit once, take anyone off, preview it

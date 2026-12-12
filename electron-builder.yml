@@ -145,6 +145,12 @@ mac:
       arch: [universal]
     - target: zip
       arch: [universal]
+  # node-pty ships one binary per chip (prebuilds/darwin-*), and its install
+  # leaves a copy for the building machine's chip in bin/. Each is the same file
+  # in both halves of the universal app; electron-builder 26 stops on such a
+  # file unless it is listed here, while 25 merged it quietly. node-pty loads
+  # build/Release/pty.node first, which the merge makes universal.
+  x64ArchFiles: "Contents/Resources/app.asar.unpacked/node_modules/node-pty/{bin,prebuilds}/**"
   artifactName: Dont-Be-Michael-${version}-mac-${arch}.${ext}
 
 dmg:
@@ -169,9 +175,14 @@ nsis:
 
 # ---- Linux ----
 linux:
+  executableName: dontbemichael
   category: Development
-  icon: build/icon.png
+  icon: build/icons
+  # Shown by the package manager as the .deb's maintainer.
+  maintainer: "Vivek Kumar <vik.ceo@gmail.com>"
   target:
     - target: AppImage
       arch: [x64]
-  artifactName: Dont-Be-Michael-${version}-linux-x86_64.AppImage
+    - target: deb
+      arch: [x64]
+  artifactName: Dont-Be-Michael-${version}-linux-x86_64.${ext}

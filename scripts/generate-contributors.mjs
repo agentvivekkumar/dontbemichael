@@ -51,10 +51,17 @@ function record(user, date, { badged }) {
   return p;
 }
 
+// Pages are read oldest first, so a pull request that closes during the run
+// lands near the end of the list instead of pushing every page down by one. A
+// shift can still repeat a pull request across two pages, so each is counted
+// once by its number. One that closes mid run may be missed; the next run has it.
+const seen = new Set();
 for (let page = 1; ; page++) {
-  const batch = await gh(`/repos/${REPO}/pulls?state=closed&per_page=100&page=${page}`);
+  const batch = await gh(`/repos/${REPO}/pulls?state=closed&sort=created&direction=asc&per_page=100&page=${page}`);
   if (!batch.length) break;
   for (const pr of batch) {
+    if (seen.has(pr.number)) continue;
+    seen.add(pr.number);
     if (!pr.merged_at || isBot(pr.user)) continue;
     record(pr.user, pr.merged_at, { badged: true });
   }
@@ -85,6 +92,8 @@ const list = [...people.values()].sort((a, b) =>
 
 landed.sort((a, b) => a.pr - b.pr);
 
+// GitHub's times are UTC, and the table header says so: a merge late in the
+// evening in the Americas shows as the next day.
 const day = (iso) => iso.slice(0, 10);
 const plural = (n) => (n === 1 ? '1 pull request' : `${n} pull requests`);
 const peopleCount = (n) => (n === 1 ? '1 person' : `${n} people`);
@@ -134,7 +143,7 @@ warns us. Some addresses can never be attached at all, because they point at a l
 rather than a real domain. The table below is the list to go by. It is built from merged pull
 requests, and a pull request always has a real account behind it.
 
-| Contributor | Contributions | First | Most recent |
+| Contributor | Contributions | First (UTC) | Most recent (UTC) |
 |---|---:|---|---|
 ${list.map(row).join('\n')}
 

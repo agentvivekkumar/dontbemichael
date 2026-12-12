@@ -125,15 +125,23 @@ export function emailTabId(ref: EmailRef): string {
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** The name in "Dana Ortiz <dana@x.com>", else the address. A comma inside a
- *  quoted name, "Ortiz, Dana" <dana@x.com>, is part of the name. */
+ *  quoted name, "Ortiz, Dana" <dana@x.com>, is part of the name. Read by
+ *  index, not a pattern, so a long hostile From header costs linear time. A
+ *  name with quotes inside it, "Dana "DJ" Ortiz", keeps them rather than
+ *  falling back to the raw header with its address. */
 export function senderName(from: string): string {
   const text = String(from ?? '').trim();
   const close = text.startsWith('"') ? text.indexOf('"', 1) : -1;
   const comma = text.indexOf(',', close + 1);
   const s = (comma < 0 ? text : text.slice(0, comma)).trim();
-  const m = /^"?([^"<]*?)"?\s*<([^>]*)>$/.exec(s);
-  if (m) return (m[1].trim() || m[2].trim());
-  return s;
+  const open = s.lastIndexOf('<');
+  if (open < 0 || !s.endsWith('>')) return s;
+  const address = s.slice(open + 1, -1);
+  if (address.includes('>')) return s;
+  let name = s.slice(0, open).trim();
+  if (name.startsWith('"')) name = name.slice(1);
+  if (name.endsWith('"')) name = name.slice(0, -1);
+  return name.trim() || address.trim();
 }
 
 /** The words a link shows: the sender and a short date, "Dana Ortiz, 27 Oct",

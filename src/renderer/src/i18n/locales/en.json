@@ -1001,8 +1001,8 @@
     "mac2": "Quit this app, then open the new one from Applications. Your team and files are still there.",
     "win1": "Quit this app, then run the downloaded setup .exe. It replaces the installed version.",
     "win2": "Open {{app}} again. Your team and files are still there.",
-    "linux1": "Make the downloaded .AppImage executable (chmod +x) and move it over the one you run now.",
-    "linux2": "Quit this app, then launch the new AppImage. Your team and files are still there."
+    "linux1": "Install the download: open a .deb with your software installer, or make an .AppImage executable (chmod +x) and move it over the one you run now.",
+    "linux2": "Quit this app, then open the new one. Your team and files are still there."
   },
   "triggersTab": {
     "officeBlurb": "Every job that is on, {{godName}}'s included. To change a job, open that team member and go to their Access tab."

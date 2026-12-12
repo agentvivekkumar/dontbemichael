@@ -42,6 +42,22 @@ export type UpdateAction = 'none' | 'check' | 'download' | 'restart' | 'open-rel
 export const REPO = 'agentvivekkumar/dontbemichael';
 export const REPO_URL = `https://github.com/${REPO}`;
 
+/** Whether an os-release text names Debian or Ubuntu, as the system itself
+ *  (ID) or one it is like (ID_LIKE). Each value is a space separated list of
+ *  names, quoted or not, and a name counts only whole: Ubuntu says
+ *  ID_LIKE=debian; Mint says ID_LIKE="ubuntu debian"; elementary OS and Zorin
+ *  OS say only ID_LIKE=ubuntu; Ubuntu Core says ID=ubuntu-core and has no apt,
+ *  so it is not one. */
+export function isDebianFamilyOsRelease(text: string): boolean {
+  for (const line of String(text ?? '').split(/\r?\n/)) {
+    const m = /^(ID|ID_LIKE)=(.*)$/.exec(line.trim());
+    if (!m) continue;
+    const names = m[2].trim().replace(/^(["'])(.*)\1$/, '$2').split(/\s+/);
+    if (names.includes('debian') || names.includes('ubuntu')) return true;
+  }
+  return false;
+}
+
 /** The installer for THIS machine in the release tagged v{version}, by the
  *  names electron-builder.yml produces. Used when a status carries no
  *  `downloadUrl` of its own (the native updater path never does). Mac builds
@@ -432,8 +448,8 @@ export function manualInstallSteps(platform: string): { os: string; steps: strin
   return {
     os: 'Linux',
     steps: [
-      'Make the downloaded .AppImage executable (chmod +x) and move it over the one you run now.',
-      'Quit this app, then launch the new AppImage. Your team and files are still there.'
+      'Install the download: open a .deb with your software installer, or make an .AppImage executable (chmod +x) and move it over the one you run now.',
+      'Quit this app, then open the new one. Your team and files are still there.'
     ]
   };
 }

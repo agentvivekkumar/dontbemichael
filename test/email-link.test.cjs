@@ -49,6 +49,22 @@ test('a quoted sender name with a comma is read whole', () => {
   assert.equal(senderName('"Ortiz, Dana" <dana@northwind.example>, "Lee, Rob" <rob@northwind.example>'), 'Ortiz, Dana', 'a list names only the first sender');
 });
 
+test('a sender name with quotes inside it keeps the name, never the raw header', () => {
+  assert.equal(senderName('"Dana "DJ" Ortiz" <dana@northwind.example>'), 'Dana "DJ" Ortiz');
+  assert.equal(senderName('"" <dana@northwind.example>'), 'dana@northwind.example');
+  assert.equal(senderName('"Dana <dana@northwind.example>'), 'Dana', 'a quote that never closes');
+  assert.equal(senderName('"Ortiz, "DJ" Dana" <dana@northwind.example>'), 'Ortiz, "DJ" Dana', 'a comma and a quote inside one name');
+});
+
+test('a long hostile From header is read in linear time', () => {
+  // The old pattern backtracked on whitespace: 200k spaces with no "<" took about 18 s.
+  for (const from of ['a' + ' '.repeat(200_000) + 'b', '"a' + ' '.repeat(200_000) + 'b <e@x.com>', '<'.repeat(1_000_000) + '>']) {
+    const started = Date.now();
+    senderName(from);
+    assert.ok(Date.now() - started < 500, `took ${Date.now() - started} ms`);
+  }
+});
+
 test('a label never breaks the markdown link it sits in, and is cut at 60 units', () => {
   const label = emailLabel('"Evil] (x) [y\nz" <e@x.com>', '');
   assert.ok(!/[[\]\r\n]/.test(label), label);

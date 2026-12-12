@@ -43,8 +43,8 @@ runs on your computer.
 > brings you only the calls that need you.
 
 > [!TIP]
-> **New in 0.5.9: one approval for the same email to many people.** Michael also turns standing
-> work into a job change card, and Approve makes a held calendar change for you.
+> **New in 0.6.0: email links and To do reminders hold up.** A very long From line no longer
+> stalls an email's link, and a Linux build for Ubuntu and Debian is in testing.
 
 ## Contents
 
