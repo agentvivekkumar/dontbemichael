@@ -306,6 +306,27 @@ test('a parked step wakes its person at nextAt once, and Michael gets one backst
 });
 
 
+test('a next step time is compared by the moment, not its spelling, so a reminder and its backstop are not repeated', () => {
+  // Value: protects=a reminder already sent and its backstop clock stay put when the same moment is written another way; fails_when=an offset or Z spelling makes the reminder fire again or restarts the backstop; why_new=issue 729; seam=guardCards and dueReminders
+  const { dueReminders, guardCards, emptyGuardState, NEXT_BACKSTOP_MS } = loadTs('src/shared/cardGuards.ts');
+  const now = Date.parse('2026-10-12T09:00:00Z');
+  const parked = card('p', { assignee: 'dwight', nextAt: '2026-10-12T08:00:00Z' });
+  const respelled = { ...parked, nextAt: '2026-10-12T08:00:00+00:00' };
+  const first = dueReminders([parked], {}, now);
+  assert.deepEqual(first.due.map((c) => c.id), ['p'], 'the first moment is due');
+  assert.deepEqual(dueReminders([respelled], first.reminders, now + 60000).due, [], 'the same moment written another way is not due again');
+  const back = dueReminders([respelled], first.reminders, now + NEXT_BACKSTOP_MS);
+  assert.deepEqual(back.backstop.map((c) => c.id), ['p'], 'the backstop clock keeps running for the same moment');
+  assert.deepEqual(dueReminders([{ ...parked, nextAt: '2026-10-12T08:30:00Z' }], first.reminders, now + 60000).due.map((c) => c.id), ['p'], 'a really different time gets a fresh reminder');
+
+  const reminder = { nextAt: '2026-10-12T08:00:00Z', dueSentAt: '2026-10-12T09:00:00.000Z' };
+  let st = { ...emptyGuardState('x'), reminders: { p: reminder } };
+  st = guardCards([respelled], st).state;
+  assert.deepEqual(st.reminders, { p: reminder }, 'the guard keeps the reminder for the same moment');
+  st = guardCards([{ ...parked, nextAt: '2026-10-12T08:30:00Z' }], st).state;
+  assert.deepEqual(st.reminders, {}, 'the guard drops the reminder for a really different time');
+});
+
 test('a guard fix leaves every other entry on the board alone, ids that are not text included', async (t) => {
   // Value: protects=no card is lost when the app puts one back; fails_when=the fix writes only the cards it understood; why_new=review cycle 2 found entries with a numeric or missing id deleted; seam=the fleet tick
   const { hive } = await officeWith(t, 'md-guard-keep-');
