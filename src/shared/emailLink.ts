@@ -124,12 +124,20 @@ export function emailTabId(ref: EmailRef): string {
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/** The name in "Dana Ortiz <dana@x.com>", else the address. */
+/** The name in "Dana Ortiz <dana@x.com>", else the address. Read by index,
+ *  not a pattern, so a long hostile From header costs linear time. A name
+ *  with quotes inside it, "Dana "DJ" Ortiz", keeps them rather than falling
+ *  back to the raw header with its address. */
 export function senderName(from: string): string {
   const s = String(from ?? '').split(',')[0].trim();
-  const m = /^"?([^"<]*?)"?\s*<([^>]*)>$/.exec(s);
-  if (m) return (m[1].trim() || m[2].trim());
-  return s;
+  const open = s.lastIndexOf('<');
+  if (open < 0 || !s.endsWith('>')) return s;
+  const address = s.slice(open + 1, -1);
+  if (address.includes('>')) return s;
+  let name = s.slice(0, open).trim();
+  if (name.startsWith('"')) name = name.slice(1);
+  if (name.endsWith('"')) name = name.slice(0, -1);
+  return name.trim() || address.trim();
 }
 
 /** The words a link shows: the sender and a short date, "Dana Ortiz, 27 Oct",
