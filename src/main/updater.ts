@@ -76,6 +76,46 @@ let lastStatus: UpdateStatus | null = null;
 let pendingRestart: ((outcome: { ok: boolean; error?: string }) => void) | null = null;
 
 /**
+ * How long a restart-to-install may go without its quit starting (#732).
+ *
+ * `quitAndInstall()` can also do nothing at all: electron-updater's BaseUpdater
+ * (Windows, Linux) ignores a call made after an earlier Restart the owner
+ * cancelled, with only a log warning, and MacUpdater waits silently for Squirrel
+ * to finish downloading. Neither quits nor raises an error event, so without a
+ * limit the pending restart never settled, the card stayed hidden and every
+ * other Restart got "a restart is already in progress". The timer stops as soon
+ * as the quit starts (`noteRestartQuitStarted`), so an owner reading the quit
+ * warning, or a closing time in progress, is never cut short by it.
+ */
+const RESTART_QUIT_TIMEOUT_MS = 20_000;
+export const RESTART_DID_NOT_START = 'the restart did not start. Press Restart to try again';
+let restartWatchdog: ReturnType<typeof setTimeout> | null = null;
+/**
+ * A Mac restart whose watchdog ran out while MacUpdater still waits for Squirrel.
+ * That wait stays armed: when Squirrel finishes, it quits and installs on its
+ * own. Calling quitAndInstall again would add a second wait and fire Squirrel's
+ * install twice, the "command is disabled" wedge, so the next Restart only waits.
+ */
+let macRestartStillArmed = false;
+
+function clearRestartWatchdog(): void {
+  if (restartWatchdog) clearTimeout(restartWatchdog);
+  restartWatchdog = null;
+}
+
+/**
+ * The quit a restart-to-install asked for has started: the app is quitting or
+ * the quit warning is up. From here the restart ends by the process exiting or
+ * by `abortPendingRestart`, so the watchdog stands down. Safe to call at any
+ * time; it does nothing when no restart is pending.
+ */
+export function noteRestartQuitStarted(): void {
+  if (!pendingRestart) return;
+  macRestartStillArmed = false;
+  clearRestartWatchdog();
+}
+
+/**
  * The user backed out of the quit that a restart-to-install asked for.
  *
  * Called from the cancel path of the quit warning, which is the only place that
@@ -84,6 +124,7 @@ let pendingRestart: ((outcome: { ok: boolean; error?: string }) => void) | null 
  */
 export function abortPendingRestart(): void {
   if (!pendingRestart) return;
+  clearRestartWatchdog();
   const resolve = pendingRestart;
   pendingRestart = null;
   logLine('quitAndInstall cancelled by the user at the quit warning');
@@ -102,6 +143,8 @@ export function abortPendingRestart(): void {
  */
 function failPendingRestart(error: string): void {
   if (!pendingRestart) return;
+  clearRestartWatchdog();
+  macRestartStillArmed = false;
   const resolve = pendingRestart;
   pendingRestart = null;
   resolve({ ok: false, error });
@@ -389,6 +432,11 @@ its first newline.
 
 export function initAutoUpdater(getWebContents: () => WebContents | null): void {
   sendTo = getWebContents;
+  // A quit has started (Cmd-Q path, or BaseUpdater's own app.quit()): the
+  // restart now ends by exiting or by a cancel, never by the watchdog. A
+  // listener of its own, so it runs even when index.ts holds the quit for the
+  // warning. The window close path calls noteRestartQuitStarted itself.
+  app.on('before-quit', () => noteRestartQuitStarted());
 
   // IPC surface is registered unconditionally so the renderer can always call it.
   ipcMain.handle('update:restartAndInstall', async () => {
@@ -402,13 +450,38 @@ export function initAutoUpdater(getWebContents: () => WebContents | null): void 
       const autoUpdater = await loadAutoUpdater();
       logLine('quitAndInstall requested by the user');
       const cancelled = new Promise<{ ok: boolean; error?: string }>((resolve) => { pendingRestart = resolve; });
-      autoUpdater.quitAndInstall();
-      // Settles ONLY if the quit was called off (abortPendingRestart) or the
-      // native updater reported it failed (failPendingRestart, from the error
-      // event). If the app is really going, the process exits here and the
-      // renderer's promise dies with the window.
+      restartWatchdog = setTimeout(() => {
+        restartWatchdog = null;
+        if (!pendingRestart) return;
+        const resolve = pendingRestart;
+        pendingRestart = null;
+        if (process.platform === 'darwin') macRestartStillArmed = true;
+        logLine(`quitAndInstall did not start a quit within ${RESTART_QUIT_TIMEOUT_MS / 1000}s`);
+        resolve({ ok: false, error: RESTART_DID_NOT_START });
+      }, RESTART_QUIT_TIMEOUT_MS);
+      if (macRestartStillArmed) {
+        // The earlier Mac Restart is still waiting for Squirrel and will quit on
+        // its own; a second quitAndInstall would fire the install twice.
+        logLine('quitAndInstall already armed, waiting for Squirrel');
+      } else {
+        // A Restart the owner cancelled at the quit warning leaves BaseUpdater's
+        // flag set, and the next call is then ignored without a word (#732).
+        // Nothing is pending here, so that earlier quit was called off: clear it.
+        const base = autoUpdater as unknown as { quitAndInstallCalled?: unknown };
+        if (base.quitAndInstallCalled === true) {
+          logLine('clearing quitAndInstallCalled left by a cancelled restart');
+          base.quitAndInstallCalled = false;
+        }
+        autoUpdater.quitAndInstall();
+      }
+      // Settles if the quit was called off (abortPendingRestart), the native
+      // updater reported it failed (failPendingRestart, from the error event),
+      // or no quit started in time (the watchdog above). If the app is really
+      // going, the process exits here and the renderer's promise dies with the
+      // window.
       return await cancelled;
     } catch (e) {
+      clearRestartWatchdog();
       pendingRestart = null;
       const error = errText(e);
       logLine(`quitAndInstall failed: ${error}`);
