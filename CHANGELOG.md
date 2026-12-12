@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format is based on
 
 Don't Be Michael keeps its own version line, starting at 0.0.1.
 
-## [Unreleased]
+## [0.6.0] (2026-12-12)
 
 ### Added
 - **A Linux .deb package for Ubuntu and Debian.** Ubuntu 24.04 blocks the sandbox the app needs unless the app brings its own AppArmor profile, so the AppImage does not start there. The .deb installs that profile, so the app starts on stock Ubuntu 24.04. On Debian, Ubuntu and Ubuntu based systems, a manual update offers the .deb, and the install steps cover both kinds of file. Linux releases are not published yet, and every CI run builds a .deb to test. Thanks to ZezinhoGoiano (#279).

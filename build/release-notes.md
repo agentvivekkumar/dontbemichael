@@ -1,3 +1,3 @@
-- **One approval for the same email to many people.**
-- A job change card when you give a member standing work.
-- Approve makes a held calendar change; card descriptions read at a glance.
+- **Email links hold up with a very long From line.**
+- To do reminders stay right when a next step time is broken.
+- A Linux build for Ubuntu and Debian is in testing.
