@@ -4,7 +4,7 @@ import { request as httpsRequest } from 'node:https';
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { getText } from './fetchText';
-import { reduceStatus, clampPercent, isNewerRelease, installerUrl, isInstallRefusal, shouldMarkJustUpdated, REPO, type UpdateStatus } from '../shared/updateState';
+import { reduceStatus, clampPercent, isNewerRelease, installerUrl, isInstallRefusal, shouldMarkJustUpdated, isDebianFamilyOsRelease, REPO, type UpdateStatus } from '../shared/updateState';
 
 /**
  * Auto-update from GitHub releases.
@@ -170,19 +170,14 @@ export function isMissingChannelFile(err: unknown): boolean {
   return /Cannot find [\w.-]+\.yml in the latest release artifacts/.test(message);
 }
 
-/**
- * True on Debian/Ubuntu-family Linux (checks /etc/os-release's ID and
- * ID_LIKE). electron-builder v26 ships an AppArmor profile in the .deb
- * postinstall that restores Chromium's sandbox on AppArmor-restricted
- * kernels (Ubuntu 23.10+); the AppImage has no such mechanism and silently
- * runs with --no-sandbox there instead of failing loudly. Fails closed to
- * false (AppImage, the more universally-installable format) on any read
- * error or non-Linux platform.
- */
+/** True on Debian/Ubuntu-family Linux, read from /etc/os-release. The .deb
+ *  installs an AppArmor profile that lets Chromium's sandbox run on Ubuntu
+ *  23.10 and later; the AppImage has none, so it stops at start there with the
+ *  "SUID sandbox helper" error. False (the AppImage) when the file is missing
+ *  or unreadable, as on a Mac or Windows. */
 function isDebianFamily(): boolean {
   try {
-    const osRelease = readFileSync('/etc/os-release', 'utf8');
-    return /^ID=debian$/m.test(osRelease) || /^ID_LIKE=.*\bdebian\b/m.test(osRelease);
+    return isDebianFamilyOsRelease(readFileSync('/etc/os-release', 'utf8'));
   } catch {
     return false;
   }

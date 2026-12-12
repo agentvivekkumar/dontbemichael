@@ -42,6 +42,13 @@ export type UpdateAction = 'none' | 'check' | 'download' | 'restart' | 'open-rel
 export const REPO = 'agentvivekkumar/dontbemichael';
 export const REPO_URL = `https://github.com/${REPO}`;
 
+/** Whether an /etc/os-release text names Debian or Ubuntu, as the system
+ *  itself or one it is like. Ubuntu says ID_LIKE=debian; Mint says
+ *  ID_LIKE="ubuntu debian"; elementary OS and Zorin OS say only ID_LIKE=ubuntu. */
+export function isDebianFamilyOsRelease(text: string): boolean {
+  return /^(?:ID|ID_LIKE)="?[^\n]*\b(?:debian|ubuntu)\b/m.test(String(text ?? ''));
+}
+
 /** The installer for THIS machine in the release tagged v{version}, by the
  *  names electron-builder.yml produces. Used when a status carries no
  *  `downloadUrl` of its own (the native updater path never does). Mac builds
