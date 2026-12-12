@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format is based on
 
 Don't Be Michael keeps its own version line, starting at 0.0.1.
 
+## [Unreleased]
+
+### Added
+- **A Linux .deb package for Ubuntu and Debian.** Ubuntu 24.04 blocks the sandbox the app needs unless the app brings its own AppArmor profile, so the AppImage does not start there. The .deb installs that profile, so the app starts on stock Ubuntu 24.04. On Debian, Ubuntu and Ubuntu based systems, a manual update offers the .deb, and the install steps cover both kinds of file. Linux releases are not published yet, and every CI run builds a .deb to test. Thanks to ZezinhoGoiano (#279).
+
+### Fixed
+- **An email with a very long From line no longer stalls its link.** The sender's name is read in one pass, and a name with quotes inside it keeps them.
+- **A To do reminder is no longer kept for a card whose next step time is broken.** A reminder is kept only when both times are sound and the same.
+- **The contributors list counts each pull request once**, even when pages shift while it is being built, and says its dates are UTC.
+
 ## [0.5.9] (2026-12-12)
 
 ### Added
