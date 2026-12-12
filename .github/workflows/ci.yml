@@ -123,8 +123,14 @@ jobs:
       - name: Install dependencies
         run: npm ci
       # Tests that start Electron need a display; xvfb is on the runner image.
+      # Ubuntu 24.04 blocks the Chromium sandbox for an app without an AppArmor
+      # profile, so the npm copy of Electron aborts ("SUID sandbox helper").
+      # Tests only, as CONTRIBUTING.md says for npm run dev; the .deb installs
+      # a profile and keeps the sandbox on.
       - name: Test suite
         run: xvfb-run -a npm run test:focused
+        env:
+          ELECTRON_DISABLE_SANDBOX: "1"
       - name: Build the .deb
         run: |
           npm run build

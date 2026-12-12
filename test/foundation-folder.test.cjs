@@ -60,7 +60,8 @@ test('a folder is refused only for plain mistakes, each with its own reason', (t
   assert.deepEqual(o.w.checkFolder('money', o.appHome), { ok: false, error: 'app-folder' });
   assert.deepEqual(o.w.checkFolder('money', o.oscar), { ok: false, error: 'member-folder' });
   assert.deepEqual(o.w.checkFolder('money', path.join(o.user, 'Empty')), { ok: false, error: 'empty' });
-  const deep = path.join(o.elsewhere, ...Array.from({ length: 30 }, (_, i) => `level${i}`));
+  // Long names, so the path is over the cap on any machine, not only where the temp folder's own path is long (a Mac's is 56 characters, Linux's /tmp is 4).
+  const deep = path.join(o.elsewhere, ...Array.from({ length: 30 }, (_, i) => `level${i}-folder`));
   fs.mkdirSync(deep, { recursive: true });
   fs.writeFileSync(path.join(deep, 'a.txt'), 'x');
   assert.deepEqual(o.w.checkFolder('money', deep), { ok: false, error: 'too-long' });
