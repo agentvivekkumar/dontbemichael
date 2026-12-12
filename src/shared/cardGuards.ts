@@ -102,8 +102,11 @@ export function isNextAt(v: unknown): v is string {
   return typeof v === 'string' && ISO_WITH_OFFSET.test(v) && !Number.isNaN(Date.parse(v));
 }
 
-/** The same next step time written another way (an offset or Z) is no change. */
-const sameNextAt = (a?: string, b?: string): boolean => a === b || (!!a && !!b && Date.parse(a) === Date.parse(b));
+/** The same next step time written another way (an offset or Z) is no change.
+ *  Both must be sound times: a card's nextAt is raw board JSON, and Date.parse
+ *  would read an array holding the text, or a time with no offset in the
+ *  Mac's own zone, as a match. */
+const sameNextAt = (a: unknown, b: unknown): boolean => isNextAt(a) && isNextAt(b) && Date.parse(a) === Date.parse(b);
 
 /** A Done card put back as it was Done (D3). Its question history is the
  *  saved one; only a question asked since, still open and new by its wording,

@@ -327,6 +327,19 @@ test('a next step time is compared by the moment, not its spelling, so a reminde
   assert.deepEqual(st.reminders, {}, 'the guard drops the reminder for a really different time');
 });
 
+test('a next step time that is not a sound time never keeps a reminder', () => {
+  // Value: protects=a broken nextAt in the board JSON drops the reminder, as text comparison did; fails_when=Date.parse reads an array or an offsetless time as the same moment; why_new=review of PR 812; seam=guardCards
+  const { guardCards, emptyGuardState } = loadTs('src/shared/cardGuards.ts');
+  const reminder = { nextAt: '2026-10-12T08:00:00Z', dueSentAt: '2026-10-12T09:00:00.000Z' };
+  for (const nextAt of [['2026-10-12T08:00:00Z'], '2026-10-12T08:00:00', 'garbage', 1760256000000]) {
+    const st = guardCards([card('p', { assignee: 'dwight', nextAt })], { ...emptyGuardState('x'), reminders: { p: reminder } }).state;
+    assert.deepEqual(st.reminders, {}, `dropped for ${JSON.stringify(nextAt)}`);
+  }
+  const garbage = { nextAt: 'garbage', dueSentAt: '2026-10-12T09:00:00.000Z' };
+  const st = guardCards([card('p', { assignee: 'dwight', nextAt: 'garbage' })], { ...emptyGuardState('x'), reminders: { p: garbage } }).state;
+  assert.deepEqual(st.reminders, {}, 'the same broken text twice is not a time either');
+});
+
 test('a guard fix leaves every other entry on the board alone, ids that are not text included', async (t) => {
   // Value: protects=no card is lost when the app puts one back; fails_when=the fix writes only the cards it understood; why_new=review cycle 2 found entries with a numeric or missing id deleted; seam=the fleet tick
   const { hive } = await officeWith(t, 'md-guard-keep-');
