@@ -93,7 +93,8 @@ AppArmor profile. For development only, start it with
 `ELECTRON_DISABLE_SANDBOX=1 npm run dev`. The Linux AppImage does not start on
 stock Ubuntu 24.04 (#35); the `.deb` does, because its install script loads an
 AppArmor profile for the app. CI builds one on every run (the "Tests and .deb
-(Linux)" job keeps it as a download), and `npm run dist:linux` builds one on an
+(Linux)" job keeps it as a download for this repository's own branches, never
+for a pull request from a fork), and `npm run dist:linux` builds one on an
 Ubuntu machine. Build Linux packages on Linux: the native modules are compiled
 for the machine that builds them.
 
@@ -117,7 +118,8 @@ required.
    web TS projects).
 2. **Run the tests:** `npm run test:focused`. If you changed behaviour, add a
    test for it — a bug fix with no test is a bug fix that comes back. The suite
-   also runs on Windows in CI. A test runs only on the platforms its behaviour
+   also runs on Windows in CI, and on Ubuntu in an advisory job that does not
+   fail the run. A test runs only on the platforms its behaviour
    exists on: skip a Mac or POSIX only test on Windows (and a Windows only test
    elsewhere) with `posixOnly`, `windowsOnly` or `macOnly` from
    `test/platform.cjs`, always with a reason. Build paths with `path.join` or
