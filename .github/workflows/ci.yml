@@ -137,8 +137,11 @@ jobs:
         run: |
           npm run build
           npx electron-builder --linux deb --x64 --publish never
+      # Kept only for this repository's own branches: a .deb's install scripts
+      # run as root, so one built from a fork's pull request is never offered
+      # as a download.
       - name: Keep the .deb
-        if: success() || failure()
+        if: (success() || failure()) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
         uses: actions/upload-artifact@v4
         with:
           name: linux-deb

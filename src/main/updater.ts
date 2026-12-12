@@ -191,9 +191,10 @@ function isDebianFamily(): boolean {
  *  electron-builder.yml produces: mac-{arch}.dmg (falling back to the
  *  mac-universal.dmg releases actually ship), win-x64-setup.exe,
  *  linux-x86_64.AppImage, or on Debian/Ubuntu-family Linux, where it
- *  installs and gets a working sandbox, linux-x86_64.deb. Null
- *  when the release has no matching asset, and the caller falls back to the
- *  releases page. Download URLs live under
+ *  installs and gets a working sandbox, linux-x86_64.deb. Linux builds are
+ *  x86_64 only. Null when the release has no matching asset: the caller then
+ *  does not offer that release here, as a release published without Windows
+ *  is not an update for Windows (R8). Download URLs live under
  *  github.com/REPO/releases/download/, so the openRelease prefix guard
  *  already admits them. */
 export function pickDownloadAsset(
@@ -207,8 +208,8 @@ export function pickDownloadAsset(
   const wants = platform === 'darwin' ? [new RegExp(`-mac-${arch}\\.dmg$`), /-mac-universal\.dmg$/]
     : platform === 'win32' ? [/-win-x64-setup\.exe$/]
     // Never the AppImage on Debian/Ubuntu: it does not start on Ubuntu 23.10
-    // and later, so a release with no .deb sends them to the releases page.
-    : platform === 'linux' ? (isDebian ? [/-linux-x86_64\.deb$/] : [/-linux-x86_64\.AppImage$/])
+    // and later, so a release with no .deb is not offered there.
+    : platform === 'linux' && arch === 'x64' ? (isDebian ? [/-linux-x86_64\.deb$/] : [/-linux-x86_64\.AppImage$/])
     : [];
   for (const want of wants) {
     const hit = assets.find((a) => typeof a.name === 'string' && want.test(a.name) && typeof a.browser_download_url === 'string');

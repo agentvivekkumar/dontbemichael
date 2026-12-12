@@ -24,7 +24,14 @@ test('picks the installer on windows, never the portable', () => {
   assert.match(pickDownloadAsset(assets, 'win32', 'x64'), /win-x64-setup\.exe$/);
 });
 test('picks the AppImage on linux', () => {
-  assert.match(pickDownloadAsset(assets, 'linux', 'x64'), /AppImage$/);
+  // isDebian is passed: the default reads this machine's os-release, which is
+  // Ubuntu on the Linux CI job.
+  assert.match(pickDownloadAsset(assets, 'linux', 'x64', false), /AppImage$/);
+});
+test('an x86_64 Linux package is never offered on an ARM Linux machine', () => {
+  const withDeb = [...assets, { name: 'Dont-Be-Michael-0.5.0-linux-x86_64.deb', browser_download_url: 'https://github.com/x/y/releases/download/v0.5.0/Dont-Be-Michael-0.5.0-linux-x86_64.deb' }];
+  assert.equal(pickDownloadAsset(withDeb, 'linux', 'arm64', true), null);
+  assert.equal(pickDownloadAsset(withDeb, 'linux', 'arm64', false), null);
 });
 test('null when nothing matches, so the button falls back to the releases page', () => {
   assert.equal(pickDownloadAsset(assets, 'freebsd', 'x64'), null);
@@ -49,8 +56,8 @@ test('off Debian/Ubuntu-family Linux, still picks the AppImage even when a deb e
   const withDeb = [...assets, { name: 'Dont-Be-Michael-0.5.0-linux-x86_64.deb', browser_download_url: 'https://github.com/x/y/releases/download/v0.5.0/Dont-Be-Michael-0.5.0-linux-x86_64.deb' }];
   assert.match(pickDownloadAsset(withDeb, 'linux', 'x64', false), /AppImage$/);
 });
-test('on Debian/Ubuntu-family Linux, a release with no deb goes to the releases page, never the AppImage', () => {
-  // The AppImage does not start on Ubuntu 23.10 and later; null sends the button to the releases page.
+test('on Debian/Ubuntu-family Linux, a release with no deb is not offered, never as the AppImage', () => {
+  // The AppImage does not start on Ubuntu 23.10 and later; null means the release is not offered here.
   assert.equal(pickDownloadAsset(assets, 'linux', 'x64', true), null);
 });
 
