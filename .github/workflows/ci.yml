@@ -5,6 +5,8 @@ on:
     branches: [main, 'release/**']
   pull_request:
     branches: [main, 'release/**']
+  # By hand on any branch, for example to get a Linux .deb before a PR exists.
+  workflow_dispatch:
 
 permissions:
   contents: read
