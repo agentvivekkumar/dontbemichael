@@ -16,7 +16,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
-const SCRIPT = path.resolve(__dirname, '..', 'scripts', 'generate-contributors.mjs');
+const SCRIPT = path.resolve(__dirname, '..', 'scripts/generate-contributors.mjs');
 
 const user = (login) => ({ login, html_url: `https://github.com/${login}`, type: 'User' });
 
