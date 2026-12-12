@@ -42,6 +42,13 @@ test('the link a read gives names the sender and a short date', () => {
   assert.equal(senderName('<dana@northwind.example>'), 'dana@northwind.example');
 });
 
+test('a quoted sender name with a comma is read whole', () => {
+  assert.equal(senderName('"Ortiz, Dana" <dana@northwind.example>'), 'Ortiz, Dana');
+  const link = emailLinkFor('sales', { from: '"Ortiz, Dana" <dana@northwind.example>', date: '2026-10-27T12:00:00Z', messageId: '<m1@northwind.example>' });
+  assert.match(link, /^\[Ortiz, Dana, 2[67] Oct\]\(email:sales\//);
+  assert.equal(senderName('"Ortiz, Dana" <dana@northwind.example>, "Lee, Rob" <rob@northwind.example>'), 'Ortiz, Dana', 'a list names only the first sender');
+});
+
 test('a label never breaks the markdown link it sits in, and is cut at 60 units', () => {
   const label = emailLabel('"Evil] (x) [y\nz" <e@x.com>', '');
   assert.ok(!/[[\]\r\n]/.test(label), label);

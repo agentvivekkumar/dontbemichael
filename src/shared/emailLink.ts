@@ -124,9 +124,13 @@ export function emailTabId(ref: EmailRef): string {
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/** The name in "Dana Ortiz <dana@x.com>", else the address. */
+/** The name in "Dana Ortiz <dana@x.com>", else the address. A comma inside a
+ *  quoted name, "Ortiz, Dana" <dana@x.com>, is part of the name. */
 export function senderName(from: string): string {
-  const s = String(from ?? '').split(',')[0].trim();
+  const text = String(from ?? '').trim();
+  const close = text.startsWith('"') ? text.indexOf('"', 1) : -1;
+  const comma = text.indexOf(',', close + 1);
+  const s = (comma < 0 ? text : text.slice(0, comma)).trim();
   const m = /^"?([^"<]*?)"?\s*<([^>]*)>$/.exec(s);
   if (m) return (m[1].trim() || m[2].trim());
   return s;
