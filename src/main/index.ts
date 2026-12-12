@@ -40,7 +40,7 @@ import { dataClassSettings } from '../shared/dataClasses';
 import { agentAccessSummary } from '../shared/agentAccess';
 import { decodeCaseLogo, drawCaseSvg } from './caseLogoImage';
 import { RESEARCH_DESK_DIR, RESEARCH_ID, RESEARCH_NAME, RESEARCH_WORK_STYLE } from '../shared/research';
-import { initAutoUpdater, abortPendingRestart } from './updater';
+import { initAutoUpdater, abortPendingRestart, noteRestartQuitStarted } from './updater';
 import {
   readConfig, readStoredConfig, officeDataPath, openOfficeId, forgetOffice, damagedConfigCopy, writeConfig, setAgentTokenCap, resetConfig, onConfigWritten, ensureHarnessHome, ensureClaudePermissionsAccepted, approveClaudeApiKey,
   modelForRole, OPS_STANDUP_MISSION, OPS_STANDUP_BUILT_IN_BODIES, OPS_STANDUP_FOCUS, OPS_STANDUP_BUILT_IN_FOCUSES, HEARTBEAT_MISSION, heartbeatMessage, FOUNDATIONS_CHECK_MISSION, FOUNDATIONS_CHECK_BUILT_IN_FOCUSES, FOUNDATIONS_CHECK_FOCUS, type HarnessConfig, type ScheduledMission
@@ -3484,6 +3484,9 @@ function createWindow(): BrowserWindow {
     const count = ptyManager.list().length;
     if (count === 0) return;
     e.preventDefault();
+    // Squirrel's install on a Mac closes the windows before any before-quit,
+    // so a restart-to-install reaches the quit warning through here (#732).
+    noteRestartQuitStarted();
     win.focus();
     wc.send('app:closeRequested', { ptyCount: count });
   });

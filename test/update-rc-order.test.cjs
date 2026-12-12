@@ -17,7 +17,7 @@ const loadTs = require('./load-ts.cjs');
 // the releases/latest poll at node:https so no test reaches the network.
 const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'md-update-rc-'));
 const handlers = new Map();
-const fakeApp = { isPackaged: false, version: '0.1.0', getVersion() { return this.version; }, getPath: () => userData };
+const fakeApp = { isPackaged: false, version: '0.1.0', getVersion() { return this.version; }, getPath: () => userData, on() {} };
 const electron = require.resolve('electron');
 require.cache[electron] = {
   id: electron, filename: electron, loaded: true,
