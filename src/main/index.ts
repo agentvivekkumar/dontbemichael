@@ -14,7 +14,7 @@ import { promises as fsPromises } from 'node:fs';
 import { randomBytes, createHash } from 'node:crypto';
 import { join, resolve, sep, basename, dirname, isAbsolute } from 'node:path';
 import { homedir, tmpdir, constants as osConstants } from 'node:os';
-import { PtyManager, type ProcessLaunch, type SpawnOptions } from './pty';
+import { PtyManager, type ProcessLaunch, type PtyExitInfo, type SpawnOptions } from './pty';
 import { resolveCommand as resolveCliCommand, userShellPath, userShellDoNotTrack } from './shellEnv';
 import { buildPtyEnv } from './ptyEnv';
 import { isSameOrInside } from './pathInside';
@@ -118,7 +118,7 @@ import { MIN_BACKUP_PASSWORD } from './backupSecrets';
 import { photonQueryUrl, readPhoton, type AddressSuggestion } from '../shared/photon';
 import { dntSet } from './doNotTrack';
 import { createFailureReporter, FLUSH_MS } from './failureReport';
-import { breakerArm, crashContextFor, hiddenFailReason, loopAgentContext, loopAgentDetail } from '../shared/failureReport';
+import { agoBucket, breakerArm, crashContextFor, EXIT_OTHERS_WINDOW_MS, exitOthers, hiddenFailReason, loopAgentContext, loopAgentDetail } from '../shared/failureReport';
 import { createFailureSender, SEND_EVERY_MS } from './failureSender';
 
 /** The failure reports key (docs/designs/auto-report-failures.md): injected by
@@ -2021,6 +2021,27 @@ function teardownPty(id: string, opts: { keepWorktree?: boolean } = {}): void {
 // installs where the owner can see it (engineSetup.ts). Idempotent by construction: the
 // relaunch carries `noAutoInstall`, so the installer can never fire (let alone loop) a
 // second time — a binary that's somehow still missing just spawns and exits normally.
+/** When members' terminals ended abnormally, for the next exit's report. */
+const recentAbnormalExits: number[] = [];
+/** The closed facts an agent exit's report carries (issue 806): how long its
+ *  terminal ran, how many members ended abnormally just before, whether the
+ *  app was closing, and the kind of build. Only abnormal exits are counted. */
+function agentExitContext(exitCode: number | undefined, info: PtyExitInfo | undefined): Record<string, string> {
+  const now = Date.now();
+  const abnormal = (typeof info?.signal === 'number' && info.signal !== 0) || (typeof exitCode === 'number' && exitCode !== 0);
+  while (recentAbnormalExits.length && now - recentAbnormalExits[0] > EXIT_OTHERS_WINDOW_MS) recentAbnormalExits.shift();
+  const others = exitOthers(recentAbnormalExits.length);
+  if (abnormal) recentAbnormalExits.push(now);
+  let closing: string = 'no';
+  try { closing = closingTime.isActive() ? 'closing-time' : allowQuit || pendingSwitch ? 'quitting' : 'no'; } catch { /* before closing time exists */ }
+  return {
+    term: agoBucket(typeof info?.startedAt === 'number' ? now - info.startedAt : null),
+    others,
+    closing,
+    build: app.isPackaged ? 'packaged' : 'dev'
+  };
+}
+
 ptyManager.setExitHandler((id, exitCode, info) => {
   // The Get Michael ready terminals (engineSetup.ts): the step re-reads where
   // Claude stands. They are not agents, so nothing else applies.
@@ -2055,7 +2076,8 @@ ptyManager.setExitHandler((id, exitCode, info) => {
         exitCode,
         signal: info?.signal,
         tail: info?.tail,
-        command: info?.command
+        command: info?.command,
+        context: agentExitContext(exitCode, info)
       });
     }
   } catch (e) { console.error('[pty] recordAgentExit failed:', e); }

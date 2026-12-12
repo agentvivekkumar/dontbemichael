@@ -479,3 +479,29 @@ test('#795: a failure with no stack names the system call that failed, from a fi
   assert.equal(rows.find((x) => x.kind === 'main-rejection').context.syscall, 'rename');
   assert.equal('syscall' in rows.find((x) => x.kind === 'main-uncaught').context, false, 'a value outside the list is dropped');
 });
+
+// Issue 806: Research stopped (code 143, Claude's goodbye) in the app's first
+// minute, and the report said nothing of what was going on around it.
+test('an agent exit carries how long it ran, who ended with it, whether the app was closing, and the build', () => {
+  // Value: protects=an exit report says how long the terminal ran, how many members ended just before, whether closing or quitting, and packaged or dev; fails_when=the facts are dropped on the way to the ledger or a bad value is kept; why_new=issue 806 could not tell an outside stop of the whole team from one member; seam=none; no_claim=what sent the stop
+  const F = loadTs('src/shared/failureReport.ts');
+  assert.deepEqual(F.cleanContext('agent-exit', { term: 'under-1m', others: '3+', closing: 'no', build: 'dev', role: 'research', uptime: 'under-1m' }),
+    { build: 'dev', closing: 'no', others: '3+', role: 'research', term: 'under-1m', uptime: 'under-1m' });
+  assert.deepEqual(F.cleanContext('agent-exit', { term: '30s', others: '7', closing: 'maybe', build: '/Users/me/app' }), {}, 'only the closed values');
+  assert.deepEqual(F.cleanContext('drop', { term: 'under-1m' }), {}, 'other kinds do not take them');
+  assert.deepEqual([0, 1, 2, 3, 9, -1, NaN].map(F.exitOthers), ['0', '1', '2', '3+', '3+', '0', '0']);
+
+  const { r, files } = make({ deps: { roleFor: () => 'research', uptimeMs: () => 20_000 } });
+  r.observe({ kind: 'agent-exit', agentId: 'research', exitCode: 143, cause: 'stopped', context: { term: 'under-1m', others: '0', closing: 'no', build: 'packaged', extra: 'x' } });
+  r.flush();
+  const rows = ledger(files);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].detail, 'code-143:stopped');
+  assert.deepEqual(rows[0].context, { build: 'packaged', closing: 'no', others: '0', role: 'research', term: 'under-1m', uptime: 'under-1m' });
+
+  const src = read('src/main/index.ts');
+  assert.match(src, /context: agentExitContext\(exitCode, info\)/, 'the exit handler sends them');
+  assert.match(src, /closingTime\.isActive\(\) \? 'closing-time' : allowQuit \|\| pendingSwitch \? 'quitting' : 'no'/);
+  assert.match(src, /build: app\.isPackaged \? 'packaged' : 'dev'/);
+  assert.match(read('src/main/pty.ts'), /startedAt: session\.startedAt/, 'the terminal says when it started');
+});

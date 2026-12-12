@@ -6173,11 +6173,11 @@ export class HiveManager {
    */
   recordAgentExit(
     agentId: string,
-    info: { exitCode?: number; signal?: number; tail?: string; command?: string }
+    info: { exitCode?: number; signal?: number; tail?: string; command?: string; context?: Record<string, string> }
   ): void {
     const root = this.root();
     if (!root) return;
-    const { exitCode, signal, tail, command } = info;
+    const { exitCode, signal, tail, command, context } = info;
     // A signal means killed (SIGILL/SIGSEGV/SIGKILL); node-pty reports exitCode 0
     // in that case, so signal must be checked independently of the code.
     const abnormal = (typeof signal === 'number' && signal !== 0) || (typeof exitCode === 'number' && exitCode !== 0);
@@ -6214,7 +6214,9 @@ export class HiveManager {
       abnormal: true,
       // The closed cause the failure report carries (owner, 2026-10-30).
       cause: exitCause(tail),
-      tailPath
+      tailPath,
+      // Closed facts for the failure report (issue 806): checked again there.
+      ...(context && Object.keys(context).length ? { context } : {})
     });
   }
 

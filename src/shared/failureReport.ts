@@ -364,6 +364,21 @@ const CONTEXT_ANY: Readonly<Record<string, (v: string) => boolean>> = {
   uptime: ago
 };
 
+/** An agent's exit (issue 806: a Research stop in the app's first minute
+ *  said nothing of what was going on): how long its terminal had run, how many
+ *  other members ended abnormally in the few seconds before (a team stopped
+ *  at once points outside the member), whether the app was closing, and a
+ *  packaged app or a local dev build. */
+export const EXIT_OTHERS = ['0', '1', '2', '3+'] as const;
+export const EXIT_CLOSING = ['no', 'closing-time', 'quitting'] as const;
+export const EXIT_BUILD = ['packaged', 'dev'] as const;
+export const EXIT_OTHERS_WINDOW_MS = 5_000;
+
+/** The others bucket for how many members ended in the window before. */
+export function exitOthers(n: number): (typeof EXIT_OTHERS)[number] {
+  return !Number.isFinite(n) || n <= 0 ? '0' : n === 1 ? '1' : n === 2 ? '2' : '3+';
+}
+
 /** Keys per kind, each with the only values it may hold. */
 /** Where a main process error came from, read from its first stack frame
  *  (issue 675): `node` or `electron` internals, the app's own bundle, one of
@@ -390,6 +405,7 @@ const crashContext: Readonly<Record<string, (v: string) => boolean>> = {
 };
 
 const CONTEXT: Partial<Record<FailureKind, Readonly<Record<string, (v: string) => boolean>>>> = {
+  'agent-exit': { term: ago, others: oneOf(...EXIT_OTHERS), closing: oneOf(...EXIT_CLOSING), build: oneOf(...EXIT_BUILD) },
   'main-uncaught': crashContext,
   'main-rejection': crashContext,
   // The component the screen crashed in (componentFromStack).

@@ -41,6 +41,8 @@ export interface PtyExitInfo {
   tail?: string;
   command?: string;
   cwd?: string;
+  /** Epoch ms the terminal started, so a report can say how long it ran. */
+  startedAt?: number;
 }
 
 interface PtySession {
@@ -73,6 +75,8 @@ interface PtySession {
   /** True after the child has emitted at least one frame. Automation waits for
    *  this before typing, so startup prompts cannot outrun the TUI subscription. */
   hasOutput: boolean;
+  /** Epoch ms this terminal started. */
+  startedAt: number;
 }
 
 export interface SpawnOptions {
@@ -720,7 +724,8 @@ export class PtyManager {
         lastOutputAt: Date.now(),
         hasOutput: false,
         tail: '',
-        owner
+        owner,
+        startedAt: Date.now()
       };
       this.sessions.set(opts.id, session);
 
@@ -756,7 +761,8 @@ export class PtyManager {
             signal,
             tail: session.tail,
             command: session.command,
-            cwd: session.cwd
+            cwd: session.cwd,
+            startedAt: session.startedAt
           });
         } catch { /* never throw out of onExit */ }
       });
