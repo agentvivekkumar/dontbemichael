@@ -178,8 +178,8 @@ linux:
   executableName: dontbemichael
   category: Development
   icon: build/icons
-  # Placeholder; the project owner will set the release maintainer.
-  maintainer: "Package Maintainer <maintainer@example.invalid>"
+  # Shown by the package manager as the .deb's maintainer.
+  maintainer: "Vivek Kumar <vik.ceo@gmail.com>"
   target:
     - target: AppImage
       arch: [x64]
