@@ -20,7 +20,11 @@ const SCRIPT = path.resolve(__dirname, '..', 'scripts', 'generate-contributors.m
 
 const user = (login) => ({ login, html_url: `https://github.com/${login}`, type: 'User' });
 
-function generate({ closed, single = {}, extra }) {
+// closed is one page of pull requests; pages is several. Entries without a number
+// get a unique one, as every real pull request has.
+function generate({ closed, pages, single = {}, extra }) {
+  let next = 1000;
+  pages = (pages || [closed]).map((page) => page.map((pr) => ({ number: next++, ...pr })));
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'contributors-'));
   try {
     if (extra) {
@@ -29,14 +33,15 @@ function generate({ closed, single = {}, extra }) {
         JSON.stringify({ landed_without_merged_badge: extra }));
     }
     const stub = `
-      const closed = ${JSON.stringify(closed)};
+      const pages = ${JSON.stringify(pages)};
       const single = ${JSON.stringify(single)};
       globalThis.fetch = async (url) => {
         const u = new URL(url);
         let body;
         const m = u.pathname.match(/\\/pulls\\/(\\d+)$/);
         if (m) body = single[m[1]];
-        else body = u.searchParams.get('page') === '1' ? closed : [];
+        else if (u.searchParams.get('sort') !== 'created' || u.searchParams.get('direction') !== 'asc') body = undefined;
+        else body = pages[Number(u.searchParams.get('page')) - 1] || [];
         if (body === undefined) return { ok: false, status: 404, text: async () => 'stub miss ' + url };
         return { ok: true, json: async () => body };
       };
@@ -116,4 +121,15 @@ test('an extra entry that GitHub now shows as merged stops the run', () => {
     }),
     (err) => /#7 is merged on GitHub now/.test(String(err.stderr))
   );
+});
+
+test('a pull request repeated across two pages is counted once', () => {
+  const first = Array.from({ length: 100 }, (_, i) => ({
+    number: i + 1, merged_at: '2026-09-01T00:00:00Z', user: user('alice')
+  }));
+  const out = generate({
+    pages: [first, [first[99], { number: 101, merged_at: '2026-09-02T00:00:00Z', user: user('bob') }]]
+  });
+  assert.match(out, /_101 pull requests from 2 people\._/);
+  assert.match(out, /\| \[@alice\]\(https:\/\/github\.com\/alice\) \| 100 \|/);
 });
