@@ -379,6 +379,14 @@ export function exitOthers(n: number): (typeof EXIT_OTHERS)[number] {
   return !Number.isFinite(n) || n <= 0 ? '0' : n === 1 ? '1' : n === 2 ? '2' : '3+';
 }
 
+/** How much text a background check read, in characters, never the count
+ *  itself (issue 808: a trust check timed out and nothing said how long the
+ *  text was). */
+export const TEXT_SIZE = ['under-2k', '2-10k', '10-30k', 'over-30k'] as const;
+export function textSizeBucket(chars: number): (typeof TEXT_SIZE)[number] {
+  return !(chars >= 2_000) ? 'under-2k' : chars < 10_000 ? '2-10k' : chars < 30_000 ? '10-30k' : 'over-30k';
+}
+
 /** Keys per kind, each with the only values it may hold. */
 /** Where a main process error came from, read from its first stack frame
  *  (issue 675): `node` or `electron` internals, the app's own bundle, one of
@@ -409,6 +417,9 @@ const CONTEXT: Partial<Record<FailureKind, Readonly<Record<string, (v: string) =
   // Which check a file in Research's inbox failed (issue 807): it could not
   // be read, was not JSON, or was not one the app delivered.
   'research-inbox': { why: oneOf('unreadable', 'not-json', 'not-stamped') },
+  // A trust check that failed: a message to Research (in) or Research's own
+  // (out), and how much text it read (issue 808).
+  'trust-check-failed': { way: oneOf('in', 'out'), size: oneOf(...TEXT_SIZE) },
   'main-uncaught': crashContext,
   'main-rejection': crashContext,
   // The component the screen crashed in (componentFromStack).

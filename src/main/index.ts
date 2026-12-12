@@ -118,7 +118,7 @@ import { MIN_BACKUP_PASSWORD } from './backupSecrets';
 import { photonQueryUrl, readPhoton, type AddressSuggestion } from '../shared/photon';
 import { dntSet } from './doNotTrack';
 import { createFailureReporter, FLUSH_MS } from './failureReport';
-import { agoBucket, breakerArm, crashContextFor, EXIT_OTHERS_WINDOW_MS, exitOthers, hiddenFailReason, loopAgentContext, loopAgentDetail } from '../shared/failureReport';
+import { agoBucket, breakerArm, crashContextFor, EXIT_OTHERS_WINDOW_MS, exitOthers, hiddenFailReason, loopAgentContext, loopAgentDetail, textSizeBucket } from '../shared/failureReport';
 import { createFailureSender, SEND_EVERY_MS } from './failureSender';
 
 /** The failure reports key (docs/designs/auto-report-failures.md): injected by
@@ -1667,7 +1667,7 @@ function sweepOldCheckTranscripts(): void {
 }
 
 const trustLayer = makeTrustLayer({
-  run: async (prompt) => {
+  run: async (prompt, info) => {
     sweepOldCheckTranscripts();
     const dir = officeDataPath(TRUST_CHECK_DIR);
     mkdirSync(dir, { recursive: true });
@@ -1690,7 +1690,16 @@ const trustLayer = makeTrustLayer({
     });
     // Why a check got no answer, beside the layer's own deny line, so the next
     // failure says what happened (2026-10-15: launch checks lost their Enter).
-    if (!r.ok) { try { hive.appendLog({ kind: 'trust-check-failed', error: r.error ? hiddenFailReason(r) : 'unknown' }); } catch { /* best-effort */ } }
+    // Which way it ran and how much it read, for the report (issue 808).
+    if (!r.ok) {
+      try {
+        hive.appendLog({
+          kind: 'trust-check-failed',
+          error: r.error ? hiddenFailReason(r) : 'unknown',
+          context: { ...(info?.way ? { way: info.way } : {}), size: textSizeBucket(prompt.length) }
+        });
+      } catch { /* best-effort */ }
+    }
     // Why it failed rides on the deny, for Pulse's held list (owner, 2026-10-16).
     return r.ok && r.text ? r.text : r.ok ? null : { error: r.error ?? 'unknown' };
   },

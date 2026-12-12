@@ -101,8 +101,10 @@ export type OutboundVerdict =
   | Deny;
 
 export interface TrustLayerDeps {
-  /** Runs one no-tools model call; resolves to its text, or null (or why) on failure. */
-  run: (prompt: string) => Promise<string | null | { error: string }>;
+  /** Runs one no-tools model call; resolves to its text, or null (or why) on
+   *  failure. `way` says whether it checks a message to Research or one from
+   *  it, for a failure report (issue 808). */
+  run: (prompt: string, info?: { way: 'in' | 'out' }) => Promise<string | null | { error: string }>;
   /** The owner's classes, read at each check. */
   settings: () => DataClassSettings;
   /** The office's AI team members' names, Michael's and Research's included,
@@ -326,11 +328,11 @@ export function makeTrustLayer(deps: TrustLayerDeps): TrustLayer {
   // line (v 2) and what was let through or stopped from its trust-checked line
   // (v 3), one per message, the same events its lists read (owner, 2026-10-16).
   const log = (e: Record<string, unknown>): void => deps.log?.({ ...e, v: 3 });
-  const askOnce = (prompt: string): Promise<{ text: string | null; error?: string; timedOut?: true }> => queue(async () => {
+  const askOnce = (prompt: string, way: 'in' | 'out'): Promise<{ text: string | null; error?: string; timedOut?: true }> => queue(async () => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<{ error: string; timedOut: true }>((res) => { timer = setTimeout(() => res({ error: `no answer within ${Math.max(1, Math.round((deps.timeoutMs ?? TRUST_TIMEOUT_MS) / 1000))} seconds`, timedOut: true }), deps.timeoutMs ?? TRUST_TIMEOUT_MS); });
     try {
-      const r = await Promise.race([deps.run(prompt).catch((e: unknown) => ({ error: e instanceof Error ? e.message : 'the check failed' })), timeout]);
+      const r = await Promise.race([deps.run(prompt, { way }).catch((e: unknown) => ({ error: e instanceof Error ? e.message : 'the check failed' })), timeout]);
       if (r && typeof r === 'object' && 'timedOut' in r) return { text: null, error: r.error, timedOut: true };
       return typeof r === 'string' ? { text: r } : r && typeof r === 'object' ? { text: null, error: r.error } : { text: null };
     } finally {
@@ -343,13 +345,13 @@ export function makeTrustLayer(deps: TrustLayerDeps): TrustLayer {
   const ask = async (prompt: string, way: 'in' | 'out'): Promise<{ text: string | null; error?: string }> => {
     const timeoutMs = deps.timeoutMs ?? TRUST_TIMEOUT_MS;
     const started = Date.now();
-    const first = await askOnce(prompt);
+    const first = await askOnce(prompt, way);
     // A check that used its whole time is never run twice: the timer says so,
     // not the clock, which a timer can beat by a millisecond.
     if (first.text || first.timedOut || Date.now() - started >= timeoutMs) return { text: first.text, ...(first.error ? { error: first.error } : {}) };
     log({ kind: 'trust-retry', way });
     await new Promise((res) => setTimeout(res, deps.retryAfterMs ?? TRUST_RETRY_AFTER_MS));
-    const second = await askOnce(prompt);
+    const second = await askOnce(prompt, way);
     return { text: second.text, ...(second.error ? { error: second.error } : {}) };
   };
 

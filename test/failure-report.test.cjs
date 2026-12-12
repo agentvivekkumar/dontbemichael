@@ -519,3 +519,19 @@ test('a Research inbox drop says which check the file failed (issue 807)', () =>
   const F = loadTs('src/shared/failureReport.ts');
   assert.deepEqual(F.cleanContext('research-inbox', { why: 'C:\\Users\\me' }), {});
 });
+
+test('a failed trust check says which way it ran and how much it read (issue 808)', () => {
+  // Value: protects=a trust check report carries way and a size band, never the count or text; fails_when=the facts are dropped, a raw count is kept, or the bands drift; why_new=issue 808 timed out on Windows with nothing to place it; seam=none
+  const F = loadTs('src/shared/failureReport.ts');
+  assert.deepEqual([0, 1999, 2000, 9999, 10_000, 29_999, 30_000, NaN].map(F.textSizeBucket),
+    ['under-2k', 'under-2k', '2-10k', '2-10k', '10-30k', '10-30k', 'over-30k', 'under-2k']);
+  assert.deepEqual(F.cleanContext('trust-check-failed', { way: 'sideways', size: '4123' }), {});
+  const { r, files } = make({ deps: { platform: 'win32' } });
+  r.observe({ kind: 'trust-check-failed', error: 'hidden session timed out', context: { way: 'in', size: '2-10k' } });
+  r.flush();
+  const rows = ledger(files);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].detail, 'trust-check-failed:timed-out');
+  assert.deepEqual(rows[0].context, { size: '2-10k', way: 'in' });
+  assert.match(read('src/main/index.ts'), /context: \{ \.\.\.\(info\?\.way \? \{ way: info\.way \} : \{\}\), size: textSizeBucket\(prompt\.length\) \}/, 'the trust check sends them');
+});
