@@ -37,6 +37,11 @@ moving, and brings you only the decisions that need you.
   Not now keeps the job as it is, and the hand off counts for this time only. Another member
   whose job sends that work elsewhere gets a card too, so the team routes it the same way after
   a restart.
+- A card's description reads at a glance: who it waits on first, the facts that stay current
+  on their own lines, a dated timeline with the newest event on top, and the options when
+  there are several ways forward. Emails in it open as chips.
+- A prospect goes to Sales; with no Sales, to Marketing. Customer Support gets them only when
+  its job says so.
 - A To do card shows when its next step is due, in your local time, and its person is reminded
   then, even after the app was closed.
 - A question stays on Ask me until you answer it, Michael withdraws it, or you delete the team
@@ -293,7 +298,7 @@ moving, and brings you only the decisions that need you.
 - Meeting times offered in an email are the earliest free ones in the calendar the team can
   see, from two hours ahead and within your business hours. Nobody narrows the days unless you,
   the other person or a written rule does. Someone who wants it as soon as possible is offered
-  the first free time, even sooner. An email that offers times has a Find earlier times button on
+  the first free time, even sooner. An email that offers times has a Find earlier times link on
   its card, which sends it back for the first free times from now.
 - A team member stuck on a prompt only a person could answer is restarted by the app, never
   handed to you for a 1:1. If the restart does not take, or it happens again within half an
