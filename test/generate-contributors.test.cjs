@@ -112,6 +112,12 @@ test('no extra file at all: renders without the dagger section', () => {
   assert.doesNotMatch(out, /never got the merged badge/);
 });
 
+test('dates are UTC days and the header says so', () => {
+  const out = generate({ closed: [{ merged_at: '2026-12-12T04:14:15Z', user: user('alice') }] });
+  assert.match(out, /\| Contributor \| Contributions \| First \(UTC\) \| Most recent \(UTC\) \|/);
+  assert.match(out, /\| \[@alice\]\([^)]*\) \| 1 \| 2026-12-12 \| 2026-12-12 \|/);
+});
+
 test('an extra entry that GitHub now shows as merged stops the run', () => {
   assert.throws(
     () => generate({

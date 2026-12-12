@@ -92,6 +92,8 @@ const list = [...people.values()].sort((a, b) =>
 
 landed.sort((a, b) => a.pr - b.pr);
 
+// GitHub's times are UTC, and the table header says so: a merge late in the
+// evening in the Americas shows as the next day.
 const day = (iso) => iso.slice(0, 10);
 const plural = (n) => (n === 1 ? '1 pull request' : `${n} pull requests`);
 const peopleCount = (n) => (n === 1 ? '1 person' : `${n} people`);
@@ -141,7 +143,7 @@ warns us. Some addresses can never be attached at all, because they point at a l
 rather than a real domain. The table below is the list to go by. It is built from merged pull
 requests, and a pull request always has a real account behind it.
 
-| Contributor | Contributions | First | Most recent |
+| Contributor | Contributions | First (UTC) | Most recent (UTC) |
 |---|---:|---|---|
 ${list.map(row).join('\n')}
 
