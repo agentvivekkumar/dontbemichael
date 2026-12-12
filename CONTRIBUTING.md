@@ -91,7 +91,11 @@ On Ubuntu 23.10 and later, `npm run dev` stops at start with a "SUID sandbox
 helper" error: the system blocks the Chromium sandbox for apps without an
 AppArmor profile. For development only, start it with
 `ELECTRON_DISABLE_SANDBOX=1 npm run dev`. The Linux AppImage does not start on
-stock Ubuntu 24.04 yet (#35).
+stock Ubuntu 24.04 (#35); the `.deb` does, because its install script loads an
+AppArmor profile for the app. CI builds one on every run (the "Tests and .deb
+(Linux)" job keeps it as a download), and `npm run dist:linux` builds one on an
+Ubuntu machine. Build Linux packages on Linux: the native modules are compiled
+for the machine that builds them.
 
 Google sign in (Settings, Connections, Google) needs a Google key that release
 builds get from repository secrets; the repo never holds one. Without it,

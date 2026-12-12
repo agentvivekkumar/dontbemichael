@@ -15,9 +15,10 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# Every job blocks: a red job fails the run. All four are required checks on
-# main in the "protect main" ruleset (a repository setting the owner changes),
-# so renaming a job here also means renaming its required check there.
+# Every job but the Linux beta blocks: a red job fails the run. Those four are
+# required checks on main in the "protect main" ruleset (a repository setting
+# the owner changes), so renaming a job here also means renaming its required
+# check there.
 jobs:
   typecheck:
     name: Typecheck
@@ -100,3 +101,35 @@ jobs:
         run: npm ci
       - name: Test suite
         run: npm run test:focused
+
+  # Linux beta, stages 1 and 2 of #35: the tests on Ubuntu, then the .deb built
+  # from this commit and kept as a download for a real install test. Advisory:
+  # not a required check, and a red Linux job never fails the run, until it has
+  # run green for a while.
+  test-linux:
+    name: Tests and .deb (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      # Install scripts must run: they finish the Electron runtime and node-pty.
+      - name: Install dependencies
+        run: npm ci
+      # Tests that start Electron need a display; xvfb is on the runner image.
+      - name: Test suite
+        run: xvfb-run -a npm run test:focused
+      - name: Build the .deb
+        run: |
+          npm run build
+          npx electron-builder --linux deb --x64 --publish never
+      - name: Keep the .deb
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-deb
+          path: dist/*.deb
+          retention-days: 14
