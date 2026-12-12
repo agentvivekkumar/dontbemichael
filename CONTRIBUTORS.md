@@ -7,7 +7,7 @@ It is generated from the pull requests themselves rather than from commit metada
 dropped because their git email does not happen to match their GitHub account. It is regenerated
 from merged pull requests, so you appear without having to ask.
 
-**166 people** have contributed so far.
+**169 people** have contributed so far.
 
 <a href="https://github.com/agentvivekkumar/dontbemichael/graphs/contributors">
   <img src="https://contrib.rocks/image?repo=agentvivekkumar/dontbemichael" alt="Contributor avatars">
@@ -22,7 +22,7 @@ requests, and a pull request always has a real account behind it.
 
 | Contributor | Contributions | First (UTC) | Most recent (UTC) |
 |---|---:|---|---|
-| [@agentvivekkumar](https://github.com/agentvivekkumar) | 112 | 2026-09-15 | 2026-12-12 |
+| [@agentvivekkumar](https://github.com/agentvivekkumar) | 113 | 2026-09-15 | 2026-12-12 |
 | [@amartya1523](https://github.com/amartya1523) | 93 | 2026-10-10 | 2026-11-10 |
 | [@Sanketmis208](https://github.com/Sanketmis208) | 20 | 2026-11-01 | 2026-12-01 |
 | [@coolstack-coder](https://github.com/coolstack-coder) | 13 | 2026-10-29 | 2026-11-01 |
@@ -188,8 +188,11 @@ requests, and a pull request always has a real account behind it.
 | [@amrit2611](https://github.com/amrit2611) | 1 | 2026-10-31 | 2026-10-31 |
 | [@swarshah09](https://github.com/swarshah09) | 1 | 2026-10-31 | 2026-10-31 |
 | [@dhruvprmr](https://github.com/dhruvprmr) | 1 | 2026-11-05 | 2026-11-05 |
+| [@cleoanka](https://github.com/cleoanka) | 1 | 2026-12-12 | 2026-12-12 |
+| [@flaviomartil](https://github.com/flaviomartil) | 1 | 2026-12-12 | 2026-12-12 |
+| [@ZezinhoGoiano](https://github.com/ZezinhoGoiano) | 1 | 2026-12-12 | 2026-12-12 |
 
-_451 pull requests from 166 people._
+_455 pull requests from 169 people._
 
 ## † Contributions that never got the merged badge
 
