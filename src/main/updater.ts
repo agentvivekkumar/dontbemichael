@@ -170,24 +170,28 @@ export function isMissingChannelFile(err: unknown): boolean {
   return /Cannot find [\w.-]+\.yml in the latest release artifacts/.test(message);
 }
 
-/** True on Debian/Ubuntu-family Linux, read from /etc/os-release. The .deb
- *  installs an AppArmor profile that lets Chromium's sandbox run on Ubuntu
- *  23.10 and later; the AppImage has none, so it stops at start there with the
- *  "SUID sandbox helper" error. False (the AppImage) when the file is missing
- *  or unreadable, as on a Mac or Windows. */
+/** True on Debian/Ubuntu-family Linux, read from /etc/os-release, or
+ *  /usr/lib/os-release where a system keeps only that one. The .deb installs
+ *  an AppArmor profile that lets Chromium's sandbox run on Ubuntu 23.10 and
+ *  later; the AppImage has none, so it stops at start there with the "SUID
+ *  sandbox helper" error. False (the AppImage) when neither file can be read,
+ *  as on a Mac or Windows. */
 function isDebianFamily(): boolean {
-  try {
-    return isDebianFamilyOsRelease(readFileSync('/etc/os-release', 'utf8'));
-  } catch {
-    return false;
+  for (const file of ['/etc/os-release', '/usr/lib/os-release']) {
+    try {
+      return isDebianFamilyOsRelease(readFileSync(file, 'utf8'));
+    } catch {
+      // Not there or unreadable: try the next one.
+    }
   }
+  return false;
 }
 
 /** The one asset in a release that installs on THIS machine, by the names
  *  electron-builder.yml produces: mac-{arch}.dmg (falling back to the
  *  mac-universal.dmg releases actually ship), win-x64-setup.exe,
- *  linux-x86_64.AppImage, or — on Debian/Ubuntu-family Linux, where it
- *  actually installs and gets a working sandbox — linux-x86_64.deb. Null
+ *  linux-x86_64.AppImage, or on Debian/Ubuntu-family Linux, where it
+ *  installs and gets a working sandbox, linux-x86_64.deb. Null
  *  when the release has no matching asset, and the caller falls back to the
  *  releases page. Download URLs live under
  *  github.com/REPO/releases/download/, so the openRelease prefix guard
@@ -202,7 +206,9 @@ export function pickDownloadAsset(
   // Releases ship one universal Mac dmg; a per-arch one wins when present.
   const wants = platform === 'darwin' ? [new RegExp(`-mac-${arch}\\.dmg$`), /-mac-universal\.dmg$/]
     : platform === 'win32' ? [/-win-x64-setup\.exe$/]
-    : platform === 'linux' ? (isDebian ? [/-linux-x86_64\.deb$/, /-linux-x86_64\.AppImage$/] : [/-linux-x86_64\.AppImage$/])
+    // Never the AppImage on Debian/Ubuntu: it does not start on Ubuntu 23.10
+    // and later, so a release with no .deb sends them to the releases page.
+    : platform === 'linux' ? (isDebian ? [/-linux-x86_64\.deb$/] : [/-linux-x86_64\.AppImage$/])
     : [];
   for (const want of wants) {
     const hit = assets.find((a) => typeof a.name === 'string' && want.test(a.name) && typeof a.browser_download_url === 'string');

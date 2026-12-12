@@ -49,8 +49,9 @@ test('off Debian/Ubuntu-family Linux, still picks the AppImage even when a deb e
   const withDeb = [...assets, { name: 'Dont-Be-Michael-0.5.0-linux-x86_64.deb', browser_download_url: 'https://github.com/x/y/releases/download/v0.5.0/Dont-Be-Michael-0.5.0-linux-x86_64.deb' }];
   assert.match(pickDownloadAsset(withDeb, 'linux', 'x64', false), /AppImage$/);
 });
-test('on Debian/Ubuntu-family Linux, falls back to the AppImage when no deb asset exists in the release', () => {
-  assert.match(pickDownloadAsset(assets, 'linux', 'x64', true), /AppImage$/);
+test('on Debian/Ubuntu-family Linux, a release with no deb goes to the releases page, never the AppImage', () => {
+  // The AppImage does not start on Ubuntu 23.10 and later; null sends the button to the releases page.
+  assert.equal(pickDownloadAsset(assets, 'linux', 'x64', true), null);
 });
 
 test('with no answer passed in, the machine itself decides whether the deb is offered', (t) => {
@@ -85,6 +86,13 @@ test('the deb is offered on Debian, Ubuntu and Ubuntu based systems, and nowhere
     ['ID=arch\n', false],
     ['ID=opensuse-tumbleweed\nID_LIKE="opensuse suse"\n', false],
     ['NAME="Not debian"\nID=fedora\n', false],
+    ['ID="debian"\n', true],
+    ["ID_LIKE='ubuntu debian'\nID=pop\n", true],
+    ['ID=ubuntu\r\nVERSION_ID="24.04"\r\n', true],
+    ['ID=ubuntu-core\n', false],
+    ['ID=raspbian-like\nID_LIKE=not-debian\n', false],
+    ['ID=x\nID_LIKE=debian-lite ubuntu-based\n', false],
+    ['VERSION_ID=debian\nUBUNTU_CODENAME=noble\n', false],
     ['', false]
   ];
   for (const [text, want] of rows) assert.equal(isDebianFamilyOsRelease(text), want, JSON.stringify(text));
