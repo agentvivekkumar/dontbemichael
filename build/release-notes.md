@@ -1,3 +1,3 @@
-- **The office opens even when a setup file is held.**
-- One unreadable member folder no longer stops the team.
-- Automatic failure reports name what broke.
+- **One approval for the same email to many people.**
+- A job change card when you give a member standing work.
+- Approve makes a held calendar change; card descriptions read at a glance.

@@ -43,8 +43,8 @@ runs on your computer.
 > brings you only the calls that need you.
 
 > [!TIP]
-> **New in 0.5.8: the office opens even when a setup file is held.** One member's unreadable
-> folder no longer stops the team, and automatic failure reports say what broke.
+> **New in 0.5.9: one approval for the same email to many people.** Michael also turns standing
+> work into a job change card, and Approve makes a held calendar change for you.
 
 ## Contents
 

@@ -1,6 +1,6 @@
 # Don't Be Michael: features and changes
 
-Everything the app does today, and every release that got it here (0.0.1 to 0.5.8). Part 1 is
+Everything the app does today, and every release that got it here (0.0.1 to 0.5.9). Part 1 is
 written to be lifted onto the GitHub page and the website as it is; Part 2 is the full list, release
 by release.
 
@@ -414,6 +414,22 @@ moving, and brings you only the decisions that need you.
   as a picture, and a part you select pastes as clean as the whole, in light or dark mode.
 
 ## Part 2: Every change, release by release
+
+### 0.5.9 (2026-12-12)
+- The same new email to up to 50 people comes as one card: edit once, take anyone off, preview it
+  for one person, approve once, and each person gets their own email with their name and line.
+- When you give a member work that keeps coming back, Michael raises a job change card for them,
+  and for any member whose job sends that work elsewhere. Use it saves the job; Not now keeps it a
+  one time hand off.
+- Approve on Needs you makes a held calendar change at Google and tells the member; undecided
+  after a day, it is not made. A guest added since it was held stays.
+- Offered meeting times are the earliest free ones, an email that offers times has a Find earlier
+  times link, and a card never asks you what the calendar answers.
+- A card's description leads with who it waits on, then a dated timeline, newest first; Michael
+  lays out old open cards once. A prospect goes to Sales, then Marketing.
+- A member's or Research's message briefly held by Windows is tried again instead of lost; a job
+  change saves when Claude's answer is shaped a little differently; a member's saved job title
+  shows on the floor. Failure reports say more about stops, timeouts and Research's checks.
 
 ### 0.5.8 (2026-12-10)
 - The office window opens even when antivirus or a sync tool holds one of its setup files. The

@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format is based on
 
 Don't Be Michael keeps its own version line, starting at 0.0.1.
 
-## [Unreleased]
+## [0.5.9] (2026-12-12)
 
 ### Added
 - **One approval for the same email to many people.** A member can now propose one new email for up to 50 people as a single card on Needs you. You edit the text once, take anyone off, preview it for any person, and approve once. Each person then gets their own email with their name and line filled in. The card marks anyone already on another waiting email, or someone you took off last time.
