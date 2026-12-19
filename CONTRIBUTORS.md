@@ -7,7 +7,7 @@ It is generated from the pull requests themselves rather than from commit metada
 dropped because their git email does not happen to match their GitHub account. It is regenerated
 from merged pull requests, so you appear without having to ask.
 
-**169 people** have contributed so far.
+**168 people** have contributed so far.
 
 <a href="https://github.com/agentvivekkumar/dontbemichael/graphs/contributors">
   <img src="https://contrib.rocks/image?repo=agentvivekkumar/dontbemichael" alt="Contributor avatars">
@@ -22,7 +22,7 @@ requests, and a pull request always has a real account behind it.
 
 | Contributor | Contributions | First (UTC) | Most recent (UTC) |
 |---|---:|---|---|
-| [@agentvivekkumar](https://github.com/agentvivekkumar) | 120 | 2026-09-15 | 2026-12-17 |
+| [@agentvivekkumar](https://github.com/agentvivekkumar) | 122 | 2026-09-15 | 2026-12-19 |
 | [@amartya1523](https://github.com/amartya1523) | 93 | 2026-10-10 | 2026-11-10 |
 | [@Sanketmis208](https://github.com/Sanketmis208) | 20 | 2026-11-01 | 2026-12-01 |
 | [@coolstack-coder](https://github.com/coolstack-coder) | 13 | 2026-10-29 | 2026-11-01 |
@@ -150,7 +150,6 @@ requests, and a pull request always has a real account behind it.
 | [@Gyaneswar](https://github.com/Gyaneswar) | 1 | 2026-10-18 | 2026-10-18 |
 | [@19BEC0802](https://github.com/19BEC0802) | 1 | 2026-10-18 | 2026-10-18 |
 | [@Yong-Park](https://github.com/Yong-Park) | 1 | 2026-10-18 | 2026-10-18 |
-| [@rishi23root](https://github.com/rishi23root) | 1 | 2026-10-18 | 2026-10-18 |
 | [@parag477](https://github.com/parag477) | 1 | 2026-10-18 | 2026-10-18 |
 | [@rekkun8](https://github.com/rekkun8) | 1 | 2026-10-19 | 2026-10-19 |
 | [@MickyG03](https://github.com/MickyG03) | 1 | 2026-10-19 | 2026-10-19 |
@@ -192,7 +191,7 @@ requests, and a pull request always has a real account behind it.
 | [@flaviomartil](https://github.com/flaviomartil) | 1 | 2026-12-12 | 2026-12-12 |
 | [@ZezinhoGoiano](https://github.com/ZezinhoGoiano) | 1 | 2026-12-12 | 2026-12-12 |
 
-_462 pull requests from 169 people._
+_463 pull requests from 168 people._
 
 ## † Contributions that never got the merged badge
 
