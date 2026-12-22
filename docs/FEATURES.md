@@ -522,6 +522,17 @@ moving, and brings you only the decisions that need you.
 - A member on Antigravity left on a question only a person could answer is restarted after two minutes,
   as members on Claude Code already are. Not yet tried on a real Antigravity question.
 
+- A card about someone the team suspects, on any system, says why (up to three reasons), shows their own
+  words and links the record. A card missing any of these goes back to Michael, who gets them from whoever
+  read the message.
+- Any request to change where money goes gets the same card, however real it looks, with who to check with
+  from the office's own records. Nothing is paid or changed before you answer.
+- On such a card only the record opens: not the person's own site or links, a page anyone can make, or a
+  file other than plain text. An email the card cites opens with its links and attachments off, and prints
+  where each link goes. Open in Gmail still opens the original as Gmail shows it.
+- An email address on any card, or in Michael's replies, copies when clicked and never starts an email.
+- What it does not catch: a fake nobody notices, and links on a card before Michael marks it.
+
 ### 0.7.0 (2026-12-21)
 - Opus 5.6 and Sonnet 5.6 lead their groups in every model list, and a new office starts on Opus
   5.6. On a Claude Code older than 2.1.354 a member starts on the newest model that version runs.

@@ -68,7 +68,8 @@ export function sourcesOf(entry: unknown): EntrySources {
     const o = s as { label?: unknown; url?: unknown; id?: unknown; searched?: unknown };
     const label = cardText(text(o.label), SOURCE_LABEL_MAX);
     if (!label) continue;
-    const url = text(o.url);
+    // A web or email link written in the id opens like any other.
+    const url = text(o.url) || (/^(?:https?:\/\/|email:)\S+$/i.test(text(o.id)) ? text(o.id) : '');
     if (url) {
       // A link wins over "searched": a place given with its address opens.
       const kind = linkKind(url);

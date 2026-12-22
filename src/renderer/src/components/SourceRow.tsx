@@ -10,12 +10,13 @@
  * shows the site beside its words, so a label can't hide where it goes.
  * Labels are plain text, never markdown. No sources, no row.
  */
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useContext, useMemo, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { parseEmailHref } from '@shared/emailLink';
 import { entryText, sourcesBesideText, sourcesOf, type Source } from '@shared/askSources';
 import { chipPaths } from '@/markdown/chipPaths';
 import { isExternal, labelMismatch, linkName } from '@/markdown/mdLinks';
+import { CardLinks } from '@/markdown/cardLinks';
 import { EmailChip } from '@/markdown/EmailChip';
 import { FileChip, useAskFileChecks } from './FileChip';
 import { Icon } from './Icon';
@@ -60,10 +61,11 @@ function WebChip({ label, url }: { label: string; url: string }) {
 
 /** Text the owner can read but not open: a record named by its id, or a link
  *  the app won't open. */
-function PlainSource({ s }: { s: Source }) {
+function PlainSource({ s, site }: { s: Source; site?: string }) {
   return (
     <span style={{ ...chip, cursor: 'default', color: 'var(--cth-ink-2)' }}>
       <span dir="auto" style={words}>{s.label}</span>
+      {site && <bdi dir="ltr" style={muted}>{site}</bdi>}
       {s.kind === 'named' && <bdi dir="auto" style={muted}>{s.id}</bdi>}
     </span>
   );
@@ -71,6 +73,7 @@ function PlainSource({ s }: { s: Source }) {
 
 export function SourceRow({ entry, who, margin = '-4px 0 12px' }: { entry: unknown; who: Who; margin?: string }) {
   const { t } = useTranslation();
+  const opens = useContext(CardLinks);
   // A file the question already shows as a chip is not listed twice: the
   // chips come from the same parse the question's text draws with.
   const { items, searched } = useMemo(() => sourcesBesideText(sourcesOf(entry), chipPaths(entryText(entry))), [entry]);
@@ -87,6 +90,8 @@ export function SourceRow({ entry, who, margin = '-4px 0 12px' }: { entry: unkno
       {items.length > 0 && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
           {items.map((s, i) => {
+            // A suspect's own page, on a card about them, is named and never opens.
+            if (s.kind === 'web' && opens && !opens(s.url)) return <PlainSource key={i} s={s} site={siteOf(s.url)} />;
             if (s.kind === 'web') return <WebChip key={i} label={s.label} url={s.url} />;
             if (s.kind === 'email') {
               const ref = parseEmailHref(s.url);

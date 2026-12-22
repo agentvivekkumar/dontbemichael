@@ -4,6 +4,7 @@ import { ownValue } from './ownValue';
 import { answerMessages, cardOfConversation, cardText, isAnswered, isWithdrawn, MICHAEL_ID, openAskIndexes, openReportIndexes, raiserOf, type AnswerMessage } from './askMeRouting';
 import { isFileSpan, isFolderSpan, plainFilePaths } from './askFiles';
 import { hasUsableSource, sourcesOf } from './askSources';
+import { suspectNeeds, suspectOf } from './suspect';
 
 /**
  * Michael's open requests from the owner (docs/designs/card-lifecycle.md): an
@@ -428,9 +429,11 @@ export function waitingDueNote(
  *  holding an open question the wrong way (`issue`). */
 export interface StuckCard {
   id: string; title: string; assignee?: string;
-  issue?: 'filing' | 'triage' | 'ask-off-blocked' | 'several-asks' | 'bad-next' | 'ask-as-list' | 'gone-quiet' | 'leftovers' | 'no-source' | 'no-search' | 'change-sends' | 'member-quiet';
+  issue?: 'filing' | 'triage' | 'ask-off-blocked' | 'several-asks' | 'bad-next' | 'ask-as-list' | 'gone-quiet' | 'leftovers' | 'no-source' | 'no-search' | 'change-sends' | 'suspect' | 'member-quiet';
   /** Leftover questions with no decision, in words (askLeftovers.ts). */
   leftovers?: string;
+  /** What an ask about a suspect still lacks, in words (suspect.ts). */
+  needs?: string;
   /** A Waiting card gone quiet: who it waits on, since when, follow ups done. */
   quiet?: { waitingOn?: string; since: string; followUps: number };
   /** A member gone quiet (memberQuiet.ts): its id is the member's, and this
@@ -708,7 +711,10 @@ export function asksToTidy(tasks: CardLike[], since = Infinity, checksSince = In
     // their sources are checked before the "no open ask" skip below.
     const reports = openReportIndexes(t.humanQA as never).map(entryAt);
     const sourceChecks = (entries: Array<AskText | undefined>): void => {
-      if (entries.some((e) => askMissesSource(e, checksSince))) out.push(stuckOf(t, 'no-source'));
+      // A marked suspect is held to its own, stricter list (suspect.ts).
+      if (entries.some((e) => !suspectOf(e) && askMissesSource(e, checksSince))) out.push(stuckOf(t, 'no-source'));
+      const needs = [...new Set(entries.map((e) => suspectNeeds(e, typeof t.title === 'string' ? t.title : '')).filter(Boolean))];
+      if (needs.length) out.push({ ...stuckOf(t, 'suspect'), needs: needs.join('; ') });
       if (entries.some((e) => askClaimsUnsearched(e))) out.push(stuckOf(t, 'no-search'));
     };
     const open = openAskIndexes(t.humanQA as never).length;
@@ -736,6 +742,7 @@ const STUCK_HEADS: Record<NonNullable<StuckCard['issue']> | 'nothing-asked', str
   leftovers: 'LEFTOVER QUESTIONS WITHOUT A DECISION. The owner left these questions unanswered, or answered them "Not yet". Nothing unresolved is dropped: the team member who asked decides each one, and you record it on that answered humanQA entry, adding to its "leftovers" list {"question": <its number on the card, 1 for a single question>, "decision": "dropped" | "settled" | "now" | "later", "why": "<a short reason>", "at": "<ISO date and time with its offset, for later>"}. "now" means it goes back on Needs you now; "later" brings it back at "at", however far off, and the app tells you when it comes. There is no time limit on deciding: weigh who is waiting and any deadline. They stay here until each one has a decision.',
   'no-source': 'ASKS AND REPORTS ABOUT SOMETHING OUTSIDE THE OFFICE WITH NO LINK TO IT. The card names a page, post, record, document, file or email the owner can\'t open from it, so they would have to search for what the team already read. Ask the team member who read it for its link (the page\'s address, the link a tool gave, the email: link from their mail read like [Dana Ortiz, 27 Oct](email:...), or the file\'s full path), and add each to that humanQA entry\'s "sources" as {"label": "<a few words naming it>", "url": "<the link, as written>"}. For a record a tool gave no link for, add {"label": "<its name>", "id": "<where it lives and its id, like HubSpot company 1234>"}, with the record\'s own id, never its name. Link each record the ask, a part or an option names right where its name is, so the owner opens it beside the choice. If the card is not about anything outside the office, set "noSource": true on that entry.',
   'no-search': 'ASKS AND REPORTS THAT SAY NOTHING WAS FOUND, WITHOUT SAYING WHERE THE TEAM LOOKED. The owner can\'t tell whether to trust "no record" or search one more place. Ask the team member where they looked, and add each place to that humanQA entry\'s "sources" as {"label": "<the place, like HubSpot companies and contacts>", "searched": true}. If the card makes no such claim, set "noSearch": true on that entry.',
+  suspect: 'ASKS ABOUT SOMEONE THE TEAM SUSPECTS, OR A CHANGE TO WHERE MONEY GOES. The owner can only decide with the reasons, the person\'s own words and a way to open the record on the card. For each, add what is listed after its name to that humanQA entry, as "suspect": {"who": "<their name and address>", "why": ["<up to three plain reasons>"], "said": "<their own words, copied>"}, asking the team member who read it for what you lack; the record\'s link, as the tool gave it, goes in "sources". For a change to where money goes also put inside "suspect" "money": true and "confirm": "<who at that business to check with, and where our own records keep their number or address>", never a contact from the message itself; when we have none, "We have no contact on file. Find their number yourself, not from this message." If nobody is suspected and no payment details change, such as an ask about our own security settings, set "notSuspect": true instead. When there is no record anywhere, such as a phone call, set "noSource": true.',
   'change-sends': 'CHANGE OPTIONS THAT SEND WITHOUT ANOTHER LOOK. House rule 10: a changed version comes back to the owner before it goes. Reword each option such as "Send with my changes" to "Change it, show me again", keeping its "note".',
   'several-asks': 'CARDS WITH MORE THAN ONE OPEN QUESTION. The owner sees every one of them on Needs you. Keep one open question per card: fold what still matters into the newest, and withdraw the others by setting "dismissedAt" (the time) and a short "dismissedReason" on each.'
 };
@@ -745,7 +752,7 @@ export function stuckCardsContext(stuck: StuckCard[]): string | null {
   if (!stuck.length) return null;
   const parts: string[] = [];
   const now = Date.now();
-  for (const kind of ['member-quiet', 'filing', 'triage', 'nothing-asked', 'gone-quiet', 'leftovers', 'ask-off-blocked', 'several-asks', 'ask-as-list', 'no-source', 'no-search', 'change-sends', 'bad-next'] as const) {
+  for (const kind of ['member-quiet', 'filing', 'triage', 'nothing-asked', 'gone-quiet', 'leftovers', 'ask-off-blocked', 'several-asks', 'ask-as-list', 'suspect', 'no-source', 'no-search', 'change-sends', 'bad-next'] as const) {
     const cards = stuck.filter((c) => (c.issue ?? 'nothing-asked') === kind);
     if (!cards.length) continue;
     parts.push([
@@ -756,7 +763,7 @@ export function stuckCardsContext(stuck: StuckCard[]): string | null {
         ? `- triage/${cardText(c.id, 80)}: ${cardText(c.title)}${c.assignee ? ` (from ${cardText(c.assignee, 40)})` : ''}`
         : `- card ${cardText(c.id, 60)}: ${cardText(c.title)}${c.assignee ? ` (with ${cardText(c.assignee, 40)})` : ''}${c.quiet
           ? `, waiting on ${c.quiet.waitingOn ? cardText(c.quiet.waitingOn, 60) : 'someone outside the office'} for ${daysAgo(c.quiet.since, now)}, ${c.quiet.followUps} follow up${c.quiet.followUps === 1 ? '' : 's'} done`
-          : ''}${c.leftovers ? `: ${cardText(c.leftovers, 400)}` : ''}`),
+          : ''}${c.leftovers ? `: ${cardText(c.leftovers, 400)}` : ''}${c.needs ? `: ${cardText(c.needs, 300)}` : ''}`),
       ...(cards.length > LIST_MAX ? [`- and ${cards.length - LIST_MAX} more`] : [])
     ].join('\n'));
   }

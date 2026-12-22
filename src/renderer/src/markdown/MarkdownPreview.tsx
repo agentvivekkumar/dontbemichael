@@ -15,17 +15,19 @@
  * opener; everything else is inert.
  *
  * In a card, a web or email link is named (docs/designs/named-links.md): a
- * pasted URL shows the app or site it opens ("HubSpot"), an arrow or a mail
- * icon says where the click goes, and words that name another site get the
- * real one after the link. Documents (file tabs) show links as written.
+ * pasted URL shows the app or site it opens ("HubSpot"), an arrow says where
+ * the click goes, and words that name another site get the real one after the
+ * link. An email address copies and never starts an email, and a card about a
+ * suspect opens only its own sources (cardLinks.tsx). Documents (file tabs) show links as written.
  */
-import { memo, useMemo, useState, type ReactNode } from 'react';
+import { memo, useContext, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import ReactMarkdown, { type Components, type Options } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useWorkspaceImage } from '@/hooks/useWorkspaceImage';
 import { isBareLink, isExternal, labelMismatch, linkName, resolveLocalImageRel } from './mdLinks';
 import { Icon } from '@/components/Icon';
+import { CardLinks, CopyAddress } from './cardLinks';
 import { remarkSoftBreaks } from './remarkSoftBreaks';
 import { remarkFileChips } from './remarkFileChips';
 import { bracketSpacedPathLinks } from '@shared/askFiles';
@@ -89,6 +91,7 @@ export const MarkdownPreview = memo(function MarkdownPreview({
   source, baseRel, root, variant = 'document', fileChip, placeLinks = false, folderTeam
 }: MarkdownPreviewProps) {
   const card = variant === 'card';
+  const opens = useContext(CardLinks);
   const basePlugins = placeLinks
     ? (fileChip ? (card ? CARD_FILE_PLACE_PLUGINS : DOC_FILE_PLACE_PLUGINS) : (card ? CARD_PLACE_PLUGINS : DOC_PLACE_PLUGINS))
     : (fileChip ? (card ? CARD_FILE_PLUGINS : DOC_FILE_PLUGINS) : (card ? CARD_PLUGINS : DOC_PLUGINS));
@@ -129,6 +132,20 @@ export const MarkdownPreview = memo(function MarkdownPreview({
               const email = card ? parseEmailHref(h) : null;
               return email ? <EmailChip email={email} words={hastText(node)}>{children}</EmailChip> : <>{children}</>;
             }
+            if (card && /^mailto:/i.test(h)) {
+              const address = linkName(h);
+              if (!address) return <>{children}</>;
+              const words = hastText(node);
+              return isBareLink(words, h) || words.trim() === address
+                ? <CopyAddress address={address} />
+                : <>{children} (<CopyAddress address={address} />)</>;
+            }
+            // A link on a suspect's card that is not one of its sources: its
+            // words, and the site it would have opened.
+            if (card && opens && isExternal(h) && !opens(h)) {
+              const site = linkName(h);
+              return isBareLink(hastText(node), h) || !site ? <>{site ?? children}</> : <>{children}<span className="cth-md-linkhost"> ({site})</span></>;
+            }
             const onClick = (e: React.MouseEvent) => {
               e.preventDefault();
               if (isExternal(h)) { void window.cth.openExternal?.(h); return; }
@@ -141,7 +158,6 @@ export const MarkdownPreview = memo(function MarkdownPreview({
               const name = bare ? linkName(h) : null;
               // A pasted URL that does not parse keeps its raw text, as before.
               if (!bare || name) {
-                const mail = /^mailto:/i.test(h);
                 const real = bare ? null : labelMismatch(text, h);
                 return (
                   <>
@@ -149,8 +165,8 @@ export const MarkdownPreview = memo(function MarkdownPreview({
                       {bare ? name : children}
                       {/* A word joiner keeps the icon on the last word's line. */}
                       {'\u2060'}
-                      <Icon name={mail ? 'mail' : 'external'} size={0.75} style={{ verticalAlign: -1, marginInlineStart: 3 }} />
-                      <span className="cth-sr-only"> {t(mail ? 'markdown.opensInEmail' : 'markdown.opensInBrowser')}</span>
+                      <Icon name="external" size={0.75} style={{ verticalAlign: -1, marginInlineStart: 3 }} />
+                      <span className="cth-sr-only"> {t('markdown.opensInBrowser')}</span>
                     </a>
                     {real && <span className="cth-md-linkhost"> ({real})</span>}
                   </>
