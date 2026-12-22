@@ -274,11 +274,11 @@ moving, and brings you only the decisions that need you.
   Company foundations; the dictionary says what the words mean.
 
 ### 6. You stay in charge
-- When a team member's Claude asks "may I run this?", the question comes to Needs you, never a
-  terminal: the card says in plain words what the command does and what could go wrong, with the
-  exact command under it. Allow once, Always allow that kind of command for that member (listed
-  on its Capabilities tab, where you can remove it), or Don't allow, with your reason if you like.
-  The member carries on with other work meanwhile, and its own messages and notes never ask.
+- Your team works without asking about commands, and stops for you only when work could be lost for
+  good: throwing away unsaved changes, deleting a folder or many files, wiping a database or erasing
+  saved history. The card on Needs you says in plain words what you would lose; the folder and the
+  exact command are under See details. Allow, or Don't allow with your reason if you like. The team
+  member carries on with other work meanwhile, and its own notes and scratch files never ask.
 - When you ask for changes to an email, a post or a quote, you see the changed version before it
   goes. The choice reads "Change it, show me again", and a yes covers only the version you saw.
   Michael rewords any choice that would send your changes without showing you again.
@@ -496,6 +496,24 @@ moving, and brings you only the decisions that need you.
   as a picture, and a part you select pastes as clean as the whole, in light or dark mode.
 
 ## Part 2: Every change, release by release
+
+### Next release
+
+- A team member asks before a command only when work could be lost for good: unsaved or set aside
+  changes thrown away, a folder or many files deleted, a database wiped, saved history erased. The app
+  checks this itself on every computer; before, it asked only when Claude Code or a tool of the owner's
+  own happened to. Everything else inside the member's limits runs. Moving, renaming and deleting one
+  named file never ask, nor does anything in the member's own folder or a temporary folder.
+- The card's title says what would be lost and its folder. The command sits under See details. Two
+  buttons, Allow and Don't allow; Always allow and its list on Capabilities are gone. Waiting cards that
+  turn out harmless leave when the app starts, and the member is told to carry on.
+- It applies to everyone, Michael too, and in 1:1. A yes is used by one run, and given back when
+  another check on the computer refused that run.
+- A step whose check was cut off (the computer slept) or never answered is refused and tried again
+  instead of running unchecked. The sleep case needs Claude Code 2.1.295 or later.
+- What it does not see: a script or SQL file run by name, code that deletes files, an SQL condition that
+  matches everything, and a shell alias. It is checked live on Claude Code on a Mac; team members on other
+  engines and real Windows shells are not yet proven.
 
 ### 0.7.0 (2026-12-21)
 - Opus 5.6 and Sonnet 5.6 lead their groups in every model list, and a new office starts on Opus

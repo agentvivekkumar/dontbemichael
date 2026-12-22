@@ -1474,9 +1474,7 @@ const api = {
   listGitHubHeld: (): Promise<HeldWrite[]> => ipcRenderer.invoke('githubHeld:list'),
   // A member's "may I run this?" (docs/designs/member-asks-to-run.md).
   listMemberAsks: (): Promise<MemberAsk[]> => ipcRenderer.invoke('memberAsks:list'),
-  decideMemberAsk: (id: string, decision: 'once' | 'always' | 'deny', note?: string): Promise<{ ok: boolean }> => ipcRenderer.invoke('memberAsks:decide', id, decision, note),
-  memberAskRules: (agentId: string): Promise<string[]> => ipcRenderer.invoke('memberAsks:rules', agentId),
-  removeMemberAskRule: (agentId: string, words: string): Promise<{ ok: boolean }> => ipcRenderer.invoke('memberAsks:removeRule', agentId, words),
+  decideMemberAsk: (id: string, decision: 'allow' | 'deny', note?: string): Promise<{ ok: boolean }> => ipcRenderer.invoke('memberAsks:decide', id, decision, note),
   onMemberAsksUpdated: (cb: () => void): (() => void) => {
     const listener = (): void => cb();
     ipcRenderer.on('memberAsks:updated', listener);

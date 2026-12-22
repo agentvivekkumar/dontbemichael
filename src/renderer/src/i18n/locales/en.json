@@ -3512,24 +3512,48 @@
     "windowsHint": "Press the Windows key and H together, then speak"
   },
   "memberAsk": {
+    "title": {
+      "data": "{{name}} wants to wipe data",
+      "history": "{{name}} wants to erase saved history",
+      "folder": "{{name}} wants to delete a folder",
+      "many": "{{name}} wants to delete several files",
+      "unsaved": "{{name}} wants to throw away unsaved changes",
+      "aside": "{{name}} wants to throw away changes set aside"
+    },
     "titleRun": "{{name}} asks to run a command",
-    "titleTool": "{{name}} asks to use a tool",
-    "outside": "Runs outside {{name}}'s usual limits. You can allow it once only.",
-    "risk": "Could go wrong: {{risk}}",
+    "titleTool": "{{name}} wants to use {{tool}}",
+    "wouldLose": "You'd lose: {{what}}.",
+    "forGood": "This can't be undone.",
+    "lose": {
+      "data": "the records it removes",
+      "history": "earlier versions in the {{folder}} folder",
+      "folder_one": "everything in the {{folder}} folder",
+      "folder_other": "everything in the {{folder}} folders",
+      "many": "the files it picks in the {{folder}} folder",
+      "unsaved": "any changes in the {{folder}} folder that were not saved yet",
+      "aside": "changes that were set aside in the {{folder}} folder"
+    },
+    "loseUnnamed": {
+      "data": "the records it removes",
+      "history": "earlier versions of the work",
+      "folder_one": "everything in the folder it picks",
+      "folder_other": "everything in the folders it picks",
+      "many": "the files it picks",
+      "unsaved": "any changes that were not saved yet",
+      "aside": "changes that were set aside"
+    },
+    "outside": "Runs outside {{name}}'s usual limits.",
     "similar_one": "You allowed a similar command from {{name}} {{count}} minute ago.",
     "similar_other": "You allowed a similar command from {{name}} {{count}} minutes ago.",
     "showDetails": "See details",
     "hideDetails": "Hide details",
     "folder": "Folder",
+    "command": "Command",
     "claudeSays": "Claude's words",
     "why": "Why not? Optional",
     "cancel": "Cancel",
     "deny": "Don't allow",
-    "always": "Always allow {{rules}}",
-    "once": "Allow once",
-    "failed": "Couldn't save. Try again.",
-    "rulesTitle": "Always allowed",
-    "rulesInfo": "Commands you said this member may always run. Remove one and it asks you again.",
-    "remove": "Remove"
+    "allow": "Allow",
+    "failed": "Couldn't save. Try again."
   }
 }

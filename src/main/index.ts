@@ -166,6 +166,7 @@ import { claudeBinFor, readClaudeMcpList } from './claudeMcpList';
 import { MemberAskStore } from './memberAsks';
 import { plainWordsCheck } from './memberAskWords';
 import { toolKind } from '../shared/stuckCause';
+import { SHELL_TOOLS } from '../shared/lossList';
 import { GIT_MCP_SERVER, GOOGLE_MCP_SERVER, INTEGRATIONS_MCP_SERVER, WHATSAPP_MCP_SERVER, connectorCarryOver, emailCalendarAllowed, isEmailCalendarKey, isMailConnectorKey, isQuickBooksKey, renamedKeys, spawnConnectorPlan, usableConnectors, type SpawnConnectorPlan } from '../shared/claudeConnectors';
 import { quickbooksAccessToSave } from '../shared/quickbooks';
 import { cleanGitHubCapability, githubAccess, isGitHubConnectorUrl, normalizeRepo, reposFromListing } from '../shared/github';
@@ -222,7 +223,7 @@ import { copyOfficeData, homeFolderStatus, homeReadyAtLaunch } from './homeFolde
 import { backfillOfficeRecord, credentialFiles, findOffice, folderLayoutFor, isUsableTeamFolder, officeSwitchGuard, readOfficeRecord, syncOfficeRecord } from './officeFile';
 import { CLOSED_WAITS_FILE, createClosedBusinessReminder } from './closedBusinessReminder';
 import { addBusiness, adoptOpenOffice, businessDraft, businessNameAt, currentOfficeId, listBusinesses, migrateToOfficeSettings, neverOpenedBusiness, noteOfficeClosed, officeClaudeDir, officesAfterMove, relocateBusiness, removeMissingBusiness, removeUnfinishedBusiness, saveBusinessDraft } from './officeSettings';
-import { folderPolicy, AGENT_TMP_DIR, agentTmpName, researchFolderPolicy, withAgentTmpWall, withGitMirrorWall, withMemberWall, RESEARCH_TMP_DIR, shellTempWalls, withResearchWall, type AgentFolderPolicy, type FolderLayout } from '../shared/folderAccess';
+import { FOLDER_READ_TOOLS, FOLDER_WRITE_TOOLS, folderPolicy, AGENT_TMP_DIR, agentTmpName, researchFolderPolicy, withAgentTmpWall, withGitMirrorWall, withMemberWall, RESEARCH_TMP_DIR, shellTempWalls, withResearchWall, type AgentFolderPolicy, type FolderLayout } from '../shared/folderAccess';
 import { sandboxNetwork } from '../shared/webAccess';
 import { businessNameMismatch, isOfficeId, legacyBusinessFolder, touchesOffice } from '../shared/officeRecord';
 import { cleanCompanyProfile, companyProfileContext } from '../shared/companyProfile';
@@ -1696,16 +1697,24 @@ const memberAsks = new MemberAskStore({
   tell: (to, msg, fromOwner) => { if (hive.enabled()) hive.send({ to, ...msg }, fromOwner ? 'human' : 'system', undefined, fromOwner); },
   changed: () => { try { liveWebContents()?.send('memberAsks:updated'); } catch { /* window gone */ } },
   filed: (ask) => {
+    // The card stands on the app's own words until this answers, or if it never does.
     void askWords({ key: ask.key, tool: ask.tool, command: ask.command, says: ask.says, name: foundationsNameOf(ask.agentId) })
-      .then((w) => { if (w) memberAsks.setWords(ask.id, w.plain, w.risk); })
-      .catch(() => { /* the card keeps Claude's words */ });
+      .then((w) => { if (w) memberAsks.setWords(ask.id, w); })
+      .catch(() => { /* the card keeps the app's words */ });
   },
-  count: (agentId, tool, outcome) => {
-    console.log(`[asks] ${outcome} ${agentId} ${toolKind(tool)}`);
-    try { hive.appendLog({ kind: 'member-asked', agentId, tool: toolKind(tool), outcome }); } catch { /* best effort */ }
+  count: (agentId, tool, outcome, losses) => {
+    const loss = [...new Set((losses ?? []).map((l) => l.kind))].join(',');
+    console.log(`[asks] ${outcome} ${agentId} ${toolKind(tool)} ${loss}`);
+    try { hive.appendLog({ kind: 'member-asked', agentId, tool: toolKind(tool), outcome, ...(loss ? { loss } : {}) }); } catch { /* best effort */ }
   }
 });
 hookServer.memberAsks = memberAsks;
+/** Cards 0.7.0 made for commands that lose nothing leave (plain-member-asks.md, 4). */
+function recheckMemberAsks(): void {
+  if (!hive.enabled()) return;
+  memberAsks.recheck((a) => (SHELL_TOOLS.has(a.tool) ? hookServer.readLoss(a.agentId, a.tool, a.command, a.cwd)
+    : FOLDER_READ_TOOLS.has(a.tool) || FOLDER_WRITE_TOOLS.has(a.tool) ? { losses: [], unread: false } : null));
+}
 
 /** What the md-google tools run with. */
 function googleRequestDeps(): GoogleRequestDeps {
@@ -1783,9 +1792,10 @@ setInterval(() => {
   try { repoVisibility.refreshAll(listedRepos()); } catch (e) { console.error('[github] refresh', e); }
   try { githubHeld.sweep(); } catch (e) { console.error('[github] sweep', e); }
   try { calendarHeld.sweep(); } catch (e) { console.error('[calendar] sweep', e); }
-  try { memberAsks.sweep(); } catch (e) { console.error('[asks] sweep', e); }
+  try { memberAsks.sweep(); recheckMemberAsks(); memberAsks.retryWords(); } catch (e) { console.error('[asks] sweep', e); }
 }, VISIBILITY_REFRESH_MS).unref?.();
 setTimeout(() => { try { repoVisibility.refreshAll(listedRepos()); githubHeld.sweep(); } catch { /* next tick */ } }, 15_000).unref?.();
+setTimeout(() => { try { recheckMemberAsks(); } catch (e) { console.error('[asks] recheck', e); } }, 15_000).unref?.();
 
 /** The job and memory checks' own empty folder (the hire overlap check, a job
  *  change, writing a work style, the focus check, memory tidy), never the
@@ -6030,13 +6040,8 @@ ipcMain.handle('calendarHeld:decide', async (evt, id: unknown, decision: unknown
 ipcMain.handle('githubHeld:list', () => githubHeld.waiting().filter((h) => memberPresent(h.agentId)));
 ipcMain.handle('memberAsks:list', () => memberAsks.waiting().filter((a) => memberPresent(a.agentId)));
 ipcMain.handle('memberAsks:decide', (evt, id: unknown, decision: unknown, note: unknown) => {
-  if (!fromAppPage(evt) || typeof id !== 'string' || (decision !== 'once' && decision !== 'always' && decision !== 'deny')) return { ok: false };
+  if (!fromAppPage(evt) || typeof id !== 'string' || (decision !== 'allow' && decision !== 'deny')) return { ok: false };
   try { return { ok: memberAsks.decide(id, decision, typeof note === 'string' ? note : undefined) }; } catch (e) { console.error('[asks] decide', e); return { ok: false }; }
-});
-ipcMain.handle('memberAsks:rules', (_evt, agentId: unknown) => (typeof agentId === 'string' ? memberAsks.rulesOf(agentId) : []));
-ipcMain.handle('memberAsks:removeRule', (evt, agentId: unknown, words: unknown) => {
-  if (!fromAppPage(evt) || typeof agentId !== 'string' || typeof words !== 'string') return { ok: false };
-  try { return { ok: memberAsks.removeRule(agentId, words) }; } catch (e) { console.error('[asks] remove rule', e); return { ok: false }; }
 });
 ipcMain.handle('githubHeld:decide', (_evt, id: unknown, decision: unknown, note: unknown) => {
   if (typeof id !== 'string' || (decision !== 'approve' && decision !== 'decline' && decision !== 'changes')) return { ok: false };
@@ -8063,7 +8068,7 @@ ipcMain.handle('agent:deleted', (_evt, id: unknown): { withdrawn: number; cards:
   const agentCapabilities = { ...(readConfig().agentCapabilities ?? {}) };
   delete agentCapabilities[id];
   writeConfig({ agentCapabilities });
-  // Its always allowed commands and held asks go too (member-asks-to-run.md).
+  // Its held asks go too (member-asks-to-run.md).
   try { memberAsks.dropMember(id); } catch (e) { console.error('[asks] drop member', e); }
   if (!hive.enabled()) return { withdrawn: 0, cards: 0 };
   try { return hive.memberDeleted(id); } catch (e) { console.error('[hive] memberDeleted failed:', e); return { withdrawn: 0, cards: 0 }; }

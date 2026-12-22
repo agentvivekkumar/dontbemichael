@@ -36,6 +36,15 @@ test('an older Claude Code gets settings it can read', async () => {
   assert.ok(current.hooks.PostToolBatch);
 });
 
+test('a check that is cut off refuses the step, on a Claude Code that can', async () => {
+  // Value: protects=a sleeping computer never lets an unchecked step run (P6), and an older Claude Code still starts; fails_when=the setting is missing from 2.1.295 up, or written for an older or unread one; why_new=measured: 12 of 13 cut off checks ran the step; seam=real settings file; no_claim=Claude Code obeying it (live run)
+  const onFailure = async (v) => (await settingsFor(v)).hooks.PreToolUse[0].hooks[0].onFailure;
+  assert.equal(await onFailure('2.1.295'), 'block');
+  assert.equal(await onFailure('2.1.294'), undefined);
+  assert.equal(await onFailure(null), undefined);
+  assert.equal((await settingsFor('2.1.356')).hooks.PostToolUse[0].hooks[0].onFailure, undefined);
+});
+
 test('each hook is kept from its floor up, and an unread version keeps none with a floor', () => {
   // Value: protects=the floor boundary, and a failed probe never brings the Settings Error back; fails_when=the boundary is off by one or a failed probe keeps a hook an old CLI refuses; why_new=owner 2026-10-30 D1; seam=none; no_claim=the floors themselves
   const all = { Stop: 1, PostCompact: 2, StopFailure: 3, PostToolBatch: 4 };

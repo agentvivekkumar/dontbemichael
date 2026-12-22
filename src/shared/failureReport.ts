@@ -232,6 +232,8 @@ export const LOG_KIND_CLASS: Readonly<Record<string, FailureClass>> = {
   // A member's ask the app could not hold (reported as member-ask-failed);
   // member-asked is the ordinary count of asks and answers.
   'member-ask-failed': 'repo', 'member-asked': 'none',
+  // A command too long or too odd to check against the short list; it ran.
+  'loss-unread': 'none',
   ...Object.fromEntries(HIDDEN_CALL_KINDS.map((k) => [k, 'repo'])),
   // The office break is the owner's account (credit, sign in, limit).
   'office-break': 'owner',

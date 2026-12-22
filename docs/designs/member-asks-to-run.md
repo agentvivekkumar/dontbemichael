@@ -6,6 +6,10 @@ Status: built (2026-12-21) after CEO review (Selective expansion) and eng review
 > auto mode. Where this plan says "with auto mode off" (D2, D5, Michael's exception), read it as history:
 > Michael's asks are held on a card like any member's.
 
+> **2026-12-22:** narrowed by [plain-member-asks.md](plain-member-asks.md). Only a short list of real
+> losses asks, the app checks it on every install, the card leads with what would be lost, and Always
+> allow, the own plumbing rule and the 1:1 exception are gone. Where the two differ, that plan holds.
+
 ## Problem (owner, 2026-12-21)
 
 "I have seen this happening a few times and the reason is typically found when going to the

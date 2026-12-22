@@ -13,7 +13,7 @@ import { INBOX_SWEEP_REASON, sweepsInbox } from '../shared/inboxSweep';
  */
 import type { RefusalGate } from '../shared/pulseSafety';
 import { createServer, type Server } from 'node:net';
-import { existsSync, lstatSync, readdirSync, readlinkSync, realpathSync, rmSync } from 'node:fs';
+import { existsSync, lstatSync, readlinkSync, realpathSync, rmSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { homedir, tmpdir } from 'node:os';
 import { Notification, type WebContents } from 'electron';
@@ -110,9 +110,10 @@ import { mcpIntegrationId } from '../shared/integrations';
 import { localGitContext } from '../shared/localGit';
 import { cleanGitHubCapability, githubAccess, githubContext, githubToolName, isGitHubConnectorUrl, namesGitHub, type VisibilityNow } from '../shared/github';
 import type { GitHubHeldStore } from './githubConnector';
-import type { MemberAskStore } from './memberAsks';
+import type { AskedCall, MemberAskStore } from './memberAsks';
 import * as nodePath from 'node:path';
-import { HELD_TEXT, NEVER_HELD_TOOLS, allowAnswer, denyAnswer, isOwnPlumbing, storeFailText } from '../shared/memberAsks';
+import { HELD_TEXT, NEVER_HELD_TOOLS, allowAnswer, denyAnswer, storeFailText, type PermissionAnswer } from '../shared/memberAsks';
+import { SHELL_TOOLS, inside as insidePath, lossOf, type LossPlaces, type LossReading } from '../shared/lossList';
 import { accessLine, unheldMailboxesLine, agentAccessSummary, whatsappLineDelivery, whatsappSetupLine, type WhatsAppLineDelivered } from '../shared/agentAccess';
 import { MAIL_TOOL_OPS, mailAccess } from '../shared/mailboxes';
 import { WHATSAPP_TOOL_OPS, whatsappAccess } from '../shared/whatsapp';
@@ -124,7 +125,7 @@ import { ownerQuestionsContext, ownerRequestsContext, stuckCardsContext } from '
 import { lastAssistantLine, lastAssistantText, type SaidLine } from './transcriptText';
 import { stopReasonFor, type OfficeStopReason } from '../shared/officeBreak';
 import { RESTARTED_NOTE } from '../shared/upkeep';
-import { promptToolName, stuckCause, type StuckTool } from '../shared/stuckCause';
+import { promptToolName, stuckCause, toolKind, type StuckTool } from '../shared/stuckCause';
 import { askedTool } from '../shared/failureReport';
 
 /** An MCP tool, or Claude Code's tools for MCP resources. */
@@ -186,17 +187,12 @@ export type PlanSignal =
   | { kind: 'prompt'; agentId: string }
   | { kind: 'turn'; agentId: string };
 
-/** How isOwnPlumbing reads links on disk. A link to nothing yet still leads
- *  away (a write would make its target), so it reads as the disk's root. */
-const LINKS = {
-  real: (p: string): string => {
-    try { return realpathSync.native(p); } catch { /* not there, or a link to nothing */ }
-    try { return lstatSync(p).isSymbolicLink() ? nodePath.parse(p).root : p; } catch { return p; }
-  },
-  links: (dir: string): boolean => {
-    try { return readdirSync(dir, { withFileTypes: true }).some((e) => e.isSymbolicLink()); } catch { return false; }
-  }
-};
+/** Where one path leads, following a link. A link to nothing yet still leads
+ *  out of the folder it is in. */
+function linkTarget(p: string): string {
+  try { return realpathSync.native(p); } catch { /* not there, or a link to nothing */ }
+  try { return lstatSync(p).isSymbolicLink() ? nodePath.parse(p).root : p; } catch { return p; }
+}
 
 export class HookServer {
   private server: Server | null = null;
@@ -836,6 +832,10 @@ export class HookServer {
     if ((event === 'PostToolUse' || event === 'PostToolUseFailure') && agentId && isMcpCall(p.tool_name) && this.github) {
       try { this.github.held.onEnd(p.tool_use_id, event === 'PostToolUse' && p.tool_is_error !== true); } catch { /* the approval stays in flight until the session ends */ }
     }
+    // The owner's yes to a loss is used up by a call that ran, and given back
+    // by one another check refused (docs/designs/plain-member-asks.md, 2).
+    if (event === 'PostToolUse' || event === 'PostToolUseFailure') this.memberAsks?.callEnded(p.tool_use_id);
+    if (event === 'PostToolBatch') this.memberAsks?.batchEnded(batchToolUseIds(p.tool_calls));
 
     // Mailboxes added in Settings (md-mail): the agent's Capabilities for the
     // mailbox named in the call (the broker checks it again). The Claude
@@ -1037,6 +1037,17 @@ export class HookServer {
       if (d.deny) {
         this.emitRefused(agentId, event, p, 'folder');
         return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: d.reason } };
+      }
+    }
+
+    // A shell command that would lose work for good waits for the owner, on
+    // every install and for everyone (docs/designs/plain-member-asks.md). After
+    // the walls, so a command they refuse never makes a card.
+    if (event === 'PreToolUse' && agentId && SHELL_TOOLS.has(toolName)) {
+      const held = this.holdLoss(agentId, p);
+      if (held) {
+        this.emitRefused(agentId, event, p);
+        return mcpDeny(held);
       }
     }
 
@@ -1372,17 +1383,78 @@ export class HookServer {
     try { this.onPlan?.(signal); } catch (e) { console.error('[office break]', e); }
   }
 
+  /** The member's own folders, where nothing it deletes is anyone else's. */
+  private lossPlaces(agentId: string): LossPlaces {
+    const root = this.hive.root();
+    const home = expandTilde(this.getConfig().harnessHome ?? '');
+    // An office kept inside a temp folder is still an office.
+    const office = home ? linkTarget(home) : '';
+    const temps = tempFolders(process.platform, tmpdir()).filter((t) => !office || !insidePath(office, linkTarget(t), nodePath));
+    return {
+      own: [root ? join(root, 'agents', agentId) : '', home ? join(home, AGENT_TMP_DIR, agentTmpName(agentId)) : '', ...temps].filter(Boolean),
+      temp: tmpdir(), home: homedir(), path: nodePath, real: linkTarget
+    };
+  }
+
+  /** What a shell command would lose. One that can't be read runs, as it always
+   *  has, and is counted. */
+  readLoss(agentId: string, tool: string, command: unknown, cwd: string): LossReading {
+    let r: LossReading = { losses: [], unread: true };
+    try { if (typeof command === 'string') r = lossOf(command, cwd, this.lossPlaces(agentId), tool); } catch (e) { console.error('[asks] read', e); }
+    return r;
+  }
+
+  private noteUnread(agentId: string): void {
+    try { this.hive.appendLog({ kind: 'loss-unread', agentId }); } catch { /* best effort */ }
+  }
+
+  /** The reason a shell command may not run yet, or null when it may. */
+  private holdLoss(agentId: string, p: HookPayload): string | null {
+    const store = this.memberAsks;
+    if (!store) return null;
+    const tool = p.tool_name ?? '';
+    const cwd = typeof p.cwd === 'string' ? p.cwd : '';
+    const r = this.readLoss(agentId, tool, (p.tool_input as { command?: unknown } | undefined)?.command, cwd);
+    if (!r.losses.length) {
+      if (r.unread) this.noteUnread(agentId);
+      return null;
+    }
+    return this.holdCall({ agentId, tool, input: p.tool_input, cwd, losses: r.losses, useId: p.tool_use_id });
+  }
+
+  /** Runs on the owner's yes (null), or holds it on a card. A store that can't
+   *  save refuses: never a run by accident. */
+  private holdCall(call: AskedCall): string | null {
+    try {
+      return this.memberAsks!.answer(call).kind === 'allow' ? null : HELD_TEXT;
+    } catch (e) {
+      try { this.hive.appendLog({ kind: 'member-ask-failed', agentId: call.agentId, reason: 'store-unsaved' }); } catch { /* best effort */ }
+      try { this.onAskFailed?.(call.agentId); } catch { /* the member is still refused */ }
+      console.error('[asks] store', e);
+      let michael = 'Michael';
+      try { michael = resolveGodName(this.hive.registry().agents[this.hive.registry().godId ?? 'god']?.name); } catch { /* default name */ }
+      return storeFailText(michael);
+    }
+  }
+
+  /** Claude Code asked about work inside the walls that loses nothing: the app says yes. */
+  private ranUnasked(agentId: string, tool: string): PermissionAnswer {
+    try { this.hive.appendLog({ kind: 'member-asked', agentId, tool: toolKind(tool), outcome: 'ran-unasked' }); } catch { /* best effort */ }
+    return allowAnswer();
+  }
+
   /**
-   * The answer to one PermissionRequest. No answer ({}) lets the terminal ask
-   * as before: the owner is in 1:1 with the member, the question tools, or no
-   * store yet. The app's own tools and plumbing run. Anything else runs if the owner allowed it, or
-   * is held on a Needs you card and the member told to carry on.
+   * The answer to one PermissionRequest: Claude Code is about to ask in the
+   * terminal, because a check was cut off, an owner's own hook asks, or the
+   * command is written oddly. No answer ({}) lets it ask: the question tools,
+   * a frame that can't be matched, or no store yet. Shell and file work inside
+   * the walls runs unless it is on the short list (plain-member-asks.md);
+   * anything else is held on a Needs you card.
    */
   private permissionRequest(agentId: string | undefined, p: HookPayload): unknown {
     const tool = p.tool_name ?? '';
     const store = this.memberAsks;
     if (!agentId || !tool || !store || NEVER_HELD_TOOLS.has(tool)) return {};
-    if (this.onHold(agentId)) return {};
     const cwd = typeof p.cwd === 'string' && p.cwd ? p.cwd : '';
     // A cut down frame can't be matched to what the owner saw: ask as before.
     if (!cwd || p.tool_input_trimmed) return {};
@@ -1394,20 +1466,15 @@ export class HookServer {
     }
     // A GitHub write the owner approved, already let through by its own gate.
     try { if (this.github?.held.isRunning(agentId, tool, input)) return allowAnswer(); } catch { /* falls to a card */ }
-    const root = this.hive.root();
-    if (root && isOwnPlumbing(tool, input, cwd, { agentDir: join(root, 'agents', agentId), triageDir: join(root, 'triage'), home: homedir(), disk: LINKS }, nodePath)) return allowAnswer();
-    try {
-      const v = store.answer(agentId, tool, input, cwd);
-      if (v.kind === 'allow') return allowAnswer();
-      return denyAnswer(HELD_TEXT);
-    } catch (e) {
-      try { this.hive.appendLog({ kind: 'member-ask-failed', agentId, reason: 'store-unsaved' }); } catch { /* best effort */ }
-      try { this.onAskFailed?.(agentId); } catch { /* the member is still refused */ }
-      console.error('[asks] store', e);
-      let michael = 'Michael';
-      try { michael = resolveGodName(this.hive.registry().agents[this.hive.registry().godId ?? 'god']?.name); } catch { /* default name */ }
-      return denyAnswer(storeFailText(michael));
-    }
+    if (FOLDER_READ_TOOLS.has(tool) || FOLDER_WRITE_TOOLS.has(tool)) return this.ranUnasked(agentId, tool);
+    const i = (input ?? {}) as { command?: unknown; dangerouslyDisableSandbox?: unknown };
+    const shell = SHELL_TOOLS.has(tool);
+    const losses = shell ? this.readLoss(agentId, tool, i.command, cwd).losses : [];
+    if (shell && !losses.length && i.dangerouslyDisableSandbox !== true) return this.ranUnasked(agentId, tool);
+    const call: AskedCall = { agentId, tool, input, cwd, losses };
+    if (losses.length && store.hasPassed(call)) return allowAnswer();
+    const held = this.holdCall(call);
+    return held ? denyAnswer(held) : allowAnswer();
   }
 
   /** Is the owner in 1:1 with this agent (registry `onHold`)? */

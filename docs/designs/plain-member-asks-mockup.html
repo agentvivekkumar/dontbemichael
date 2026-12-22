@@ -1,0 +1,20 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Plain member asks mockup</title><style>
+:root{--bg:#F7F7FB;--card:#fff;--ink:#1E1B2E;--ink2:#4A4660;--ink3:#6C6884;--line:#E8E6F2;--indigo:#4338CA;--sh:0 1px 2px rgba(30,27,46,.05),0 6px 18px rgba(62,52,140,.08)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:12.5px/18px Sora,-apple-system,system-ui,sans-serif;padding:28px}
+.row{display:flex;gap:28px;align-items:flex-start;flex-wrap:wrap}.col{width:388px}h2{font-size:14px;margin:0 0 4px}.cap{color:var(--ink3);margin:0 0 12px;min-height:36px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--sh);padding:12px 13px;margin-bottom:12px;display:grid;gap:8px}
+.t{display:flex;gap:7px;align-items:center;font-weight:600;line-height:17px}.a{width:17px;height:17px;border-radius:50%;background:#E3F0FF;display:grid;place-items:center;font-size:10px;flex:none}
+.x{margin-left:auto;color:var(--ink3)}.m{font:11.5px/16px "IBM Plex Mono",Menlo,monospace;color:var(--ink2);overflow-wrap:anywhere}
+.l{color:var(--indigo);font-weight:600;font-size:12px}.s{color:var(--ink2);font-size:12px;line-height:17px}.b{display:flex;gap:7px;justify-content:flex-end;flex-wrap:wrap}
+.btn{height:28px;border:1px solid #DDD9EC;border-radius:9px;padding:0 11px;font-weight:600;font-size:12px;display:inline-flex;align-items:center;background:#fff}.p{background:var(--ink);color:#fff;border-color:var(--ink)}
+.g{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:11.5px;color:var(--ink2)}.g b{font-weight:400;color:var(--ink3)}
+</style></head><body><div class="row">
+<div class="col"><h2>Today</h2><p class="cap">The owner reads shell text to decide.</p>
+<div class="c"><div class="t"><span class="a">🖥</span>Nick asks to run a command<span class="x">⌃</span></div><div>Use Bash</div><div class="m">cd "/Users/sam/Office/IT/website"; git branch -f tmp f53855a && git reset -q --hard dffdc6a</div><div class="l">See details</div><div class="b"><span class="btn">Don't allow</span><span class="btn">Always allow git branch and git reset</span><span class="btn p">Allow once</span></div></div></div>
+<div class="col"><h2>A. Plain card, no Always</h2><p class="cap">The title says what would be lost. Commands only under See details.</p>
+<div class="c"><div class="t"><span class="a">🖥</span>Nick wants to throw away unsaved changes<span class="x">⌃</span></div><div>Puts the website files back to an earlier version.</div><div class="s">You'd lose: any changes in the website folder that were not saved yet. This can't be undone.</div><div class="l">See details</div><div class="b"><span class="btn">Don't allow</span><span class="btn p">Allow</span></div></div>
+<p class="cap" style="min-height:0">With See details open:</p>
+<div class="c"><div class="t"><span class="a">🖥</span>Nick wants to delete a folder<span class="x">⌃</span></div><div>Removes the old slides folder in Marketing.</div><div class="s">You'd lose: everything in that folder. This can't be undone.</div><div class="l">Hide details</div><div class="g"><b>Folder</b><span class="m">/Users/sam/Office/Marketing/Slides old</span><b>Command</b><span class="m">rm -rf "/Users/sam/Office/Marketing/Slides old"</span></div><div class="b"><span class="btn">Don't allow</span><span class="btn p">Allow</span></div></div></div>
+<div class="col"><h2>B. Plain card, plain Always</h2><p class="cap">The same card, plus a standing yes for this kind of loss.</p>
+<div class="c"><div class="t"><span class="a">🖥</span>Nick wants to throw away unsaved changes<span class="x">⌃</span></div><div>Puts the website files back to an earlier version.</div><div class="s">You'd lose: any changes in the website folder that were not saved yet. This can't be undone.</div><div class="l">See details</div><div class="b"><span class="btn">Don't allow</span><span class="btn">Always let Nick do this</span><span class="btn p">Allow once</span></div></div></div>
+</div></body></html>

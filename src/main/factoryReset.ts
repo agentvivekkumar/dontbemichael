@@ -98,7 +98,7 @@ export const APP_DATA_ENTRIES = [
   'mail-proposals.json',
   // GitHub writes held for the owner (github-connector-modes.md).
   'github-held.json',
-  // A member's held asks and the owner's Always allow rules (member-asks-to-run.md).
+  // A member's held asks (member-asks-to-run.md).
   'member-asks.json',
   'mail-holds.json',
   // Calendar changes held for the owner (calendarHeld.ts).

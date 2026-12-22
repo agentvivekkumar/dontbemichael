@@ -36,7 +36,9 @@ import { FOUNDATION_CAP, LIST_CAP, foundationAsk } from '../shared/foundations';
 type FoundationAskShape = { kind?: unknown; foundation?: unknown };
 
 import { hookShell, shellCommand, type HookShell } from './hookShell';
-import { hooksForCli, takesWriteBlock } from '../shared/modelCliFloor';
+import { hooksForCli, takesHookBlock, takesWriteBlock } from '../shared/modelCliFloor';
+import { SHELL_TOOLS } from '../shared/lossList';
+import { SHELL_UNCHECKED } from '../shared/memberAsks';
 import { CLOSING_COMPLETE_RE } from '../shared/closingTime';
 import {
   entriesBlock, isProcedureSlug, MAX_PROCEDURE_CHARS, parseIndex, parseInbox, renderIndex, type MemoryEntry
@@ -2165,9 +2167,9 @@ export class HiveManager {
     // and the hook names it (hookShell.ts).
     const node = this.nodeCommand();
     const cmd = shellCommand(shell, node, shim);
-    const entry = (matcher?: string) => ({
+    const entry = (matcher?: string, block = false) => ({
       ...(matcher ? { matcher } : {}),
-      hooks: [{ type: 'command', command: cmd, ...(process.platform === 'win32' ? { shell } : {}) }]
+      hooks: [{ type: 'command', command: cmd, ...(process.platform === 'win32' ? { shell } : {}), ...(block ? { onFailure: 'block' } : {}) }]
     });
     // #63 / TODOS: MCP servers from plugins are already blocked (--strict-mcp-config
     // / ENABLE_CLAUDEAI_MCP_SERVERS). Plugin skills, hooks and agent definitions
@@ -2271,7 +2273,8 @@ export class HiveManager {
       hooks: hooksForCli({
         Stop: [entry()],
         SubagentStop: [entry()],
-        PreToolUse: [entry('*')],
+        // A check that never answers refuses the step, and the agent tries again (P6).
+        PreToolUse: [entry('*', takesHookBlock(cliVersion))],
         PostToolUse: [entry('*')],
         // A call that failed: the floor ends it by its id, like a finished one.
         PostToolUseFailure: [entry('*')],
@@ -7330,11 +7333,12 @@ Only Michael asks the owner, on Needs you. A team member files what its work nee
 // ─── cth-hook shim (written to <hive>/bin/cth-hook.cjs) ──────────────────────
 // A pipe: read the hook payload on stdin, forward it to the hive's UDS, and
 // relay the response back to `claude`. The decisions live in the main process
-// (HookServer); the shim makes only three of its own (owner, 2026-10-02):
+// (HookServer); the shim makes only four of its own (owner, 2026-10-02):
 // AGENT_ID is always the agent (a Task subagent's id rides as subagent_id); an
 // MCP call too big for one frame is sent with its short input fields; and an
 // MCP call is refused when the app cannot answer (no socket, error, 5 s
-// timeout). Everything else never blocks on error.
+// timeout), and so is a shell command (plain-member-asks.md, P6). Everything
+// else never blocks on error.
 const HOOK_SHIM = `#!/usr/bin/env node
 'use strict';
 const net = require('net');
@@ -7400,6 +7404,8 @@ process.stdin.on('end', () => {
   const tool = String(payload.tool_name || '');
   const mcp = payload.hook_event_name === 'PreToolUse' && (tool.indexOf('mcp__') === 0 || ${JSON.stringify([...MCP_RESOURCE_TOOLS])}.indexOf(tool) >= 0);
   const web = payload.hook_event_name === 'PreToolUse' && ${JSON.stringify([...WEB_TOOLS])}.indexOf(tool) >= 0 && me !== ${JSON.stringify(RESEARCH_ID)};
+  // A shell command the app never judged could lose work for good: not run, tried again (P6).
+  const shell = payload.hook_event_name === 'PreToolUse' && ${JSON.stringify([...SHELL_TOOLS])}.indexOf(tool) >= 0;
   // Research's file tools have the hook as their only wall: every one of its
   // calls fails closed when the app can't answer (ship review pass 3).
   const research = payload.hook_event_name === 'PreToolUse' && me === ${JSON.stringify(RESEARCH_ID)};
@@ -7425,12 +7431,12 @@ process.stdin.on('end', () => {
   // with only its short input fields: the connector, mail and QuickBooks gates
   // decide on the tool name, server and mailbox, never the body (owner, 2026-10-02).
   let line = JSON.stringify(payload);
-  // Any save, and any command asked to run outside the sandbox, is sent with
+  // Any save, and any shell command, is sent with
   // only its short fields when it is too big for one frame, so the app still
   // judges where it goes (ship review): a lost answer would let it through.
   // Every file tool too: a frame the app drops is a call nobody checked.
   const fileTool = payload.hook_event_name === 'PreToolUse' && ${JSON.stringify([...FOLDER_READ_TOOLS, ...FOLDER_WRITE_TOOLS])}.indexOf(tool) >= 0;
-  const bigCheck = payload.hook_event_name === 'PreToolUse' && (fileTool || (tool === 'Bash' && input.dangerouslyDisableSandbox === true));
+  const bigCheck = payload.hook_event_name === 'PreToolUse' && (fileTool || shell);
   const shortFields = () => {
     const small = {};
     for (const k of Object.keys(input)) {
@@ -7481,14 +7487,14 @@ process.stdin.on('end', () => {
     settled = true;
     // A deny leaves only once it is written too, or the engine reads no
     // answer and runs the step.
-    if (mcp || web || research || tempSave) { say(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: mcp ? ${JSON.stringify(CONNECTOR_UNDECIDED)} : web ? ${JSON.stringify(WEB_SETTINGS_UNREADABLE)} : ${JSON.stringify(RESEARCH_UNCHECKED_TOOL)} } })); return; }
+    if (mcp || web || research || tempSave || shell) { say(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: mcp ? ${JSON.stringify(CONNECTOR_UNDECIDED)} : web ? ${JSON.stringify(WEB_SETTINGS_UNREADABLE)} : shell && !research ? ${JSON.stringify(SHELL_UNCHECKED)} : ${JSON.stringify(RESEARCH_UNCHECKED_TOOL)} } })); return; }
     process.exit(0);
   };
   if (!sock) { fail(); return; }
   let resp = '';
   // Leave only once the answer is written: on macOS a pipe write finishes
   // later, and leaving at once cut a long answer at 8 KB (#782 CI).
-  const done = () => { if (settled) return; if (!resp && (mcp || web || research || tempSave)) { fail(); return; } settled = true; if (resp) { say(resp); return; } process.exit(0); };
+  const done = () => { if (settled) return; if (!resp && (mcp || web || research || tempSave || shell)) { fail(); return; } settled = true; if (resp) { say(resp); return; } process.exit(0); };
   const c = net.createConnection(sock, () => c.write(line + '\\n'));
   c.setEncoding('utf8');
   c.on('data', (d) => { resp += d; });

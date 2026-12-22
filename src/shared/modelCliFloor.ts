@@ -88,11 +88,26 @@ export const CLAUDE_HOOK_CLI_FLOOR: Readonly<Record<string, string>> = {
  *  app's own folder rule holds the file tools alone. */
 export const WRITE_BLOCK_CLI_FLOOR = '2.1.317';
 
+/** The first Claude Code whose hooks take `onFailure: "block"`: a check that is
+ *  cut off (the computer slept) refuses the step instead of letting it run
+ *  (docs/designs/plain-member-asks.md, P6). An older one stops on a key it
+ *  doesn't know, so it goes without. */
+export const HOOK_BLOCK_CLI_FLOOR = '2.1.295';
+
+/** Whether this Claude Code can refuse a step whose check never answered. */
+export function takesHookBlock(cliVersion: string | null | undefined): boolean {
+  return atLeast(cliVersion, HOOK_BLOCK_CLI_FLOOR);
+}
+
+function atLeast(cliVersion: string | null | undefined, floor: string): boolean {
+  const have = cliVersion && /\d+\.\d+\.\d+/.test(cliVersion) ? cliVersion : null;
+  return !!have && !isNewer(floor, have);
+}
+
 /** Whether this Claude Code takes the setting that keeps file tools to the
  *  agent's own folders. */
 export function takesWriteBlock(cliVersion: string | null | undefined): boolean {
-  const have = cliVersion && /\d+\.\d+\.\d+/.test(cliVersion) ? cliVersion : null;
-  return !!have && !isNewer(WRITE_BLOCK_CLI_FLOOR, have);
+  return atLeast(cliVersion, WRITE_BLOCK_CLI_FLOOR);
 }
 
 /** The hooks this Claude Code takes, the rest left out. A version nobody could
