@@ -44,12 +44,9 @@
     "deliveryPaused": "queued messages held (whole floor)",
     "halting": "stopping after this step…",
     "steersQueued": "{{count}} notes waiting",
-    "steerPlaceholder": "send this agent a note… (arrives as context on its next turn, nothing is typed into its terminal)",
-    "steer": "steer",
     "flashResumed": "tools allowed again",
     "flashPaused": "tools blocked from the next call on",
     "flashHalt": "will stop after the current step",
-    "flashSteer": "note queued, arrives on its next turn",
     "allowTools": "allow tools",
     "allowToolsTip": "Give its tools back. The agent keeps its session and picks up where it stopped.",
     "allowToolsAria": "Allow tools again",
@@ -58,9 +55,7 @@
     "blockToolsAria": "Block this agent from using tools",
     "stopAfterStep": "stop after this step",
     "stopAfterStepTip": "Let it finish the step it is on, then stop. The process and its session survive, so Restart and Continue can pick it back up. To end the process outright, use the X.",
-    "stopAfterStepAria": "Stop this agent after the current step",
-    "steerTip": "Hands the agent a note at its next turn boundary. It does not interrupt what it is doing now, and nothing is typed into its terminal.",
-    "steerAria": "Send this agent a note"
+    "stopAfterStepAria": "Stop this agent after the current step"
   },
   "askMe": {
     "lockedClosing": "Closing time: answers open again when the office does.",
@@ -1509,14 +1504,9 @@
     "watching": "Watching",
     "aboutPrefix": "About {{name}}: ",
     "regionAria": "Reaching {{name}}",
-    "explain": "{{name}} takes work from {{godName}}. To ask {{name}} something, tell {{godName}}, or talk to {{name}} 1:1.",
+    "explain": "{{name}} takes work from {{godName}}.",
     "stuck": "{{name}} stopped on something in their session. The app restarts them to clear it.",
-    "message": "Message {{godName}} about {{name}}",
-    "talk": "Talk 1:1",
-    "holdFailed": "Couldn't start the 1:1. Try again.",
-    "inOneOnOne": "In 1:1 with {{name}}",
-    "inOneOnOneNote": "In 1:1 with {{name}}. {{godName}} sends {{name}} no work until you end it.",
-    "endOneOnOne": "End 1:1"
+    "message": "Message {{godName}} about {{name}}"
   },
   "memoryNotes": {
     "title": "{{name}}'s memory",

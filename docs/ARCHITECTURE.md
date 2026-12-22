@@ -449,7 +449,7 @@ src/
     ErrorBoundary,           a crash in the window shows a recovery screen with Reload, not a blank window
     ProfileTab,              the first tab on every agent: job, folder (Open folder), full instructions
     MemoryNotes,             an agent's Memory tab as grouped notes; "Show the file" keeps the raw text
-    OwnerViaMichaelBar,      replaces a team member's message box outside 1:1 (Message Michael / Talk 1:1)
+    OwnerViaMichaelBar,      under a team member's watch only terminal: Message Michael about them
     OfficeFolderMissing,     launch screen shown only when the office folder is missing
     YourBusinesses,          Settings, General, Your businesses: the same rows as the top bar's business menu
                              (shell/BusinessMenu.tsx, shell/businessMenuRows.ts), with Open, Find it and Remove, and

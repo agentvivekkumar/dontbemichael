@@ -11,7 +11,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const loadTs = require('./load-ts.cjs');
 
-const { stripAnsi } = loadTs('src/renderer/src/components/ansiText.ts');
+const { stripAnsi } = loadTs('src/shared/ansiText.ts');
 
 test('translates cursor-forward into spaces (the issue #141 capture)', () => {
   // Reconstructed from the screenshot attached to the issue: the CLI repaints
@@ -66,7 +66,7 @@ test('plain text — unicode included — passes through untouched', () => {
 });
 
 // An escape split across two pty chunks must not leak its tail as text.
-const { createAnsiStripper, MAX_CARRY } = loadTs('src/renderer/src/components/ansiText.ts');
+const { createAnsiStripper, MAX_CARRY } = loadTs('src/shared/ansiText.ts');
 
 function feed(chunks) {
   const strip = createAnsiStripper();

@@ -249,7 +249,7 @@ export const LOG_KIND_CLASS: Readonly<Record<string, FailureClass>> = {
   // next check (which-businesses-run-the-office.md); nothing to report.
   'office-count': 'none',
   'case-study-draft': 'none', 'case-study-logo': 'none', 'case-study-pdf': 'none', 'case-study-send': 'none', 'case-study-sent': 'none',
-  'agent-hold': 'none', 'app-start': 'none', 'archive': 'none', 'card-reopen': 'none', 'clear': 'none',
+  'app-start': 'none', 'archive': 'none', 'card-reopen': 'none', 'clear': 'none',
   'clear-cancelled': 'none', 'clear-handoff-asked': 'none', 'closed-by-owner': 'none', 'compact': 'none',
   // The new model card's one test shows its own outcome to the owner.
   'model-test': 'none',

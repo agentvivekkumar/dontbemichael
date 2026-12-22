@@ -81,7 +81,7 @@ test('a late check in closes the card; a blip on one beat never raises one', () 
 });
 
 test('mid work silence counts only on Claude, and never while the owner types (SD9)', () => {
-  // Value: protects=no false card on a long Codex or Gemini turn or during Talk 1:1; fails_when=non Claude members are watched mid work or typing counts as busy; why_new=SD9, outside voice 3; seam=none; no_claim=real engines
+  // Value: protects=no false card on a long Codex or Gemini turn or while the owner types to Michael; fails_when=non Claude members are watched mid work or typing counts as busy; why_new=SD9, outside voice 3; seam=none; no_claim=real engines
   for (const engine of ['codex', 'gemini']) {
     const r = rig();
     r.watch.beat([member({ engine, statusTicks: false })]);
@@ -94,7 +94,7 @@ test('mid work silence counts only on Claude, and never while the owner types (S
   typing.watch.noteHook('kelly');
   const end = typing.clock.t + 10 * 60_000;
   while (typing.clock.t < end) { typing.clock.t += BEAT; typing.watch.beat([member({ lastOutputAt: typing.clock.t, lastInputAt: typing.clock.t - 2000 })]); }
-  assert.equal(typing.watch.list().length, 0, 'the owner typing in Talk 1:1');
+  assert.equal(typing.watch.list().length, 0, 'the owner typing');
   const quiet = rig();
   quiet.watch.beat([member()]);
   quiet.watch.noteHook('kelly');

@@ -124,7 +124,8 @@ moving, and brings you only the decisions that need you.
 - Team members save files only in their own folders, and a team member whose safe setup could not
   be written does not start. When Michael stops at a permission prompt, the app restarts him, and
   you hear about it only if it happens again.
-- Only Michael sends you desktop notifications. Talk 1:1 with any team member when you want to.
+- Only Michael sends you desktop notifications. You talk only to Michael: a member's Work tab is for
+  watching, with a button that starts a message to Michael about them.
 
 ### 2. Hire the right person in four steps
 - Who, Job, Role, Finalize. Pick a character from The Office and they bring a real job: the one a
@@ -357,7 +358,7 @@ moving, and brings you only the decisions that need you.
   the first free time, even sooner. An email that offers times has a Find earlier times link on
   its card, which sends it back for the first free times from now.
 - A team member stuck on a prompt only a person could answer is restarted by the app, never
-  handed to you for a 1:1. If the restart does not take, or it happens again within half an
+  handed to you. If the restart does not take, or it happens again within half an
   hour, Michael moves their work to a teammate and tells you once, and closing time does not wait
   on them. His card says what the member was trying to do and that the app is at fault, and its
   Try again restarts them.
@@ -507,13 +508,19 @@ moving, and brings you only the decisions that need you.
 - The card's title says what would be lost and its folder. The command sits under See details. Two
   buttons, Allow and Don't allow; Always allow and its list on Capabilities are gone. Waiting cards that
   turn out harmless leave when the app starts, and the member is told to carry on.
-- It applies to everyone, Michael too, and in 1:1. A yes is used by one run, and given back when
+- It applies to everyone, Michael too. A yes is used by one run, and given back when
   another check on the computer refused that run.
 - A step whose check was cut off (the computer slept) or never answered is refused and tried again
   instead of running unchecked. The sleep case needs Claude Code 2.1.295 or later.
 - What it does not see: a script or SQL file run by name, code that deletes files, an SQL condition that
   matches everything, and a shell alias. It is checked live on Claude Code on a Mac; team members on other
   engines and real Windows shells are not yet proven.
+
+- 1:1 is gone: you talk only to Michael. Talk 1:1, the message box and the note to a member are removed;
+  the Work tab stays for watching, with Message Michael about them. A member never asks you in its own
+  window, and one left in 1:1 by an older version is released when the app starts.
+- A member on Antigravity left on a question only a person could answer is restarted after two minutes,
+  as members on Claude Code already are. Not yet tried on a real Antigravity question.
 
 ### 0.7.0 (2026-12-21)
 - Opus 5.6 and Sonnet 5.6 lead their groups in every model list, and a new office starts on Opus

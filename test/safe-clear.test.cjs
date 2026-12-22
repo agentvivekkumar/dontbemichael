@@ -24,7 +24,7 @@ const { SafeClearer } = loadTs('src/main/safeClearer.ts');
 const { HiveManager } = loadTs('src/main/hive.ts');
 
 const quiet = {
-  isGod: false, isAssistant: false, isClaude: true, held: false, paused: false,
+  isGod: false, isAssistant: false, isClaude: true, paused: false,
   contextTokens: 120_000, idleMs: 45 * 60_000, openCards: 0, inbox: 0, awaitingReplies: 0, openQuestions: 0
 };
 
@@ -32,7 +32,7 @@ test('clear only when it\'s worth it and nothing is open; never Michael', () => 
   assert.equal(sc.clearBlocker(quiet), null);
   for (const [k, v, why] of [
     ['isGod', true, 'michael'], ['isAssistant', true, 'assistant'], ['isClaude', false, 'engine'],
-    ['held', true, 'held'], ['paused', true, 'held'], ['contextTokens', 20_000, 'small'],
+    ['paused', true, 'held'], ['contextTokens', 20_000, 'small'],
     ['idleMs', 5 * 60_000, 'active'], ['openCards', 1, 'open-card'], ['inbox', 2, 'inbox'],
     ['awaitingReplies', 1, 'awaiting-reply'], ['openQuestions', 1, 'open-question']
   ]) assert.equal(sc.clearBlocker({ ...quiet, [k]: v }), why, k);

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useStore, type ToolKind, type StationKind } from '@/store/store';
-import { createAnsiStripper } from '@/components/ansiText';
+import { createAnsiStripper } from '@shared/ansiText';
 import { ACTION_AT_PROMPT } from '@/store/store';
+import { asksAPerson } from '@shared/terminalPrompt';
 
 // Tool call lines look like: `● Read SPEC.md`, `● Bash npm test`, `● Edit src/foo.ts`
 const TOOL_RE = /●\s+([A-Za-z][A-Za-z_]*)(?:\s+(.+))?/g;
@@ -27,14 +28,6 @@ const TOOLKIND_BY_NAME: Record<string, ToolKind> = {
 // "permission": the TUI footer always shows "bypass permissions on (shift+tab
 // to cycle)", which would otherwise flag a busy agent as blocked on every
 // repaint — making it flip-flop between working and blocked.
-const BLOCK_HINTS = [
-  /Do you want to proceed/i,
-  /❯\s*\d+\.\s*Yes/i,            // numbered approval menu, cursor on "1. Yes"
-  /Yes, and don't ask again/i,
-  /\(y\/n\)/i,
-  /\[y\/n\]/i,
-];
-
 // The /context output prints "235.3k/1m tokens (24%)" — sniff the DENOMINATOR
 // to learn the session's true context-window size. This is the only reliable
 // source for sessions on the CLI-default model: the "[1m]" alias exists only
@@ -147,8 +140,7 @@ export function usePtyParser(agentId: string) {
     }
 
     // Not running → a genuine approval/question prompt is on screen.
-    const recent = text.slice(-400);
-    if (BLOCK_HINTS.some(re => re.test(recent))) {
+    if (asksAPerson(text)) {
       // Only the god agent talks to the human, so only it is truly "blocked"
       // (needs you). A sub-agent sitting at a prompt is autonomous — it reads as
       // "waiting" and we don't raise a human-approval card for it.
@@ -170,7 +162,8 @@ export function usePtyParser(agentId: string) {
       } else {
         updateAgent(agentId, {
           status: 'waiting',
-          // A prompt is on screen: say so, so the panel can offer Talk 1:1.
+          // A prompt is on screen: say so, so the panel can say the app
+          // restarts them.
           action: ACTION_AT_PROMPT,
           currentStation: 'desk',
           blockReason: undefined

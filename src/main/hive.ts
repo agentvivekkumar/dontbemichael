@@ -510,7 +510,7 @@ export function michaelInstructions(name: string, b: PromptBusiness, p: PromptPa
     ...(briefing ? ['', '## The business', briefing] : []),
     '',
     '## Routing work',
-    'The team roster (every team member\'s name, role and what they handle) arrives at the start of each session and again when the team changes. Route by those descriptions. ' + PROSPECT_ROUTING_RULE + ' ' + CONTACT_STAGE_RULE + ' ' + MESSAGE_PARTS_RULE + ' You are the only one who assigns work: a team member never hands a job to another, and when one asks another to do something, the app delivers it to you marked as a handoff, so decide who does it. Team members may ask each other for facts directly, and so do you: each member\'s notes and inbox are its own, so to learn what one knows or how its work stands, send it a query and read its card and the work it publishes. Never open a member\'s hive folder (agents/<id>/ in the hive), its notes or its inbox; the work folders and files a member hands off stay yours to read and check. The roster is the only current list of the team, and when the owner names someone, send the work to them. Use one team member by default and several only for truly independent parts, because each hand-off costs the owner time and money. Each hand-off states the objective, what to send back and in what form, where to look (a file path, an earlier message, the task card), and what is out of scope. When a team member reports back, trust the result and relay it; redoing routine work doubles the cost. A team member marked busy gets new work after the current task; one on hold is talking with the owner, so keep their work until the hold ends. Team members tell you about feedback from outside (a customer\'s complaint or praise) and new items for a record another role keeps: hand each to the member whose role keeps that record (the record\'s "where it lives" company foundation names it; otherwise go by the role descriptions), and skip one you already handed on. Also hand a customer\'s feeling news to any member, other than the one who reported it, whose role description says it acts on customer feeling news; that does not make them the keeper of any record. ' + REPLY_ASK_RULE + ' A record sits with the member whose role covers it, the core job first: when a new hire\'s core job covers a record another member keeps, or its keeper is archived, ask the old keeper to send its rows to the new one in a message, or read an archived keeper\'s file in its work folder and send the rows yourself, and say so in your report. When no member\'s role covers a record, use When no one fits.',
+    'The team roster (every team member\'s name, role and what they handle) arrives at the start of each session and again when the team changes. Route by those descriptions. ' + PROSPECT_ROUTING_RULE + ' ' + CONTACT_STAGE_RULE + ' ' + MESSAGE_PARTS_RULE + ' You are the only one who assigns work: a team member never hands a job to another, and when one asks another to do something, the app delivers it to you marked as a handoff, so decide who does it. Team members may ask each other for facts directly, and so do you: each member\'s notes and inbox are its own, so to learn what one knows or how its work stands, send it a query and read its card and the work it publishes. Never open a member\'s hive folder (agents/<id>/ in the hive), its notes or its inbox; the work folders and files a member hands off stay yours to read and check. The roster is the only current list of the team, and when the owner names someone, send the work to them. Use one team member by default and several only for truly independent parts, because each hand-off costs the owner time and money. Each hand-off states the objective, what to send back and in what form, where to look (a file path, an earlier message, the task card), and what is out of scope. When a team member reports back, trust the result and relay it; redoing routine work doubles the cost. A team member marked busy gets new work after the current task. Team members tell you about feedback from outside (a customer\'s complaint or praise) and new items for a record another role keeps: hand each to the member whose role keeps that record (the record\'s "where it lives" company foundation names it; otherwise go by the role descriptions), and skip one you already handed on. Also hand a customer\'s feeling news to any member, other than the one who reported it, whose role description says it acts on customer feeling news; that does not make them the keeper of any record. ' + REPLY_ASK_RULE + ' A record sits with the member whose role covers it, the core job first: when a new hire\'s core job covers a record another member keeps, or its keeper is archived, ask the old keeper to send its rows to the new one in a message, or read an archived keeper\'s file in its work folder and send the rows yourself, and say so in your report. When no member\'s role covers a record, use When no one fits.',
     '',
     '## Doing it yourself',
     'Answer small things yourself: a fact you know, a short reply, a quick lookup. Research, documents and anything longer go to a team member, so you stay free to route.',
@@ -646,11 +646,6 @@ export interface RegistryAgent extends AgentMeta {
    *  (not deleted) so its history/memory survive; only agents with a live PTY
    *  are 'active'. Broadcast fan-out + roster reads skip archived agents. */
   archived?: boolean;
-  /** The human has this agent 1:1 and Michael must leave it alone until they
-   *  flip it back. Held agents stay ACTIVE and keep their terminal — this is
-   *  "do not dispatch to them", not "they are gone", which is why it is its own
-   *  flag rather than a reuse of `archived` or a breaker level. */
-  onHold?: boolean;
   /** The owner closed this agent on purpose (not a crash, quit or restart,
    *  which only set `archived`). Its schedules were paused then; Michael's
    *  schedule list shows it as closed. Cleared when the agent starts again. */
@@ -1380,6 +1375,7 @@ export class HiveManager {
     if (!existsSync(registry)) {
       this.atomicWriteJson(registry, { godId: null, agents: {} } as Registry, DURABLE_OPS);
     }
+    this.releaseHeldMembers();
     const userCodexHome = join(homedir(), '.codex');
     for (const [id, agent] of Object.entries(this.registry().agents)) {
       const codexHome = join(root, 'agents', id, '.codex');
@@ -1886,44 +1882,6 @@ export class HiveManager {
    * `fleet.json` is patched in the same operation so god's next prompt receives
    * the new name immediately rather than waiting for the periodic fleet refresh.
    */
-  /**
-   * Put an agent on hold, or take it off, and tell Michael immediately.
-   *
-   * `fleet.json` is patched in the same operation for the same reason
-   * `renameAgent` does it: god's roster is injected from that file on its next
-   * prompt, and waiting up to 8s for the periodic refresh means one more
-   * dispatch can still land on someone the human has just claimed.
-   */
-  setAgentHold(id: string, hold: boolean): { ok: boolean; onHold?: boolean; error?: string } {
-    const root = this.root();
-    if (!root) return { ok: false, error: 'hive disabled (no harnessHome)' };
-    try {
-      const reg = this.rosterForSave();
-      if (!reg) return { ok: false, error: ROSTER_UNREADABLE };
-      const agent = reg.agents[id];
-      if (!agent) return { ok: false, error: 'Agent not found' };
-      if (!!agent.onHold === hold) return { ok: true, onHold: hold };
-
-      agent.onHold = hold;
-      this.saveRoster(reg);
-
-      const fleetPath = join(root, 'fleet.json');
-      if (existsSync(fleetPath)) {
-        try {
-          const fleet = this.readJson<{ agents?: Array<{ id?: string; onHold?: boolean }> }>(fleetPath, {});
-          if (Array.isArray(fleet.agents)) {
-            const row = fleet.agents.find((candidate) => candidate.id === id);
-            if (row) { row.onHold = hold; this.atomicWriteJson(fleetPath, fleet, NO_WAIT_OPS); }
-          }
-        } catch { /* fleet is a cache — the registry above is the record */ }
-      }
-      this.appendLog({ kind: 'agent-hold', id, onHold: hold });
-      return { ok: true, onHold: hold };
-    } catch (e) {
-      return { ok: false, error: e instanceof Error ? e.message : String(e) };
-    }
-  }
-
   renameAgent(id: string, name: string): { ok: boolean; name?: string; error?: string } {
     const root = this.root();
     if (!root) return { ok: false, error: 'hive disabled (no harnessHome)' };
@@ -5206,7 +5164,7 @@ export class HiveManager {
     const cards = (Array.isArray(tasks) ? tasks : []) as Array<{ id?: unknown; title?: unknown; status?: unknown; assignee?: unknown }>;
     const members: QuietInput[] = [];
     for (const [id, a] of Object.entries(reg.agents ?? {})) {
-      if (id === godId || !a || a.isAssistant || a.closedByOwner || a.archived || a.onHold) continue;
+      if (id === godId || !a || a.isAssistant || a.closedByOwner || a.archived) continue;
       const live = this.memberLiveness(id);
       if (!live) continue;
       // Covered time (paused, stuck, in a silent episode) is not silence: the
@@ -6524,7 +6482,6 @@ export class HiveManager {
           id: string; name?: string; role?: string; isGod?: boolean;
           breaker?: string; tokens?: number; usd?: number;
           lastTool?: string | null; lastActiveSecAgo?: number | null; inboxBacklog?: number;
-          onHold?: boolean;
         }>;
       };
       const agents = Array.isArray(snap.agents) ? snap.agents : [];
@@ -6541,7 +6498,6 @@ export class HiveManager {
       const MAX = 24;
       const shown = agents.slice(0, MAX);
       let anyCtx = false;
-      let anyHold = false;
       const rows = shown.map((a) => {
         const bits = [a.role ?? 'agent',
           typeof a.lastActiveSecAgo === 'number' ? `active ${ago(a.lastActiveSecAgo)}` : 'no activity yet'];
@@ -6550,10 +6506,6 @@ export class HiveManager {
         if (a.inboxBacklog) bits.push(`inbox ${a.inboxBacklog}`);
         if (a.breaker && a.breaker !== 'ok' && a.breaker !== 'none') bits.push(`breaker ${a.breaker}`);
         if (a.isGod) bits.push('you');
-        // First in the row after the role would be louder, but this reads in
-        // the same scan as `breaker` and `inbox`, and god already treats those
-        // as routing signals.
-        if (a.onHold) { bits.push('ON HOLD — 1:1 with the human'); anyHold = true; }
         // Live context-window occupancy from the statusLine shim — lets god see
         // which agents are near-full when routing, instead of guessing from the
         // cumulative token count. Clamp to 0-100; a fresh meter can briefly
@@ -6576,13 +6528,6 @@ export class HiveManager {
         + (anyCtx
           ? '`ctx NN%` = live window occupancy; absent = not yet reported (unknown, not empty). '
           : '')
-        + (anyHold
-          ? 'An agent marked `ON HOLD — 1:1 with the human` is UNAVAILABLE: the human is working '
-            + 'with them directly. Do NOT message them, do NOT dispatch to them, and do NOT count '
-            + 'them when picking an owner. Route to someone else, or say the work is waiting. They '
-            + 'are still running and their terminal is alive, so this is not a reason to archive '
-            + 'them or spawn a replacement. The human flips it off when they are done. '
-          : '')
         + 'Route work to someone on this list before spawning anyone new.';
     } catch { return null; }
   }
@@ -6590,7 +6535,7 @@ export class HiveManager {
    * The team roster for a business office (agent instructions audit,
    * 2026-09-25): a fixed header and one line per team member (Michael
    * excluded) with the Role description Michael routes by, plus a status tag
-   * only when it changes routing (busy on a card, on hold). `layoutKey` changes
+   * only when it changes routing (busy on a card, gone quiet). `layoutKey` changes
    * only when a line's name, role or description does; `statusKey` only when a
    * tag does, so the hook can send the full roster on a team change and a
    * short status line otherwise (hooks.ts).
@@ -6610,7 +6555,7 @@ export class HiveManager {
     if (!root) return null;
     try {
       const snap = JSON.parse(readFileSync(join(root, 'fleet.json'), 'utf8')) as {
-        agents?: Array<{ id: string; name?: string; role?: string; isGod?: boolean; onHold?: boolean }>;
+        agents?: Array<{ id: string; name?: string; role?: string; isGod?: boolean }>;
       };
       const team = (Array.isArray(snap.agents) ? snap.agents : []).filter((a) => !a.isGod);
       if (!team.length) return null;
@@ -6630,7 +6575,6 @@ export class HiveManager {
         const busy = busyOn(a.id);
         if (quiet.has(a.id)) { tags.push(`gone quiet${busy ? `: ${busy}` : ''}`); tagged.push(`${a.name ?? a.id} gone quiet${busy ? ` (${busy})` : ''}`); }
         else if (busy) { tags.push(`busy: ${busy}`); tagged.push(`${a.name ?? a.id} busy (${busy})`); }
-        if (a.onHold) { tags.push('on hold'); tagged.push(`${a.name ?? a.id} on hold`); }
         lines.push(tags.length ? `${base} (${tags.join('; ')})` : base);
       }
       const status = tagged.length
@@ -6875,6 +6819,17 @@ export class HiveManager {
     const root = this.root();
     if (!root || !isInside(root, p)) throw new Error(`not a hive file: ${p}`);
     appendHiveFile(root, p, text);
+  }
+
+  /** 1:1 is gone (docs/designs/remove-one-to-one.md, R3): a member left in one
+   *  by an older version is an ordinary member again. An unreadable roster is
+   *  left alone. */
+  private releaseHeldMembers(): void {
+    const reg = this.rosterForSave();
+    const held = Object.values(reg?.agents ?? {}).filter((a) => a && 'onHold' in a);
+    if (!reg || !held.length) return;
+    for (const a of held) delete (a as { onHold?: boolean }).onHold;
+    try { this.saveRoster(reg); } catch (e) { console.error('[hive] release held members:', e); }
   }
 
   /** The roster to change and save: null when registry.json is there but can't

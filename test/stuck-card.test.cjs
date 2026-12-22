@@ -87,7 +87,7 @@ test("Michael's ask names the cause, says it is the app's fault, and offers only
   assert.match(ask.body, /Say in plain words that Pam stopped while trying to run a command on this computer, that the app could not get Pam going again, and that this is a fault in the app, not something the owner did or has to fix\./);
   assert.match(ask.body, /Give exactly two options, "Try Pam again" and "Leave Pam for now", and never one that asks the owner to look into it or fix it\./);
   assert.match(ask.body, /When the owner picks "Try Pam again", write a message to "restart" with "restart": "pam"/);
-  assert.match(ask.body, /never mention terminals, prompts, sessions or a 1:1 chat/);
+  assert.match(ask.body, /never mention terminals, prompts or sessions/);
   assert.doesNotMatch(ask.body, /until it is looked into/);
   assert.doesNotMatch(ask.body, /[–—]| - /);
 });

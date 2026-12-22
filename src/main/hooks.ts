@@ -46,6 +46,10 @@ export const STUCK_CONFIRM_MS = 60_000;
  *  UserPromptSubmit does not end one already raised to Michael: a message to
  *  the member is not a sign it recovered. */
 const STUCK_MOVED_ON = new Set(['UserPromptSubmit', 'PostToolUse', 'Stop']);
+/** Whether a member is inside a turn: a question left on screen after one
+ *  ended is only text (promptOnScreen). */
+const TURN_OPENS = new Set(['UserPromptSubmit', 'PreToolUse', 'PostToolUse']);
+const TURN_ENDS = new Set(['Stop', 'SessionStart', 'SessionEnd']);
 
 type StuckCause = ReturnType<typeof stuckCause>;
 /** A member's stop on a prompt: when it began, what it was (and why, in plain
@@ -581,6 +585,10 @@ export class HookServer {
     if (subagent && event === 'SubagentStop') return {};
     this.onEvent?.(agentId, event, p.message, p.tool_name, subagent);
     // Before any early return below (SessionStart and Stop usually return early).
+    if (agentId && !subagent) {
+      if (TURN_OPENS.has(event)) this.openTurns.add(agentId);
+      else if (TURN_ENDS.has(event)) this.openTurns.delete(agentId);
+    }
     if (agentId && !subagent && event !== 'Notification' && this.stuckEpisodes.has(agentId)) this.stuckProgress(agentId, event);
     if (agentId && !subagent && typeof p.transcript_path === 'string' && p.transcript_path) {
       this.transcriptPaths.set(agentId, p.transcript_path);
@@ -976,8 +984,7 @@ export class HookServer {
     // on Michael at most (docs/designs/owner-talks-via-michael.md). Refusing the
     // question tool turns the question into a message to him; he answers it or
     // puts it on ASK ME.
-    // In 1:1 the owner is at that terminal, so the question may go to them there.
-    if (event === 'PreToolUse' && agentId && p.tool_name === ASK_TOOL && !this.isGod(agentId) && !this.onHold(agentId)) {
+    if (event === 'PreToolUse' && agentId && p.tool_name === ASK_TOOL && !this.isGod(agentId)) {
       this.emitRefused(agentId, event, p);
       return {
         hookSpecificOutput: {
@@ -1344,14 +1351,13 @@ export class HookServer {
 
     // A team member's session stopped on a prompt only a person can answer in
     // it (a permission, a sign-in, a trust dialog). Business owners don't work
-    // in terminals or 1:1 chats (owner, 2026-10-15): the app restarts the
+    // in terminals (owner, 2026-10-15): the app restarts the
     // member, which clears the prompt, and Michael asks the owner only if it
-    // comes back right after. Not in 1:1: the owner is already there to answer
-    // it. The cheap prompt check runs first; the registry is read only for a
+    // comes back right after. The cheap prompt check runs first; the registry is read only for a
     // real prompt. Michael too (2026-11-09: his command sat ten hours and the
     // office with him, and the app never looked): restarted the same way, and
     // the owner hears if it comes back, as he can't be told about himself.
-    if (event === 'Notification' && agentId && isTerminalPrompt(p) && !this.onHold(agentId)) {
+    if (event === 'Notification' && agentId && isTerminalPrompt(p)) {
       this.stuckOnPrompt(agentId, (p.message ?? '').trim(), stuckCause(p));
     }
 
@@ -1477,11 +1483,6 @@ export class HookServer {
     return held ? denyAnswer(held) : allowAnswer();
   }
 
-  /** Is the owner in 1:1 with this agent (registry `onHold`)? */
-  private onHold(agentId: string): boolean {
-    try { return !!this.hive.registry().agents[agentId]?.onHold; } catch { return false; }
-  }
-
   /** agentId → last prompt relayed, so one prompt isn't relayed twice. */
   private relayedPrompts = new Map<string, { text: string; at: number }>();
   /** agentId → its stuck episode: when the app restarted it for a prompt,
@@ -1504,6 +1505,17 @@ export class HookServer {
     return last === undefined || this.now() - last >= STUCK_AGAIN_MS;
   }
   noteAutoRestart(agentId: string): void { this.stuckRestartAt.set(agentId, this.now()); }
+
+  /** Members inside a turn now. */
+  private openTurns = new Set<string>();
+
+  /** A member's terminal has shown a question, with nothing printed since, for
+   *  PROMPT_STILL_MS (index.ts silentBeat). For engines that send no
+   *  Notification; Michael's own questions are the owner's to answer. */
+  promptOnScreen(agentId: string): void {
+    if (this.isGod(agentId) || !this.openTurns.has(agentId)) return;
+    this.stuckOnPrompt(agentId, '', stuckCause(null));
+  }
 
   /** A member stopped on a prompt: restart them once, or, when it comes back
    *  before they moved on (or no window can restart them), Michael asks the owner. */
@@ -1664,9 +1676,9 @@ export class HookServer {
     const name = this.displayName(agentId);
     // The owner reads what the member was trying to do and whose fault it is,
     // and gets two options that both do something (eng review 2026-12-16, D1
-    // and D2): never terminals, prompts, sessions or a 1:1 (owner, 2026-10-15).
+    // and D2): never terminals, prompts or sessions (owner, 2026-10-15).
     const sent = this.tellMichael(agentId, `${name} is stuck`,
-      `${name}'s session stopped on a prompt only a person could answer${text ? ` ("${text}")` : ''}, and ${restarted ? `restarting ${name} did not clear it` : `the app could not restart ${name}`}. ${name} was trying to ${cause.words}. The owner can't answer it either: never ask them to, and never mention terminals, prompts, sessions or a 1:1 chat. Move ${name}'s open work to a teammate who fits. Then put one plain question on the owner's Needs you panel (a new card for ${agentId} with an id no other card has, never an older card about ${name} being stuck, status "blocked", one humanQA ask with "raisedBy": "${agentId}"). Say in plain words that ${name} stopped while trying to ${cause.words}, that the app could not get ${name} going again, and that this is a fault in the app, not something the owner did or has to fix. Give exactly two options, "Try ${name} again" and "Leave ${name} for now", and never one that asks the owner to look into it or fix it. When the owner picks "Try ${name} again", write a message to "restart" with "restart": "${agentId}" and the owner's answer in the body: the app restarts ${name} and tells you how it went.`);
+      `${name}'s session stopped on a prompt only a person could answer${text ? ` ("${text}")` : ''}, and ${restarted ? `restarting ${name} did not clear it` : `the app could not restart ${name}`}. ${name} was trying to ${cause.words}. The owner can't answer it either: never ask them to, and never mention terminals, prompts or sessions. Move ${name}'s open work to a teammate who fits. Then put one plain question on the owner's Needs you panel (a new card for ${agentId} with an id no other card has, never an older card about ${name} being stuck, status "blocked", one humanQA ask with "raisedBy": "${agentId}"). Say in plain words that ${name} stopped while trying to ${cause.words}, that the app could not get ${name} going again, and that this is a fault in the app, not something the owner did or has to fix. Give exactly two options, "Try ${name} again" and "Leave ${name} for now", and never one that asks the owner to look into it or fix it. When the owner picks "Try ${name} again", write a message to "restart" with "restart": "${agentId}" and the owner's answer in the body: the app restarts ${name} and tells you how it went.`);
     // Stamped only once it went out, so a failed send is retried on the next
     // prompt event (adversarial review, 2026-09-25).
     if (sent) this.relayedPrompts.set(agentId, { text, at: this.now() });

@@ -120,7 +120,6 @@ test('a roster the app cannot read is never saved over', { skip }, async () => {
   const inj = await hive.ensureAgent({ id: 'jim', name: 'Jim', cwd: base });
   assert.equal(fs.readFileSync(reg, 'utf8'), torn, 'left as it is');
   assert.match(inj.degraded ?? '', /team list could not be read/, 'the owner is told');
-  assert.deepEqual(hive.setAgentHold('pam', true), { ok: false, error: 'The team list could not be read, so nothing was changed.' });
   assert.equal(hive.renameAgent('pam', 'Angela').ok, false);
   assert.equal(hive.patchAgentRole('pam', 'Office manager').ok, false);
   assert.equal(fs.readFileSync(reg, 'utf8'), torn);

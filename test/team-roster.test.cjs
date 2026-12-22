@@ -21,7 +21,7 @@ require.cache[electron] = {
 };
 const { HiveManager } = loadTs('src/main/hive.ts');
 
-test('one line per team member, Michael left out, tags only for busy and on hold', async (t) => {
+test('one line per team member, Michael left out, a tag only for busy', async (t) => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'md-roster-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const hive = new HiveManager(() => home);
@@ -29,16 +29,16 @@ test('one line per team member, Michael left out, tags only for busy and on hold
   fs.writeFileSync(path.join(hive.root(), 'fleet.json'), JSON.stringify({ agents: [
     { id: 'god', name: 'Michael', role: 'orchestrator', isGod: true },
     { id: 'oscar', name: 'Oscar', role: 'Finance: Oscar keeps the books. Not for deals; that goes to Sales Director.' },
-    { id: 'kelly', name: 'Kelly', role: 'Customer Support: Kelly answers customers.', onHold: true }
+    { id: 'kelly', name: 'Kelly', role: 'Customer Support: Kelly answers customers.' }
   ] }));
   hive.writeTasks([{ id: 't1', title: 'June close', assignee: 'oscar', status: 'doing', dependsOn: [], priority: 1, createdAt: 'x' }]);
   const r = hive.teamRoster();
   assert.equal(r.full, [
     'Team roster (address messages by the id in brackets):',
     '- Oscar (oscar), Finance: Oscar keeps the books. Not for deals; that goes to Sales Director. (busy: June close)',
-    '- Kelly (kelly), Customer Support: Kelly answers customers. (on hold)'
+    '- Kelly (kelly), Customer Support: Kelly answers customers.'
   ].join('\n'));
-  assert.equal(r.status, 'Status now: Oscar busy (June close), Kelly on hold. Everyone else free.');
+  assert.equal(r.status, 'Status now: Oscar busy (June close). Everyone else free.');
   const before = r.layoutKey;
   hive.writeTasks([]);
   const r2 = hive.teamRoster();

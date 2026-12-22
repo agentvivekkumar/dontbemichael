@@ -10,7 +10,7 @@ type HistoryMessage = Awaited<ReturnType<Window['cth']['hiveHistory']>>[number];
 /**
  * MESSAGES: an agent's handoff history (owner, 2026-09-25;
  * docs/designs/messages-tab.md). Read only: the owner talks to a team member
- * through Michael, or in 1:1 under the terminal.
+ * through Michael.
  *
  * Conversations are grouped under the day they last moved. Each is one light
  * row written as sentences ("Dwight asked Pam: ...") with the latest reply

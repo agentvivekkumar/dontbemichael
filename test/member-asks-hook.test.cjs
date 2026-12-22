@@ -67,15 +67,13 @@ test('ordinary commands, a cut down frame and other tools pass the first check',
   assert.equal(logged(hive).filter((e) => e.kind === 'loss-unread').length, 1);
 });
 
-test('PowerShell, Michael and a member in 1:1 are held like anyone', async (t) => {
-  // Value: protects=no way round the question by shell, role or 1:1 (P7); fails_when=one of them is let through; why_new=E4 and P7; seam=none; no_claim=a real Windows machine
-  const { hive, store, pre } = await setup(t);
+test('PowerShell and Michael are held like anyone', async (t) => {
+  // Value: protects=no way round the question by shell or role; fails_when=one of them is let through; why_new=E4; seam=none; no_claim=a real Windows machine
+  const { store, pre } = await setup(t);
   assert.match(refused(pre('PowerShell', { command: 'Remove-Item -Recurse old' })), /^Held/);
-  hive.setAgentHold('nick', true);
   assert.match(refused(pre('Bash', RESET)), /^Held/);
   assert.match(refused(pre('Bash', RESET, { agent_id: 'god' })), /^Held/);
   assert.equal(store.waiting().length, 3);
-  hive.setAgentHold('nick', false);
 });
 
 test('Claude\'s own ask is answered yes for work that loses nothing', async (t) => {

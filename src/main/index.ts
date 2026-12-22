@@ -196,6 +196,8 @@ import { fetchHireManifest, readHireManifestFiles } from './hire';
 import { parseHireDeepLink, type HireManifest } from '../shared/hire';
 import { ClosingTimeController } from './closingTime';
 import { SilentWatch, type WatchMember } from './silentWatch';
+import { leftOnPrompt } from '../shared/terminalPrompt';
+import { stripAnsi } from '../shared/ansiText';
 import { mailFor, noticeForOpened, transcriptSince, waitingOnClaude, TRANSCRIPT_TAIL_BYTES, type SilentEpisode } from '../shared/silentEngine';
 import {
   argsWithAutoModeFlag,
@@ -710,7 +712,7 @@ const hookServer = new HookServer(
 // Pulse's Kept safe: each step a setting stopped, by gate (proposal 3).
 hookServer.onRefused = (agentId, gate) => pulseTelemetry.record({ agentId: agentId ?? null, kind: 'refused', ts: Date.now(), attrs: { gate } });
 // A member stopped on a prompt is restarted by the window, the same restart as
-// Restart & Continue (owner, 2026-10-15: no terminals or 1:1 for the owner).
+// Restart & Continue (owner, 2026-10-15: no terminals for the owner).
 hookServer.restartStuck = (agentId) => {
   const wc = liveWebContents();
   if (!wc) return false;
@@ -948,6 +950,13 @@ function silentBeat(): void {
     };
   });
   silentWatch.beat(members);
+  // A question only a person can answer, on an engine that does not say so
+  // itself (remove-one-to-one.md, R4). One that isn't reporting has its card.
+  const now = Date.now();
+  for (const m of members) {
+    if (silentWatch.episode(m.id)) continue;
+    if (leftOnPrompt(m, now, () => stripAnsi(ptyManager.recentOutput(m.ptyId)))) hookServer.promptOnScreen(m.id);
+  }
 }
 // Its mail: held for Michael, or by terminal when kept (SD12).
 hive.memberMail = (agentId) => mailFor(silentWatch?.episode(agentId));
@@ -3442,8 +3451,7 @@ function writeFleetSnapshot(): void {
           sessionUsd,
           lastTool: spans.length ? spans[spans.length - 1].tool : null,
           lastActiveSecAgo: u ? Math.round((now - u.ts) / 1000) : null,
-          inboxBacklog: hive.inboxBacklog(id),
-          onHold: !!a.onHold
+          inboxBacklog: hive.inboxBacklog(id)
         };
       });
     hive.writeFleetSnapshot({ ts: now, agents });
@@ -5641,12 +5649,6 @@ ipcMain.handle('hive:renameAgent', (_evt, id: unknown, name: unknown) => {
   }
   return r;
 });
-ipcMain.handle('hive:setAgentHold', (_evt, id: unknown, hold: unknown) => {
-  if (typeof id !== 'string' || typeof hold !== 'boolean') {
-    return { ok: false, error: 'Invalid hold request' };
-  }
-  return hive.setAgentHold(id, hold);
-});
 ipcMain.handle('hive:board', () => hive.board());
 // The owner's surfaces never see a card still in triage (card-lifecycle.md 10).
 ipcMain.handle('hive:tasks', () => ownerLedger(hive.tasks()));
@@ -7539,11 +7541,6 @@ ipcMain.handle('control:resume', (_evt, agentId: unknown) => {
   control.resume(agentId);
   return control.snapshot(agentId);
 });
-ipcMain.handle('control:steer', (_evt, agentId: unknown, text: unknown) => {
-  if (typeof agentId !== 'string' || typeof text !== 'string') return null;
-  control.steer(agentId, text);
-  return control.snapshot(agentId);
-});
 ipcMain.handle('control:halt', (_evt, agentId: unknown) => {
   if (typeof agentId !== 'string') return null;
   control.halt(agentId);
@@ -8379,7 +8376,6 @@ const safeClearer = new SafeClearer({
           isGod: id === reg.godId || !!a.isGod,
           isAssistant: !!a.isAssistant,
           isClaude: isClaudeProvider(a.provider ?? 'claude'),
-          held: !!a.onHold,
           paused: snap.paused || snap.halted || snap.autoDeliveryPaused,
           contextTokens: tokens,
           openCards: hive.openCardsFor(id),
