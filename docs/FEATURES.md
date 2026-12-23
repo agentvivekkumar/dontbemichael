@@ -1,6 +1,6 @@
 # Don't Be Michael: features and changes
 
-Everything the app does today, and every release that got it here (0.0.1 to 0.6.9). Part 1 is
+Everything the app does today, and every release that got it here (0.0.1 to 0.7.1). Part 1 is
 written to be lifted onto the GitHub page and the website as it is; Part 2 is the full list, release
 by release.
 
@@ -351,7 +351,12 @@ moving, and brings you only the decisions that need you.
   change it. Enforced by Claude Code's sandbox on a Mac. On Windows, the app checks Claude's file
   tools, but shell commands are not limited yet.
 - House rules for every agent: say where a fact came from, say when it doesn't know, never make up
-  people, customers or quotes. A looping agent is steered, then held, then stopped.
+  people, customers or quotes. A looping agent is told, then held back while
+  Michael steps in, and never ended.
+- When the team suspects someone, on email, WhatsApp, HubSpot or any other system, the card says why
+  in up to three reasons, shows their own words and links the record. Any request to change where
+  money goes gets the same card, with who to check with from your own records. Nothing of theirs
+  opens from it, and an email address on any card copies when you click it.
 - Meeting times offered in an email are the earliest free ones in the calendar the team can
   see, from two hours ahead and within your business hours. Nobody narrows the days unless you,
   the other person or a written rule does. Someone who wants it as soon as possible is offered

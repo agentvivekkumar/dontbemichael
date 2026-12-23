@@ -151,6 +151,9 @@ src/
     scheduleRequests.ts      team members' schedule requests: they go to Michael to approve or decline, and he passes one to
                              the owner on Ask me only when the facts can't settle it; his own changes apply at once. Moved out
                              of index.ts with everything it touches passed in, so tests run it with a fake config and hive
+    memberAsks.ts            a member's command held for the owner (docs/designs/plain-member-asks.md): the asks and
+                             answers in the app's data folder, a yes used by one run; memberAskWords.ts is the quick
+                             check that says in plain words what the command does
     standingCheck.ts         the separate quick check (hidden Claude, no tools) that an email fits a standing approval;
                              anything it can't read counts as no, so the email goes to the owner
     integrations.ts          the secret store: every saved password and key in one safeStorage-encrypted file
@@ -167,6 +170,8 @@ src/
                              whose transcript shows it only waiting on Claude is not flagged, for up to 30 minutes
     messageFile.ts           reads a file an agent could have written without following a link or waiting on a pipe
                              (the router and Pulse's backfill)
+    savedResults.ts          a result too long for one answer, which Claude Code keeps beside its conversations: the
+                             member that made it gets a copy (up to 20 MB) in its own temporary folder
     trustLayer.ts            the trust layer around Pete, the Research team member (docs/designs/research-agent-privacy.md):
                              inbound it passes, cleans or denies anything for him; outbound it strips instructions aimed
                              at agents and flags a steering answer to Michael; fixed patterns mark and recheck what
@@ -331,6 +336,11 @@ src/
                              asks he is told to tidy (asksToTidy: open off Blocked, several open, written as a list,
                              about an email with no email: link, a change option that sends without coming back), and
                              the owner's questions in Michael's conversation dock (docs/designs/michael-replies.md)
+    lossList.ts              which shell commands would lose work for good (lossOf), read before each one runs;
+                             memberAsks.ts the held ask's shape and the messages about it
+    suspect.ts               an ask about someone the team suspects or a change to where money goes: what the card
+                             must say, which links and files open from it, and which emails it locks
+                             (docs/designs/suspected-scam-cards.md)
     mailProposals.ts         Send on approval's rules: proposals and their states, what an approved send may carry,
                              standing approvals and the fit check's prompt, threading from a Send only member's own sends
     standingFacts.ts         the fit check's countable half (#490): under a kind not about money, money a standing send
@@ -386,6 +396,8 @@ src/
     costFold.ts              the cost running total rule the lifetime ledger and Pulse share
     runCompare.ts            comparing a run that went wrong with one that went well: the pick, the transcript slices,
                              the prompt and the suggestion's states (main/runCompare.ts runs it)
+    terminalPrompt.ts        whether a terminal shows a question only a person can answer, for an engine that does not
+                             say so itself (Antigravity)
     failureReport.ts         the failure report's schema: the kinds, the closed fields, frame scrubbing, and the issue's
                              title and body; it imports nothing, so the reports repo's Action runs it on its own
   preload/                   contextBridge → typed window.cth API
@@ -419,6 +431,10 @@ src/
     MailProposalCards,       Ask me cards for emails waiting on approval (edit, Approve, Ask for changes, Don't send,
                              and the agent's offer to send that kind without asking); sendingLabels.ts names each
                              Sending choice
+    MemberAskCards,          Needs you cards for a member's held ask, such as a command that would lose work (Allow,
+                             Don't allow; the folder and the command under See details)
+    SuspectBlock,            on a suspect card: why, their own words, who to check with and the record;
+                             markdown/cardLinks.tsx limits what the card opens and makes email addresses copy
     CapabilitiesTab,         every agent's Access tab (Michael included): the Email section (the addresses
                              it uses: the one inbox it watches and the one it sends only from, each with
                              Can send / Send on approval / Draft only, and Add a mailbox), the Claude connectors card (a switch per
@@ -502,6 +518,8 @@ resources/md-google-mcp.cjs  md-google MCP server: a member's Calendar and Drive
 docs/                        `model-catalog.json` and `hero.json` (fetched by the app at runtime)
 docs/demo/studio-lab.html    the studio lab, built by `npm run lab`
 tools/studio-lab/            the studio lab and the reference screens (`npm run lab`, `npm run shoot`)
+tools/privacy-check/         measures the privacy check's instruction on the app's own check (costs model calls, not in
+                             the test suite)
 tools/failure-reports/       the reports repo's promotion Action and the release canary; its README.md is the owner runbook
 docs/designs/                design docs, including business-mode-office-packs.md (the business mode design and its decisions)
                              (the old project's website files still here are tracked for removal in TODOS.md)

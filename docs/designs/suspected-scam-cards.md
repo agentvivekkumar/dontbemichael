@@ -1,6 +1,6 @@
 # Cards about someone the team suspects
 
-Status: BUILT 2026-12-22, for the next release. Live test (a planted scam enquiry and a planted bank change, member then Michael, two
+Status: BUILT 2026-12-22, ships in 0.7.1. Live test (a planted scam enquiry and a planted bank change, member then Michael, two
 runs each) changed four things: a HubSpot or GitHub record given only by number goes back for its link; "money" and "confirm" are read inside
 "suspect" or beside it; a link written in a source's id opens; an address written evil[.]example still counts as the stranger's. Shared pages, short
 links and more payment pages were added to the ones that never open. CEO and engineering reviewed (2026-12-22). Mode: HOLD SCOPE (chosen for the owner under the standing rule to decide review mechanics; the owner's four answers set the scope).
@@ -80,7 +80,7 @@ One new field on an ask, written by Michael from what the member gave him:
 
 **Addresses on every card:** an email address is plain text with a copy button; "Copied" shows for two seconds. This covers every place card text is drawn, which includes Michael's replies.
 
-**The opened email:** for an email the suspect ask cites, the frame gets `sandbox=""` in place of `allow-popups`, so no link can open. A style line prints each link's address after its words. Attachments list by name and size with no button. The email tab rereads the cards when they change, so an email already open locks as soon as its card marks a suspect. A line says why. Links start off and turn on once the app has read the cards and found no suspect; if the cards can't be read they stay off, with Try again. Open in Gmail and Show pictures are unchanged.
+**The opened email:** for an email the suspect ask cites, the frame gets `sandbox=""` in place of `allow-popups`, so no link can open. A style line prints each link's address after its words. Attachments list by name and size with no button. The email tab rereads the cards when they change, so an email already open locks as soon as its card marks a suspect. A line says why. Links start off and turn on once the app has read the cards and found no suspect; if the cards can't be read they stay off, with Try again. Open in Gmail is unchanged. Web pictures stay off too, with no Show pictures (changed before the 0.7.1 release: loading one tells the sender the email was opened).
 
 **The check** (`askMissesSuspect`), every turn, beside the missing link check. An ask goes back to Michael when:
 
@@ -160,7 +160,7 @@ Not caught: a scam nobody notices, that uses none of the words and asks for no m
 - The app judging senders itself, such as how new a web address is. Declined at D1 (option C not chosen).
 - Making the record number rule stricter on ordinary cards: 3 other asks in six weeks [measured].
 - Building record links from a number (SRC-3, already in TODOS.md). HubSpot did give the link here.
-- Show pictures and Open in Gmail on a suspect's email.
+- Open in Gmail on a suspect's email.
 
 ## What already exists and is reused
 

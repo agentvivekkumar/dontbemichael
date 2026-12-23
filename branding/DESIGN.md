@@ -3278,7 +3278,7 @@ guide PDF, which use them. Re-shoot after any visible change to these screens.
 | `home-light.png` | Office view, Needs you board, light |
 | `home-dark.png` | The same, dark |
 | `kelly-access.png` | A person selected, Access tab (Email, Claude connectors, On a schedule) |
-| `kelly-work.png` | A person selected, Work tab (her session, Talk 1:1) |
+| `kelly-work.png` | A person selected, Work tab (her session, Message Michael) |
 | `whatsapp.png` | Office view, Needs you board with Kelly's WhatsApp suggestion open (source of the `/whatsapp` social card, §9.7) |
 | `email.png` | Office view, Needs you with Dwight's group email to 32 people open (`GROUP_PROPOSAL`; source of the `/email` social card, §9.7) |
 | `calendar.png` | Office view, Needs you with Kelly's held calendar change open (`HELD_CHANGE`; source of the `/calendar` social card, §9.7) |

@@ -1,6 +1,6 @@
 # The Research privacy card, in words an owner can decide from
 
-Status: built 2026-12-22 on the owner's word, not released. What changed while building is under "As built". Mode: HOLD SCOPE (chosen under the owner's standing rule to
+Status: built 2026-12-22 on the owner's word, ships in 0.7.1. What changed while building is under "As built". Mode: HOLD SCOPE (chosen under the owner's standing rule to
 decide review mechanics; the owner's answers set the scope).
 
 Owner (2026-12-22), on "Pete didn't get all of Erin's question": "i fail to understand what was blocked, what should i
