@@ -211,3 +211,11 @@ test('the plain line is asked for three times at most', () => {
   assert.equal(filed.length, 4);
   void ask;
 });
+
+test('the app clears harmless older cards at start and on its timer, and leaves any ask it cannot read', () => {
+  // Value: protects=0.7.0 cards leave and a connector's ask is never cleared as harmless; fails_when=the call is dropped, or an unknown tool counts as no loss; why_new=ship coverage audit 2026-12-23; seam=source, index.ts cannot be loaded
+  const main = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'src/main/index.ts'), 'utf8');
+  assert.match(main, /memberAsks\.recheck\(\(a\) => \(SHELL_TOOLS\.has\(a\.tool\) \? hookServer\.readLoss\(a\.agentId, a\.tool, a\.command, a\.cwd\)\s*: FOLDER_READ_TOOLS\.has\(a\.tool\) \|\| FOLDER_WRITE_TOOLS\.has\(a\.tool\) \? \{ losses: \[\], unread: false \} : null\)\);/);
+  assert.match(main, /memberAsks\.sweep\(\); recheckMemberAsks\(\);/);
+  assert.match(main, /setTimeout\(\(\) => \{ try \{ recheckMemberAsks\(\); \}/);
+});

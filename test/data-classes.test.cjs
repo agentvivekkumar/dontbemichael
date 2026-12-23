@@ -154,3 +154,21 @@ test('the never sent shapes stay quick on the longest text the check reads', () 
     assert.ok(ms < 400, `${name}: ${Math.round(ms)} ms`);
   }
 });
+
+test('a bank number is found whatever is written right after it', () => {
+  // Value: protects=an IBAN never leaves nor stays in the history; fails_when=the shape reads on into the next word and the check digits then fail; why_new=ship review 2026-12-23, "IBAN ... BIC ..." went out; seam=none
+  for (const [text, clean] of [
+    ['Pay BE68 5390 0754 7034 BIC GKCCBEBB', 'Pay [removed] BIC GKCCBEBB'],
+    ['IBAN: ES91 2100 0418 4502 0005 1332\nBIC: CAIXESBB', 'IBAN: [removed]\nBIC: CAIXESBB'],
+    ['AT611904300234573201 BIC', '[removed] BIC'],
+    ['BE68 5390 0754 7034 AT61 1904 3002 3457 3201 OK', '[removed] [removed] OK'],
+    ['REF AB12 CDEF GHIJ BE68 5390 0754 7034', 'REF AB12 CDEF GHIJ [removed]']
+  ]) { assert.equal(dc.fixedHit(text), 'bank', text); assert.equal(dc.blankFixed(text), clean); }
+  assert.equal(dc.fixedHit('Track RR123456789DE TODAY PLEASE AND THANKS'), null);
+});
+
+test('digits beside a word for a lock are pointed out to the check, ordinary numbers are not', () => {
+  // Value: protects=a gate code told in passing is held (5 of 12 went out without the hint); fails_when=the hint is lost or fires on every number; why_new=release measurement 2026-12-23; seam=none
+  for (const t of ['Our gate opener takes the birthday of the shop, 0614, and then hash.', 'we key in 2280 at the back door', 'the padlock turns 4, then 18, then 9']) assert.equal(dc.lockDigits(t), true, t);
+  for (const t of ['What does 1200 square feet cost to paint?', 'How do I reset a door lock?', 'invoice 40312 is late', 'a doorman since 2019']) assert.equal(dc.lockDigits(t), false, t);
+});

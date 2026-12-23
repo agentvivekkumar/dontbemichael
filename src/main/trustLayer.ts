@@ -20,7 +20,7 @@
  * in (index.ts wires the hidden Claude runner), so tests drive it with a fake.
  */
 import { createHash, randomBytes } from 'node:crypto';
-import { fixedHit, patternHits, type FixedKind } from '../shared/dataClasses';
+import { fixedHit, lockDigits, patternHits, type FixedKind } from '../shared/dataClasses';
 import { MAX_ALLOWED_TERMS, cleanPublicTerms, countsAsShared, droppedPublic, namesOwnPage, ownSites, withoutPublicTerms } from '../shared/publicTerms';
 import { HELD_WHO, alsoHit, heldPrompt, inboundPrompt, mayAskOwner, policyKey as keyOf, settledWho, type HeldWho, type PrivacyPolicy } from '../shared/privacyRule';
 import { wordChanges } from '../shared/checkedRecord';
@@ -393,13 +393,14 @@ export function makeTrustLayer(deps: TrustLayerDeps): TrustLayer {
     if (fixed) return stopFixed(fixed, 'pattern');
     // The business's own public email is not someone's contact detail.
     const found = patternHits(withoutPublicTerms(original, policy.shared)).some((h) => h.classId === 'contact');
+    const digits = lockDigits(original);
     const ownPage = namesOwnPage(original, ownSites(policy.shared));
     // A rewrite that loses one of the business's own sites or addresses broke
     // the owner's list; a name it generalized may be the point of the rewrite.
     const sites = policy.shared.filter((t) => /[@/]|\.\p{L}{2,}$/u.test(t));
     const judge = async (): Promise<Answer> => {
       // Taken early only once it reads as a verdict (issue 863).
-      const r = await ask(inboundPrompt(policy, subject, body, randomBytes(8).toString('hex'), { found, ownPage }), 'in', (text) => parseInbound(text) !== null);
+      const r = await ask(inboundPrompt(policy, subject, body, randomBytes(8).toString('hex'), { found, ownPage, lockDigits: digits }), 'in', (text) => parseInbound(text) !== null);
       const verdict = r.text ? parseInbound(r.text) : null;
       const lost = verdict?.decision === 'clean' ? droppedPublic(sites, original, `${verdict.subject}\n${verdict.body}`) : [];
       return { ...r, v: verdict, lost };

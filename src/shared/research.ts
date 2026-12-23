@@ -135,6 +135,8 @@ export const OWNER_SHARED_SUBJECT = 'The owner said yes';
 export const OWNER_SHARED = `${RESEARCH_NAME} was asked your question as you wrote it. The answer comes to you as usual. This yes was for that one question.`;
 export const OWNER_KEPT_SUBJECT = 'The owner keeps it private';
 export const OWNER_KEPT = 'Do the work without it, and say what you could not check. Do not ask for it again.';
+/** The same question again after the owner kept it private: nobody is asked twice. */
+export const REFUSAL_KEPT = `Not sent to ${RESEARCH_NAME}: the owner already said to keep this private. ${OWNER_KEPT}`;
 /** An older card for a question that never went, closed at the update. */
 export const ASK_AGAIN_SUBJECT = 'Ask again if it still matters';
 export const ASK_AGAIN = `The privacy check has changed, and this question was never sent to ${RESEARCH_NAME}. Send it again if you still need the answer.`;

@@ -233,6 +233,21 @@ const BANK_NUMBER = /\b(?:account(?: number| no\.?| nr\.?)?|acct\.?|routing(?: n
 const PASSPORT = /\b(?:passport|driver'?s licen[cs]e|driving licen[cs]e|reisepass|pasaporte|passeport)\s{0,3}(?:number|no\.?|nr\.?|#|número|numéro|nummer)?\s{0,3}(?:is|:|=|#)?\s{0,3}((?=[A-Z0-9]{0,11}\d{3})[A-Z0-9]{6,12})\b/g;
 const SSN_BARE = /\b(?:ssn|social security(?: number| no\.?)?|national insurance(?: number| no\.?)?|aadhaar|sozialversicherungsnummer)\s{0,3}(?:is|:|=|#)?\s{0,3}((?=[A-Z0-9 ]{0,16}\d)[A-Z0-9](?:[A-Z0-9 ]?[A-Z0-9]){7,13})\b/gi;
 
+/** The IBANs in the text. The shape reads on into a capital word right after
+ *  one ("... 1332 BIC CAIXESBB"), so each place it could end is tried. */
+function ibanSpans(t: string): Array<{ start: number; end: number }> {
+  const out: Array<{ start: number; end: number }> = [];
+  const re = new RegExp(IBAN.source, 'g');
+  for (let m = re.exec(t); m; m = re.exec(t)) {
+    const ends = [...m[0].matchAll(/\s|$/g)].map((x) => x.index!);
+    const end = ends.reverse().find((e) => realIban(m![0].slice(0, e)));
+    if (end) out.push({ start: m.index, end: m.index + end });
+    // On from its end, or from its next word: another may start inside it.
+    re.lastIndex = m.index + (end ?? ends.at(-1)!);
+  }
+  return out;
+}
+
 function fixedSpans(t: string): FixedSpan[] {
   const out: FixedSpan[] = [];
   const add = (kind: FixedKind, start: number, value: string): void => { out.push({ kind, start, end: start + value.length }); };
@@ -258,12 +273,20 @@ function fixedSpans(t: string): FixedSpan[] {
   for (const m of t.matchAll(DIGIT_RUN)) {
     for (const c of cardSpans(m[0])) add('card', m.index! + c.start, m[0].slice(c.start, c.end));
   }
-  group('bank', new RegExp(IBAN.source, 'g'), realIban);
+  for (const s of ibanSpans(t)) add('bank', s.start, t.slice(s.start, s.end));
   group('bank', BANK_NUMBER);
   group('id', new RegExp(US_SSN.source, 'g'));
   group('id', PASSPORT);
   group('id', SSN_BARE, (v) => (v.match(/\d/g) ?? []).length >= 6);
   return out;
+}
+
+const LOCK_WORD = /\b(?:gates?|doors?|alarms?|safes?|(?:pad)?locks?|lockers?|lockbox|key ?(?:pad|box|safe)s?|garage|openers?|vault|intercom|pin|(?:pass)?codes?|combination|tür|tor|tresor|schloss|puerta|alarma|cerradura|porte|portail|coffre)\b/i;
+/** Digits and a word for something they could open. Only a hint for the check:
+ *  a lock's model or a door's size reads the same here. */
+export function lockDigits(text: unknown): boolean {
+  const t = readable(text);
+  return LOCK_WORD.test(t) && /(?<![\p{L}\d])\d{3,8}(?![\p{L}\d])|\b\d{1,2}(?:\s*[-,]\s*(?:then\s+)?\d{1,2}){2,}\b/u.test(t);
 }
 
 /** The cards in a run of digit groups, as hasCard reads one, by position. */

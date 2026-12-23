@@ -80,6 +80,22 @@ test('a stopped question gets a card with its exact words; Share once sends them
   assert.equal(inbox(hive, 'ryan').find((m) => /Yes, active/.test(m.body)).conversation, 'c-9');
 });
 
+test('nobody is told to wait for the owner when no card is open', async (t) => {
+  // Value: protects=a member is never left waiting for an answer that is not coming; fails_when=a repeat after Keep private, or a card that could not be saved, still says the owner is asked; why_new=ship review 2026-12-23; seam=fake check
+  const { hive, dir } = await office(t, STOP);
+  await ask(hive);
+  hive.decideKept(hive.researchKept()[0].id, 'keep');
+  await ask(hive, Q, 'b.json');
+  const last = () => inbox(hive, 'ryan').filter((m) => /^Not sent/.test(m.body));
+  assert.equal(last().filter((m) => /The owner is asked/.test(m.body)).length, 1, 'only the first time');
+  assert.equal(last().filter((m) => /already said to keep this private/.test(m.body)).length, 1);
+  assert.equal(inbox(hive, 'god').filter((m) => /has a card for it in Needs you/.test(m.body)).length, 1);
+  fs.rmSync(path.join(dir, 'research-kept.json'));
+  fs.mkdirSync(path.join(dir, 'research-kept.json'));
+  await ask(hive, Q, 'c.json');
+  assert.equal(last().filter((m) => /Ask a general question instead/.test(m.body)).length, 1, 'the card could not be saved');
+});
+
 test('Keep private sends nothing, tells the asker, and the same question does not ask again', async (t) => {
   // Value: protects=a no is remembered; fails_when=the same words make a second card; why_new=plan T2; seam=fake check
   const { hive } = await office(t, STOP);
@@ -115,6 +131,19 @@ test('a reworded question makes no card until the member says it fell short, onc
   send(hive, 'ryan', { to: 'privacy-check', act: 'inform', subject: 're', body: 'still not enough', in_reply_to: note.id }, 's.json');
   await route(hive);
   assert.equal(hive.researchKept().length, 0, 'once per question');
+});
+
+test('a question that reached Research is never sent twice, even when a step after that fails', async (t) => {
+  // Value: protects=one yes sends private words once; fails_when=a failure after delivery brings the card back; why_new=ship coverage audit 2026-12-23; seam=a delivery that throws after writing
+  const { hive } = await office(t, STOP);
+  await ask(hive);
+  const { id } = hive.researchKept()[0];
+  const deliver = hive.deliverToResearch.bind(hive);
+  hive.deliverToResearch = (...a) => { deliver(...a); throw new Error('after the write'); };
+  assert.deepEqual(hive.decideKept(id, 'share'), { ok: true });
+  assert.deepEqual(hive.decideKept(id, 'share'), { ok: false, why: 'missing' });
+  assert.equal(inbox(hive, 'research').length, 1);
+  assert.equal(hive.researchKept().length, 0);
 });
 
 test('a yes sends nothing when the settings, Research or the team changed, and a failed delivery keeps the card', async (t) => {

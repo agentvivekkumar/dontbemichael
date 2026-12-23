@@ -93,3 +93,12 @@ test('the files are known by every way of writing them, and nothing else is', ()
   for (const c of ['cd .agents && echo x > hooks.json', 'mv planted .agents', 'Copy-Item x .\\.agents\\mcp_config.json']) assert.equal(namesAgyRunFile(c), true, c);
   for (const c of ['ls -la .agents', 'cat hooks.json', 'cp a .agents/skills/b', '', undefined]) assert.equal(namesAgyRunFile(c), false, String(c));
 });
+
+test('the app starts an Antigravity member with the token kept out of its folder', () => {
+  // Value: protects=a teammate in the shared folder cannot read the mail token; fails_when=index.ts writes the server entry with the token itself; why_new=ship coverage audit 2026-12-23; seam=source, index.ts cannot be loaded
+  const main = fs.readFileSync(path.join(__dirname, '..', 'src/main/index.ts'), 'utf8');
+  const calls = [...main.matchAll(/writeAgyMailServer\(([^;]*);/g)].map((m) => m[1]);
+  const adds = calls.filter((c) => !/, null\)|^workspace: string/.test(c));
+  assert.equal(adds.length, 1, 'the rest only take the entry out');
+  assert.match(adds[0], /^workspace, agyMailServer\(expandTilde\(cfg\.harnessHome\), agentId, \{ url: integrationBroker\.url\(\), token \}/);
+});

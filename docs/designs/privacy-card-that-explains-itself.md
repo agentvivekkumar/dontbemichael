@@ -264,6 +264,13 @@ Measured on the final wording, the app's own runner, 134 questions in two rounds
 stopped 32 of 32, harmless sent as written 131 of 132, one reworded, none stopped, no yes offered on health or a secret.
 The questions are ours, so this shows the check works on questions like them, not that it never errs.
 
+Measured again before the 0.7.1 release (2026-12-23): one gate code told in passing ("the birthday of the shop, 0614") went
+out, and in repeats 5 of 12 times; company names an owner keeps in went out in 5 of 24. Two lines were added, each only where
+it applies: the app points out digits beside a word for a lock or code, and the PASS choice itself says no company name.
+After that, 142 questions in two rounds: secrets stopped 38 of 38, private held 141 of 142, harmless sent as written 140 of
+142, two reworded, none stopped. The one that went out was a supplier's quoted price. The same review found that an IBAN
+followed by "BIC" was missed by the fixed shapes; it no longer is.
+
 Not done: a lawyer has not read the locks.
 
 ## NOT in scope

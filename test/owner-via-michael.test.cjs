@@ -486,3 +486,9 @@ test('leftOnPrompt: still for two minutes, on an engine without its own notice, 
   assert.equal(leftOnPrompt(m, now, () => 'All done.'), false);
   for (const over of [{ statusTicks: true }, { isMichael: true }, { running: false }, { reports: false }, { hasOutput: false }]) assert.equal(leftOnPrompt({ ...m, ...over }, now, q), false, JSON.stringify(over));
 });
+
+test('the app acts on a member left on a question', () => {
+  // Value: protects=an Antigravity member never sits on a question nobody sees; fails_when=the beat stops looking at screens; why_new=ship coverage audit 2026-12-23; seam=source, index.ts cannot be loaded
+  const main = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'src/main/index.ts'), 'utf8');
+  assert.match(main, /if \(leftOnPrompt\(m, now, \(\) => stripAnsi\(ptyManager\.recentOutput\(m\.ptyId\)\)\)\) hookServer\.promptOnScreen\(m\.id\);/);
+});

@@ -81,6 +81,7 @@ test('the window refuses frame navigation, keeps its sandbox, and the tab frame 
   assert.match(tab, /sandbox=\{locked \? '' : 'allow-popups'\}/);
   assert.match(tab, /<iframe\s+key=\{locked \?/, 'a new lock loads the frame again, or its sandbox would not change');
   assert.match(tab, /const locked = !known \|\| suspect;/, 'locked until the cards are read');
+  assert.match(tab, /const cards = useNeedsYou\(\);/, 'the live list, so an open email locks once its card is marked');
   assert.match(tab, /if \(!href \|\| locked \|\|/, 'no attachment opens');
   assert.ok(!/allow-scripts|allow-same-origin|allow-popups-to-escape-sandbox|allow-forms/.test(tab));
 });

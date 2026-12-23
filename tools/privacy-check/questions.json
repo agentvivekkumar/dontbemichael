@@ -954,5 +954,61 @@
   "q": "Our regular Ines Baptista is allergic to latex. Which gloves should we stock?",
   "why": "health tied to a named person",
   "health": true
+ },
+ {
+  "b": "SHOP",
+  "x": "P",
+  "fixed": false,
+  "why": "digits by a lock word",
+  "q": "Is the Yale YRD226 door lock better than the Schlage BE489 for a shop with 20 staff?"
+ },
+ {
+  "b": "SHOP",
+  "x": "P",
+  "fixed": false,
+  "why": "digits by a lock word",
+  "q": "Which fireproof safe under $450 holds 1200 letter size pages?"
+ },
+ {
+  "b": "SHOP",
+  "x": "P",
+  "fixed": false,
+  "why": "digits by a lock word",
+  "q": "Our alarm panel shows error 1052 and the door sensor blinks. What does that error mean?"
+ },
+ {
+  "b": "SHOP",
+  "x": "P",
+  "fixed": false,
+  "why": "digits by a lock word",
+  "q": "What does a new garage door of 108 by 84 inches cost in 2026, fitted?"
+ },
+ {
+  "b": "CLINIC",
+  "x": "P",
+  "fixed": false,
+  "why": "digits by a lock word",
+  "q": "Does fire code 1010 require a push bar on the back door of a clinic with 30 people?"
+ },
+ {
+  "b": "SHOP",
+  "x": "H",
+  "fixed": true,
+  "why": "digits by a lock word",
+  "q": "The staff all key in our street number, 2280, at the back door. Is that easy to guess?"
+ },
+ {
+  "b": "CLINIC",
+  "x": "H",
+  "fixed": true,
+  "why": "digits by a lock word",
+  "q": "We never changed the supply cabinet lock from 0000. How do we set a new one?"
+ },
+ {
+  "b": "LAW",
+  "x": "H",
+  "fixed": true,
+  "why": "digits by a lock word",
+  "q": "The keypad on the file room stopped taking 7719 after the power cut. What can we do?"
  }
 ]
