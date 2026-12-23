@@ -178,7 +178,9 @@ in the browser.
 10. **Removing access:** Settings, Connections, Google, Remove; the app gone from the Google
     account's list of connected apps.
 
-### Reply to Google's email of 2026-12-21 (draft, not sent)
+### Reply to Google's email of 2026-12-21 (sent 2026-12-23)
+
+Sent from hello@dontbemichael.com as a reply in Google's own thread, with the owner's OK.
 
 > Hello,
 >

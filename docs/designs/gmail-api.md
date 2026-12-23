@@ -223,7 +223,8 @@ One fake Gmail server (`fetch` injected), used by every case below:
    app asks Google to keep earlier permissions, so an old full access grant would otherwise show up
    and the scopes would not match.
 5. Record the video from the shot list in `docs/google-verification.md` and save its link: done
-   2026-12-23 (https://youtu.be/BlXiV8yEKwo). Reply to Google's email: drafted there, not sent.
+   2026-12-23 (https://youtu.be/BlXiV8yEKwo). Reply to Google's email: sent
+   2026-12-23, text there.
 
 ## Risks
 
