@@ -43,8 +43,8 @@ runs on your computer.
 > brings you only the calls that need you.
 
 > [!TIP]
-> **New in 0.7.1: suspect cards say why.** When the team thinks someone is a scam, the card gives the
-> reasons, their own words and a link to the record, and nothing of theirs opens from it.
+> **New in 0.7.2: a new office shows you what to do first.** Needs you opens with a short tour and
+> Michael's first note, and a Hire button waits on the floor until your first team member joins.
 
 ## Contents
 

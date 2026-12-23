@@ -1,6 +1,6 @@
 # Standard industry names for "Something else" businesses
 
-Status: built on the running branch (2026-12-23), not released. The website part (T7) is a separate session: docs/website-changes.md.
+Status: built 2026-12-23, ships in 0.7.2. The website part (T7) is a separate session: docs/website-changes.md.
 
 ## The ask (owner, 2026-12-23)
 

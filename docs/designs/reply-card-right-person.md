@@ -1,6 +1,6 @@
 # A reply card shows the email of the person it answers
 
-Status: built 2026-12-23 (CEO reviewed the same day); not shipped
+Status: built 2026-12-23 (CEO reviewed the same day); ships in 0.7.2
 Branch: mit/review-pr-878-f3dc63
 Follows: [reply-card-last-email.md](reply-card-last-email.md) (A1, F2, M1), [mixed-topic-messages.md](mixed-topic-messages.md)
 

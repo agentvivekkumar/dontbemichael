@@ -1,6 +1,6 @@
 # Which businesses run the office
 
-Status: CEO review in progress (2026-12-18). No code changed.
+Status: built. The name and email of the owner were added 2026-12-23 and ship in 0.7.2.
 
 ## Binding decision (owner, 2026-12-18)
 

@@ -1,6 +1,6 @@
 # Street number: a picked address keeps what you typed
 
-Status: built 2026-12-23 on the running branch, not released (CEO review closed the same day). Depth: one narrow decision. Mode: HOLD SCOPE (a fix; the owner's
+Status: built 2026-12-23, ships in 0.7.2 (CEO review closed the same day). Depth: one narrow decision. Mode: HOLD SCOPE (a fix; the owner's
 rule of 2026-10-27 lets a review settle small mechanics, the mode included).
 
 ## Problem

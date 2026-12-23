@@ -1,6 +1,6 @@
 # A new office shows its owner what to do first
 
-Status: CEO review in progress, 2026-12-23
+Status: built 2026-12-23, ships in 0.7.2
 Branch: mit/review-pr-878-f3dc63
 Follows: [first-launch-setup.md](first-launch-setup.md) (R2, R4, R8 to R10), [needs-you-empty-state.md](needs-you-empty-state.md) (D1, D2, D4)
 

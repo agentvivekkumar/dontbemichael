@@ -1,6 +1,6 @@
 # Don't Be Michael: features and changes
 
-Everything the app does today, and every release that got it here (0.0.1 to 0.7.1). Part 1 is
+Everything the app does today, and every release that got it here (0.0.1 to 0.7.2). Part 1 is
 written to be lifted onto the GitHub page and the website as it is; Part 2 is the full list, release
 by release.
 
@@ -515,7 +515,11 @@ moving, and brings you only the decisions that need you.
 
 ## Part 2: Every change, release by release
 
-### Next release (not released yet)
+### 0.7.2 (2026-12-23)
+
+- A new office opens Needs you with the tour, and it stays until you have read Michael's first note or
+  closed it. With no team, a card with Hire stays on the floor until someone joins. The tour's last
+  step always has a place to point at.
 - Industry is now a list of 27 plain names. Setup and Settings ask for it when you pick Something else,
   SaaS/Consulting or Pro Services; Something else also asks what you do, in your own words.
 - Under Something else, an industry we have a team for offers that team, one click away. Nothing

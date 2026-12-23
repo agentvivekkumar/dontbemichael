@@ -1,5 +1,5 @@
-- **Suspect cards say why, and nothing of theirs opens.**
-- You talk only to Michael. Talk 1:1 is gone.
-- A command asks only when work could be lost.
-- Research privacy fits your business, with fewer cards.
-- Fixes for GitHub work, slow computers and Antigravity mail.
+- **A new office shows you what to do first.**
+- Adding a business leaves your others alone.
+- Reply cards show the right person's email.
+- Pick your industry from a list.
+- Your street number and suite stay in your address.

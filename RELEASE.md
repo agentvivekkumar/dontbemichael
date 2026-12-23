@@ -1,17 +1,16 @@
-# Don't Be Michael v0.7.1
+# Don't Be Michael v0.7.2
 
 **An AI office for your small business.** Pick your kind of business, pick your team, and Michael, your office manager, runs the floor while you run the business.
 
-## What's new in 0.7.1
+## What's new in 0.7.2
 
-- **A suspect card says why.** When the team thinks someone is a scam, the card gives the reasons, their own words and a link to the record. Nothing of theirs opens from it, and a click on an email address only copies it.
-- **A request to change where money goes is always checked.** It reaches you as the same card, with who to check with from your own records. Nothing is paid or changed before you answer.
-- **You talk only to Michael.** Talk 1:1 is gone. You can still watch anyone work on their Work tab, and Message Michael about them from there.
-- **A command asks only when work could be lost for good.** Everything else inside a team member's limits runs. The card says in plain words what would be lost.
-- **Research privacy that fits your business.** A question goes out as written unless it ties someone to something private. Four choices in Settings start where your kind of business needs them, and passwords, card, bank and ID numbers never go. A card comes only when someone is stuck, and your yes covers that one question.
-- **GitHub work goes further.** A repo you give a running team member works at once with a full copy of the code, and a result too long for one answer can be read.
-- **Two faults are fixed.** A Mac office left open for days can keep starting people, and the privacy check gives Claude more time to start on a slow computer.
-- **Safer mail access for team members on Antigravity.** Reported privately by Antoine Gaubil (Konvu). Please update if you use Antigravity.
+- **A new office shows you what to do first.** Needs you opens with the tour and Michael's first note, and an office with no team has a Hire button right on the floor.
+- **Adding a business leaves your others alone.** It asks only about the new business. Before, clicking through its setup moved every team to Opus. If your model changed after you added a business, pick it again in Michael's panel.
+- **Reply cards show the right person's email.** In a group conversation the card shows the email being answered and what that person asked, and names anyone the reply leaves out.
+- **Pick your industry from a list.** Your team works from it, and setup offers a team made for it when there is one. An office already set up is asked once.
+- **Your street number and suite stay.** Picking a suggested address used to replace what you had typed.
+- Open at login is now in Settings, General.
+- Setup asks for your public email. The weekly business count now has your industry, the owner's name and that email, so we can contact you about the app and nothing else. An office already set up is asked first. See [TELEMETRY.md](https://github.com/agentvivekkumar/dontbemichael/blob/main/TELEMETRY.md#which-businesses-run-the-office).
 
 Every feature, release by release: [docs/FEATURES.md](https://github.com/agentvivekkumar/dontbemichael/blob/main/docs/FEATURES.md)
 
@@ -19,17 +18,17 @@ Every feature, release by release: [docs/FEATURES.md](https://github.com/agentvi
 
 | Platform | Download |
 |---|---|
-| Mac (Apple Silicon and Intel) | [`Dont-Be-Michael-0.7.1-mac-universal.dmg`](https://github.com/agentvivekkumar/dontbemichael/releases/latest/download/Dont-Be-Michael-0.7.1-mac-universal.dmg) |
+| Mac (Apple Silicon and Intel) | [`Dont-Be-Michael-0.7.2-mac-universal.dmg`](https://github.com/agentvivekkumar/dontbemichael/releases/latest/download/Dont-Be-Michael-0.7.2-mac-universal.dmg) |
 
 <!-- windows -->
-**Windows 11 (x64):** [`Dont-Be-Michael-0.7.1-win-x64-setup.exe`](https://github.com/agentvivekkumar/dontbemichael/releases/download/v0.7.1/Dont-Be-Michael-0.7.1-win-x64-setup.exe). ARM PCs aren't supported. It is signed by Vivek Kumar. While Windows is still getting to know a new signature, it may say **Windows protected your PC**: click **More info**, check the publisher reads Vivek Kumar, then click **Run anyway**.
+**Windows 11 (x64):** [`Dont-Be-Michael-0.7.2-win-x64-setup.exe`](https://github.com/agentvivekkumar/dontbemichael/releases/download/v0.7.2/Dont-Be-Michael-0.7.2-win-x64-setup.exe). ARM PCs aren't supported. It is signed by Vivek Kumar. While Windows is still getting to know a new signature, it may say **Windows protected your PC**: click **More info**, check the publisher reads Vivek Kumar, then click **Run anyway**.
 <!-- /windows -->
 
 <!-- linux -->
-**Linux (x64):** for Ubuntu and Debian, [`Dont-Be-Michael-0.7.1-linux-x86_64.deb`](https://github.com/agentvivekkumar/dontbemichael/releases/download/v0.7.1/Dont-Be-Michael-0.7.1-linux-x86_64.deb). For other distributions, [`Dont-Be-Michael-0.7.1-linux-x86_64.AppImage`](https://github.com/agentvivekkumar/dontbemichael/releases/download/v0.7.1/Dont-Be-Michael-0.7.1-linux-x86_64.AppImage). It needs Ubuntu 24.04, Debian 13 or a system as new.
+**Linux (x64):** for Ubuntu and Debian, [`Dont-Be-Michael-0.7.2-linux-x86_64.deb`](https://github.com/agentvivekkumar/dontbemichael/releases/download/v0.7.2/Dont-Be-Michael-0.7.2-linux-x86_64.deb). For other distributions, [`Dont-Be-Michael-0.7.2-linux-x86_64.AppImage`](https://github.com/agentvivekkumar/dontbemichael/releases/download/v0.7.2/Dont-Be-Michael-0.7.2-linux-x86_64.AppImage). It needs Ubuntu 24.04, Debian 13 or a system as new.
 <!-- /linux -->
 
-[Source code (zip)](https://github.com/agentvivekkumar/dontbemichael/archive/refs/tags/v0.7.1.zip) · [Source code (tar.gz)](https://github.com/agentvivekkumar/dontbemichael/archive/refs/tags/v0.7.1.tar.gz)
+[Source code (zip)](https://github.com/agentvivekkumar/dontbemichael/archive/refs/tags/v0.7.2.zip) · [Source code (tar.gz)](https://github.com/agentvivekkumar/dontbemichael/archive/refs/tags/v0.7.2.tar.gz)
 
 ## Installing on your Mac
 
@@ -47,8 +46,8 @@ When a new version comes out, the app tells you and links to the download. Insta
 <!-- linux -->
 ## Installing on Linux
 
-- **Ubuntu or Debian:** open the `.deb` with your software installer, or run `sudo apt install ./Dont-Be-Michael-0.7.1-linux-x86_64.deb` in the folder you downloaded it to.
-- **Other distributions:** make the AppImage executable with `chmod +x Dont-Be-Michael-0.7.1-linux-x86_64.AppImage`, then run it. Some systems need FUSE (`libfuse2`) first. On Ubuntu 23.10 and later the AppImage does not start; use the `.deb` there.
+- **Ubuntu or Debian:** open the `.deb` with your software installer, or run `sudo apt install ./Dont-Be-Michael-0.7.2-linux-x86_64.deb` in the folder you downloaded it to.
+- **Other distributions:** make the AppImage executable with `chmod +x Dont-Be-Michael-0.7.2-linux-x86_64.AppImage`, then run it. Some systems need FUSE (`libfuse2`) first. On Ubuntu 23.10 and later the AppImage does not start; use the `.deb` there.
 
 When a new version comes out, the app offers it. Installing a `.deb` update asks for your password.
 <!-- /linux -->
