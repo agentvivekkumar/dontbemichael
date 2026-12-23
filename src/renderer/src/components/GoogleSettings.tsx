@@ -155,7 +155,7 @@ export function GoogleSettings({ focus, onAvailable }: { focus?: { seq: number }
                 <span style={{ fontSize: 13 }}>
                   {t('google.removeSure', { email: a.email })}
                   {boxes.length ? ` ${t('google.removeStopsMailbox', { count: boxes.length, addresses: boxes.join(', ') })}` : ''}
-                  {who.length ? ` ${t('google.removeAffects', { names: who.join(', ') })}` : ''}
+                  {who.length ? ` ${t('google.removeAffects', { count: who.length, names: who.join(', ') })}` : ''}
                 </span>
                 <MiniButton tone="destructive" autoFocus onClick={() => { void remove(a.id); }}>{t('google.removeConfirm')}</MiniButton>
                 <MiniButton onClick={() => setConfirming(null)}>{t('google.cancel')}</MiniButton>
