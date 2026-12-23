@@ -24,7 +24,7 @@ test('a record needs a business name; place comes from the address as a whole, e
   assert.equal(countRecord({ businessName: '   ' }), null);
   assert.equal(countRecord({ businessName: { x: 1 } }), null, 'unvalidated JSON never throws');
   assert.deepEqual(countRecord({ businessName: 'Pho Saigon Kitchen', businessCity: 'Austin, TX', businessType: 'restaurant-food' }),
-    { name: 'Pho Saigon Kitchen', city: 'Austin', region: 'TX', country: '', kind: 'restaurant-food', industryGroup: 'food', industry: '', website: '' });
+    { name: 'Pho Saigon Kitchen', city: 'Austin', region: 'TX', country: '', kind: 'restaurant-food', industryGroup: 'food', industry: '', website: '', ownerName: '', ownerEmail: '' });
   // The address wins as a whole when it has a city, its region empty or not.
   assert.deepEqual(countPlace({ businessCity: 'Austin, TX', companyProfile: { address: { city: 'Round Rock' } } }), { city: 'Round Rock', region: '' });
   assert.deepEqual(countPlace({ businessCity: 'Austin, TX', companyProfile: { address: { city: 'Lyon', region: 'Rhone', country: 'France' } } }), { city: 'Lyon', region: 'Rhone' });
@@ -139,7 +139,7 @@ test('the event carries the fields, $set, no IP and no GeoIP', () => {
   assert.equal(e.distinct_id, 'abcd');
   assert.deepEqual(e.properties, {
     name: 'A', city: 'B', region: 'C', country: '', kind: 'retail-shop', industry_group: 'retail', industry: '', website: '', week: '2026-W51',
-    $set: { name: 'A', city: 'B', region: 'C', country: '', kind: 'retail-shop', industry_group: 'retail', industry: '', website: '' }, $ip: null, $geoip_disable: true
+    $set: { name: 'A', city: 'B', region: 'C', country: '', kind: 'retail-shop', industry_group: 'retail', industry: '', website: '', owner_name: '', owner_email: '' }, $ip: null, $geoip_disable: true
   });
   assert.equal(COUNT_URL, 'https://us.i.posthog.com/i/v0/e/');
 });
@@ -211,7 +211,7 @@ test('a check sends once a week and saves state only after a 2xx', async () => {
   assert.ok(!JSON.stringify(body).includes('/ud/'), 'no paths');
   assert.equal(body.properties.$ip, null);
   assert.equal(body.properties.$geoip_disable, true);
-  assert.deepEqual(body.properties.$set, { name: 'Pho Saigon Kitchen', city: 'Austin', region: 'TX', country: '', kind: 'restaurant-food', industry_group: 'food', industry: '', website: '' });
+  assert.deepEqual(body.properties.$set, { name: 'Pho Saigon Kitchen', city: 'Austin', region: 'TX', country: '', kind: 'restaurant-food', industry_group: 'food', industry: '', website: '', owner_name: '', owner_email: '' });
   assert.equal(await s.sender.check(), 'not-due', 'same week, same record');
   assert.equal(s.calls.length, 1);
   s.setNow(Date.UTC(2026, 11, 22, 12));
@@ -360,6 +360,8 @@ test('setup and Settings show the count words beside Business name, and the docs
   assert.match(tel, /`DO_NOT_TRACK` does not stop it/);
   assert.match(tel, /\*\*To be removed\.\*\* Email hello@dontbemichael\.com/);
   assert.match(tel, /us\.i\.posthog\.com/);
+  assert.match(tel, /\| `owner_name` \|[^\n]*\n\| `owner_email` \|/);
+  assert.match(tel, /no other person's name or email/);
   assert.doesNotMatch(tel, /The app sends no usage data/);
   assert.doesNotMatch(tel, /one of two times/);
   const readme = read('README.md');

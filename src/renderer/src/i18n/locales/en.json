@@ -998,6 +998,14 @@
     "later": "Later",
     "closeAndReopen": "Close office & reopen"
   },
+  "contactCard": {
+    "title": "Can we contact you about the app?",
+    "body": "If you save, your name and public email go to the makers of this app. We may email you to help, to ask how it is going, or with important news. We never sell them or show them on our site. To have them removed, email {{email}}.",
+    "teamToo": "Your team uses this address too.",
+    "failed": "That could not be saved. Try again.",
+    "notNow": "Not now",
+    "save": "Save"
+  },
   "industryCard": {
     "title": "Which industry are you in?",
     "why": "Your team works from it.",
@@ -1441,6 +1449,8 @@
     "intro": "Key facts about your business. Every team member, {{godName}} included, works from them. Short answers only: anything longer goes in Memory & Knowledge.",
     "ceo": "CEO or owner",
     "ceoPlaceholder": "Full name",
+    "contactNote": "Shared with the makers of this app.",
+    "contactInfo": "The owner's name and public email go to the makers of this app. We may email you about the app: to help, to ask how it is going, or with important news. We never sell them or show them on our site. To have them removed, email {{email}}.",
     "website": "Website",
     "industry": "Industry",
     "pickIndustry": "Pick one",

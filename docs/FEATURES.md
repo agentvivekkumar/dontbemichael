@@ -505,6 +505,7 @@ moving, and brings you only the decisions that need you.
   your business name, website, city, state, country, kind of business, industry and what you do if
   you typed it, once a week while the office runs, kept in our PostHog account and never sold.
   The business may be listed by name, place, website and logo on dontbemichael.com. Every office is counted; the info icon by Business name in setup and Settings says so.
+  The owner's name and public email come with it, only to contact them about the app.
   Email hello@dontbemichael.com to be removed.
 - Copy on every file that opens in a tab: an email draft or a blog post pastes with its headings,
   bold, lists and links into Gmail, Outlook, Google Docs or WordPress, and as clean words with no
@@ -524,6 +525,9 @@ moving, and brings you only the decisions that need you.
   privacy check on questions to Research and the case study use the pick too. A case study without
   your business name leaves your own words out.
 - The weekly business count adds the industry, one of the list's names, beside your own words.
+- The weekly count also sends the owner's name and the public email in the company profile, so we can
+  contact owners about the app. Setup and Settings say so by both fields. An office already set up is asked
+  once, by Michael's card on Needs you, and sends neither unless its owner presses Save.
 - Picking a suggested address keeps the street number and suite you typed. A picked street with no number
   asks for it, and setup goes on without one.
 - Adding a business asks only about that business: no Manager or Reliability step. Before, clicking

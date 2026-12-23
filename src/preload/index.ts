@@ -712,6 +712,9 @@ const api = {
   /** Michael's industry card: the pick, or Not now. */
   answerIndustry: (answer: Pick<import('../shared/companyProfile').CompanyProfile, 'industryGroup' | 'industryAsked'>): Promise<void> =>
     ipcRenderer.invoke('company:answerIndustry', answer),
+  /** Michael's contact card: yes with the name and public email, or Not now. */
+  answerContact: (answer: Pick<import('../shared/companyProfile').CompanyProfile, 'ownerContact' | 'ceo' | 'email'>): Promise<void> =>
+    ipcRenderer.invoke('company:answerContact', answer),
   ensureHarnessHome: (path: string): Promise<{ ok: boolean; error?: string }> =>
     ipcRenderer.invoke('config:ensureHome', path),
   /** Change the harness home folder. 'move' copies the existing hive + palace

@@ -39,6 +39,7 @@ export function CompanyProfileSettings({ value, businessType, onChange, onOpenKn
         onChange={(next) => onChange({ ...value, profile: next })}
         parts={['essentials', 'details', 'hint']}
         asks={asks}
+        contact={profile.ownerContact === 'yes'}
         businessType={businessType}
         missing={gaps}
         onOpenKnowledge={onOpenKnowledge}

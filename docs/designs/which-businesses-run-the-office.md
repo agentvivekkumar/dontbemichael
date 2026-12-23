@@ -19,6 +19,24 @@ changes it sends again. The website from the company profile goes with it as `we
 text, at most 200 characters, empty when none), so a business can be told apart from another of
 the same name. Every place that lists what is sent says so.
 
+## Added: the owner's name and public email (owner, 2026-12-23)
+
+"posthog should also capture name and email of the business owner." Decided the same day:
+
+- **Email:** the company profile's Public email. No new field. Never the address of a Claude or Google sign in,
+  or of a connected mailbox: those were not given to us.
+- **Offices already set up:** their owners were told no person's name is sent, so they are asked once, by a
+  card on Needs you. Save sends both, Not now sends neither for good. `companyProfile.ownerContact` holds the
+  answer; unset sends neither. Setup sets it to `yes`, as it says so by both fields; an office continued from its
+  record skipped those fields and is asked.
+- **Used for:** contact about the app (help, how it is going, important news). No newsletters or offers.
+
+Sent as `owner_name` and `owner_email`, on the office's one PostHog entry (`$set`) and not on each weekly event, so
+there is one place to correct or delete. D2 (no switch) still covers the business record.
+
+Open: an owner who said yes has no way to stop it in the app. After we delete the two on request, the next
+weekly send brings them back.
+
 ## The ask (owner, 2026-12-18)
 
 "it's a desire to know at least which businesses are running the office. this helps in

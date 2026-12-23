@@ -35,6 +35,11 @@ export interface CompanyProfile {
   /** The owner put the industry card on Needs you off. Kept here because the
    *  profile travels whole with the office, to another computer too. */
   industryAsked?: true;
+  /** Whether the makers of the app get the owner's name (`ceo`) and the public
+   *  email, to contact them about the app (owner, 2026-12-23). 'yes' once setup
+   *  or the card on Needs you said so and they went on; unset on an office set
+   *  up before that, which sends neither until its owner answers. */
+  ownerContact?: 'yes' | 'no';
   legalName?: string;
   entityType?: EntityType;
   phone?: string;
@@ -122,6 +127,7 @@ export function cleanCompanyProfile(raw: unknown): CompanyProfile {
     industry: clean(o.industry),
     industryGroup: industryId(o.industryGroup),
     industryAsked: o.industryAsked === true ? true : undefined,
+    ownerContact: o.ownerContact === 'yes' || o.ownerContact === 'no' ? o.ownerContact : undefined,
     legalName: clean(o.legalName),
     entityType: (ENTITY_TYPES as readonly string[]).includes(o.entityType as string) ? o.entityType as EntityType : undefined,
     phone: clean(o.phone),
@@ -243,4 +249,19 @@ function mergeEdits(opened: unknown, edited: unknown, latest: unknown): Record<s
 export function industryAnswer(answer: unknown): Pick<CompanyProfile, 'industryGroup' | 'industryAsked'> | null {
   const { industryGroup, industryAsked } = cleanCompanyProfile(answer);
   return industryGroup ? { industryGroup } : industryAsked ? { industryAsked } : null;
+}
+
+/** Whether to ask an office set up before the app sent its owner's name and
+ *  public email: once, until Save or Not now. */
+export function contactCardDue(cfg: { onboardingComplete?: boolean; companyProfile?: CompanyProfile }): boolean {
+  return !!cfg.onboardingComplete && !cleanCompanyProfile(cfg.companyProfile).ownerContact;
+}
+
+/** What the contact card on Needs you may save: Not now, or yes with the name
+ *  and the public email as they stand on the card (empty clears the email).
+ *  Null when it is neither. */
+export function contactAnswer(answer: unknown): Pick<CompanyProfile, 'ownerContact' | 'ceo' | 'email'> | null {
+  const { ownerContact, ceo, email } = cleanCompanyProfile(answer);
+  if (ownerContact === 'no') return { ownerContact };
+  return ownerContact === 'yes' && ceo ? { ownerContact, ceo, email } : null;
 }

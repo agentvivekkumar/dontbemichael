@@ -231,7 +231,7 @@ import { addBusiness, adoptOpenOffice, businessDraft, businessNameAt, currentOff
 import { FOLDER_READ_TOOLS, FOLDER_WRITE_TOOLS, folderPolicy, AGENT_TMP_DIR, agentTmpName, researchFolderPolicy, withAgentTmpWall, withGitMirrorWall, withMemberWall, RESEARCH_TMP_DIR, shellTempWalls, withResearchWall, type AgentFolderPolicy, type FolderLayout } from '../shared/folderAccess';
 import { sandboxNetwork } from '../shared/webAccess';
 import { businessNameMismatch, isOfficeId, legacyBusinessFolder, touchesOffice } from '../shared/officeRecord';
-import { cleanCompanyProfile, companyProfileContext, industryAnswer, type CompanyProfile } from '../shared/companyProfile';
+import { cleanCompanyProfile, companyProfileContext, contactAnswer, industryAnswer, type CompanyProfile } from '../shared/companyProfile';
 import { officeIndustry } from '../shared/industries';
 import { scheduledRunBody } from '../shared/scheduleMessage';
 import { OFFICE_OPEN_SUBJECT, officeClosedInLog, officeOpenBody } from '../shared/officeOpen';
@@ -5092,6 +5092,13 @@ ipcMain.handle('config:update', (_evt, patch: Partial<HarnessConfig>) => {
 ipcMain.handle('company:answerIndustry', (_evt, answer: unknown) => {
   const patch = industryAnswer(answer);
   if (!patch) throw new Error('Not an industry answer.');
+  patchCompanyProfile(patch);
+});
+/** The contact card on Needs you: whether the owner's name and public email
+ *  go to the makers of the app (shared/companyProfile.ts ownerContact). */
+ipcMain.handle('company:answerContact', (_evt, answer: unknown) => {
+  const patch = contactAnswer(answer);
+  if (!patch) throw new Error('Not a contact answer.');
   patchCompanyProfile(patch);
 });
 ipcMain.handle('config:ensureHome', (_evt, path: unknown) => {

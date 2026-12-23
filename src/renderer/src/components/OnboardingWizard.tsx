@@ -561,7 +561,10 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
         businessType: businessType === OTHER_BUSINESS ? undefined : businessType,
         businessName: businessName.trim() || undefined,
         businessCity: businessCity.trim() || undefined,
-        companyProfile: cleanCompanyProfile(profile),
+        // Setup said the owner's name and public email go to the makers of the
+        // app. An office continued from its record skipped those steps, so it
+        // keeps its own answer, or is asked on Needs you.
+        companyProfile: { ...cleanCompanyProfile(profile), ...(resuming ? {} : { ownerContact: 'yes' as const }) },
         // Who the business looks after sets what the team may ask the internet
         // (shared/privacyRule.ts). Unanswered, customers' names stay in.
         privacy: care ? { care } : undefined,
@@ -832,6 +835,7 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
                   onChange={setProfile}
                   parts={['essentials']}
                   asks={industryAsks}
+                  contact
                   businessType={businessType}
                   teamOffer={fitting && { name: fitting.displayName, onUse: () => { setBusinessType(fitting.businessType); setError(undefined); } }}
                   missing={triedBusiness ? profileGaps : []}
@@ -856,7 +860,7 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
                 <div style={{ fontSize: 14, color: 'var(--cth-ink-700)', lineHeight: '19px' }}>
                   {t('onboarding.details.intro', { godName })}
                 </div>
-                <CompanyProfileFields value={profile} onChange={setProfile} parts={['details', 'hint']} />
+                <CompanyProfileFields value={profile} onChange={setProfile} parts={['details', 'hint']} contact />
                 <CareQuestion value={care} onChange={setCare} />
               </>
             )}

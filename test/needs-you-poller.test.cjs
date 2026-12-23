@@ -219,8 +219,11 @@ test('the industry card is one in the count until it is answered', () => {
     out.before = feed.getNeedsYouFeed().count;
     feed.setIndustryAsk({ businessType: 'pro-services' });
     out.due = feed.getNeedsYouFeed().count;
+    feed.setContactAsk({ name: 'Ana Rivera' });
+    out.both = feed.getNeedsYouFeed().count;
     feed.setIndustryAsk(null);
+    feed.setContactAsk(null);
     out.after = feed.getNeedsYouFeed().count;
   `);
-  assert.deepEqual([r.before, r.due, r.after], [0, 1, 0]);
+  assert.deepEqual([r.before, r.due, r.both, r.after], [0, 1, 2, 0], 'and so is the contact card');
 });

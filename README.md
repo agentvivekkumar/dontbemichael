@@ -354,7 +354,9 @@ later the AppImage does not start; use the `.deb` there.
   city, state, country, kind of business, industry and what you do if you typed it. We keep it
   in our PostHog account and never sell it. We may list your business by name, place, website and logo
   on dontbemichael.com. To have your business removed, from the site and from our records, email
-  hello@dontbemichael.com. See [`TELEMETRY.md`](./TELEMETRY.md#which-businesses-run-the-office).
+  hello@dontbemichael.com. The owner's name and public email come with it, only so we can contact you
+  about the app; an office set up before we said so is asked first. See
+  [`TELEMETRY.md`](./TELEMETRY.md#which-businesses-run-the-office).
 - **No other usage data.** Beyond that record the app sends nothing about how you use it. Failures
   the developers can fix in code (a crash, a team member stuck in a loop) are reported
   automatically, as fixed fields with no names, messages or files, so they get fixed. See

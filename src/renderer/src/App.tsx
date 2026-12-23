@@ -36,9 +36,10 @@ import { TopBar, NeedsYouStrip } from '@/shell/TopBar';
 import { setDialogsSuspended } from '@/shell/useDialog';
 import { useRestoreTeam } from '@/hooks/useRestoreTeam';
 import { NeedsYouBoard, RestoreTeamBanner } from '@/shell/NeedsYouBoard';
-import { refreshNewModels, setCaseStudyScreenOpen, setIndustryAsk, setNewModelsSource, setWorkStyleOffersSource, useNeedsYou } from '@/shell/useNeedsYou';
+import { refreshNewModels, setCaseStudyScreenOpen, setContactAsk, setIndustryAsk, setNewModelsSource, setWorkStyleOffersSource, useNeedsYou } from '@/shell/useNeedsYou';
 import { readNewModels } from '@/shell/newModels';
 import { industryCardDue } from '@shared/industries';
+import { contactCardDue } from '@shared/companyProfile';
 import { MODEL_CATALOG_EVENT } from '@/store/config';
 import { readWorkStyleOffers } from '@/shell/workStyleOffers';
 import { columnAfterGoneHome } from '@/shell/closingFloor';
@@ -307,6 +308,8 @@ export function App() {
   }, []);
   // Michael's industry card, for an office set up before setup asked.
   useEffect(() => { setIndustryAsk(config && industryCardDue(config) ? { businessType: config.businessType } : null); }, [config]);
+  // And the contact card, for an office set up before its owner's name was sent.
+  useEffect(() => { setContactAsk(config && contactCardDue(config) ? { name: config.companyProfile?.ceo, email: config.companyProfile?.email } : null); }, [config]);
   // A click on the not reporting desktop notice shows Needs you (issue #326, SD10).
   useEffect(() => window.cth.onSilentOpen?.(() => useStore.getState().openNeedsYou()), []);
   const locked = columnLocked(feed.status, feed.count);

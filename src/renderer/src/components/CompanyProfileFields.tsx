@@ -30,6 +30,9 @@ export interface CompanyProfileFieldsProps {
   parts: Part[];
   /** Which industry lines this office is asked for (industries.ts). */
   asks?: IndustryAsk;
+  /** Say that the owner's name and public email go to the makers of the app:
+   *  in setup, and in Settings once that is so (ownerContact). */
+  contact?: boolean;
   /** The business type, for the order of the industry list. */
   businessType?: string;
   /** Setup only: a team made for the picked industry, one click away. */
@@ -71,7 +74,7 @@ function supported(kind: 'timeZone' | 'currency'): string[] {
   } catch { return []; }
 }
 
-export function CompanyProfileFields({ value, onChange, parts, asks = 'nothing', businessType, teamOffer, missing = [], onOpenKnowledge, businessName }: CompanyProfileFieldsProps) {
+export function CompanyProfileFields({ value, onChange, parts, asks = 'nothing', contact = false, businessType, teamOffer, missing = [], onOpenKnowledge, businessName }: CompanyProfileFieldsProps) {
   const { t, i18n } = useTranslation();
   const timeZones = useMemo(() => supported('timeZone'), []);
   const currencies = useMemo(() => supported('currency'), []);
@@ -90,6 +93,7 @@ export function CompanyProfileFields({ value, onChange, parts, asks = 'nothing',
   const miss = (f: RequiredProfileField) => missing.includes(f);
   const text = (v: string | undefined) => v ?? '';
   const orUndefined = (v: string) => (v.trim() ? v : undefined);
+  const told = contact ? { hint: t('companyProfile.contactNote'), info: t('companyProfile.contactInfo', { email: CONTACT_EMAIL }) } : {};
 
   // Words once here stay in view until the page closes, so none are ever saved
   // unseen: after another tile is picked, or while they are typed again.
@@ -109,7 +113,7 @@ export function CompanyProfileFields({ value, onChange, parts, asks = 'nothing',
             </Field>
           )}
           <div style={grid2}>
-            <Field label={t('companyProfile.ceo')} required>
+            <Field label={t('companyProfile.ceo')} required {...told}>
               <input value={text(value.ceo)} onChange={(e) => set({ ceo: orUndefined(e.target.value) })}
                 placeholder={t('companyProfile.ceoPlaceholder')} aria-required aria-invalid={miss('ceo')} className="cth-input" style={fieldStyle} />
             </Field>
@@ -185,7 +189,7 @@ export function CompanyProfileFields({ value, onChange, parts, asks = 'nothing',
             <Field label={t('companyProfile.phone')}>
               <input value={text(value.phone)} onChange={(e) => set({ phone: orUndefined(e.target.value) })} className="cth-input" style={fieldStyle} />
             </Field>
-            <Field label={t('companyProfile.email')}>
+            <Field label={t('companyProfile.email')} {...told}>
               <input value={text(value.email)} onChange={(e) => set({ email: orUndefined(e.target.value) })} className="cth-input" style={fieldStyle} />
             </Field>
           </div>
