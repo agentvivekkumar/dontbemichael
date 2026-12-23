@@ -166,6 +166,22 @@ allow on their Access tab."
 
 The flag stays off through all of it, so a half finished move can ship in a normal release unseen.
 
+### Live check results (2026-12-23, a real Gmail account in the dev office)
+
+| Check | Result |
+|---|---|
+| Search and read | Works, on an inbox of 937 emails |
+| Paging fast through a big inbox | Refused by Gmail a few times. Fixed: reads keep a pace per account. Not yet seen live |
+| Save an attachment | Works: a 127 KB picture, and an 18 MB PDF identical to the original (same SHA-256) |
+| Draft | Saved. It stays in Drafts after the reply goes out, because the app never deletes mail |
+| Archive with a label, then open by the same id | Works, one email and hundreds in batches |
+| Mark as junk | Works, and the email no longer shows in a search |
+| `in:spam` typed in a search | Treated as plain words |
+| Approved send, as a reply | Sent once |
+| Approved send with the 18 MB PDF (upload path) | Sent once, same size in Sent |
+| A customer's reply | Arrived, as the owner saw it. Not yet read by the member |
+| Switch from an app password, two accounts for two members, remove | Not done yet |
+
 ## Tests
 
 One fake Gmail server (`fetch` injected), used by every case below:
