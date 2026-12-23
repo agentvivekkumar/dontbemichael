@@ -1000,7 +1000,7 @@
   },
   "contactCard": {
     "title": "Confirm your contact details",
-    "body": "Your team uses these. Sharing them with the app's makers helps us support you better.",
+    "body": "Your team uses these. Sharing them helps us support you better as well.",
     "failed": "That could not be saved. Try again.",
     "notNow": "Not now",
     "save": "Save"

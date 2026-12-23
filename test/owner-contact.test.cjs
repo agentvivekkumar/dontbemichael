@@ -68,7 +68,7 @@ test('setup and the card say where the two go; Settings says it only when it is 
   assert.equal(wizard.match(/^\s+contact$|parts=\{\['details', 'hint'\]\} contact \/>/gm).length, 2);
   assert.match(wizard, /\.\.\.\(resuming \? \{\} : \{ ownerContact: 'yes' as const \}\)/);
   const card = html(createElement(ContactCard, { name: person.ceo, email: person.email }));
-  for (const w of [/Confirm your contact details/, /Sharing them with the app's makers helps us support you better\./, /value="Ana Rivera"/, /value="info@example\.com"/, /Not now/]) assert.match(card, w);
+  for (const w of [/Confirm your contact details/, /Sharing them helps us support you better as well\./, /value="Ana Rivera"/, /value="info@example\.com"/, /Not now/]) assert.match(card, w);
   assert.doesNotMatch(card, /contactCard\.|companyProfile\.|[\u2013\u2014]/);
   assert.match(html(createElement(ContactCard, {})), /<button[^>]*disabled=""[^>]*>Save</, 'no name, no Save');
 });
