@@ -135,6 +135,10 @@ export const OWNER_SHARED_SUBJECT = 'The owner said yes';
 export const OWNER_SHARED = `${RESEARCH_NAME} was asked your question as you wrote it. The answer comes to you as usual. This yes was for that one question.`;
 export const OWNER_KEPT_SUBJECT = 'The owner keeps it private';
 export const OWNER_KEPT = 'Do the work without it, and say what you could not check. Do not ask for it again.';
+/** The owner can't be asked: the card could not be saved, or it left a full list. */
+export const OWNER_NOT_ASKED_SUBJECT = 'The owner was not asked';
+export const OWNER_NOT_SAVED = 'The app could not save your question for the owner, so nobody was asked. Do the work without it for now. If you still need it later, reply to that note again.';
+export const OWNER_LIST_FULL = 'Too many questions were waiting for the owner, so this one was taken off the list. Do the work without it, or ask a general question instead.';
 /** The same question again after the owner kept it private: nobody is asked twice. */
 export const REFUSAL_KEPT = `Not sent to ${RESEARCH_NAME}: the owner already said to keep this private. ${OWNER_KEPT}`;
 /** An older card for a question that never went, closed at the update. */

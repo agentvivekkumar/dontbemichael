@@ -73,6 +73,7 @@ import { makeScheduleRequests } from './scheduleRequests';
 import { getBranch, isRepo, addWorktree, removeWorktree } from './git';
 import { linkWorktreeDeps } from './worktreeDeps';
 import { HiveManager, type AgentMeta, type HiveMessage, type HiveTask } from './hive';
+import { emailIsSuspect } from '../shared/suspect';
 import { HookServer, type PlanSignal } from './hooks';
 import { OfficeBreak, type OfficeBreakState } from './officeBreak';
 import { breakTimeLabel, countsTowardErrorStorm, heldByBreak, type OfficeStopReason } from '../shared/officeBreak';
@@ -8032,6 +8033,11 @@ ipcMain.handle(EMAIL_IPC.openAttachment, async (evt, href: unknown, index: unkno
     // No name or Message-ID in the log (the office log rule, D14).
     if (!kind) { console.log(`[mail] owner-attachment ${ref.mailbox} kind`); return { ok: false, reason: 'kind', gmailUrl }; }
     mkdirSync(openedAttachmentsDir(), { recursive: true });
+    // Its card may have marked the sender as a suspect while the file came in.
+    if (emailIsSuspect((hive.tasks() as { tasks?: HiveTask[] }).tasks ?? [], ref.messageId)) {
+      console.log(`[mail] owner-attachment ${ref.mailbox} suspect`);
+      return { ok: false, reason: 'failed', gmailUrl };
+    }
     // Marked as from outside before it opens, so Word or Excel open it in Protected View.
     const path = saveAttachmentFile({ folder: openedAttachmentsDir(), name: got.name, ending: kind.ending, bytes: got.bytes }, markFromOutsideNow);
     // Read only: the folder is cleared at quit, so a change saved here would be

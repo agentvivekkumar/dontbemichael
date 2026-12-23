@@ -29,7 +29,7 @@ import {
   addressedToResearch, ANSWER_UNCHECKED, ANSWER_UNCHECKED_SUBJECT, hasAttachments, looksLikeInjection, NOT_SENT_SUBJECT,
   PRIVACY_CHECK_SENDER, REFUSAL_CHECK_FAILED, REFUSAL_FILES, REFUSAL_NOT_DELIVERED, REFUSAL_NOT_RUNNING, REFUSAL_OFF, REFUSAL_TOO_LONG, RESEARCH_HOUSE_RULE, RESEARCH_ID, RESEARCH_REPLY_LABEL,
   RESEARCH_UNCHECKED_TOOL, NOT_SENT_SUBJECT_OUT, RESEARCH_ONLY_ASKERS, RESEARCH_NAME, RESEARCH_ROLE, isReservedName,
-  ASK_AGAIN, ASK_AGAIN_SUBJECT, OWNER_KEPT, OWNER_KEPT_SUBJECT, REFUSAL_KEPT, refusalForHeld, OWNER_SHARED, OWNER_SHARED_SUBJECT, SENT_AS_SUBJECT, sentAsBody, nameKey, researchText, cleanResearchName, RESEARCH_ONLY_SKILLS
+  ASK_AGAIN, ASK_AGAIN_SUBJECT, OWNER_KEPT, OWNER_KEPT_SUBJECT, OWNER_LIST_FULL, OWNER_NOT_ASKED_SUBJECT, OWNER_NOT_SAVED, REFUSAL_KEPT, refusalForHeld, OWNER_SHARED, OWNER_SHARED_SUBJECT, SENT_AS_SUBJECT, sentAsBody, nameKey, researchText, cleanResearchName, RESEARCH_ONLY_SKILLS
 } from '../shared/research';
 import { FOUNDATION_CAP, LIST_CAP, foundationAsk } from '../shared/foundations';
 /** A card ask as foundationAsk reads it (the ledger's asks carry kind and foundation). */
@@ -2974,9 +2974,15 @@ export class HiveManager {
     const same = all.find((x) => x.from === q.from && x.subject === q.subject && x.body === q.body);
     if (same?.closed) return 'kept';
     const fromName = this.registry().agents[q.from]?.name?.trim() || null;
-    return this.writeKept(same
+    if (!this.writeKept(same
       ? all.map((x) => (x === same ? { ...x, at: Date.now(), why: q.why ?? x.why } : x))
-      : [...all, { ...q, at: Date.now(), fromName }]) ? 'card' : 'none';
+      : [...all, { ...q, at: Date.now(), fromName }])) return 'none';
+    // The oldest left a full list: its asker is not left waiting for it.
+    const open = same ? [] : all.filter((x) => !x.closed).sort((a, b) => a.at - b.at);
+    for (const x of open.slice(0, Math.max(0, open.length + 1 - MAX_KEPT_OPEN))) {
+      this.tellSender(x.from, x.id, x.conversation, OWNER_NOT_ASKED_SUBJECT, OWNER_LIST_FULL);
+    }
+    return 'card';
   }
 
   /** Records a stopped question for the owner and settles what its sender hears. */
@@ -3015,8 +3021,11 @@ export class HiveManager {
     const row = rows.find((x) => x?.from === msg.from && (x.note === msg.in_reply_to || x.id === msg.in_reply_to));
     if (!row) return false;
     const { note: _note, ...q } = row;
-    this.recordKept({ ...q, why });
-    this.writePrivateList(RESEARCH_REWORDED_FILE, rows.filter((x) => x !== row));
+    // It was told the owner is asked, so it hears when that is not so.
+    const now = this.recordKept({ ...q, why });
+    if (now === 'none') this.tellSender(msg.from, msg.id, row.conversation, OWNER_NOT_ASKED_SUBJECT, OWNER_NOT_SAVED);
+    else this.writePrivateList(RESEARCH_REWORDED_FILE, rows.filter((x) => x !== row));
+    if (now === 'kept') this.tellSender(msg.from, msg.id, row.conversation, OWNER_KEPT_SUBJECT, OWNER_KEPT);
     this.appendLog({ kind: 'trust-fell-short', from: msg.from, id: msg.id });
     return true;
   }
@@ -3086,6 +3095,7 @@ export class HiveManager {
       : reason === REFUSAL_OFF
         ? `The owner turns ${n} on in Settings, Research & privacy.`
         : carded ? 'The owner has a card for it in Needs you, so do not ask them about it.'
+        : reason === REFUSAL_KEPT ? 'The owner has already decided this, so do not ask them about it.'
         : 'If this holds up work the owner should know about, tell them what was stopped and why: what stays private is set in Settings, Research & privacy.';
     this.deliver(this.normalize({
       to: godId, act: 'inform', subject: researchText(NOT_SENT_SUBJECT, n),

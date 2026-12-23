@@ -71,6 +71,8 @@ test('each choice reaches the check in its own words, for this business only', (
   const quiet = p({ care: [], companies: 'keep' });
   assert.match(quiet, /This owner keeps company names in\. If the message names a company or a brand, do not choose PASS/);
   assert.doesNotMatch(quiet, /public facts about a named company/, 'nothing says the opposite');
+  assert.match(quiet, /- PASS: nothing above is broken, and the message names no company or brand the owner keeps in\./);
+  assert.match(shop, /- PASS: nothing above is broken\. Send it as written\./);
   assert.match(p({ care: [], own: 'go' }), /This business itself is never a WHO/);
   const also = p({ care: [], also: ['Project Lantern', 'Places'] });
   assert.match(also, /The owner also keeps these private\. They do NOT go, even with nothing else: "Project Lantern"\./);

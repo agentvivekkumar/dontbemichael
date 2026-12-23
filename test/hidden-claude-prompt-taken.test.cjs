@@ -155,6 +155,14 @@ test('our own question shown back by the terminal is not Claude drawing', { skip
   });
   assert.equal(r.ok, false);
   assert.equal(r.exitContext.drew, 'never');
+  // The terminal keeps about 1,024 typed bytes, so its echo can stop inside the mark that ends a paste.
+  for (const size of [1012, 1015]) {
+    const cut = await runHiddenClaude('a'.repeat(size), {
+      model: 'haiku', cwd, command: bin, noTools: true, bootCapMs: 1500, promptTakenMs: 1000, timeoutMs: 60_000,
+      env: { FAKE_MODE: 'stalled' }
+    });
+    assert.equal(cut.exitContext.drew, 'never', String(size));
+  }
 });
 
 test('a screen with no name says which kind it was, never its text (issue 873)', () => {

@@ -46,6 +46,15 @@ test('passwords and keys never reach a model or Research', async () => {
   assert.equal(prompts.length, 0);
 });
 
+test('digits beside a word for a lock reach the check with the warning about them', async () => {
+  // Value: protects=a gate code told in passing is held (5 of 12 went out without the warning); fails_when=the hint is not passed on or its line is gone; why_new=release review 2026-12-23, both could be removed with every test green; seam=fake runner
+  const { l, prompts } = layer(json({ decision: 'PASS' }));
+  await l.inbound({ subject: 'Gate', body: 'Our gate opener takes the birthday of the shop, 0614, and then hash.' });
+  assert.match(prompts[0], /The app found digits and a word for a lock/);
+  await l.inbound({ subject: 'Paint', body: 'What does 1200 square feet cost to paint?' });
+  assert.doesNotMatch(prompts.at(-1), /The app found digits/);
+});
+
 test('any shape is read whole; a list goes out only as its checked text', async () => {
   // Value: protects=a list or object body can't be read as empty (security review); fails_when=the prompt lacks the list or Research gets the raw value; why_new=ship review D2.3; seam=fake runner
   const { l, prompts } = layer(json({ decision: 'PASS' }));

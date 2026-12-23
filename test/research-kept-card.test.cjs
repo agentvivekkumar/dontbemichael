@@ -90,10 +90,52 @@ test('nobody is told to wait for the owner when no card is open', async (t) => {
   assert.equal(last().filter((m) => /The owner is asked/.test(m.body)).length, 1, 'only the first time');
   assert.equal(last().filter((m) => /already said to keep this private/.test(m.body)).length, 1);
   assert.equal(inbox(hive, 'god').filter((m) => /has a card for it in Needs you/.test(m.body)).length, 1);
+  const again = inbox(hive, 'god').find((m) => /already said to keep this private/.test(m.body));
+  assert.match(again.body, /already decided this, so do not ask them about it/);
+  assert.doesNotMatch(again.body, /tell them what was stopped/);
   fs.rmSync(path.join(dir, 'research-kept.json'));
   fs.mkdirSync(path.join(dir, 'research-kept.json'));
   await ask(hive, Q, 'c.json');
   assert.equal(last().filter((m) => /Ask a general question instead/.test(m.body)).length, 1, 'the card could not be saved');
+});
+
+test('a member that says the answer fell short always hears when the owner is not asked', async (t) => {
+  // Value: protects=a member told "the owner is asked" is never left waiting; fails_when=a question kept private before, or a card that can't be saved, is met with silence; why_new=release review 2026-12-23; seam=fake check
+  const { hive, dir } = await office(t, REWORDED);
+  const note = () => inbox(hive, 'ryan').filter((m) => m.subject === R.SENT_AS_SUBJECT).at(-1);
+  const short = async (name, id) => { send(hive, 'ryan', { to: 'privacy-check', act: 'inform', subject: 're', body: 'I need this one person.', in_reply_to: id }, name); await route(hive); };
+  await ask(hive);
+  const first = note().id;
+  await short('s1.json', first);
+  hive.decideKept(hive.researchKept()[0].id, 'keep');
+  const heard = (subject) => inbox(hive, 'ryan').filter((m) => m.subject === subject).length;
+  assert.equal(heard(R.OWNER_KEPT_SUBJECT), 1);
+  await ask(hive, Q, 'b.json');
+  const second = inbox(hive, 'ryan').find((m) => m.subject === R.SENT_AS_SUBJECT && m.id !== first).id;
+  await short('s2.json', second);
+  assert.equal(hive.researchKept().length, 0);
+  assert.equal(heard(R.OWNER_KEPT_SUBJECT), 2, 'told again that it stays private');
+
+  // A card that can't be saved: told so, and the same reply works later.
+  await ask(hive, `${Q} And in Ohio?`, 'c.json');
+  const third = inbox(hive, 'ryan').find((m) => m.subject === R.SENT_AS_SUBJECT && m.id !== first && m.id !== second).id;
+  const file = path.join(dir, 'research-kept.json');
+  fs.rmSync(file); fs.mkdirSync(file);
+  await short('s3.json', third);
+  assert.equal(heard(R.OWNER_NOT_ASKED_SUBJECT), 1);
+  fs.rmdirSync(file);
+  await short('s4.json', third);
+  assert.equal(hive.researchKept().length, 1);
+});
+
+test('the asker of a question that leaves a full list is told', async (t) => {
+  // Value: protects=nobody waits for a card that is gone; fails_when=the oldest card is dropped in silence; why_new=release review 2026-12-23, 21 told and 20 cards; seam=fake check
+  const { hive } = await office(t, STOP);
+  for (let i = 0; i < 21; i++) await ask(hive, `${Q} Case ${i}.`, `m${i}.json`);
+  assert.equal(hive.researchKept().length, 20);
+  const told = inbox(hive, 'ryan').filter((m) => m.subject === R.OWNER_NOT_ASKED_SUBJECT);
+  assert.equal(told.length, 1);
+  assert.match(told[0].body, /taken off the list/);
 });
 
 test('Keep private sends nothing, tells the asker, and the same question does not ask again', async (t) => {

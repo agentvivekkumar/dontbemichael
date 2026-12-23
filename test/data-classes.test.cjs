@@ -122,8 +122,21 @@ test('what never goes out is found by its exact shape', () => {
     ['pay GB82 WEST 1234 5698 7654 32', 'bank'], ['wire to 000123456789 at First Alder Bank', 'bank'], ['routing number 021000021', 'bank'],
     ['SSN 123-45-6789', 'id'], ['social security number 123456789', 'id'], ['passport number X12345678', 'id'],
     [`https://files.example/d/9?access=${madeUp}`, 'link'], [`https://app.example/reset/${madeUp}`, 'link'],
-    ['https://app.example/reset/12345678901234567890', 'link']
+    ['https://app.example/reset/12345678901234567890', 'link'], ['https://app.example/a?invite=12345678901234567890', 'link'], ['the building code is 2021', 'code']
   ]) assert.equal(dc.fixedHit(text), kind, text);
+});
+
+test('a private link is found whatever the sentence puts right after it', () => {
+  // Value: protects=a sign in or reset link never leaves because it ends a sentence; fails_when=the full stop hides the end of its token; why_new=release review 2026-12-23, the same link with a full stop went to the model; seam=none
+  const madeUp = 'Zk83hd92' + 'Qp10xV7a';
+  for (const url of [`https://app.example/reset/${madeUp}`, 'https://app.example/reset/12345678901234567890', `https://files.example/d/9?access=${madeUp}`, `https://app.example/invite/${madeUp}/`]) {
+    for (const [before, after] of [['Is this real: ', '.'], ['', ', is it safe?'], ['Open ', '; then what?'], ['', '...'], ['**', '**'], ['`', '`'], ['', '\u3002'], ['', '\u2026 ok'], ['', '\u2014is it?']]) {
+      const text = before + url + after;
+      assert.equal(dc.fixedHit(text), 'link', text);
+      assert.ok(!dc.blankFixed(text).includes(url.slice(20, 40)), text);
+    }
+  }
+  assert.equal(dc.blankFixed(`Is this real: https://app.example/reset/${madeUp}.`), 'Is this real: [removed].');
 });
 
 test('an ordinary number, link or question is never taken for one: nobody can say yes to those', () => {
@@ -132,7 +145,7 @@ test('an ordinary number, link or question is never taken for one: nobody can sa
     'Track parcel 9400111899223456789012', 'fedex 449044304137821', 'parcel RR123456789DE', 'order 4111 1111 1111 1112', 'invoice 1234567890',
     'Who owns 512 555 0147?', 'call the bank on 5125550147', 'The account manager at 512 555 0147', 'ISBN 978-0-13-468599-1', 'error code 40312',
     'How do I change the alarm PIN?', 'PIN code 560001', 'password rules for 2026', 'sign in with Google and Facebook', '$800 a month',
-    'https://youtube.com/watch?v=dQw4w9WgXcQ', 'https://social.example/share/1234567890123456', 'https://shop.example/confirm/how-to?page=1234567', 'https://shop.example/sale?code=SUMMER2026', 'https://example.com/share/how-to-share-a-post-2025-guide', 'https://github.com/acme/repo/releases/tag/v1.2.3'
+    'https://youtube.com/watch?v=dQw4w9WgXcQ', 'https://social.example/share/1234567890123456', 'https://shop.example/confirm/how-to?page=1234567', 'https://codes.example/verify/5012345678900', 'https://shop.example/confirm/202612230001.', 'https://pics.example/share/photo20251223123456789.jpg', 'Which building code 2021 rule covers stairs?',  'https://shop.example/sale?code=SUMMER2026', 'https://example.com/share/how-to-share-a-post-2025-guide', 'https://github.com/acme/repo/releases/tag/v1.2.3'
   ]) assert.equal(dc.fixedHit(t), null, t);
 });
 
@@ -147,7 +160,7 @@ test('only the value is taken out of what the app keeps; other text comes back e
 test('the never sent shapes stay quick on the longest text the check reads', () => {
   // Value: protects=the main process never stalls; fails_when=a shape backtracks; why_new=new patterns; seam=none
   const n = 60_000;
-  for (const [name, text] of Object.entries({ digits: '1'.repeat(n), letters: 'aB1'.repeat(n / 3), url: `https://a.example/${'a1/'.repeat(n / 3)}`, params: `https://a.example/?${'token=a&'.repeat(n / 8)}`, words: 'account to '.repeat(n / 11), signin: 'sign in and '.repeat(n / 12), groups: '1234 '.repeat(n / 5) })) {
+  for (const [name, text] of Object.entries({ digits: '1'.repeat(n), letters: 'aB1'.repeat(n / 3), url: `https://a.example/${'a1/'.repeat(n / 3)}`, params: `https://a.example/?${'token=a&'.repeat(n / 8)}`, words: 'account to '.repeat(n / 11), dots: `https://a.example/${'.'.repeat(1900)}a `.repeat(30), signin: 'sign in and '.repeat(n / 12), groups: '1234 '.repeat(n / 5) })) {
     const start = process.hrtime.bigint();
     dc.blankFixed(text);
     const ms = Number(process.hrtime.bigint() - start) / 1e6;
@@ -170,6 +183,6 @@ test('a bank number is found whatever is written right after it', () => {
 
 test('digits beside a word for a lock are pointed out to the check, ordinary numbers are not', () => {
   // Value: protects=a gate code told in passing is held (5 of 12 went out without the hint); fails_when=the hint is lost or fires on every number; why_new=release measurement 2026-12-23; seam=none
-  for (const t of ['Our gate opener takes the birthday of the shop, 0614, and then hash.', 'we key in 2280 at the back door', 'the padlock turns 4, then 18, then 9']) assert.equal(dc.lockDigits(t), true, t);
-  for (const t of ['What does 1200 square feet cost to paint?', 'How do I reset a door lock?', 'invoice 40312 is late', 'a doorman since 2019']) assert.equal(dc.lockDigits(t), false, t);
+  for (const t of ['Our gate opener takes the birthday of the shop, 0614, and then hash.', 'we key in 2280 at the back door', 'the padlock turns 4, then 18, then 9', 'padlock is 4 then 18 then 9', 'lock 12/24/8', 'gate takes 1 2 3 4', 'the shutter opens with 4471', 'our PINs are 4471', 'código del portón 4471']) assert.equal(dc.lockDigits(t), true, t);
+  for (const t of ['What does 1200 square feet cost to paint?', 'How do I reset a door lock?', 'invoice 40312 is late', 'a doorman since 2019', 'a door of 36 x 80 inches']) assert.equal(dc.lockDigits(t), false, t);
 });

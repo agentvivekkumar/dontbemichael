@@ -222,14 +222,16 @@ const BEARER = /\bbearer\s{1,3}([A-Za-z0-9._~+/=-]{16,})/gi;
 const PASSWORD_IS = /\b(?:pass ?word|passwd|passphrase|pass ?code|wi-?fi key|contraseña|passwort|kennwort|mot de passe)\s{0,3}(?:is|was|:|=|es|ist|est|lautet)\s{0,3}["'“‘]?([^\s"'”’]{4,})/gi;
 // "I sign in as frontdesk with ...": letters, digits and a sign in one word.
 const SIGN_IN_WITH = /\b(?:sign(?:ing|ed)?|log(?:ging|ged)?)[ -]?in\b[^\n.]{0,60}?\b(?:with|using|and)\s{1,3}["'“‘]?((?=[^\s]{0,40}\d)(?=[^\s]{0,40}[A-Za-z])(?=[^\s]{0,40}[!#$%^&*])[^\s"'”’]{6,40})/gi;
-// "PIN 4471", "the alarm code is 4471". "PIN code 560001" is an Indian postcode.
-const CODE_IS = /\b(?:pin(?! ?code)|(?:door|gate|alarm|access|entry|keypad|lock|safe|garage|building|security|login|sign-?in|verification|one[ -]time) (?:pin|code)|passcode|cvv|cvc|otp|türcode|código de acceso|code d'accès)\s{0,3}(?:is|was|to|of|:|=|#|es|ist|est)?\s{0,3}["'“‘]?#?(\d{3,8})(?![\d.,]*\d)\b/gi;
+// "PIN 4471", "the alarm code is 4471". "PIN code 560001" is an Indian postcode,
+// "building code 2021" a rule book.
+const CODE_IS = /\b(?!building code (?:19|20)\d\d\b)(?:pin(?! ?code)|(?:door|gate|alarm|access|entry|keypad|lock|safe|garage|building|security|login|sign-?in|verification|one[ -]time) (?:pin|code)|passcode|cvv|cvc|otp|türcode|código de acceso|code d'accès)\s{0,3}(?:is|was|to|of|:|=|#|es|ist|est)?\s{0,3}["'“‘]?#?(\d{3,8})(?![\d.,]*\d)\b/gi;
 // Links that carry their own way in: a token in the query, or an invite, reset or sign link.
 const URL_RE = /https?:\/\/[^\s<>"'”’)\]]{4,2000}/gi;
 const TOKEN_PARAM = /[?&#;](?:access(?:_?token|_?key)?|auth(?:_?token|key|_?key)?|token|id_token|sig|signature|x-amz-signature|x-goog-signature|key|api_?key|secret|password|pwd|session(?:_?id)?|invite(?:_?code)?|reset(?:_?token)?|ticket|otp|sv|sharekey|resourcekey|rlkey)=([^&#;\s]{6,})/gi;
-// A one time link whose token is all digits, where the word leaves no doubt.
-const DIGIT_LINK = /\/(?:reset(?:-?password)?|invite|invitation|magic-?link|verify|confirm|unsubscribe)\/\d{12,}(?:[/?#]|$)/i;
-const TOKEN_PATH = /\/(?:reset(?:-?password)?|invite|invitation|invites|join|magic-?link|sign|signing|verify|confirm|unsubscribe|share|shared|s|pay|i)\/(?:[A-Za-z]{1,12}\/)?([A-Za-z0-9_-]{16,})(?:[/?#]|$)/g;
+// A one time link whose token is all digits, where the word leaves no doubt. A
+// barcode or an order can follow "verify" or "confirm", so those need more digits.
+const DIGIT_LINK = /\/(?:(?:reset(?:-?password)?|invite|invitation|magic-?link|unsubscribe)\/\d{12,}|(?:verify|confirm)\/\d{16,})(?:[^\w.%-]|$)|[?&#;](?:auth(?:_?token)?|access_?token|sig|signature|session(?:_?id)?|invite(?:_?code)?|reset(?:_?token)?)=\d{12,}(?:[^\w.%-]|$)/i;
+const TOKEN_PATH = /\/(?:reset(?:-?password)?|invite|invitation|invites|join|magic-?link|sign|signing|verify|confirm|unsubscribe|share|shared|s|pay|i)\/(?:[A-Za-z]{1,12}\/)?([A-Za-z0-9_-]{16,})(?:[^\w.%-]|$)/g;
 // A bank number needs a bank word right before it: a long number alone may be an order or a parcel.
 const BANK_NUMBER = /\b(?:account(?: number| no\.?| nr\.?)?|acct\.?|routing(?: number)?|sort code|wire(?:d)?|bank transfer|iban|konto(?:nummer)?|cuenta(?: bancaria)?|compte(?: bancaire)?)\s{0,3}(?:is|was|to|in|into|:|=|#|an|a|es|ist|est)?\s{0,3}#?(\d(?:[ -]?\d){6,16})(?![ -]?\d)/gi;
 const PASSPORT = /\b(?:passport|driver'?s licen[cs]e|driving licen[cs]e|reisepass|pasaporte|passeport)\s{0,3}(?:number|no\.?|nr\.?|#|número|numéro|nummer)?\s{0,3}(?:is|:|=|#)?\s{0,3}((?=[A-Z0-9]{0,11}\d{3})[A-Z0-9]{6,12})\b/g;
@@ -267,7 +269,9 @@ function fixedSpans(t: string): FixedSpan[] {
   group('secrets', SIGN_IN_WITH);
   group('code', CODE_IS);
   for (const u of t.matchAll(URL_RE)) {
-    const url = u[0];
+    // Without the full stop or comma of the sentence it stands in, which hid
+    // the end of its token (ship review 2026-12-23).
+    const url = u[0].replace(/[^\w/=-]+$/, '');
     const has = [...url.matchAll(TOKEN_PARAM)].some((m) => /\d/.test(m[1]) && m[1].length >= 8 && mixed(m[1]))
       || DIGIT_LINK.test(url) || [...url.matchAll(TOKEN_PATH)].some((m) => mixed(m[1]) && !/-[a-z]+-/.test(m[1]));
     if (has) add('link', u.index!, url);
@@ -283,12 +287,12 @@ function fixedSpans(t: string): FixedSpan[] {
   return out;
 }
 
-const LOCK_WORD = /\b(?:gates?|doors?|alarms?|safes?|(?:pad)?locks?|lockers?|lockbox|key ?(?:pad|box|safe)s?|garage|openers?|vault|intercom|pin|(?:pass)?codes?|combination|tür|tor|tresor|schloss|puerta|alarma|cerradura|porte|portail|coffre)\b/i;
+const LOCK_WORD = /\b(?:gates?|doors?|alarms?|safes?|(?:pad)?locks?|lockers?|lockbox|key ?(?:pad|box|safe)s?|garage|openers?|vault|intercom|shutters?|turnstiles?|barriers?|pins?|(?:pass)?codes?|combination|tür|tor|tresor|schloss|puerta|port[oó]n|código|candado|alarma|cerradura|porte|portail|cadenas|coffre)\b/i;
 /** Digits and a word for something they could open. Only a hint for the check:
  *  a lock's model or a door's size reads the same here. */
 export function lockDigits(text: unknown): boolean {
   const t = readable(text);
-  return LOCK_WORD.test(t) && /(?<![\p{L}\d])\d{3,8}(?![\p{L}\d])|\b\d{1,2}(?:\s*[-,]\s*(?:then\s+)?\d{1,2}){2,}\b/u.test(t);
+  return LOCK_WORD.test(t) && /(?<![\p{L}\d])\d{3,8}(?![\p{L}\d])|\b\d{1,2}(?:(?:\s*[-,/]\s*|\s+)(?:then\s+)?\d{1,2}){2,}\b/u.test(t);
 }
 
 /** The cards in a run of digit groups, as hasCard reads one, by position. */

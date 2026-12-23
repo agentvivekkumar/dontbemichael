@@ -458,7 +458,8 @@ export function runHiddenClaude(prompt: string, opts: HiddenClaudeOptions): Prom
     let drewMs: number | null = null;
     // What we type is shown back by a terminal whose program has not started
     // reading: that is not Claude drawing.
-    const bareText = (s: string): string => s.replace(/\^\[\[20[01]~|\^M/g, '').replace(/\s+/g, '');
+    // The echo stops when the terminal's buffer is full, maybe inside a paste mark.
+    const bareText = (s: string): string => s.replace(/\^\[\[20[01]~|\^M/g, '').replace(/\^(?:\[(?:\[(?:2(?:0[01]?)?)?)?)?$/, '').replace(/\s+/g, '');
     const drewSomething = (): boolean => {
       const lines = plainLines(tail).map(bareText).filter(Boolean);
       if (!promptSent) return lines.length > 0;

@@ -118,6 +118,8 @@ test('main opens it in its own app from the app\'s own folder, checked and marke
   assert.match(body, /!fromAppPage\(evt\)/, 'owner only, from the app page');
   assert.match(body, /const kind = attachmentKind\(got\.bytes, got\.name\);\s*\/\/[^\n]*\n\s*if \(!kind\)/);
   assert.match(body, /saveAttachmentFile\(\{ folder: openedAttachmentsDir\(\), name: got\.name, ending: kind\.ending, bytes: got\.bytes \}, markFromOutsideNow\)/);
+  // A card may mark its sender as a suspect while the file comes in (2026-12-23).
+  assert.match(body, /await mailService\.originalAttachment[\s\S]*if \(emailIsSuspect\(\(hive\.tasks\(\)[^\n]*, ref\.messageId\)\) \{[\s\S]*?return \{ ok: false[\s\S]*shell\.openPath/);
   // Read only before it opens: the folder is cleared at quit, so a change
   // saved there would be lost (ship review, 2026-11-05).
   assert.match(body, /chmodSync\(path, 0o444\);\s*const opened = await shell\.openPath\(path\);/);
