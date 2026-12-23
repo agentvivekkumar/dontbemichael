@@ -337,14 +337,14 @@ export function NeedsYouButton() {
   if (state === 'quiet') {
     // Only reports waiting: a quiet pill that opens the board, never coral (14A).
     if (reports > 0) {
-      return slot(<button onClick={openBoard} className="cth-titlebar-nodrag" style={{ ...quietPill, border: 'none', fontFamily: 'var(--cth-font-ui)', cursor: 'pointer', color: 'var(--cth-ink-2)' }}>{t('shell.reports', { count: reports })}</button>);
+      return slot(<button id={NEEDS_YOU_PILL_ID} onClick={openBoard} className="cth-titlebar-nodrag" style={{ ...quietPill, border: 'none', fontFamily: 'var(--cth-font-ui)', cursor: 'pointer', color: 'var(--cth-ink-2)' }}>{t('shell.reports', { count: reports })}</button>);
     }
     // The day's events, or a calendar that could not be read, wait on the
     // Today card: the quiet pill opens it (owner, 2026-12-16).
     if (todayCard) {
       return slot(<button id={NEEDS_YOU_PILL_ID} onClick={() => useStore.getState().openNeedsYou({ focus: 'today' })} className="cth-titlebar-nodrag" style={{ ...quietPill, border: 'none', fontFamily: 'var(--cth-font-ui)', cursor: 'pointer', color: 'var(--cth-ink-2)' }}>{t('shell.nothingNeedsYou')}</button>);
     }
-    return slot(<span className="cth-titlebar-nodrag" style={quietPill}>{t('shell.nothingNeedsYou')}</span>);
+    return slot(<span id={NEEDS_YOU_PILL_ID} className="cth-titlebar-nodrag" style={quietPill}>{t('shell.nothingNeedsYou')}</span>);
   }
   return slot(
     <button

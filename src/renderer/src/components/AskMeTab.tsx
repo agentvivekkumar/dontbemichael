@@ -394,7 +394,12 @@ export function AskMeTab() {
   // The whole board, whatever is picked: All clear and the answered list read it.
   const boardEmpty = !engineCard && !updateWaiting && !caseShown && !silentShown && !cliShown && !newModelsShown(newModels) && !industryAsk && !contactAsk && waiting.length === 0 && scheduleRequests.length === 0 && researchKept.length === 0 && offers.length === 0 && proposals.length === 0 && githubHeld.length === 0 && memberAsks.length === 0 && calendarHeld.length === 0;
   // All clear shows, and with it Michael's one tip (owner, 2026-11-10).
-  const showAllClear = boardEmpty && !onBreak && !researchNotice && !knowledgeNotice && !setupNotice && degraded.length === 0;
+  // A new office waits for Michael's first note instead (new-office-first-look.md, M3).
+  const firstLook = useStore((s) => !!s.firstLook);
+  // With Michael stopped none is coming; the board's own line says so.
+  const michaelDown = useStore((s) => s.godStatus === 'failed' || Object.values(s.stopped).some((m) => m.isMichael));
+  const noteComing = firstLook && boardEmpty && !michaelDown;
+  const showAllClear = !firstLook && boardEmpty && !onBreak && !researchNotice && !knowledgeNotice && !setupNotice && degraded.length === 0;
 
   /** The answer a row would send: the owner's words, labeled with the option
    *  or the questions it answers (ask-me-options.md, 5A). */
@@ -582,7 +587,8 @@ export function AskMeTab() {
       </div>
       {/* Nothing left (D4, D8): All clear, one light line, and what was just
           answered. The column closes on the next click outside it. */}
-      {boardEmpty && !onBreak && !researchNotice && !knowledgeNotice && !setupNotice && degraded.length === 0 && (
+      {noteComing && <div role="status" style={{ padding: '4px 2px 2px', fontSize: 13, lineHeight: '19px', color: 'var(--cth-ink-2)' }}>{translate('shell.firstNoteComing', { godName })}</div>}
+      {showAllClear && (
         <div style={{ padding: '4px 2px 2px' }}>
           <div style={{ fontSize: 15, fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--cth-ink)' }}>{translate('shell.allClear')}</div>
           <div style={{ marginTop: 4, fontSize: 13, lineHeight: '19px', color: 'var(--cth-ink-3)' }}>{translate(`shell.allClearLine${line}`, { godName })}</div>

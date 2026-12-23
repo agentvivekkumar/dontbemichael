@@ -195,3 +195,28 @@ export function isEditable(el: Element | null): boolean {
   }
   return !!el.closest?.('.xterm');
 }
+
+/** How long Needs you waits for Michael's first note before it says All clear
+ *  as usual. The note took about 25 seconds (measured 2026-12-23). */
+export const FIRST_NOTE_WAIT_MS = 180_000;
+
+/** Needs you as opened for a new office (docs/designs/new-office-first-look.md,
+ *  M1 to M3): since when, and whether a report has been there yet. */
+export interface FirstLook { since: number; seen: boolean }
+
+/** The first look at `now`: over once the owner closes the column, the note
+ *  is read, or none came in time. The same object when nothing changed. */
+export function nextFirstLook(look: FirstLook | null, i: { column: 'closed' | 'board' | 'person'; reports: number; now: number }): FirstLook | null {
+  if (!look || i.column === 'closed') return null;
+  if (i.reports > 0) return look.seen ? look : { ...look, seen: true };
+  return look.seen || i.now - look.since >= FIRST_NOTE_WAIT_MS ? null : look;
+}
+
+/** Whether the floor says "Your office is empty": nobody but Michael (he is no
+ *  team), nobody only away (`away`: archived, not back yet, or did not start), and no other
+ *  card's moment. */
+export function officeEmpty(i: { floor: ReadonlyArray<{ isGod?: boolean }>; away: number; setupOn: boolean; talkStep: boolean; opening: boolean; closing: boolean; teamStarting: boolean; godStatus: string; michaelStopped: boolean }): boolean {
+  return i.floor.every((a) => a.isGod) && i.away === 0
+    && !i.setupOn && !i.talkStep && !i.opening && !i.closing && !i.teamStarting
+    && i.godStatus !== 'booting' && i.godStatus !== 'failed' && !i.michaelStopped;
+}

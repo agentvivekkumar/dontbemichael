@@ -397,8 +397,9 @@ moving, and brings you only the decisions that need you.
   plane too.
 - A new office's first launch shows what it is setting up, step by step: Michael in, the team in,
   schedules set, first tasks handed out, then "All set". A short tour points at your team, Talk
-  to Michael and Needs you, and Michael leaves you a "Your first minute" report on Needs you.
-  It happens once per office.
+  to Michael and Needs you, and Michael leaves you a "Your first minute" report on Needs you,
+  which opens with the tour and stays until you have read it. It happens once per office. An
+  office with no team shows a card with Hire on the floor until someone joins.
 - Every team member has a Profile, Access, Messages, Memory and Work tab written for owners, not
   developers. Views for the task board and for who talks to whom, over any time from the last hour
   to the last month.

@@ -104,7 +104,7 @@ test('a pending restart is not All clear on Ask me', () => {
 test('Cancel on the closing bar does not close the Ask me column', () => {
   // Value: protects=the click on Cancel during a restart is not taken as a click outside an empty column; fails_when=allClear forgets the pending restart; why_new=review on #725; seam=source pin; no_claim=the click itself (live check in the dev app)
   const app = read('src/renderer/src/App.tsx');
-  assert.match(app, /const allClear = [^;]*feed\.count === 0 && !feed\.updateRestarting;/);
+  assert.match(app, /const allClear = [^;]*feed\.count === 0 && !feed\.updateRestarting && !firstLook;/);
 });
 
 test('a status main already had when the window opened makes the card', () => {
