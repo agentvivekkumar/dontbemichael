@@ -524,6 +524,8 @@ moving, and brings you only the decisions that need you.
   privacy check on questions to Research and the case study use the pick too. A case study without
   your business name leaves your own words out.
 - The weekly business count adds the industry, one of the list's names, beside your own words.
+- Picking a suggested address keeps the street number and suite you typed. A picked street with no number
+  asks for it, and setup goes on without one.
 
 ### 0.7.1 (2026-12-23)
 

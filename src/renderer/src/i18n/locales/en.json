@@ -1482,6 +1482,7 @@
     "lookingUp": "Looking up addresses…",
     "noMatch": "No matching address. Type the rest below.",
     "lookupDown": "Address lookup isn't available right now. Type the address below.",
+    "addNumber": "Add the street number, if it has one.",
     "streetPlaceholder": "For example: 123 Main Street",
     "city": "City",
     "region": "State or region",
