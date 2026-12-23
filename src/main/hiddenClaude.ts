@@ -456,6 +456,15 @@ export function runHiddenClaude(prompt: string, opts: HiddenClaudeOptions): Prom
     let tail = '';
     const spawnedAt = Date.now();
     let drewMs: number | null = null;
+    // What we type is shown back by a terminal whose program has not started
+    // reading: that is not Claude drawing.
+    const bareText = (s: string): string => s.replace(/\^\[\[20[01]~|\^M/g, '').replace(/\s+/g, '');
+    const drewSomething = (): boolean => {
+      const lines = plainLines(tail).map(bareText).filter(Boolean);
+      if (!promptSent) return lines.length > 0;
+      const own = bareText([...(opts.images ?? []), input.typed.replace(/\x1b\[20[01]~/g, '')].join('\n'));
+      return lines.some((l) => !own.includes(l));
+    };
     const finish = (r: HiddenClaudeResult) => {
       if (settled) return;
       settled = true;
@@ -585,7 +594,7 @@ export function runHiddenClaude(prompt: string, opts: HiddenClaudeOptions): Prom
 
     ptyProc.onData((data) => {
       if (!settled) tail = (tail + data).slice(-EXIT_TAIL_CHARS);
-      if (drewMs === null && !settled && plainLines(tail).length) drewMs = Date.now() - spawnedAt;
+      if (drewMs === null && !settled && drewSomething()) drewMs = Date.now() - spawnedAt;
       screen?.write(data);
       if (!promptSent) {
         // Boot phase: reset quiet timer; send prompt once output goes quiet.

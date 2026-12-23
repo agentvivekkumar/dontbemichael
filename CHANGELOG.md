@@ -9,7 +9,7 @@ Don't Be Michael keeps its own version line, starting at 0.0.1.
 ## [0.7.1] (2026-12-23)
 
 ### Added
-- **A suspect card says why.** When the team suspects someone, on email, WhatsApp, HubSpot, an invoice or any other system, the card shows up to three reasons, the person's own words and a link to the record. A card missing any of these goes back to Michael first. Nothing of theirs opens from it: their links and attachments are off, and an email it cites prints where each link would go.
+- **A suspect card says why.** When the team suspects someone, on email, WhatsApp, HubSpot, an invoice or any other system, the card shows up to three reasons, the person's own words and a link to the record. A card missing any of these goes back to Michael first. Nothing of theirs opens from it: their links, attachments and web pictures are off, and an email it cites prints where each link would go.
 - **A request to change where money goes is always checked.** "We changed banks, pay here from now on" gets the same card, however real it looks, with who to check with from your own records. Nothing is paid or changed before you answer.
 - **Privacy choices that fit your business.** Settings, Research & privacy has four choices in place of twelve: customers' names, staff names, companies you deal with, and your own private numbers and plans. They start where your kind of business and country need them. Names of patients, legal and tax clients, borrowers and children are locked in. Passwords, access codes, private links, card, bank and government ID numbers never go out.
 - **Read a long result.** When a result is too long for one answer, such as a big file from GitHub, the team member gets its own copy of up to 20 MB to read.

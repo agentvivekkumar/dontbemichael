@@ -1,5 +1,5 @@
-- **A suspect card says why, and nothing of theirs opens from it.**
+- **Suspect cards say why, and nothing of theirs opens.**
 - You talk only to Michael. Talk 1:1 is gone.
-- A command asks you only when work could be lost for good.
-- Research privacy fits your kind of business, with far fewer cards.
-- Fixes for GitHub work, slow computers, long running Mac offices and Antigravity mail.
+- A command asks only when work could be lost.
+- Research privacy fits your business, with fewer cards.
+- Fixes for GitHub work, slow computers and Antigravity mail.

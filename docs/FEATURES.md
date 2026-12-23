@@ -537,8 +537,8 @@ moving, and brings you only the decisions that need you.
 - Any request to change where money goes gets the same card, however real it looks, with who to check with
   from the office's own records. Nothing is paid or changed before you answer.
 - On such a card only the record opens: not the person's own site or links, a page anyone can make, or a
-  file other than plain text. An email the card cites opens with its links and attachments off, and prints
-  where each link goes. Open in Gmail still opens the original as Gmail shows it.
+  file other than plain text. An email the card cites opens with its links, attachments and web pictures off,
+  and prints where each link goes. Open in Gmail still opens the original as Gmail shows it.
 - An email address on any card, or in Michael's replies, copies when clicked and never starts an email.
 - What it does not catch: a fake nobody notices, and links on a card before Michael marks it.
 

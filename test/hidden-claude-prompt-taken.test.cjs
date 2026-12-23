@@ -40,6 +40,8 @@ let enters = 0;
 if (process.env.FAKE_MODE === 'mute') {
   process.stdin.setRawMode(true);
   process.stdin.on('data', () => {});
+} else if (process.env.FAKE_MODE === 'stalled') {
+  setTimeout(() => {}, 60000);
 } else if (process.env.FAKE_MODE === 'signin' || process.env.FAKE_MODE === 'unknown') {
   process.stdout.write(process.env.FAKE_MODE === 'signin' ? 'Select login method:\\r\\n' : 'Something new to choose\\r\\n');
   process.stdin.on('data', (d) => { if (process.env.FAKE_INPUT) fs.appendFileSync(process.env.FAKE_INPUT, d); });
@@ -142,6 +144,17 @@ test('a session that never showed anything says so in its report (issue 872)', {
     env: { FAKE_MODE: 'mute' }
   });
   assert.deepEqual(r, { ok: false, error: 'hidden session never took the prompt (signed out, or a screen is waiting)', exitCause: 'blank', exitContext: { launch: 'direct', drew: 'never' } });
+});
+
+test('our own question shown back by the terminal is not Claude drawing', { skip: !POSIX }, async () => {
+  // Value: protects=a report on a Claude that never started says never, not the moment we typed; fails_when=the terminal's echo of the question counts; why_new=ship review 2026-12-23; seam=fake claude that never reads, in a real PTY
+  const { bin, cwd } = fakeClaude();
+  const r = await runHiddenClaude('Is this a distinct job?\nAnswer yes or no.', {
+    model: 'haiku', cwd, command: bin, noTools: true, bootCapMs: 1500, promptTakenMs: 1000, timeoutMs: 60_000,
+    env: { FAKE_MODE: 'stalled' }
+  });
+  assert.equal(r.ok, false);
+  assert.equal(r.exitContext.drew, 'never');
 });
 
 test('a screen with no name says which kind it was, never its text (issue 873)', () => {

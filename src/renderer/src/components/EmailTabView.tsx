@@ -83,6 +83,7 @@ export function EmailTabView({ tab }: { tab: FileTab }) {
   // A suspect's email opens nothing (docs/designs/suspected-scam-cards.md, D3).
   // The cards are read again on opening and then every few seconds, so an email
   // already open locks once its card is marked; until they load, it is locked.
+  // Its web pictures stay off too: loading one tells the sender it was opened.
   const cards = useNeedsYou();
   useEffect(() => { refreshNeedsYou(); }, [tab.id]);
   const known = cards.status === 'ready';
@@ -126,11 +127,11 @@ export function EmailTabView({ tab }: { tab: FileTab }) {
   const email = load.status === 'ok' ? load.email : null;
   const hasWebPictures = !!email?.html && remotePictureUrls(email.html).length > 0;
   const srcDoc = useMemo(() => (email
-    ? buildEmailFrame({ html: email.html, text: email.text, inline: email.inline, pictures: pics.status === 'shown' ? pics.pictures : null, locked })
+    ? buildEmailFrame({ html: email.html, text: email.text, inline: email.inline, pictures: pics.status === 'shown' && !locked ? pics.pictures : null, locked })
     : ''), [email, pics, locked]);
 
   const showPictures = () => {
-    if (!href || pics.status !== 'hidden') return;
+    if (!href || locked || pics.status !== 'hidden') return;
     setPics({ status: 'loading' });
     void window.cth.mailOriginalPictures(href).then(
       (r) => setPics({ status: 'shown', pictures: r.pictures, failed: r.failed }),
@@ -180,7 +181,7 @@ export function EmailTabView({ tab }: { tab: FileTab }) {
             {t(suspect ? 'emailTab.suspectOff' : 'emailTab.suspectUnknown')}
           </div>
         )}
-        {(e.large || (hasWebPictures && !(pics.status === 'shown' && pics.failed === 0))) && (
+        {(e.large || (!locked && hasWebPictures && !(pics.status === 'shown' && pics.failed === 0))) && (
           <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 20px', fontSize: 12, color: 'var(--cth-ink-2)', background: 'var(--cth-card-2)', borderBottom: '1px solid var(--cth-line)' }}>
             {!e.large && <span aria-hidden style={{ color: 'var(--cth-ink-3)', display: 'grid' }}><Icon name="image" size={0.875} /></span>}
             <span style={{ flex: 1 }}>{e.large ? t('emailTab.tooLarge') : pics.status === 'shown' ? t('emailTab.somePicturesFailed') : t('emailTab.picturesHidden')}</span>

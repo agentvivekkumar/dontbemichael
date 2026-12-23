@@ -227,6 +227,8 @@ const CODE_IS = /\b(?:pin(?! ?code)|(?:door|gate|alarm|access|entry|keypad|lock|
 // Links that carry their own way in: a token in the query, or an invite, reset or sign link.
 const URL_RE = /https?:\/\/[^\s<>"'”’)\]]{4,2000}/gi;
 const TOKEN_PARAM = /[?&#;](?:access(?:_?token|_?key)?|auth(?:_?token|key|_?key)?|token|id_token|sig|signature|x-amz-signature|x-goog-signature|key|api_?key|secret|password|pwd|session(?:_?id)?|invite(?:_?code)?|reset(?:_?token)?|ticket|otp|sv|sharekey|resourcekey|rlkey)=([^&#;\s]{6,})/gi;
+// A one time link whose token is all digits, where the word leaves no doubt.
+const DIGIT_LINK = /\/(?:reset(?:-?password)?|invite|invitation|magic-?link|verify|confirm|unsubscribe)\/\d{12,}(?:[/?#]|$)/i;
 const TOKEN_PATH = /\/(?:reset(?:-?password)?|invite|invitation|invites|join|magic-?link|sign|signing|verify|confirm|unsubscribe|share|shared|s|pay|i)\/(?:[A-Za-z]{1,12}\/)?([A-Za-z0-9_-]{16,})(?:[/?#]|$)/g;
 // A bank number needs a bank word right before it: a long number alone may be an order or a parcel.
 const BANK_NUMBER = /\b(?:account(?: number| no\.?| nr\.?)?|acct\.?|routing(?: number)?|sort code|wire(?:d)?|bank transfer|iban|konto(?:nummer)?|cuenta(?: bancaria)?|compte(?: bancaire)?)\s{0,3}(?:is|was|to|in|into|:|=|#|an|a|es|ist|est)?\s{0,3}#?(\d(?:[ -]?\d){6,16})(?![ -]?\d)/gi;
@@ -267,7 +269,7 @@ function fixedSpans(t: string): FixedSpan[] {
   for (const u of t.matchAll(URL_RE)) {
     const url = u[0];
     const has = [...url.matchAll(TOKEN_PARAM)].some((m) => /\d/.test(m[1]) && m[1].length >= 8 && mixed(m[1]))
-      || [...url.matchAll(TOKEN_PATH)].some((m) => mixed(m[1]) && !/-[a-z]+-/.test(m[1]));
+      || DIGIT_LINK.test(url) || [...url.matchAll(TOKEN_PATH)].some((m) => mixed(m[1]) && !/-[a-z]+-/.test(m[1]));
     if (has) add('link', u.index!, url);
   }
   for (const m of t.matchAll(DIGIT_RUN)) {

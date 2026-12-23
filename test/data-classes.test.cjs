@@ -121,7 +121,8 @@ test('what never goes out is found by its exact shape', () => {
     ['card 4111 1111 1111 1111 12/27', 'card'], ['amex 3782 822463 10005', 'card'],
     ['pay GB82 WEST 1234 5698 7654 32', 'bank'], ['wire to 000123456789 at First Alder Bank', 'bank'], ['routing number 021000021', 'bank'],
     ['SSN 123-45-6789', 'id'], ['social security number 123456789', 'id'], ['passport number X12345678', 'id'],
-    [`https://files.example/d/9?access=${madeUp}`, 'link'], [`https://app.example/reset/${madeUp}`, 'link']
+    [`https://files.example/d/9?access=${madeUp}`, 'link'], [`https://app.example/reset/${madeUp}`, 'link'],
+    ['https://app.example/reset/12345678901234567890', 'link']
   ]) assert.equal(dc.fixedHit(text), kind, text);
 });
 
@@ -131,7 +132,7 @@ test('an ordinary number, link or question is never taken for one: nobody can sa
     'Track parcel 9400111899223456789012', 'fedex 449044304137821', 'parcel RR123456789DE', 'order 4111 1111 1111 1112', 'invoice 1234567890',
     'Who owns 512 555 0147?', 'call the bank on 5125550147', 'The account manager at 512 555 0147', 'ISBN 978-0-13-468599-1', 'error code 40312',
     'How do I change the alarm PIN?', 'PIN code 560001', 'password rules for 2026', 'sign in with Google and Facebook', '$800 a month',
-    'https://youtube.com/watch?v=dQw4w9WgXcQ', 'https://shop.example/sale?code=SUMMER2026', 'https://example.com/share/how-to-share-a-post-2025-guide', 'https://github.com/acme/repo/releases/tag/v1.2.3'
+    'https://youtube.com/watch?v=dQw4w9WgXcQ', 'https://social.example/share/1234567890123456', 'https://shop.example/confirm/how-to?page=1234567', 'https://shop.example/sale?code=SUMMER2026', 'https://example.com/share/how-to-share-a-post-2025-guide', 'https://github.com/acme/repo/releases/tag/v1.2.3'
   ]) assert.equal(dc.fixedHit(t), null, t);
 });
 
