@@ -100,7 +100,9 @@ How each call maps:
    `References` and a matching subject. Probed: with `threadId` it joins, by headers alone it does not.
 6. **Limits.** 6,000 units a minute per account; a header read is 20, a full read 60, a send 100. A
    20 message search is about 400. The client reads at most 5 at a time and waits and retries on 429
-   and the 403 rate reasons, never on a send that may have gone out.
+   and the 403 rate reasons, never on a send that may have gone out. Reads also keep a pace, one per
+   account: a burst of 1,500 units, then 70 a second (live check 2026-12-23: a member paging through
+   a big inbox was refused). A full page of 50 then takes about 15 seconds when it follows others.
 7. **Big inboxes.** `messages.list` gives 500 ids a page. A search stops at 10,000 ids and says "at
    least"; a stopped list never prunes the handled mail record.
 8. **Handled mail on a switch.** A mailbox with Keep mail in the inbox has its answered mail recorded

@@ -281,6 +281,27 @@ test('at most 5 messages are read at once, and a rate refusal waits and tries ag
   assert.deepEqual(waits, [1000, 1000]);
 });
 
+test('paging through a big inbox stays under what Google allows an account in a minute, and a send does not wait', async (t) => {
+  // Value: protects=a member reading a whole inbox is not refused (live check, 2026-12-23); fails_when=reads are not paced, each client has its own pace, or a send waits behind them
+  let clock = T0;
+  const { gmail, a, svc } = setup(t, { extra: {} });
+  svc.deps.gmail.now = () => clock;
+  svc.deps.gmail.wait = async (ms) => { const until = clock + ms; await new Promise((r) => setImmediate(r)); clock = Math.max(clock, until); };
+  for (let i = 0; i < 600; i++) gmail.put(a, { subject: `Mail ${i}`, at: T0 - i });
+  const spent = [];
+  let refused = 0;
+  gmail.before = (c) => {
+    spent.push([clock, /^messages\/\w+/.test(c.path) ? 20 : isSend(c) ? 100 : 5]);
+    if (spent.reduce((n, [at, u]) => n + (at > clock - 60_000 ? u : 0), 0) > 6000) { refused++; return gmail.refuse(403, 'userRateLimitExceeded'); }
+  };
+  for (let page = 0; page < 12; page++) assert.equal((await svc.search('sales', { limit: 50, page })).messages.length, 50);
+  assert.equal(refused, 0);
+  assert.ok(clock - T0 < 12 * 20_000, `${(clock - T0) / 1000} seconds for 12 pages`);
+  const before = clock;
+  assert.equal((await svc.send('ana', 'sales', EMAIL)).sent, true);
+  assert.ok(clock - before < 5000, `a send waited ${clock - before} ms`);
+});
+
 test('what each Google refusal means, and which one needs the owner', async (t) => {
   // Value: protects=the owner is asked to act only when acting helps; fails_when=an outage or our own project's problem marks the mailbox, or an admin block says "sign in again"
   const say = console.error; console.error = () => {};

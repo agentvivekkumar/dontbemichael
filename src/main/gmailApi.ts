@@ -181,9 +181,43 @@ async function refusal(res: Response): Promise<GmailApiError> {
   return new GmailApiError(kind, `${res.status}${reasons.length ? ` ${[...new Set(reasons)].join(' ')}` : ''}${error.message ? `: ${error.message.slice(0, 160)}` : ''}`, res.status >= 500);
 }
 
+/**
+ * How fast one account's mail is read. Google allows an account 6,000 units a
+ * minute (developers.google.com/workspace/gmail/api/reference/quota, read
+ * 2026-12-23) and refuses the rest, so a member paging through a big inbox was
+ * told to slow down. Reads wait their turn here instead: PACE_BURST at once,
+ * then PACE_PER_SECOND, which stays under 6,000 in any minute. One per account,
+ * shared by all its clients. Sends and filing count but never wait.
+ */
+const PACE_BURST = 1500;
+const PACE_PER_SECOND = 70;
+export class GmailPace {
+  private free = PACE_BURST;
+  private at: number;
+  constructor(private readonly now: () => number = Date.now) { this.at = now(); }
+  /** Counts a call and says how long it should wait first. */
+  take(units: number): number {
+    const t = this.now();
+    this.free = Math.min(PACE_BURST, this.free + Math.max(0, t - this.at) / 1000 * PACE_PER_SECOND) - units;
+    this.at = t;
+    return this.free >= 0 ? 0 : Math.ceil(-this.free / PACE_PER_SECOND * 1000);
+  }
+}
+/** What Google counts for a call, from the same page. */
+function unitsOf(method: string, path: string, format: unknown): number {
+  const whole = format === 'full' || format === 'raw';
+  if (path === 'drafts/send') return 100;
+  if (path === 'messages/batchModify') return 50;
+  if (path.startsWith('threads/')) return whole ? 120 : 40;
+  if (path.includes('/attachments/')) return 20;
+  if (method === 'GET' && /^(messages|drafts)\//.test(path)) return whole ? 60 : 20;
+  return path.startsWith('drafts') && method !== 'GET' ? 10 : 5;
+}
+
 export interface GmailClientOptions {
   fetchImpl?: typeof fetch;
   wait?: (ms: number) => Promise<void>;
+  pace?: GmailPace;
 }
 
 interface CallOptions {
@@ -206,6 +240,7 @@ export class GmailApiClient implements ImapLike {
   private readonly stop = new AbortController();
   private readonly fetchImpl: typeof fetch;
   private readonly wait: (ms: number) => Promise<void>;
+  private readonly pace: GmailPace;
   private queue: Promise<void> = Promise.resolve();
   private open: { path: string; label?: string; readOnly: boolean } | null = null;
   /** The owner's labels, by name. */
@@ -217,6 +252,7 @@ export class GmailApiClient implements ImapLike {
 
   constructor(private readonly address: string, private readonly token: string, opts: GmailClientOptions = {}) {
     this.fetchImpl = opts.fetchImpl ?? fetch;
+    this.pace = opts.pace ?? new GmailPace();
     this.wait = opts.wait ?? ((ms) => new Promise((r) => { setTimeout(r, ms); }));
   }
 
@@ -225,6 +261,9 @@ export class GmailApiClient implements ImapLike {
     for (const [k, v] of Object.entries(o.query ?? {})) for (const one of Array.isArray(v) ? v : v === undefined ? [] : [v]) url.searchParams.append(k, String(one));
     const type = o.body?.type ?? (o.json !== undefined ? 'application/json' : undefined);
     const again = method === 'GET' || o.repeatable === true;
+    const units = unitsOf(method, path, o.query?.format);
+    const turn = this.pace.take(units);
+    if (method === 'GET' && turn) await this.wait(turn);
     // One limit for all the tries, so none is still running after it.
     const limit = AbortSignal.timeout(o.timeoutMs ?? CALL_TIMEOUT_MS);
     // Once one try may have been acted on, so may the call as a whole, whatever
@@ -259,7 +298,8 @@ export class GmailApiClient implements ImapLike {
       if (tries >= TRIES || !(error.kind === 'limited' || (again && error.kind === 'network'))) {
         throw mayHaveActed && !error.mayHaveActed ? new GmailApiError(error.kind, error.message, true) : error;
       }
-      await this.wait(1000 * 2 ** (tries - 1));
+      // A refused try counts at Google too.
+      await this.wait(Math.max(1000 * 2 ** (tries - 1), this.pace.take(units)));
     }
   }
 

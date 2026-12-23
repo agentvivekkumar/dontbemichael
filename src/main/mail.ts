@@ -27,7 +27,7 @@ import MailComposer from 'nodemailer/lib/mail-composer';
 import { simpleParser } from 'mailparser';
 import { writeFileAtomic } from './atomicFile';
 import type { HandledMail, HandledRow } from './mailHandled';
-import { GMAIL_VALIDITY, GmailApiClient, GmailApiError, SEND_TAG_HEADER, uidFromImapId } from './gmailApi';
+import { GMAIL_VALIDITY, GmailApiClient, GmailApiError, GmailPace, SEND_TAG_HEADER, uidFromImapId } from './gmailApi';
 import { SECRETS_FILE_UNREADABLE } from '../shared/secretStore';
 import {
   MAIL_TOOL_OPS,
@@ -73,6 +73,10 @@ import { OUTGOING_HELD_MAX, OutgoingFileError, contentTypeOf, parseAttachPaths, 
 
 // Limits (eng review E6 left these to the implementer).
 const CALL_TIMEOUT_MS = 30_000;
+/** A Gmail API mailbox: waiting for its turn, and one call. Together under
+ *  md-mail's three minutes. */
+const GMAIL_TURN_MS = 90_000;
+const GMAIL_CALL_MS = 60_000;
 /** One attachment at the size limit, on an ordinary link. Two tries fit inside
  *  md-mail's three minutes. */
 const ATTACHMENT_TIMEOUT_MS = 75_000;
@@ -407,7 +411,7 @@ export interface MailDeps {
   createImap?(server: MailServer, user: string, pass: string): ImapLike;
   createSmtp?(server: MailServer, user: string, pass: string): SmtpLike;
   /** The Gmail API's network and its waits between tries. Injected by tests. */
-  gmail?: { fetchImpl?: typeof fetch; wait?: (ms: number) => Promise<void> };
+  gmail?: { fetchImpl?: typeof fetch; wait?: (ms: number) => Promise<void>; now?: () => number };
   /** MX lookup for the Microsoft 365 check (issue 39). Injected so tests run offline. */
   resolveMx?(domain: string): Promise<Array<{ exchange: string }>>;
   log?(line: string): void;
@@ -667,8 +671,13 @@ export class MailService {
     this.loadJournal();
   }
 
+  /** Each Gmail account's reading pace, shared by all its clients. */
+  private readonly paces = new Map<string, GmailPace>();
   private gmailClient(address: string, secret: { accessToken: string }): GmailApiClient {
-    return new GmailApiClient(address, secret.accessToken, this.deps.gmail);
+    const key = address.trim().toLowerCase();
+    const pace = this.paces.get(key) ?? new GmailPace(this.deps.gmail?.now);
+    this.paces.set(key, pace);
+    return new GmailApiClient(address, secret.accessToken, { ...this.deps.gmail, pace });
   }
 
   /** Reload the recent sends a previous run recorded, dropping any too old to count. */
@@ -869,10 +878,12 @@ export class MailService {
       try {
         client = await this.imap(id);
         const path = await folder(client);
-        const lock = await withTimeout(client.getMailboxLock(path), CALL_TIMEOUT_MS, what);
+        // Gmail's calls wait for their pace, so its callers wait longer in line.
+        const paced = client instanceof GmailApiClient;
+        const lock = await withTimeout(client.getMailboxLock(path), paced ? GMAIL_TURN_MS : CALL_TIMEOUT_MS, what);
         try {
           started = true;
-          const out = await withTimeout(fn(client, path), limitMs, what);
+          const out = await withTimeout(fn(client, path), paced ? Math.max(limitMs, GMAIL_CALL_MS) : limitMs, what);
           this.note(id);
           return out;
         } finally { lock.release(); }
