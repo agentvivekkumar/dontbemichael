@@ -38,8 +38,10 @@ export interface CompletedSuggestion {
   needsNumber: boolean;
 }
 
-/** A suite as people write it in English: "Suite 200", "Apt. 3G", "Unit B-12", "#12". */
-const SUITE = /(?:\b(?:suite|ste|unit|apt|apartment|flat|floor|level|building|bldg|room|rm)\b\.?\s*#?\s*|#\s*)(?:[a-z]?-?\d[\w-]{0,7}|[a-z])(?![\w'’])/i;
+/** A suite as people write it in English: "Suite 200", "Apt. 3G", "Unit B-12", "#12".
+ *  Not when a street word follows: "Apartment A Lane" is a street. No short
+ *  forms there: "Suite 200 St Louis", "Suite 200 CT". */
+const SUITE = /(?:\b(?:suite|ste|unit|apt|apartment|flat|floor|level|building|bldg|room|rm)\b\.?\s*#?\s*|#\s*)(?:[a-z]?-?\d[\w-]{0,7}|[a-z])(?![\w'’-])(?!\s+(?:street|road|lane|avenue|drive|court|way|boulevard|place|close|terrace|circle|trail|square)\b)/i;
 /** A house number: "1234", "221B", "12-14". Never "5th". */
 const HOUSE_NUMBER = /^\d{1,6}[a-z]?(?:[-/]\d{1,6}[a-z]?)?$/i;
 
@@ -122,25 +124,27 @@ function typedNumber(rest: string, s: AddressSuggestion): string | undefined {
   if (is(first)) return first;
   if (s.numberFirst) return undefined;
   // After the street, before any comma. Four digits or more with a word behind
-  // them are a postal code ("Bahnhofstrasse 8001 Zurich").
+  // them are a postal code ("Bahnhofstrasse 8001 Zurich"), and so are five.
   const line = wordsOf(rest.split(',')[0]);
-  return line.find((w, i) => is(w) && (w.length < 4 || i === line.length - 1));
+  return line.find((w, i) => is(w) && !/^\d{5,}$/.test(w) && (w.length < 4 || i === line.length - 1));
 }
 
 /** Suggestions with the number and suite typed so far, for the list and for the
  *  pick alike (docs/designs/street-number.md, owner D1, 2026-12-23).
- *  OpenStreetMap often has a street but not each house on it. A number it does
- *  have is never changed; when another one was typed, the suite stays out, since
- *  it belongs to that other building. */
+ *  OpenStreetMap often has a street but not each house on it, or only a
+ *  neighbour's number: the number typed wins. When it knows the typed number,
+ *  that building is offered and its neighbours are not. */
 export function completeSuggestions(list: AddressSuggestion[], typed: string): CompletedSuggestion[] {
   const { suite, suiteFirst, rest } = splitSuite(typed);
   const out = new Map<string, CompletedSuggestion>();
+  const known = (s: AddressSuggestion, number: string): boolean => s.number?.toLowerCase() === number.toLowerCase();
   for (const s of list) {
     const mine = typedNumber(rest, s);
-    // The typed number stays on the side of the street it was typed.
-    let street = joinStreet(s.name, s.number ?? mine, s.number ? s.numberFirst : wordsOf(rest)[0] === mine);
-    const otherBuilding = !!s.number && !!mine && s.number.toLowerCase() !== mine.toLowerCase();
-    if (suite && !otherBuilding && !s.name.toLowerCase().includes(suite.toLowerCase())) street = suiteFirst ? `${suite}, ${street}` : `${street} ${suite}`;
+    if (mine && !known(s, mine) && list.some((o) => known(o, mine) && o.name === s.name && o.address.city === s.address.city)) continue;
+    // A typed number OpenStreetMap does not have stays on the side it was typed.
+    const typedWins = !!mine && !known(s, mine);
+    let street = joinStreet(s.name, typedWins ? mine : s.number, typedWins ? wordsOf(rest)[0] === mine : s.numberFirst);
+    if (suite && !s.name.toLowerCase().includes(suite.toLowerCase())) street = suiteFirst ? `${suite}, ${street}` : `${street} ${suite}`;
     const address = { ...s.address, street };
     const label = addressLine(address) ?? street;
     if (!out.has(label)) out.set(label, { label, address, needsNumber: !s.number && !mine });

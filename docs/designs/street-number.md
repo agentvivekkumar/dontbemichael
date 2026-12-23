@@ -53,16 +53,16 @@ unverified=1
 | # | Mechanic | Why |
 |---|---|---|
 | M1 | One pure function in `photon.ts` completes a suggestion from the text in the field now. The list and the pick use the same result. Each suggestion carries its own number, street name and which comes first, never read back out of the joined street | The list stays open while you type on, so text from the lookup may be old |
-| M2 | A suggestion's own number is never changed. If it differs from the typed one, the suite is not added | A suite belongs to the building that was typed |
+| M2 | The typed number wins over a neighbour's, and the suite stays with it. When OpenStreetMap has the typed number, that building is offered and its neighbours on the street are not. With no number typed, a suggestion keeps its own | D1: a pick keeps your number. The first build kept the neighbour's (code review, 2026-12-23) |
 | M3 | The typed number stays where it was typed, before or after the street | "12 rue de la Paix" and "Hauptstrasse 5" both read right with no country table |
-| M4 | Not a number: "5th", a word of the street's own name ("Highway 71", "17. Juni"), the postal code. Where the number comes first, only the first word counts. After the street, four digits or more with a word behind them are a postal code too ("Bahnhofstrasse 8001 Zurich") | A wrong number is worse than none |
-| M5 | A suite is Suite, Ste, Unit, Apt, Apartment, Flat, Floor, Level, Building, Bldg, Room, Rm or #, then a number, one letter or both ("3G", "200A", "A1", "B-12"), with or without a period ("Apt. 3"). One already in the street's name is not added again | "Ste Catherine", "Suite Drive" and "FL 33101" are not suites |
+| M4 | Not a number: "5th", a word of the street's own name ("Highway 71", "17. Juni"), the postal code. Where the number comes first, only the first word counts. After the street, four digits or more with a word behind them are a postal code too ("Bahnhofstrasse 8001 Zurich"), and so are five digits | A wrong number is worse than none |
+| M5 | A suite is Suite, Ste, Unit, Apt, Apartment, Flat, Floor, Level, Building, Bldg, Room, Rm or #, then a number, one letter or both ("3G", "200A", "A1", "B-12"), with or without a period ("Apt. 3"). One already in the street's name is not added again, and one with a street word behind it ("Apartment A Lane") is the street, in the lookup too | "Ste Catherine", "Suite Drive" and "FL 33101" are not suites |
 | M6 | The suite is left out of the lookup | OpenStreetMap has no suites. Whether it hurts matching is not measured (the service was refusing); leaving it out also sends less |
-| M7 | The reminder shows while the street is still exactly what was picked, also after leaving the field. A picked street is not looked up again | The owner goes on to City at once, as in the screenshot; the lookup line clears on leaving, this one must not |
+| M7 | The reminder shows while the street is still exactly what was picked, also after leaving the field. A picked street is not looked up again, and typing back to it closes the list | The owner goes on to City at once, as in the screenshot; the lookup line clears on leaving, this one must not |
 | M8 | The open list closes at once when the street typed is no longer the one it was asked for. Typing more of it, shortening it, or adding a number or suite keeps it open | Else an old suggestion takes the new number: "5678 Oak St" over a Maple Ridge list would offer "5678 Maple Ridge Court" (DeepSeek) |
 
 The rules were tried in a scratch model: 24 addresses first, 23 right, and the miss became M5's last sentence.
-After DeepSeek's findings: 32 of 32 addresses, and 7 of 7 for when the list closes. The test in the app has 35 and 8.
+After DeepSeek's findings: 32 of 32 addresses, and 7 of 7 for when the list closes. The test in the app has 39 and 8.
 
 Words (`companyProfile.addNumber`): "Add the street number, if it has one."
 
@@ -77,7 +77,7 @@ No agent rule changes. Members read a complete address where they read a cut one
 1. **Architecture.** One pure function, one component, one string. No new store, call or setting. 0 issues.
 2. **Errors.** Nothing new can fail: the function reads two strings. A failed lookup is as today. 0 gaps.
 3. **Security and privacy.** The lookup sends the same text or less (M6). TELEMETRY.md stays true. 0 issues.
-4. **Data and edges.** Old list while typing (M1), another street typed over it (M8), a different number (M2), number after the street (M3), street
+4. **Data and edges.** Old list while typing (M1), another street typed over it (M8), a neighbour's number (M2), number after the street (M3), street
    names with numbers (M4), suite words in names (M5), leaving the field (M7). 0 unhandled.
 5. **Quality.** Reuses `lookupStep`'s line and `readPhoton`; no copy of the order rule. 0 issues.
 6. **Tests.** Below. 0 gaps.
@@ -101,7 +101,7 @@ No agent rule changes. Members read a complete address where they read a cut one
 
 | Behavior | Test | Rejects | no_claim |
 |---|---|---|---|
-| Number and suite kept; own number unchanged; order as typed; names, ordinals, postal codes and "Ste" are not numbers or suites | `test/address-suggest.test.cjs`, a table of 35 cases | a lost, doubled or invented number | real OpenStreetMap answers (made up ones) |
+| Number and suite kept; the typed number wins over a neighbour's; order as typed; names, ordinals, postal codes and "Ste" are not numbers or suites | `test/address-suggest.test.cjs`, a table of 39 cases | a lost, doubled or invented number | real OpenStreetMap answers (made up ones) |
 | The suite is left out of the request | same file, `photonQueryUrl` | a suite in the query | whether Photon matches better |
 | The list and the pick show the same address; the reminder outlives leaving the field, clears on a change, and a pick is not looked up again; the list closes when another street is typed | the real field in a browser page with a stand in lookup, plus a source check in the test file | a reminder that vanishes, a list that reopens, a number put on another street | the packaged app |
 
@@ -166,6 +166,17 @@ REALITY: pr-count pass one PR, with the next release docs/FEATURES.md:516
 | "Apt 3G", "Suite 200A", "Apt. 3" must count as suites | Low | The model already read these; the words in M5 did not say so. "Suite A1" was missed | M5, tests added |
 
 3 findings, 3 resolved, 0 open. None changes what was approved in D1.
+
+## Code review (DeepSeek V4 Pro, 2026-12-23, commit 8e7dde38c)
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| Only a neighbour is in OpenStreetMap: the pick replaced the typed number and dropped the suite | High | Fixed (M2) |
+| "4 Apartment A Lane" was looked up as "4 Lane" | Medium | Fixed (M5) |
+| "Main Street 123" in a country that writes the number first loses the number | Low | Kept (M4): the reminder asks for it, and a wrong number is worse |
+| Typing back to a picked street left the list open | Low | Fixed (M7) |
+
+The fixes were checked by tests and in the real field, not by a second outside read.
 
 ## Completion Summary
 

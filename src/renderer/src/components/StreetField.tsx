@@ -60,7 +60,7 @@ export function StreetField({ value, onType, onPick, placeholder, invalid, class
     setLookup((l) => (l === 'looking' ? l : 'idle'));
     if (!focused.current || q.length < MIN_ADDRESS_QUERY) { setFound({ asked: q, list: [] }); setLookup('idle'); return; }
     // Just picked: it needs no lookup, and the list stays closed.
-    if (picked?.street === value) { setLookup('idle'); return; }
+    if (picked?.street === value) { setOpen(false); setLookup('idle'); return; }
     let done = false;
     let answered = false;
     const timers: Array<ReturnType<typeof setTimeout>> = [];
