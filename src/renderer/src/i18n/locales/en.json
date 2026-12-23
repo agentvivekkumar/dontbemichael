@@ -999,9 +999,9 @@
     "closeAndReopen": "Close office & reopen"
   },
   "contactCard": {
-    "title": "Can we contact you about the app?",
-    "body": "If you save, your name and public email go to the makers of this app. We may email you to help, to ask how it is going, or with important news. We never sell them or show them on our site. To have them removed, email {{email}}.",
-    "teamToo": "Your team uses this address too.",
+    "title": "Confirm your contact details",
+    "body": "Your team uses these when they work for you. They're also shared with the makers of this app, who may email you about it.",
+    "policy": "Privacy policy",
     "failed": "That could not be saved. Try again.",
     "notNow": "Not now",
     "save": "Save"
