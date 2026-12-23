@@ -167,14 +167,14 @@ const TIMED_OUT_OWNERS = new Set(['rate-limited', 'signed-out']);
 /** A failed background call's closed context for its log line (issue 837):
  *  how Claude was started and, for a missing command, which one. Spread into
  *  the log event; cleanContext keeps only the closed words. */
-export function hiddenFailContext(result: { ok: boolean; exitContext?: { launch?: string; missing?: string; drew?: string } }): Record<string, string> {
+export function hiddenFailContext(result: { ok: boolean; exitContext?: { launch?: string; missing?: string; drew?: string; screen?: string } }): Record<string, string> {
   if (result.ok || !result.exitContext) return {};
-  const { launch, missing, drew } = result.exitContext;
-  return { ...(launch ? { launch } : {}), ...(missing ? { missing } : {}), ...(drew ? { drew } : {}) };
+  const { launch, missing, drew, screen } = result.exitContext;
+  return { ...(launch ? { launch } : {}), ...(missing ? { missing } : {}), ...(drew ? { drew } : {}), ...(screen ? { screen } : {}) };
 }
 
 /** The same as log fields: `context` only when there is something to say. */
-export function hiddenFailLog(result: { ok: boolean; exitContext?: { launch?: string; missing?: string; drew?: string } }): { context?: Record<string, string> } {
+export function hiddenFailLog(result: { ok: boolean; exitContext?: { launch?: string; missing?: string; drew?: string; screen?: string } }): { context?: Record<string, string> } {
   const context = hiddenFailContext(result);
   return Object.keys(context).length ? { context } : {};
 }
@@ -502,6 +502,12 @@ export function textSizeBucket(chars: number): (typeof TEXT_SIZE)[number] {
   return !(chars >= 2_000) ? 'under-2k' : chars < 10_000 ? '2-10k' : chars < 30_000 ? '10-30k' : 'over-30k';
 }
 
+/** What was on Claude's screen when it never took its question and nothing on
+ *  it had a name (issue 873), read by screenAnswer.ts's waitingScreen: still
+ *  starting, ready with an empty box (the question was lost), the question
+ *  typed but not sent, or a screen the app does not know. Never its text. */
+export const WAITING_SCREEN = ['starting', 'empty-box', 'typed', 'unknown'] as const;
+
 /** How long a background check's Claude took to show anything, for one that
  *  never took its question or ran out of time (issue 872: a blank screen could
  *  not say a slow start from a stuck one). */
@@ -566,11 +572,11 @@ const CONTEXT: Partial<Record<FailureKind, Readonly<Record<string, (v: string) =
   'agent-stuck': { asked: oneOf(...BUILTIN_TOOLS, 'mcp', 'other', 'none') },
   // A trust check that failed: a message to Research (in) or Research's own
   // (out), and how much text it read (issue 808).
-  'trust-check-failed': { way: oneOf('in', 'out'), size: oneOf(...TEXT_SIZE), launch: oneOf(...EXIT_LAUNCH), missing: oneOf(...EXIT_MISSING), drew: oneOf(...FIRST_DRAW) },
+  'trust-check-failed': { way: oneOf('in', 'out'), size: oneOf(...TEXT_SIZE), launch: oneOf(...EXIT_LAUNCH), missing: oneOf(...EXIT_MISSING), drew: oneOf(...FIRST_DRAW), screen: oneOf(...WAITING_SCREEN) },
   // How Claude was started and which command was missing (issue 837).
   // reply: how an unreadable answer was laid out (2026-12-17), fixed words
   // that jsonReply.ts replyShape gives.
-  'hidden-call-failed': { launch: oneOf(...EXIT_LAUNCH), missing: oneOf(...EXIT_MISSING), drew: oneOf(...FIRST_DRAW), reply: oneOf('empty', 'no-json', 'prose-first', 'json') },
+  'hidden-call-failed': { launch: oneOf(...EXIT_LAUNCH), missing: oneOf(...EXIT_MISSING), drew: oneOf(...FIRST_DRAW), screen: oneOf(...WAITING_SCREEN), reply: oneOf('empty', 'no-json', 'prose-first', 'json') },
   'main-uncaught': crashContext,
   'main-rejection': crashContext,
   // The component the screen crashed in (componentFromStack).

@@ -548,8 +548,8 @@ moving, and brings you only the decisions that need you.
 - A privacy card comes only when a team member is stuck without the private words, and a yes covers one
   question. Always share is offered only for a company.
 - On a slow or busy computer the check gives Claude about 50 seconds to start instead of about 27, and
-  keeps a good answer for its next try (#872). A failure report now says how long Claude took to show
-  anything. Not yet proven on the Windows computer that reported it.
+  keeps a good answer for its next try (#872, #873). A failure report now says how long Claude took to
+  show anything and what kind of screen it was stuck on, never the words on it. Not yet proven on the Windows computer that reported it.
 - On a Mac, every finished terminal is given back. Before, an office left open long enough could run out
   and start nobody.
 

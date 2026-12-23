@@ -545,5 +545,8 @@ test('a stalled background check says how long Claude took to show anything, in 
   for (const kind of ['trust-check-failed', 'hidden-call-failed']) {
     assert.deepEqual(F.cleanContext(kind, { drew: '15-30s' }), { drew: '15-30s' }, kind);
     assert.deepEqual(F.cleanContext(kind, { drew: '27103' }), {}, kind);
+    // What kind of screen it was stuck on, never its words (issue 873).
+    for (const screen of F.WAITING_SCREEN) assert.deepEqual(F.cleanContext(kind, { screen }), { screen }, kind);
+    assert.deepEqual(F.cleanContext(kind, { screen: 'Choose a style' }), {}, kind);
   }
 });

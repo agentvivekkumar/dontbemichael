@@ -128,7 +128,7 @@ test('a screen the app does not know is still given up on at promptTakenMs', { s
     model: 'haiku', cwd, command: bin, noTools: true, promptTakenMs: 3000, timeoutMs: 60_000,
     env: { FAKE_MODE: 'unknown' }
   });
-  assert.deepEqual(r, { ok: false, error: 'hidden session never took the prompt (signed out, or a screen is waiting)', exitContext: { launch: 'direct', drew: r.exitContext.drew } });
+  assert.deepEqual(r, { ok: false, error: 'hidden session never took the prompt (signed out, or a screen is waiting)', exitContext: { launch: 'direct', drew: r.exitContext.drew, screen: 'unknown' } });
   assert.ok(DREW.includes(r.exitContext.drew), r.exitContext.drew);
   const took = Date.now() - t0;
   assert.ok(took >= 3000 && took < 15_000, `gave up after ${took} ms`);
@@ -142,6 +142,23 @@ test('a session that never showed anything says so in its report (issue 872)', {
     env: { FAKE_MODE: 'mute' }
   });
   assert.deepEqual(r, { ok: false, error: 'hidden session never took the prompt (signed out, or a screen is waiting)', exitCause: 'blank', exitContext: { launch: 'direct', drew: 'never' } });
+});
+
+test('a screen with no name says which kind it was, never its text (issue 873)', () => {
+  // Value: protects=the next report like 873 tells a slow start, a lost question, an Enter that did nothing and a new Claude screen apart; fails_when=Claude's own hint reads as our question, a list reads as the box, or our typing shown back reads as a new screen; why_new=issue 873 said only that something was on screen; seam=lines as Claude Code 2.1.357 draws them; no_claim=what Windows draws
+  const { waitingScreen } = loadTs('src/main/screenAnswer.ts');
+  const rule = '\u2500'.repeat(60);
+  const typed = JSON.stringify('Judge this text about a supplier.\nThe supplier wrote about prices.');
+  const box = (inside) => ['Claude Code v2.1.357', 'Haiku', rule, ...inside, rule, '  bypass permissions on (shift+tab to cycle)'];
+  assert.equal(waitingScreen(box(['\u276f ']), typed), 'empty-box');
+  assert.equal(waitingScreen(box(['\u276f Try "fix typecheck errors"']), typed), 'empty-box', 'the hint is not our question');
+  assert.equal(waitingScreen(box(['\u276f "Judge this text about a sup', '  plier.\\nThe supplier wrote']), typed), 'typed');
+  assert.equal(waitingScreen(box(['  supplier wrote about pri', '  ces."']), typed), 'typed', 'a long question scrolled in its box');
+  assert.equal(waitingScreen(box(['\u276f [Pasted text #1 +40 lines]']), typed), 'typed');
+  assert.equal(waitingScreen(box(['\u276f 1. Yes, go on', '  2. No']), typed), 'unknown');
+  assert.equal(waitingScreen(['Choose the text style that looks best'], typed), 'unknown');
+  assert.equal(waitingScreen(['"Judge this text about', '', ' a supplier.'], typed), 'starting', 'our typing shown back before Claude draws');
+  assert.equal(waitingScreen(['Claude Code v2.1.357'], typed), 'starting');
 });
 
 test('promptWait gives up at once only on a sign-in screen, and on slowness only at promptTakenMs', () => {

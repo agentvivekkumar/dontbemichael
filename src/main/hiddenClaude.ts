@@ -9,12 +9,12 @@ import { projectDir, projectKey } from './transcript';
 import { lastAnsweredBy, lastAssistantText, transcriptFile } from './transcriptText';
 import { ensureKilled } from './procKill';
 import { Terminal } from '@xterm/headless';
-import { ANSWER_MARK, screenAnswer, screenThinking } from './screenAnswer';
+import { ANSWER_MARK, screenAnswer, screenThinking, waitingScreen } from './screenAnswer';
 import { tokenizeCommand } from '../shared/commandLine';
 import { claudeCommand } from '../shared/agentProvider';
 import { hiddenPromptInput, pasteSafe } from '../shared/pasteSafe';
 import { buildCmdCommandLine } from './pty';
-import { firstDrawBucket, type FIRST_DRAW } from '../shared/failureReport';
+import { firstDrawBucket, type FIRST_DRAW, type WAITING_SCREEN } from '../shared/failureReport';
 import { exitCause, missingCommand, plainLines, type MissingCommand, type PtyLaunch } from '../shared/agentExit';
 
 /**
@@ -208,6 +208,16 @@ const ANSWER_POLL_MS = 250;
 /** How often Enter is pressed again while the prompt sits untaken. */
 const ENTER_AGAIN_MS = 1_500;
 
+/** The session's last output as the screen it drew, or null if it can't be. */
+async function renderedLines(tail: string): Promise<string[] | null> {
+  const t = new Terminal({ cols: COLS, rows: ROWS, scrollback: 0, allowProposedApi: true });
+  try {
+    await new Promise<void>((done) => t.write(tail, done));
+    const buf = t.buffer.active;
+    return Array.from({ length: buf.length }, (_, i) => buf.getLine(i)?.translateToString(true) ?? '');
+  } catch { return null; } finally { t.dispose(); }
+}
+
 export interface HiddenClaudeResult {
   ok: boolean;
   /** The assistant's final text response (stripped of any TUI framing). */
@@ -220,8 +230,9 @@ export interface HiddenClaudeResult {
   exitCause?: HiddenExitCause;
   /** For a failure report (issue 836/837): how Claude was started and, for a
    *  missing command, which one; for a question never taken or a timeout, how
-   *  long Claude took to show anything (issue 872). Fixed words only. */
-  exitContext?: { launch: PtyLaunch; missing?: MissingCommand; drew?: (typeof FIRST_DRAW)[number] };
+   *  long Claude took to show anything (issue 872); for one never taken on a
+   *  screen with no name, what it was (issue 873). Fixed words only. */
+  exitContext?: { launch: PtyLaunch; missing?: MissingCommand; drew?: (typeof FIRST_DRAW)[number]; screen?: (typeof WAITING_SCREEN)[number] };
 }
 
 export { pasteSafe };
@@ -454,7 +465,7 @@ export function runHiddenClaude(prompt: string, opts: HiddenClaudeOptions): Prom
       if (!r.ok) {
         const missing = r.exitCause === 'command-not-found' ? missingCommand(tail) : null;
         const stalled = r.error === NOT_TAKEN || r.error === TIMED_OUT;
-        r = { ...r, exitContext: { launch, ...(missing ? { missing } : {}), ...(stalled ? { drew: firstDrawBucket(drewMs) } : {}) } };
+        r = { ...r, exitContext: { launch, ...(missing ? { missing } : {}), ...(stalled ? { drew: firstDrawBucket(drewMs) } : {}), ...(r.exitContext?.screen ? { screen: r.exitContext.screen } : {}) } };
       }
       tail = '';
       if (bootTimer) { clearTimeout(bootTimer); bootTimer = null; }
@@ -539,9 +550,10 @@ export function runHiddenClaude(prompt: string, opts: HiddenClaudeOptions): Prom
           if (wait.verdict === 'give-up') {
             // What the screen showed instead, so the report names it (issue 826).
             const cause = notTakenCause(tail);
-            finish(cause === 'other'
-              ? { ok: false, error: NOT_TAKEN }
-              : { ok: false, error: NOT_TAKEN, exitCause: cause });
+            if (cause !== 'other') { finish({ ok: false, error: NOT_TAKEN, exitCause: cause }); return; }
+            // No name for it: which kind of screen it was (issue 873).
+            if (promptTimer) { clearInterval(promptTimer); promptTimer = null; }
+            void renderedLines(tail).then((lines) => finish({ ok: false, error: NOT_TAKEN, ...(lines ? { exitContext: { launch, screen: waitingScreen(lines, input.typed) } } : {}) }));
             return;
           }
           ptyProc.write('\r');
