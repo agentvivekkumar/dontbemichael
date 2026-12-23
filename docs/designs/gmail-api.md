@@ -200,6 +200,14 @@ One fake Gmail server (`fetch` injected), used by every case below:
 - Search past 10,000 ids says "at least" and prunes nothing.
 - GS-R1: two accounts, two members, no token or result crosses over.
 
+## Before the flag goes on (from the 0.7.2 ship review, 2026-12-23)
+
+- **Switching a very big inbox whose app password stopped working.** `readBy` stops at the newest 10,000 read
+  messages and `carryHandled` does not look at `capped`, so older handled mail would come back as new. Refuse
+  the switch, as GA-5 does for the other cases, or read on.
+- **The sent email's real Message-ID can't be read back.** The send is reported and recorded under our own id,
+  which Gmail replaced, so a later reply may not thread. Read it again before falling back.
+
 ## Google steps (owner's account, each asked before it is done)
 
 1. Turn on the Gmail API in `dontbemichael1`. Done: on since 2026-12-23 or before.
