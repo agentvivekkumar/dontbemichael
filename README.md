@@ -31,7 +31,7 @@ runs on your computer.
 
 <br>
 
-**[Download for Mac](https://github.com/agentvivekkumar/dontbemichael/releases/latest)** · **[Download for Windows](https://github.com/agentvivekkumar/dontbemichael/releases/latest)**
+**[Download for Mac](https://github.com/agentvivekkumar/dontbemichael/releases/latest)** · **[Download for Windows](https://github.com/agentvivekkumar/dontbemichael/releases/latest)** · **[Download for Linux](https://github.com/agentvivekkumar/dontbemichael/releases/latest)**
 
 </div>
 
@@ -287,7 +287,8 @@ and signs you in where you can see it, or takes an Anthropic API key instead.
 
 ### What you need
 
-- A Mac with Apple Silicon or Intel, or a Windows 11 PC (x64).
+- A Mac with Apple Silicon or Intel, a Windows 11 PC (x64), or a Linux PC (x64) with Ubuntu 24.04,
+  Debian 13 or a system as new.
 - [Claude Code](https://claude.com/claude-code), signed in to your Claude plan. A Claude Max plan
   keeps the office running all day; smaller plans reach their usage limit during the day, and the
   office takes a break until it resets, while scheduled jobs still go out on time and wait in the
