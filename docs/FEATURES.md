@@ -202,11 +202,13 @@ moving, and brings you only the decisions that need you.
   to its writer. Only what the sender wrote counts, never a question the reply itself asks. When a
   reply for the owner's approval still skips a part after one fix, it comes to Needs you with that
   part marked Not answered, and the owner decides. The card lists the sender's asks under the message, each Answered, Said when,
-  Declined or Not checked, greyed once you edit the text. Cards from the same email list each
+  Declined or Not checked, greyed once you edit the text, and leaves out asks we answered in an earlier
+  message. Cards from the same email list each
   other, and the email lists its cards. Michael's answers to you get the same check.
 - A reply card links the other person's last email, so you see what they last wrote before you say
   yes, and our own last email too when it came after theirs. The app finds it when the card is
-  filed, in the inbox or the archive, even when an earlier reply broke the thread. A reply a member
+  filed, in the inbox or the archive, even when an earlier reply broke the thread. When someone was on
+  that email and is not on the reply, the card names them. A reply a member
   sends without a card that names the email it answers now joins that email's conversation, and
   the reply check reads from their last email.
 - WhatsApp Business through your own Bird account, and you keep the WhatsApp Business app on your
@@ -447,10 +449,12 @@ moving, and brings you only the decisions that need you.
 ### 8. Built for small business owners
 - Setup by kind of business: restaurant and food, retail, professional services, home services,
   SaaS and consulting, or anything else. Each comes with a suggested team. When the kind is broad or
-  none fits, you pick your industry from a list of 27, and setup offers the team made for it.
+  none fits, you pick your industry from a list of 27. When none fits and we have a team for that
+  industry, setup offers it.
 - Setup and the company profile save typing: address suggestions from OpenStreetMap as you type
   the street, with a line under it while it looks up, or when nothing matches or the lookup is
-  not available, so you know when to type the rest; business hours set day by day, languages served and currency picked from a list,
+  not available, so you know when to type the rest, and the street number and suite you typed stay when
+  you pick one; business hours set day by day, languages served and currency picked from a list,
   and one field per social link with the site named. Team setup shows the members side by side
   and asks for one office folder.
 - Runs on your computer with the Claude plan you already have. Plain words, no developer settings.
@@ -466,7 +470,7 @@ moving, and brings you only the decisions that need you.
   Settings pauses it for one business for a day, a week, a month or until you turn it back on.
   Only the app keeps count: no team member ever hears about another business.
 - Add a business from the top bar or Settings while the open one keeps working. Setup opens over
-  the office, the new business's folder is named after it, and Back to the office keeps what you
+  the office and asks only about the new business, whose folder is named after it, and Back to the office keeps what you
   typed for later. Settings, General lists every business with Open, Find it for a folder that
   moved, Remove for a setup never finished, and Remove for good, after a confirm, for a business
   whose folder is gone.
@@ -526,8 +530,9 @@ moving, and brings you only the decisions that need you.
   switches by itself.
 - An office already set up is asked once, by Michael's card on Needs you. A pick or Not now ends it,
   and Settings, Company profile keeps the field.
-- Your team reads the industry you picked, and what you do on its own line. Michael's instructions, the
-  privacy check on questions to Research and the case study use the pick too. A case study without
+- Your team reads the industry you picked, and what you do on its own line. Michael's instructions and
+  the case study use the pick too. The privacy check on questions to Research reads your own words first,
+  then the pick. A case study without
   your business name leaves your own words out.
 - The weekly business count adds the industry, one of the list's names, beside your own words.
 - A reply card shows the email of the person being answered, also when one person of a group writes back alone,
@@ -544,7 +549,8 @@ moving, and brings you only the decisions that need you.
   Next through them moved Michael and the team's model to Opus in every business. The same goes for
   starting one business over while you have others.
 - A business whose setup you left after Details goes on at the Team step, so it can be finished.
-- Setup shows your real switches and engine, and Settings, General has Open at login.
+- Setup shows your real switches and engine, and Settings, General has Open at login on a Mac or a
+  Windows PC.
 
 ### 0.7.1 (2026-12-23)
 

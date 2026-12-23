@@ -234,8 +234,9 @@ member's work live.
 
 ### Set up once
 
-Setup asks for your business name, your kind of business, the owner and your headquarters
-address. Contact details, hours and prices are optional and can wait for Settings. Michael then
+Setup asks for your business name, your kind of business, the owner, your headquarters address
+and a public email. It asks for your industry too when the kind of business doesn't say it. Other
+contact details, hours and prices are optional and can wait for Settings. Michael then
 suggests a starter team: you pick who joins and where each one works. The last step, Get Michael ready, installs Claude Code if your computer doesn't have it
 and signs you in where you can see it, or takes an Anthropic API key instead.
 

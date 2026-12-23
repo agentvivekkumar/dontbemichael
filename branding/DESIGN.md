@@ -612,6 +612,8 @@ next job chip) goes back to the Office first.
    straight on the stage (the column has no ground of its own, §5.2). After the last
    answer it reads "All clear." (`t-panel`) with one Office humor line (13 px, `ink-3`)
    and the answered card, and closes on the next click outside it, Esc, or a pod.
+   A new office opens it with the tour (§7.23): until Michael's first note comes it reads "Michael is
+   writing your first note.", and a click outside does not close it (docs/designs/new-office-first-look.md).
    Esc closes the column only with focus inside it and nothing waiting; a reply holding
    text is left first.
 2. **Person panel** when a pod is selected (§7.10 to §7.12).
@@ -898,8 +900,13 @@ the person chip's tooltip and spoken label ("Oscar, Finance"; on a foundations c
   `coral-text` line on the same card. No toast, no chip.
 - **Industry in the company profile** (setup step 1 and Settings): the same list under Something
   else, SaaS/Consulting and Pro Services, then "What you do", required under Something else only.
-  In setup a pick we have a team for adds one line under the list with a secondary button, "Use Pro
-  Services"; nothing switches by itself.
+  In setup, under Something else, a pick we have a team for adds one line under the list with a
+  secondary button, "Use Pro Services"; nothing switches by itself.
+- **Contact card** (ContactCard, owner 2026-12-23; `docs/designs/which-businesses-run-the-office.md`):
+  for an office set up before the owner's name and public email were sent, framed like the industry
+  card: "Confirm your contact details", Michael's chip, one `ink-2` line, the CEO or owner and Public
+  email fields (`cth-input`), Not now (secondary) and Save (primary, off without a name). One in the
+  Needs you number, once: Save or Not now ends it. A save that failed is one `coral-text` line.
 - **Folding beyond questions** (owner, 2026-11-05): mail approval, schedule change and Work
   style update cards fold like questions and share the one open card rule; the first card
   on the board is open until the owner picks another, and focus inside a card keeps it open.
@@ -908,7 +915,9 @@ the person chip's tooltip and spoken label ("Oscar, Finance"; on a foundations c
   card why. A folded card hides its body but keeps it, so typed edits and a running review
   survive folding. Company foundations cards stay always open (§7.27a).
 - **Mail approval cards** (MailProposalCards, docs/designs/send-on-approval.md): "{name}
-  wants to send an email" with the avatar; From, To and Cc as `t-meta` lines; editable
+  wants to send an email" with the avatar; From, To and Cc as `t-meta` lines; on a reply, "Not on this
+  reply:" with up to three names and "and N more" when someone on their email is left out, the
+  addresses behind the info icon (docs/designs/reply-card-right-person.md); editable
   Subject and Message fields (`.cth-input`); one quiet line when it forwards an email or
   attaches files from other emails; the agent's offer as an unticked "From now on, send
   emails like this without asking" checkbox when it made one, whose kind becomes an
@@ -1358,8 +1367,8 @@ Centered overlay over the stage (never over the right column), 528 px wide, `r-2
   (§7.23), and Michael writes the owner a "Your first minute" report card on Needs you
   (§7.8). A screen reader hears the start once, each row as it checks off, and "All set";
   never a count.
-- **No team yet**: the platform with Michael's pod only, a centered card "Your office is
-  empty" and a primary "Hire" button. Not when Michael's engine never started: that is his
+- **No team yet**: the platform with Michael's pod only, a card low on the floor, so his office
+  stays in view, "Your office is empty" and a primary "Hire" button, until someone joins. Not when Michael's engine never started: that is his
   own amber card, with the reason and Start again.
 - **Needs you empty**: there is no empty board. With nothing waiting the column is closed
   (§7.6); the one line of Office humor lives in the board's "All clear." moment.
@@ -1371,7 +1380,8 @@ Centered overlay over the stage (never over the right column), 528 px wide, `r-2
 Full window, no app chrome.
 
 - Header: lockup left; step indicator center: six labelled steps (Business, Details,
-  Team, Manager, Permissions, Ready; five when Michael's engine is not Claude) in a `card` pill container, each a 22 px circle
+  Team, Manager, Reliability, Ready; five when Michael's engine is not Claude; Business, Details, Team
+  and Ready when another business is already set up) in a `card` pill container, each a 22 px circle
   (done: `green` with a check; current: `ink` with the number; next: `line-2` ring with the
   number) joined by 1 px `line-2` rules; "Step 4 of 8" right, `t-meta`.
 - Body: a 560 px card with the step's fields (the Team step's is wider, below). While the

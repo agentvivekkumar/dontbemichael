@@ -19,6 +19,9 @@ changes it sends again. The website from the company profile goes with it as `we
 text, at most 200 characters, empty when none), so a business can be told apart from another of
 the same name. Every place that lists what is sent says so.
 
+Since 0.7.2 the record also carries the standard industry as `industry_group`, beside the owner's own words
+([standard-industry-names.md](standard-industry-names.md)).
+
 ## Added: the owner's name and public email (owner, 2026-12-23)
 
 "posthog should also capture name and email of the business owner." Decided the same day:

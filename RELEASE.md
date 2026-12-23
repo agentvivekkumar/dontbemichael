@@ -7,9 +7,9 @@
 - **A new office shows you what to do first.** Needs you opens with the tour and Michael's first note, and an office with no team has a Hire button right on the floor.
 - **Adding a business leaves your others alone.** It asks only about the new business. Before, clicking through its setup moved every team to Opus. If your model changed after you added a business, pick it again in Michael's panel.
 - **Reply cards show the right person's email.** In a group conversation the card shows the email being answered and what that person asked, and names anyone the reply leaves out.
-- **Pick your industry from a list.** Your team works from it, and setup offers a team made for it when there is one. An office already set up is asked once.
+- **Pick your industry from a list.** Your team works from it. If you chose Something else, setup offers a team made for it when there is one. An office already set up is asked once.
 - **Your street number and suite stay.** Picking a suggested address used to replace what you had typed.
-- Open at login is now in Settings, General.
+- Open at login is now in Settings, General, on Mac and Windows.
 - Setup asks for your public email. The weekly business count now has your industry, the owner's name and that email, so we can contact you about the app and nothing else. An office already set up is asked first. See [TELEMETRY.md](https://github.com/agentvivekkumar/dontbemichael/blob/main/TELEMETRY.md#which-businesses-run-the-office).
 
 Every feature, release by release: [docs/FEATURES.md](https://github.com/agentvivekkumar/dontbemichael/blob/main/docs/FEATURES.md)

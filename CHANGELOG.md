@@ -9,9 +9,9 @@ Don't Be Michael keeps its own version line, starting at 0.0.1.
 ## [0.7.2] (2026-12-23)
 
 ### Added
-- **Pick your industry from a list.** Setup and Settings, Company profile offer 27 plain names when you choose Something else, SaaS/Consulting or Pro Services. Something else also asks what you do, in your own words. Your team reads both. When we have a team for the industry you pick, setup offers it, one click away. An office already set up is asked once, on Needs you.
+- **Pick your industry from a list.** Setup and Settings, Company profile offer 27 plain names when you choose Something else, SaaS/Consulting or Pro Services. Something else also asks what you do, in your own words. Your team reads both. Under Something else, when we have a team for the industry you pick, setup offers it, one click away. An office already set up is asked once, on Needs you.
 - **See who a reply leaves out.** When someone was on the email and is not on the reply, the card names them: "Not on this reply".
-- **Open at login is in Settings.** Settings, General shows your computer's real setting and changes it. Before, only setup had it.
+- **Open at login is in Settings.** On Mac and Windows, Settings, General shows your computer's real setting and changes it. Before, only setup had it.
 
 ### Changed
 - **A new office shows you what to do first.** Needs you opens with the short tour and stays open until you have read Michael's first note. With no team yet, a card on the floor with a Hire button stays until someone joins.
