@@ -1,13 +1,20 @@
 'use strict';
 
 /**
- * Pi is gone (owner, 2026-11-11), and so is every engine but Claude Code, Codex
- * (ChatGPT) and Gemini CLI, the same day: Grok, Kimi, Antigravity, Qwen,
- * OpenCode, Crush, Copilot, Cursor and a custom command. Antigravity came back
- * as a new engine for issue #782 (owner, 2026-12-18), written fresh. A team member, or
- * Michael, saved on one of them by an older build moves to Claude Code when the
- * office loads: the old command and model go, everything else about the member
- * stays. Claude, Codex and Gemini members are left alone.
+ * Every engine but Claude Code, Codex (ChatGPT), Gemini CLI, Antigravity and Pi
+ * is gone (owner, 2026-11-11): Grok, Kimi, Qwen, OpenCode, Crush, Copilot,
+ * Cursor and a custom command. A team member, or Michael, saved on one of them
+ * by an older build moves to Claude Code when the office loads: the old command
+ * and model go, everything else about the member stays. Members on a kept engine
+ * are left alone.
+ *
+ * Antigravity came back as a new engine for issue #782 (owner, 2026-12-18),
+ * written fresh. Pi came back the same way: with a bridge written against its own
+ * documented API and a test that drives it (test/pi-engine.test.cjs). What was
+ * removed in Pi's case was a bridge built on a guess at that API — its own comment
+ * said "LIVE-UNVERIFIED", its event and field names were invented, and a Pi member
+ * therefore ran with every office gate inert. That is the thing this file must
+ * keep out, and it is why the pins below still name the rest.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -18,10 +25,9 @@ const loadTs = require('./load-ts.cjs');
 const P = loadTs('src/shared/agentProvider.ts');
 const read = (p) => fs.readFileSync(path.resolve(__dirname, '..', p), 'utf8');
 
-const REMOVED = ['pi', 'grok', 'kimi', 'qwen', 'opencode', 'crush', 'copilot', 'cursor', 'custom'];
+const REMOVED = ['grok', 'kimi', 'qwen', 'opencode', 'crush', 'copilot', 'cursor', 'custom'];
 /** The program each removed engine ran, as an older build saved it. */
 const REMOVED_COMMANDS = [
-  'pi --approve',
   'grok --model grok-4.6',
   'kimi --auto',
   'qwen --yolo',
@@ -35,25 +41,32 @@ const REMOVED_COMMANDS = [
   'my-own-wrapper --flag'
 ];
 
-test('only Claude Code, Codex, Gemini and Antigravity are engines; the rest are gone', () => {
-  // Value: protects=the removed engines are removed and only those; fails_when=one comes back as a preset or a kept engine is dropped with them; why_new=owner 2026-11-11, only Gemini, Claude and ChatGPT; Antigravity back for #782; seam=pure; no_claim=what each kept engine does
-  assert.deepEqual(P.AGENT_PROVIDER_PRESETS.map((p) => p.id), ['claude', 'codex', 'gemini', 'antigravity']);
-  for (const id of ['claude', 'codex', 'gemini', 'antigravity']) assert.equal(P.isAgentProvider(id), true, id);
+test('only Claude Code, Codex, Gemini, Antigravity and Pi are engines; the rest are gone', () => {
+  // Value: protects=the removed engines are removed and only those; fails_when=one comes back as a preset or a kept engine is dropped with them; why_new=owner 2026-11-11, only Gemini, Claude and ChatGPT; Antigravity back for #782; Pi back with a verified bridge; seam=pure; no_claim=what each kept engine does
+  assert.deepEqual(P.AGENT_PROVIDER_PRESETS.map((p) => p.id), ['claude', 'codex', 'gemini', 'antigravity', 'pi']);
+  for (const id of ['claude', 'codex', 'gemini', 'antigravity', 'pi']) assert.equal(P.isAgentProvider(id), true, id);
   for (const id of REMOVED) {
     assert.equal(P.isAgentProvider(id), false, `${id} is no engine`);
     assert.ok(!P.AGENT_PROVIDER_PRESETS.some((p) => p.id === id), `${id} has no preset`);
   }
   assert.equal('BYOK_ENGINES' in P, false, 'the API keys for other engines went with them');
-  // Setup offers Claude Code and Antigravity.
+  // Setup offers Claude Code and Antigravity. Pi is wired in, not offered: an
+  // engine joins BUILD_ENGINES through the readiness gate (#443, #371).
   assert.deepEqual([...P.BUILD_ENGINES], ['claude', 'antigravity']);
 });
 
-test('a member saved on Pi moves to Claude Code and keeps the rest', () => {
-  // Value: protects=a Pi member restarts on Claude Code with its own name and folders, not as a broken custom command; fails_when=the Pi command or model survives, the member is changed otherwise, or a member on a kept engine is touched; why_new=owner 2026-11-11; seam=pure; no_claim=the spawn itself (restore rebuilds the command from config)
-  const pi = { id: 'kelly', name: 'Kelly', cwd: '/x', provider: 'pi', command: 'pi --approve --model anthropic/claude-sonnet-4-5', model: 'anthropic/claude-sonnet-4-5' };
-  assert.deepEqual(P.moveOffRetiredEngine(pi), { id: 'kelly', name: 'Kelly', cwd: '/x', provider: 'claude', command: '', model: undefined });
+test('a member saved on a removed engine moves to Claude Code and keeps the rest', () => {
+  // Value: protects=a member on a removed engine restarts on Claude Code with its own name and folders, not as a broken custom command; fails_when=the old command or model survives, the member is changed otherwise, or a member on a kept engine is touched; why_new=owner 2026-11-11; seam=pure; no_claim=the spawn itself (restore rebuilds the command from config)
+  const grok = { id: 'kelly', name: 'Kelly', cwd: '/x', provider: 'grok', command: 'grok --model grok-4.6', model: 'grok-4.6' };
+  assert.deepEqual(P.moveOffRetiredEngine(grok), { id: 'kelly', name: 'Kelly', cwd: '/x', provider: 'claude', command: '', model: undefined });
+  // A member saved on Pi is a member on a kept engine now, and is left alone.
+  const pi = { id: 'nick', name: 'Nick', cwd: '/y', provider: 'pi', command: 'pi --approve', model: 'anthropic/claude-sonnet-5' };
+  assert.deepEqual(P.moveOffRetiredEngine(pi), pi);
   // An older entry with no saved engine is read from its command, as before.
-  assert.equal(P.moveOffRetiredEngine({ command: 'pi --approve' }).provider, 'claude');
+  assert.equal(P.moveOffRetiredEngine({ command: 'grok --model grok-4.6' }).provider, 'claude');
+  // `pi` is one of the programs a kept engine runs again, so a command alone is
+  // no longer a reason to move that member.
+  assert.equal(P.onRetiredEngine('pi --approve', undefined), false);
   assert.equal(P.onRetiredEngine('claude', undefined), false);
   assert.equal(P.onRetiredEngine(undefined, undefined), false);
 });
@@ -132,7 +145,11 @@ test('no bridge, key or seed for a removed engine is left behind', () => {
   for (const f of ['src/main/hive.ts', 'src/main/index.ts', 'src/main/hooks.ts']) {
     const src = read(f);
     for (const gone of [
-      /installPiHooks|PI_EXTENSION|PI_CODING_AGENT_DIR|HIVE_AUTO_APPROVE/,
+      // HIVE_AUTO_APPROVE went with the old Pi bridge and did not come back: Pi
+      // asks nothing before a tool call, so there was never a prompt to answer,
+      // and the floor's auto state is not what decides a call — the app does,
+      // through the PreToolUse frame the bridge waits on.
+      /HIVE_AUTO_APPROVE/,
       /installGrokHooks|GROK_HOOK_SHIM/,
       /installOpenCodePlugin|OPENCODE_PLUGIN|OPENCODE_CONFIG/,
       /installCrushConfig|CRUSH_GLOBAL/,
@@ -143,8 +160,9 @@ test('no bridge, key or seed for a removed engine is left behind', () => {
   }
   assert.equal(fs.existsSync(path.resolve(__dirname, '../src/shared/grokCommands.ts')), false);
   assert.equal(fs.existsSync(path.resolve(__dirname, '../src/renderer/src/components/AiEnginesSettings.tsx')), false);
-  // The Codex and Gemini bridges stay.
+  // The Codex, Gemini and Pi bridges stay.
   const hive = read('src/main/hive.ts');
   assert.match(hive, /private installCodexHooks\(/);
   assert.match(hive, /private installGeminiHooks\(/);
+  assert.match(hive, /private installPiHooks\(/);
 });

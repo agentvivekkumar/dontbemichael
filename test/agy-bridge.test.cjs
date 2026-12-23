@@ -220,7 +220,10 @@ test("an Antigravity member's shell command naming a teammate's folder is refuse
   assert.deepEqual(F.windowsShellWallDecision('darwin', 'cat /biz/Sales/x', peers, own), { deny: false }, 'a Claude member on a Mac stays held by its sandbox');
   assert.doesNotMatch(F.AGY_SHELL_WALL, /[\u2013\u2014]/);
   const hooks = fs.readFileSync(path.resolve(__dirname, '../src/main/hooks.ts'), 'utf8');
-  assert.match(hooks, /toolName === 'Bash' && \(process\.platform === 'win32' \|\| this\.onAntigravity\(agentId\)\)/);
+  // Antigravity must still be one of the engines that invokes the wall. Another
+  // engine with no sandbox of its own joins the same condition (Pi does), so the
+  // pin holds the part that is Antigravity's and leaves room after it.
+  assert.match(hooks, /toolName === 'Bash' && \(process\.platform === 'win32' \|\| this\.onAntigravity\(agentId\)[^)]*\)/);
   assert.match(hooks, /if \(me\.provider === 'antigravity'\) \{[\s\S]{0,600}return shellTextWallDecision\(command, peers, own, AGY_SHELL_WALL, exact\)/);
 });
 

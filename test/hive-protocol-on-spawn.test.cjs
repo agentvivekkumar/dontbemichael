@@ -33,7 +33,7 @@ const os = require('node:os');
 const path = require('node:path');
 const loadTs = require('./load-ts.cjs');
 
-const { AGENT_PROVIDER_PRESETS, bridgeOf } = loadTs('src/shared/agentProvider.ts');
+const { AGENT_PROVIDER_PRESETS, bridgeOf, ON_SHIFT_PROMPT } = loadTs('src/shared/agentProvider.ts');
 const { HiveManager } = loadTs('src/main/hive.ts');
 
 // A test must not write into the USER's home on the machine that runs it, so
@@ -84,8 +84,9 @@ test('the check covers every engine that claims the hive, and only those', () =>
   const claimed = AGENT_PROVIDER_PRESETS.filter(claimsHive).map((p) => p.id);
   assert.ok(claimed.includes('claude'), 'the engine this build offers must be in the set');
   // Claude, Codex and Gemini were all that was left (owner, 2026-11-11), then
-  // Antigravity came back as a new engine (issue #782); every one claims the hive.
-  assert.deepEqual(claimed, ['claude', 'codex', 'gemini', 'antigravity']);
+  // Antigravity came back as a new engine (issue #782) and Pi came back with a
+  // bridge written against its own API; every one claims the hive.
+  assert.deepEqual(claimed, ['claude', 'codex', 'gemini', 'antigravity', 'pi']);
 });
 
 test('every engine that claims the hive is spawned with the protocol', async (t) => {
@@ -113,6 +114,33 @@ test('every engine that claims the hive is spawned with the protocol', async (t)
         assert.equal(inj.args[inj.args.indexOf('-i') + 1], "You're on shift; check your inbox");
         return;
       }
+      if (preset.id === 'pi') {
+        // Pi takes --append-system-prompt with text OR the path of an existing
+        // file (docs/cli.md:233), so the protocol goes in at the system level,
+        // survives a compaction, and rides a file rather than argv: Michael's is
+        // past 44,000 characters and a Windows command line holds 32,767 (#768).
+        // The positional carries only the shift seed that keeps the TUI open.
+        const flag = injection.args.indexOf('--append-system-prompt');
+        assert.ok(flag >= 0, 'pi: the protocol must ride --append-system-prompt');
+        const value = injection.args[flag + 1];
+        assert.ok(fs.existsSync(value), 'pi: the prompt must be handed over as a file that exists');
+        assert.ok(isProtocol(fs.readFileSync(value, 'utf8')), 'pi: that file must carry the protocol');
+        assert.deepEqual(injection.args.filter(isProtocol), [], 'pi: the protocol must not also ride argv');
+        assert.equal(injection.args[injection.args.length - 1], ON_SHIFT_PROMPT, 'pi: the shift seed must be the last argument');
+        // The bridge and the config dir are part of the same spawn: a member
+        // spawned without them is a member no gate checks. Neither may sit in
+        // the member's own folder, which the member can write.
+        const home = injection.env.PI_CODING_AGENT_DIR;
+        assert.ok(home, 'pi: a private config dir must be set');
+        const dashE = injection.args.indexOf('-e');
+        assert.ok(dashE >= 0 && injection.args[dashE + 1].endsWith('hive-bridge.js'), 'pi: the bridge must be loaded on argv');
+        assert.ok(fs.existsSync(injection.args[dashE + 1]), 'pi: the bridge file must exist');
+        // In the app's own folder, beside the Claude settings, never under the
+        // member's folder or its business folder.
+        assert.equal(path.basename(path.dirname(home)), 'agent-settings', 'pi: the config dir belongs to the app, not the member');
+        assert.equal(path.dirname(value), home, 'pi: the prompt file lives there too');
+        return;
+      }
       // On Windows Claude reads it from a file: a command line holds 32,767
       // characters and Michael's prompt is past 44,000 (issue 768).
       const file = injection.args.indexOf('--append-system-prompt-file');
@@ -133,7 +161,7 @@ test('every engine that claims the hive is spawned with the protocol', async (t)
       // --settings and --strict-mcp-config after the prompt. This pins what
       // ensureAgent builds; a resumed worker appends its resume args after the
       // prompt, which is the spawn caller's business and not this branch's.
-      if (!preset.initialPromptFlag && preset.positionalInitialPrompt) {
+      if (!preset.initialPromptFlag && preset.positionalInitialPrompt && preset.instructionsDelivery !== 'system-level') {
         assert.equal(injection.args[injection.args.length - 1], carried[0],
           `${preset.id}: a positional prompt must be the last argument`);
       }

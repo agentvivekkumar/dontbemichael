@@ -44,7 +44,15 @@ const CONTEXT_COMMANDS: Record<AgentProvider, ProviderContextCommands> = {
   // Antigravity CLI (`agy`, issue #782): its docs name no TUI command for
   // either, and it compacts by itself (AGY_CLI_AUTO_COMPACT_OVERRIDE). Not
   // checked against a shipped binary yet, so nothing is typed.
-  antigravity: { compact: null, clear: null }
+  antigravity: { compact: null, clear: null },
+
+  // Pi 1.5.2's own shipped docs, read out of the installed package:
+  //   docs/slash-commands.md:23  `/new`                   → "Start a new session"
+  //   docs/slash-commands.md:30  `/compact [instructions]` → "Compact the current
+  //                                context, optionally with custom instructions"
+  //   docs/compaction.md:41      "trigger manually with `/compact [instructions]`"
+  // There is NO `/clear` in Pi's table; `/new` is its discard-and-restart.
+  pi: { compact: '/compact', clear: '/new' }
 };
 
 /** Every distinct compaction verb this harness can type, across all providers.

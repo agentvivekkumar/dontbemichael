@@ -75,8 +75,9 @@ test('every context verb an engine takes is one the owner may type', () => {
   // owner's own /compress was filed as a question and handed back as a work
   // order instead of reaching Michael's terminal.
   const ownerSet = new Set([...catalogVerbs(), ...CONTEXT_COMMAND_VERBS]);
-  // '/new' left with Grok and OpenCode (owner, 2026-11-11).
-  assert.deepEqual([...CONTEXT_COMMAND_VERBS].sort(), ['/clear', '/compact', '/compress']);
+  // '/new' came back with Pi, whose table has no '/clear': its discard-and-restart
+  // is '/new' (pi 1.5.2 docs/slash-commands.md:23).
+  assert.deepEqual([...CONTEXT_COMMAND_VERBS].sort(), ['/clear', '/compact', '/compress', '/new']);
   for (const verb of CONTEXT_COMMAND_VERBS) assert.equal(ownerComposeTarget(verb, ownerSet), 'terminal', verb);
   assert.equal(CONTEXT_COMMAND_VERBS.has('/compress'), true, 'gemini compact verb');
 });

@@ -4,6 +4,11 @@
  * Antigravity CLI (`agy`, issue #782, docs/designs/antigravity-engine.md).
  * Every other engine was removed (owner, 2026-11-11); a member saved on one
  * moves to Claude Code when it is loaded (onRetiredEngine).
+ * (`codex`, the ChatGPT engine), Google's Gemini CLI (`gemini`) or Pi
+ * (`pi`, earendil-works). Every other engine was removed (owner, 2026-11-11); a
+ * member saved on one moves to Claude Code when it is loaded (onRetiredEngine).
+ * Being wired up is not being offered: an engine reaches an owner only through
+ * `BUILD_ENGINES`, which this build still holds to Claude alone.
  * Each provider declares how to build its spawn command (model/auto-mode flags) and
  * whether it accepts the hive's Claude-specific identity injection
  * (`--append-system-prompt` + `--settings`).
@@ -15,13 +20,14 @@ import { COMMAND_GROUPS as CLAUDE_COMMAND_GROUPS } from './claudeCommands';
 import { CODEX_COMMAND_GROUPS } from './codexCommands';
 import { tokenizeCommand } from './commandLine';
 
-export type AgentProvider = 'claude' | 'codex' | 'gemini' | 'antigravity';
+export type AgentProvider = 'claude' | 'codex' | 'gemini' | 'antigravity' | 'pi';
 
 /** Structured descriptor for how a NON-hiveAware provider gets hive lifecycle
  *  events (live status + Stop→inbox-drain + cost): a config-file hook shim is
- *  installed (codex/gemini). Codex's is derived from the legacy `hookBridge` by
- *  `bridgeOf`. */
-export type BridgeDescriptor = { kind: 'hooks'; shim: 'codex' | 'gemini' | 'agy' };
+ *  installed (codex/gemini/agy). Codex's is derived from the legacy `hookBridge` by
+ *  `bridgeOf`. Pi's is an extension, not a config file: same contract, its own
+ *  language (installPiHooks). */
+export type BridgeDescriptor = { kind: 'hooks'; shim: 'codex' | 'gemini' | 'agy' | 'pi' };
 
 /** How the agent's identity, house rules, folder boundaries, work style and
  *  standing goal are delivered so they survive compaction and resume (#298):
@@ -283,11 +289,63 @@ export const AGENT_PROVIDER_PRESETS: AgentProviderPreset[] = [
     },
     docsUrl: 'https://antigravity.google/docs/getting-started?tab=cli',
     instructionsDelivery: 'session-start'
+  },
+  {
+    // Pi (Pi Coding Agent, earendil-works; npm @earendil-works/pi-coding-agent).
+    // Terminal-first, BYOK across providers. Not hiveAware: the Claude `--settings`
+    // path is Claude's alone. Its bridge is an extension (installPiHooks), not a
+    // config file, and it speaks the SAME HIVE_SOCK contract the `cth-hook` shim
+    // does, decision included: `tool_call` sends a PreToolUse frame, waits for the
+    // app's answer and blocks on a deny, so the office's gates (connectors, mail,
+    // web, folders) apply to a Pi member exactly as they do to a Claude one.
+    //
+    // Verified against pi 1.5.2 (`pi --help`, docs/extensions.md, docs/settings.md,
+    // docs/environment-variables.md). The build that carried this engine before
+    // 2026-11-11 guessed the event API and said so ("LIVE-UNVERIFIED"); every field
+    // below is now read off the CLI it runs.
+    id: 'pi',
+    label: 'Pi',
+    defaultCommand: 'pi',
+    commandGroups: [],
+    // Pi has no yolo flag: it runs a tool call without asking, and `--approve` is
+    // per-run PROJECT trust (accept the cwd so it never prompts about the folder).
+    // Tool approval itself lives in the bridge's `tool_call` handler.
+    autoModeFlag: '--approve',
+    autoFlag: '--approve',
+    // Keep the first-run version check and telemetry out of the PTY.
+    nonInteractiveEnv: { PI_SKIP_VERSION_CHECK: '1', PI_TELEMETRY: '0' },
+    supportsModel: true,
+    // Value form: `provider/id`, with an optional `:<thinking>` suffix
+    // (`anthropic/claude-sonnet-5`, `sonnet:high`). The catalog's first row passes
+    // no flag at all, for a BYOK setup that resolves its own default.
+    modelFlag: '--model',
+    hiveAware: false,
+    bridge: { kind: 'hooks', shim: 'pi' },
+    // Advisory, and the owner overrides it. A Pi that signs in to no Anthropic
+    // provider resolves nothing from this; the catalog's no-flag row covers that.
+    recommendedOrchestratorModel: 'anthropic/claude-sonnet-5',
+    canReceiveInbox: true,
+    // `pi [options] [--] [@files...] [messages...]`: a message is the initial
+    // prompt, and in a PTY Pi opens its TUI after that turn instead of exiting.
+    // Declaring the positional is what puts the identity and the protocol on argv;
+    // without it the same branch spawned Pi bare, bridge and all, for an agent that
+    // had never been told the hive exists (test/hive-protocol-on-spawn.test.cjs).
+    initialPromptFlag: undefined,
+    positionalInitialPrompt: true,
+    resumeFlag: '--session',
+    // --ignore-scripts: never run the package's postinstall on the owner's machine.
+    installCommand: 'npm install -g --ignore-scripts @earendil-works/pi-coding-agent',
+    docsUrl: 'https://docs.pi.dev/latest',
+    // Pi takes `--append-system-prompt`, so the identity, house rules, folder
+    // boundaries and standing goal ride the same system-level channel Claude uses
+    // and survive a compaction without re-injection. (The removed build declared
+    // 're-injected on compact' from a guess; the flag is in `pi --help`.)
+    instructionsDelivery: 'system-level'
   }
 ];
 
 export function isAgentProvider(value: unknown): value is AgentProvider {
-  return value === 'claude' || value === 'codex' || value === 'gemini' || value === 'antigravity';
+  return value === 'claude' || value === 'codex' || value === 'gemini' || value === 'antigravity' || value === 'pi';
 }
 
 export function normalizeAgentProvider(value: unknown): AgentProvider | undefined {
@@ -365,19 +423,23 @@ export function inferAgentProvider(command: string | undefined, explicit?: unkno
   return 'claude';
 }
 
-/** Engines a past build ran that this one no longer does: Pi, then Grok, Kimi,
- *  Qwen, OpenCode, Crush, Copilot, Cursor and a custom command (owner,
- *  2026-11-11: only Claude, Gemini and ChatGPT). Their ids are not
- *  AgentProviders any more, so a team member or Michael saved on one is moved
- *  to Claude Code where it is loaded. Antigravity was among them until it came
- *  back as a new engine (issue #782); a member moved off it then stays on
- *  Claude Code until the owner picks Antigravity again. */
+/** Engines a past build ran that this one no longer does: Grok, Kimi, Qwen,
+ *  OpenCode, Crush, Copilot, Cursor and a custom command (owner, 2026-11-11:
+ *  only Claude, Gemini and ChatGPT). Their ids are not AgentProviders any more,
+ *  so a team member or Michael saved on one is moved to Claude Code where it is
+ *  loaded. Antigravity was among them until it came back as a new engine (issue
+ *  #782); a member moved off it then stays on Claude Code until the owner picks
+ *  Antigravity again.
+ *
+ *  Pi was removed with them and is back too: a member an older build saved on Pi
+ *  keeps its engine, because the bridge it runs on now is written against Pi's
+ *  own documented API and driven by a test, which the removed one was not. */
 const RETIRED_ENGINES: ReadonlySet<string> = new Set([
-  'pi', 'grok', 'kimi', 'qwen', 'opencode', 'crush', 'copilot', 'cursor', 'custom'
+  'grok', 'kimi', 'qwen', 'opencode', 'crush', 'copilot', 'cursor', 'custom'
 ]);
 
 /** The programs the kept engines run. */
-const ENGINE_BINARIES: ReadonlySet<string> = new Set(['claude', 'codex', 'gemini', 'agy']);
+const ENGINE_BINARIES: ReadonlySet<string> = new Set(['claude', 'codex', 'gemini', 'agy', 'pi']);
 
 /** Was this saved member set up on a retired engine? A saved engine id
  *  decides; with none saved, the command's program does: any program but

@@ -88,7 +88,7 @@ test('onboarding lists every engine — orchestrator-capable first, workers-only
   // instead of omitting them, so the split must be exact: selectable = the
   // god-eligible set, workersOnly = everything a worker can run but Michael
   // cannot. Checked with every engine offered: that is the layout when
-  // BUILD_ENGINES brings the others back. Claude, Codex and Gemini all drain
+  // BUILD_ENGINES brings the others back. Claude, Codex, Gemini and Pi all drain
   // the inbox, so none is workers only (the inbox-less Kimi and Copilot were
   // removed, owner 2026-11-11).
   const { eligible, workersOnly } = onboardingEngineChoices(AGENT_PROVIDER_PRESETS.map((p) => p.id));
@@ -97,7 +97,7 @@ test('onboarding lists every engine — orchestrator-capable first, workers-only
     modelProvidersForAgent(true).map((preset) => preset.id),
     'selectable rows are exactly the god-eligible engines, same order'
   );
-  assert.deepEqual(eligible.map((preset) => preset.id), ['claude', 'codex', 'gemini', 'antigravity']);
+  assert.deepEqual(eligible.map((preset) => preset.id), ['claude', 'codex', 'gemini', 'antigravity', 'pi']);
   assert.deepEqual(workersOnly.map((preset) => preset.id), []);
 });
 
@@ -106,11 +106,11 @@ test('God only sees providers that can drain hive inbox messages', () => {
   // Antigravity included (owner, 2026-12-18, D1).
   assert.deepEqual(
     modelProvidersForAgent(true).map((preset) => preset.id),
-    ['claude', 'codex', 'gemini', 'antigravity']
+    ['claude', 'codex', 'gemini', 'antigravity', 'pi']
   );
   assert.deepEqual(
     modelProvidersForAgent(false).map((preset) => preset.id),
-    ['claude', 'codex', 'gemini', 'antigravity']
+    ['claude', 'codex', 'gemini', 'antigravity', 'pi']
   );
 });
 

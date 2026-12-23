@@ -101,7 +101,7 @@ export const ASK_TOOL_REFUSAL =
   "Don't ask the owner here: nobody answers your terminal. File it as one new file in the hive's triage folder (your questions as one \"ask\", what you were doing in \"description\"). Michael checks it and puts it on the owner's ASK ME board.";
 
 import { GUARDED_TOOLS, harnessWriteDecision } from './harnessGuard';
-import { FOLDER_READ_TOOLS, FOLDER_WRITE_TOOLS, windowsShellWallDecision, shellTextWallDecision, AGY_SHELL_WALL, AGY_AGENTS_WALL, namesAgentsFolder, agentTmpDecision, agentTmpName, folderDecision, folderToolTarget, AGENT_TMP_DIR, isSharedTempSave, researchFolderDecision, sharedTempWriteDecision, tempFolders, researchWallDecision, memberWallDecision } from '../shared/folderAccess';
+import { FOLDER_READ_TOOLS, FOLDER_WRITE_TOOLS, windowsShellWallDecision, shellTextWallDecision, AGY_SHELL_WALL, PI_SHELL_WALL, AGY_AGENTS_WALL, namesAgentsFolder, agentTmpDecision, agentTmpName, folderDecision, folderToolTarget, AGENT_TMP_DIR, isSharedTempSave, researchFolderDecision, sharedTempWriteDecision, tempFolders, researchWallDecision, memberWallDecision } from '../shared/folderAccess';
 import { REFUSAL_WEB_TOOL, REFUSAL_WEB_TOOL_OFF, RESEARCH_DESK_DIR, RESEARCH_ID, RESEARCH_NAME, RESEARCH_SANDBOX_ONLY, RESEARCH_UNCHECKED_TOOL, researchText } from '../shared/research';
 import { folderLayoutFor } from './officeFile';
 import { expandTilde } from './fs';
@@ -1029,11 +1029,12 @@ export class HookServer {
       }
     }
 
-    if (event === 'PreToolUse' && agentId && toolName === 'Bash' && (process.platform === 'win32' || this.onAntigravity(agentId))) {
+    if (event === 'PreToolUse' && agentId && toolName === 'Bash' && (process.platform === 'win32' || this.onAntigravity(agentId) || this.onPi(agentId))) {
       let d: { deny: boolean; reason?: string };
-      // On Antigravity nothing else holds the shell's reads, so a wall that
-      // could not judge refuses; on Windows it stays as it was.
-      try { d = this.windowsShellWall(agentId, p.tool_input); } catch { d = this.onAntigravity(agentId) ? { deny: true, reason: HOOK_PATH_UNCHECKED } : { deny: false }; }
+      // On Antigravity nothing else holds the shell's reads, and on Pi nothing
+      // does off a machine that can sandbox a shell, so a wall that could not
+      // judge refuses; on Windows with Claude it stays as it was.
+      try { d = this.windowsShellWall(agentId, p.tool_input); } catch { d = this.onAntigravity(agentId) || this.onPi(agentId) ? { deny: true, reason: HOOK_PATH_UNCHECKED } : { deny: false }; }
       if (d.deny) {
         this.emitRefused(agentId, event, p, 'folder');
         return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: d.reason } };
@@ -1634,6 +1635,14 @@ export class HookServer {
     try { return this.hive.registry?.()?.agents[agentId]?.provider === 'antigravity'; } catch { return false; }
   }
 
+  /** Pi brings no sandbox of its own, and the office can only supply one where
+   *  the machine can (Linux, bubblewrap). The wall runs on every platform, so a
+   *  Pi member is held off other members' folders and the app's own wherever it
+   *  runs; where there IS a sandbox the two cover each other. */
+  private onPi(agentId: string): boolean {
+    try { return this.hive.registry?.()?.agents[agentId]?.provider === 'pi'; } catch { return false; }
+  }
+
   /** An Antigravity member's step on its own `.agents` folder: a file tool
    *  whose path is inside one, or a shell command that names one (#782 review). */
   private agentsFolderWall(agentId: string, tool: string, input: unknown, cwd: string | undefined): { deny: boolean; reason?: string } {
@@ -1670,6 +1679,19 @@ export class HookServer {
     for (const m of cfg.businessTeam ?? []) if (m.folder) peers.push(m.folder);
     const own = [me.cwd ?? '', hiveRoot ? join(hiveRoot, 'agents', agentId) : ''];
     const command = input && typeof input === 'object' ? (input as Record<string, unknown>).command : undefined;
+    // Pi has no sandbox of its own, and the office can only supply one where the
+    // machine can (Linux, bubblewrap). Off that, this wall is all a Pi member's
+    // shell has, so it is held the way an Antigravity member's is: other members'
+    // folders, the app's private folder, Claude's transcripts, every member's Pi
+    // config dir (its bridge, its prompt, its models) and the owner's own Pi
+    // folder, which holds their provider keys in plain text.
+    if (me.provider === 'pi') {
+      const home = cfg.harnessHome ? expandTilde(cfg.harnessHome) : undefined;
+      const exact: string[] = [claudeProjectsRoot(), join(homedir(), '.pi')];
+      if (home) exact.push(privateRoot(home), join(home, 'agent-settings'));
+      for (const [id, a] of Object.entries(reg.agents ?? {})) if (a.isGod && id !== agentId && hiveRoot) peers.push(join(hiveRoot, 'agents', id));
+      return shellTextWallDecision(command, peers, own, PI_SHELL_WALL, exact);
+    }
     if (me.provider === 'antigravity') {
       const home = cfg.harnessHome ? expandTilde(cfg.harnessHome) : undefined;
       const exact: string[] = [claudeProjectsRoot()];

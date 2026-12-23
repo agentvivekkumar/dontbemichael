@@ -1699,6 +1699,50 @@ export class HiveManager {
               preArgs.push('--settings', settings, '--sandbox');
               for (const d of writable) preArgs.push('--add-dir', d);
             }
+            else if (desc.shim === 'pi') {
+              // The walls first, because what the office can hold decides what it
+              // may hand over. No network, writes only where this member may
+              // write, and an empty tmpfs over everything its shell must not read:
+              // the app's own folder (every member's Pi bridge, prompt and models
+              // live there), the app's private folder, and the owner's own Pi
+              // folder, which holds their provider keys in plain text. Its own
+              // folders are bound back afterwards, inside those hidden parents.
+              const writable = [meta.cwd, ...this.engineWritableDirs(meta, dir, root, opts.extraWritableDirs)].filter((d): d is string => !!d);
+              const home = this.getHome();
+              const hidden = [
+                join(homedir(), '.pi'),
+                ...(home ? [join(home, 'agent-settings'), privateRoot(home)] : []),
+                join(root, 'agents'),
+                ...(opts.folderPolicy?.sandbox.denyRead ?? [])
+              ].filter((d) => !!d && !writable.includes(d));
+              // Off a machine that can do that, the hook's shell text wall is all
+              // a Pi member has (hooks.ts, PI_SHELL_WALL), and the member is
+              // limited rather than quietly handed the network and the disk.
+              const wrap = shellSandbox(writable, hidden);
+
+              // A config dir of this member's own, in the app's folder and not in
+              // the member's: nothing of the owner's Pi setup is read or written,
+              // none of their globally installed packages load into a worker, and
+              // the bridge is code the member cannot rewrite (installPiHooks).
+              const pi = this.installPiHooks(dir, prompt, !!wrap);
+              env.PI_CODING_AGENT_DIR = pi.home;
+              // The bridge is auto-discovered from that dir AND passed here, so
+              // a change in Pi's discovery can never leave a member unhooked.
+              preArgs.push('-e', pi.bridge);
+              // Pi takes `--append-system-prompt`, so the identity, house rules,
+              // folder boundaries and standing goal go in at the system level and
+              // survive a compaction, exactly as Claude's do. argv then carries
+              // only the short shift seed (instructionsDelivery: 'system-level').
+              // By file where that file landed, by text where it did not: a
+              // member with no protocol at all is the one outcome to avoid.
+              preArgs.push('--append-system-prompt', pi.promptFile ?? prompt);
+              // The provider keys reach Pi's own process and nothing else: the
+              // file says `$PI_KEY_…` and the sandbox unsets the name for the
+              // shell. Empty where the shell could read the environment back.
+              Object.assign(env, pi.keyEnv);
+              if (wrap) env.HIVE_PI_SHELL_WRAP = shellSandbox(writable, hidden, Object.keys(pi.keyEnv)) ?? wrap;
+              else console.error(`[hive] ${meta.id}: no bubblewrap on this machine, so Pi's shell is held by the hook wall alone`);
+            }
           }
         } catch (e) {
           console.error(`[hive] install ${desc.kind} bridge failed:`, e);
@@ -6238,6 +6282,80 @@ export class HiveManager {
     return out;
   }
 
+  /** Pi's bridge — a private config dir for one member, returned for
+   *  `PI_CODING_AGENT_DIR` (docs/environment-variables.md: it overrides
+   *  `~/.pi/agent`). Everything Pi reads about itself then comes from inside the
+   *  agent's folder, and the owner's own Pi setup is never touched or mutated.
+   *
+   *  What goes in it, and why each line is there (pi 1.5.2, read off the
+   *  installed package — `schemas/settings.schema.json`, `docs/extensions.md`):
+   *   - `extensions/hive-bridge.js`: the bridge. Pi auto-discovers
+   *     `<agent dir>/extensions/*.js` AND the spawn passes it with `-e`, so a
+   *     change in discovery can never silently leave a member unhooked — an
+   *     unhooked member is one nothing checks.
+   *   - `packages: []`: none of the owner's globally installed Pi packages load
+   *     into a worker. A member runs the office's bridge and nothing else.
+   *   - `defaultProjectTrust: 'never'`: project-local `.pi/extensions`,
+   *     `.pi/settings.json` and `.pi/APPEND_SYSTEM.md` never load. The member's
+   *     cwd is a folder the member can WRITE, so without this it could drop an
+   *     extension there and be running its own code, outside every gate, at its
+   *     next start.
+   *   - the owner's model definitions, WITHOUT credentials: `models.json` holds
+   *     an `apiKey` per provider, and this dir sits inside a folder the member
+   *     reads. The build that carried this engine before 2026-11-11 copied the
+   *     file verbatim, which handed the owner's provider keys to every agent.
+   *     Providers that authenticate from the environment still resolve; one that
+   *     needs a key in the file is simply not available to a member, which is the
+   *     right way for that to fail. */
+  private piHomeFor(dir: string): string {
+    return join(dirname(this.root() ?? dirname(dir)), 'agent-settings', `${basename(dir)}.pi`);
+  }
+
+  private installPiHooks(dir: string, instructions: string, holdsShell: boolean): { home: string; bridge: string; promptFile: string | null; keyEnv: Record<string, string> } {
+    const home = this.piHomeFor(dir);
+    const bridge = join(home, 'extensions', 'hive-bridge.js');
+    let promptFile: string | null = null;
+    const keyEnv: Record<string, string> = {};
+    try {
+      mkdirSync(join(home, 'extensions'), { recursive: true });
+      this.atomicWriteText(bridge, PI_EXTENSION);
+      this.atomicWriteJson(join(home, 'settings.json'), {
+        quietStartup: true,
+        packages: [],
+        extensions: [bridge],
+        defaultProjectTrust: 'never'
+      });
+      // `--append-system-prompt` takes text OR the path of an existing file
+      // (pi 1.5.2 docs/cli.md:233). The protocol is past 44,000 characters for
+      // Michael, and a Windows command line holds 32,767 (issue #768), so it
+      // goes by file on every platform: the same text, and nothing on argv for
+      // the rest of the machine's process list to read.
+      const file = join(home, 'system-prompt.md');
+      this.atomicWriteText(file, instructions);
+      // Only if it really landed: Pi reads this value as literal text when it is
+      // not an existing file, and a member whose system prompt is a path is a
+      // member that was told nothing.
+      if (existsSync(file)) promptFile = file;
+      for (const fileName of ['models.json', 'models-store.json'] as const) {
+        try {
+          const data = readFileSync(join(homedir(), '.pi', 'agent', fileName), 'utf8');
+          const held = stripPiCredentials(data);
+          // The office never puts a provider key where a member's shell can read
+          // it. Held to its own folders, the key rides the environment and the
+          // sandbox unsets the name. Where the machine cannot hold the shell, the
+          // environment is readable from it, so the key is simply not there: a
+          // provider that needs one is then unavailable to that member, which is
+          // a limit on what it can run, not a leak.
+          this.atomicWriteText(join(home, fileName), holdsShell ? held.json : stripPiKeyRefs(held.json));
+          if (holdsShell) Object.assign(keyEnv, held.env);
+        } catch (e) {
+          if ((e as NodeJS.ErrnoException).code !== 'ENOENT') console.error(`[hive] installPiHooks copy ${fileName} failed:`, e);
+        }
+      }
+    } catch (e) { console.error('[hive] installPiHooks failed:', e); }
+    return { home, bridge, promptFile, keyEnv };
+  }
+
   private _injectedPrompts = new Map<string, string>();
 
   /** The full protocol prompt injected for an agent, cached from ensureAgent.
@@ -7562,4 +7680,340 @@ process.stdin.on('end', () => {
     setTimeout(() => { if (!settled) process.exit(0); }, 5000).unref();
   } catch (_) { process.exit(0); }
 });
+`;
+
+/** One path as a single shell word. Every office path can hold a space (the
+ *  business folder is the business's own name), and a path that loses its
+ *  quoting inside the sandbox command becomes two arguments: the sandbox then
+ *  refuses to start, or starts around the wrong folder. */
+function shellWord(value: string): string {
+  return `'${value.replace(/'/g, `'\\''`)}'`;
+}
+
+/** The same file with every `$PI_KEY_…` reference taken out, for a machine where
+ *  the office cannot hold the shell and so never hands the key over at all. A
+ *  reference the OWNER wrote themselves is left alone: it names their own
+ *  variable, which Pi resolves from the environment it was started in. */
+export function stripPiKeyRefs(json: string): string {
+  let doc: unknown;
+  try { doc = JSON.parse(json); } catch { return '{}'; }
+  const providers = (doc as { providers?: Record<string, Record<string, unknown>> } | null)?.providers;
+  if (providers) {
+    for (const p of Object.values(providers)) {
+      if (p && typeof p.apiKey === 'string' && p.apiKey.startsWith('$PI_KEY_')) delete p.apiKey;
+    }
+  }
+  try { return JSON.stringify(doc, null, 2); } catch { return '{}'; }
+}
+
+/** The shell sandbox a Pi member's commands run inside, or null.
+ *
+ *  Claude Code brings its own sandbox and Codex its own workspace sandbox. Pi
+ *  has neither: its docs put isolation outside the process (a container,
+ *  OpenShell, or the Gondolin micro-VM), and it runs a tool call without
+ *  asking. So the office supplies one, with bubblewrap, and it gives a Pi
+ *  member's shell the same two walls every other member's shell has:
+ *
+ *   - `--unshare-net`: no network at all, not even this machine's own network.
+ *     Only Research reaches the internet (issue #230), and the PreToolUse gate
+ *     cannot hold a `curl` inside a command it has already allowed.
+ *   - `--ro-bind / /` with a `--bind` per writable folder: the shell reads the
+ *     machine but writes only where the member may write. Its own bridge and
+ *     settings sit outside that set on purpose — they are code that runs at the
+ *     next start, so a shell that could rewrite them could take its own gates
+ *     off, and the file-tool gate does not see a shell redirect.
+ *
+ *  Bubblewrap is resolved from the APP's own PATH and handed over as an absolute
+ *  path. Never a bare `bwrap`: the member's shell starts in a folder the member
+ *  writes, so a name resolved from the member's PATH could be a file the member
+ *  put there, and the wrapper meant to take the network away would be a script
+ *  that does nothing.
+ *
+ *  Null means this machine cannot hold the member's shell, and the member is
+ *  limited rather than quietly handed the network and the disk. */
+export function shellSandbox(
+  writableDirs: readonly string[],
+  hiddenPaths: readonly string[] = [],
+  hiddenEnv: readonly string[] = [],
+  platform: NodeJS.Platform = process.platform,
+  path = process.env.PATH ?? '',
+  exists: (p: string) => boolean = existsSync
+): string | null {
+  if (platform !== 'linux') return null;
+  const bwrap = path.split(':').map((d) => (d ? join(d, 'bwrap') : '')).find((c) => c && exists(c));
+  if (!bwrap) return null;
+  // Order matters: every later bind wins over `--ro-bind / /`. `/tmp` is a
+  // tmpfs of its own, so a command still has somewhere to put a scratch file
+  // without that file being visible to anyone else on the machine.
+  // Read-only is not enough on its own: the shell would still read the owner's
+  // own Pi folder, where their provider keys sit in plain text, and every other
+  // member's memory. An empty tmpfs over each of those leaves the folder there
+  // and its contents gone, and the writable binds below are applied after, so a
+  // member's own folder comes back inside a hidden parent (checked live).
+  const hidden = Array.from(new Set(hiddenPaths.filter((d) => typeof d === 'string' && d.length > 0)))
+    .map((d) => `--tmpfs ${shellWord(d)}`)
+    .join(' ');
+  const binds = Array.from(new Set(writableDirs.filter((d) => typeof d === 'string' && d.length > 0)))
+    .map((d) => `--bind ${shellWord(d)} ${shellWord(d)}`)
+    .join(' ');
+  // What the shell must not read: the provider keys Pi's own process needs, the
+  // socket the app answers on and the spawn's seal. A command that could read
+  // the seal could write the app a frame of its own.
+  const unset = Array.from(new Set(['HIVE_HOOK_SEAL', 'HIVE_SOCK', ...hiddenEnv]))
+    .filter((n) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(n))
+    .map((n) => `--unsetenv ${n}`)
+    .join(' ');
+  // `--unshare-pid` is why a command cannot read those names back out of Pi's
+  // own `/proc/<pid>/environ`: the user namespace already refuses that read
+  // across its boundary (checked live, both as a sibling and as Pi's own child),
+  // and its own PID namespace also keeps the rest of the machine's processes,
+  // other members included, out of the list.
+  const parts = [
+    shellWord(bwrap), '--unshare-net', '--unshare-pid', '--ro-bind / /',
+    '--proc /proc', '--dev /dev', '--tmpfs /tmp', hidden, binds, unset, '--'
+  ].filter(Boolean);
+  return parts.join(' ');
+}
+
+/** The owner's Pi model definitions as a member may hold them, and the keys that
+ *  stay out of the file.
+ *
+ *  `models.json` carries an `apiKey` per provider, and a member's copy of it sits
+ *  where that member can read. A literal key must never travel with the file:
+ *  the build that carried this engine before 2026-11-11 copied it verbatim, which
+ *  handed every agent the owner's provider keys.
+ *
+ *  Deleting the field is not the answer either — it leaves a provider that cannot
+ *  authenticate, which on a machine whose models are all local means a member
+ *  that cannot work at all (verified live: "No API key found for the selected
+ *  model"). Pi takes a literal key, a `"$NAME"` environment reference or a
+ *  `"!command"` (models.schema.json), so a literal becomes a reference: the file
+ *  says `$PI_KEY_<PROVIDER>` and the value is handed to Pi's own process in its
+ *  environment, which the member's shell cannot read (shellSandbox unsets it).
+ *  A value that is already a reference holds no secret and is left as it is.
+ *
+ *  Any other credential-shaped field, at any depth, is dropped: only `apiKey` has
+ *  a documented reference form to turn it into.
+ *
+ *  A file we cannot parse is not a file we may hand over, so it comes back empty
+ *  rather than unchecked. */
+export function stripPiCredentials(json: string): { json: string; env: Record<string, string> } {
+  const env: Record<string, string> = {};
+  let doc: unknown;
+  try { doc = JSON.parse(json); } catch { return { json: '{}', env }; }
+  const SECRET = /^(api_?key|key|token|secret|password|authorization|bearer)$/i;
+  const walk = (v: unknown): unknown => {
+    if (Array.isArray(v)) return v.map(walk);
+    if (v && typeof v === 'object') {
+      const out: Record<string, unknown> = {};
+      for (const [k, val] of Object.entries(v as Record<string, unknown>)) {
+        if (SECRET.test(k)) continue;
+        out[k] = walk(val);
+      }
+      return out;
+    }
+    return v;
+  };
+  const providers = (doc as { providers?: Record<string, unknown> } | null)?.providers;
+  const out = walk(doc) as { providers?: Record<string, Record<string, unknown>> };
+  if (providers && typeof providers === 'object' && out.providers) {
+    for (const [name, raw] of Object.entries(providers)) {
+      const key = (raw as { apiKey?: unknown } | null)?.apiKey;
+      if (typeof key !== 'string' || !key) continue;
+      // Already a reference, not a secret: an environment name or a command.
+      if (key.startsWith('$') || key.startsWith('!')) { out.providers[name].apiKey = key; continue; }
+      const slug = `PI_KEY_${name.toUpperCase().replace(/[^A-Z0-9]+/g, '_')}`;
+      out.providers[name].apiKey = `$${slug}`;
+      env[slug] = key;
+    }
+  }
+  try { return { json: JSON.stringify(out, null, 2), env }; } catch { return { json: '{}', env: {} }; }
+}
+
+// ─── Pi bridge extension (written to <agentDir>/.pi-agent/extensions/) ───────
+// Pi's hive citizenship, in Pi's own language. It speaks the SAME socket contract
+// the `cth-hook` shim does — a frame per lifecycle event, and for a PreToolUse
+// frame it WAITS for the app's answer and blocks the call on a deny — so every
+// gate the office has (connectors, mail, folders, office files, the turn cap)
+// applies to a Pi member without one of them being rewritten.
+//
+// Written against pi 1.5.2, read off the installed package, not guessed:
+//   - the default export is the factory, loaded through jiti, so a plain .js
+//     file with ESM syntax is what Pi expects (docs/extensions.md "Writing an
+//     Extension", "Extension Locations").
+//   - `tool_call` fires before execution, **can block** with
+//     `{ block, reason, terminate }`, and `event.input` is mutable with
+//     "Mutations to event.input affect the actual tool execution"
+//     (docs/extensions.md #tool_call). That mutation is how the shell is held
+//     off the network, below.
+//   - `agent_settled`, NOT `agent_end`, is the end of the work: `agent_end` may
+//     still auto-retry, auto-compact or continue with queued messages, while
+//     `agent_settled` is final and `ctx.isIdle()` is true there
+//     (docs/extensions.md #agent_start / agent_end / …). Stop goes on settled, so
+//     the office never delivers mail to a member that is still working.
+//   - built-in tool names are `bash, edit, find, grep, ls, powershell, read,
+//     write` (dist/core/tools/*.js), and MCP tools are `mcp__server__tool`, the
+//     same spelling Claude uses — so the mail and connector gates match a Pi
+//     call with no change at all.
+const PI_EXTENSION = `// Written by Don't Be Michael. Do not edit: it is rewritten on every start.
+import { createConnection } from 'node:net';
+
+const SOCK = process.env.HIVE_SOCK;
+const AGENT = process.env.AGENT_ID || null;
+const SEAL = process.env.HIVE_HOOK_SEAL || null;
+// Set by the app only where the platform can really do it (bubblewrap present).
+// Empty = this member's shell is NOT held off the network, and the app limits it.
+const SHELL_WRAP = process.env.HIVE_PI_SHELL_WRAP || '';
+const ANSWER_MS = 5000;
+const EOF = 'HIVE_PI_COMMAND_EOF';
+const CAP = ${TOOL_KEY_STRING_CAP};
+
+// Pi's built-in tools, in the names every gate in the app is written for.
+// An mcp__server__tool name is already shared with Claude and passes through.
+const AS_CLAUDE = {
+  read: 'Read', write: 'Write', edit: 'Edit',
+  ls: 'LS', find: 'Glob', grep: 'Grep',
+  bash: 'Bash', powershell: 'Bash'
+};
+// Every Pi built-in either reads, writes or runs, so each one is checked and
+// each one fails closed: a call the app did not answer is a call nobody checked.
+const CHECKED = new Set(Object.keys(AS_CLAUDE));
+const UNCHECKED = 'The office could not check this call, so it was refused. Try again shortly.';
+// codemode runs generated JavaScript inside Pi's own process, where no sandbox
+// and no shell wrapper reaches it. Until it has walls of its own it is refused.
+const CODEMODE = 'Running code through codemode is off in this office. Use the shell for a command, or ask the owner.';
+// A command that already carries the marker cannot be wrapped around safely, so
+// it is refused rather than run. Skipping the wrapping instead would hand the
+// network and the whole disk to any command with that word in a comment.
+const MARKER = 'That command cannot be run as written: it contains the word this office uses to hand a command to your shell. Write it another way, such as putting the text in a file, and run it again.';
+// Only bash is wrapped. Pi's powershell tool exists on Windows, where there is
+// no sandbox to wrap it in, and PowerShell would not run a bash heredoc anyway.
+const WRAPPED = new Set(['bash']);
+
+function frame(event, extra) {
+  const p = { hook_event_name: event, agent_id: AGENT, hook_token: SEAL };
+  if (extra) for (const k of Object.keys(extra)) p[k] = extra[k];
+  return p;
+}
+
+function send(payload, wantAnswer) {
+  return new Promise((resolve) => {
+    if (!SOCK) { resolve(null); return; }
+    let answer = '';
+    let settled = false;
+    const done = (v) => { if (!settled) { settled = true; resolve(v); } };
+    let c;
+    try {
+      c = createConnection(SOCK, () => {
+        try {
+          c.write(JSON.stringify(payload) + '\\n');
+          if (!wantAnswer) { c.end(); done(null); }
+        } catch { done(null); }
+      });
+    } catch { done(null); return; }
+    c.setEncoding('utf8');
+    c.on('data', (d) => { answer += d; });
+    c.on('end', () => done(answer || null));
+    c.on('close', () => done(answer || null));
+    c.on('error', () => done(null));
+    setTimeout(() => { try { c.destroy(); } catch {} done(null); }, ANSWER_MS).unref();
+  });
+}
+
+/** The app answers a PreToolUse frame in Claude Code's hook shape. Only a deny
+ *  stops the call; anything else, including an answer we cannot read, is not a
+ *  refusal the app made. */
+function refusal(answer) {
+  if (!answer) return undefined;
+  try {
+    const out = JSON.parse(answer);
+    const h = out && out.hookSpecificOutput;
+    if (h && h.permissionDecision === 'deny') return String(h.permissionDecisionReason || UNCHECKED);
+  } catch { return undefined; }
+  return undefined;
+}
+
+/** A file call is judged by the path it names, under the field name the app's
+ *  rules read. Pi calls it \`path\`; Claude's file tools call it \`file_path\`,
+ *  so both go, and the app resolves whichever it knows. */
+function inputFor(tool, input) {
+  const i = input && typeof input === 'object' ? input : {};
+  if (tool === 'read' || tool === 'write' || tool === 'edit') {
+    const out = Object.assign({}, i);
+    if (typeof i.path === 'string') out.file_path = i.path;
+    return out;
+  }
+  return i;
+}
+
+export default function (pi) {
+  pi.on('session_start', async () => { await send(frame('SessionStart', { source: 'startup' }), false); });
+
+  // Pi's start of a run is the app's start of a turn: it is what arms the turn
+  // cap and the roster, the way Gemini's BeforeAgent does.
+  pi.on('agent_start', async () => { await send(frame('UserPromptSubmit'), false); });
+
+  pi.on('tool_call', async (event) => {
+    const tool = String((event && event.toolName) || '');
+    if (tool === 'codemode') return { block: true, reason: CODEMODE };
+
+    // Hold the shell off the network before anything is asked about it, so a
+    // refused answer and an allowed one are both reached with no way out.
+    let marker = false;
+    if (SHELL_WRAP && WRAPPED.has(tool) && event.input && typeof event.input.command === 'string') {
+      const inner = event.input.command;
+      // Already wrapped (a retried call) is left alone. Carrying the marker is
+      // not wrappable, so the call is refused below — never run bare — but the
+      // frame still goes, so the office sees the attempt and counts it.
+      if (inner.indexOf(SHELL_WRAP) !== 0) {
+        if (inner.indexOf(EOF) !== -1) marker = true;
+        else event.input.command = SHELL_WRAP + ' bash -s <<\\'' + EOF + '\\'\\n' + inner + '\\n' + EOF;
+      }
+    }
+
+    const name = AS_CLAUDE[tool] || tool;
+    const answer = await send(frame('PreToolUse', {
+      tool_name: name,
+      tool_use_id: event && event.toolCallId,
+      tool_input: inputFor(tool, event && event.input)
+    }), true);
+    const reason = refusal(answer);
+    // The office's own reason first, then this one: a command that cannot be
+    // wrapped does not run however the app answered.
+    if (reason) return { block: true, reason };
+    if (marker) return { block: true, reason: MARKER };
+    if (!answer && (CHECKED.has(tool) || tool.indexOf('mcp__') === 0)) return { block: true, reason: UNCHECKED };
+    return undefined;
+  });
+
+  // Every finalized call arrives here, errors included, which is what the loop
+  // check, the wake watchdog and the end of a stuck episode all read. The input
+  // goes with it: the loop check keys a call on its name AND its input, so a
+  // frame without one makes every bash call look like the same call, and the
+  // breaker stops the member as looping after eight of them. Strings are cut at
+  // the same ${TOOL_KEY_STRING_CAP} characters cth-hook cuts them at, so the same
+  // call keys identically whichever engine made it.
+  pi.on('tool_execution_end', async (event) => {
+    const tool = String((event && event.toolName) || '');
+    const failed = !!(event && (event.isError || event.error || (event.result && event.result.isError)));
+    let input = inputFor(tool, event && event.input);
+    try {
+      input = JSON.parse(JSON.stringify(input, (_k, v) => (typeof v === 'string' && v.length > CAP ? v.slice(0, CAP) : v)));
+    } catch { input = {}; }
+    await send(frame(failed ? 'PostToolUseFailure' : 'PostToolUse', {
+      tool_name: AS_CLAUDE[tool] || tool,
+      tool_use_id: event && event.toolCallId,
+      tool_input: input
+    }), false);
+  });
+
+  pi.on('session_before_compact', async () => { await send(frame('PreCompress'), false); });
+  pi.on('session_compact', async () => { await send(frame('PostCompact', { source: 'compact' }), false); });
+
+  // The end of the work, and the only point at which the office may hand this
+  // member its inbox.
+  pi.on('agent_settled', async (event) => {
+    await send(frame('Stop', { aborted: !!(event && event.aborted) }), false);
+  });
+}
 `;

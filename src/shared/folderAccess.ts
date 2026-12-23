@@ -591,6 +591,8 @@ export const AGY_SHELL_WALL = 'On Antigravity the app cannot keep your shell com
 
 /** The refusal an Antigravity member gets for touching its own `.agents`
  *  folder: it names the commands agy runs outside its sandbox (#782 review). */
+export const PI_SHELL_WALL = 'In this office the app cannot promise your shell commands are held to your own folders on this computer, so a command that names another team member\'s folder, or the app\'s own, is not run. Ask that teammate for what you need, or tell Michael.';
+
 export const AGY_AGENTS_WALL = 'The .agents folder holds the office\'s settings for Antigravity, so team members do not change it. Tell Michael if something there needs to change.';
 
 /** Whether a shell command names an `.agents` folder (`.agents`, `./.agents/x`,
