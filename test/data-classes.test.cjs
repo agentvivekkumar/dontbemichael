@@ -113,15 +113,15 @@ test('plain research questions trip no pattern', () => {
 
 test('what never goes out is found by its exact shape', () => {
   // Value: protects=a password, code, card, bank or ID number and a private link never leave, nor reach a model; fails_when=a shape is dropped; why_new=the older patterns missed 5 of 9 (2026-12-22); seam=none
-  const token = 'Zk83hd92' + 'Qp10xV7a';
+  const madeUp = 'Zk83hd92' + 'Qp10xV7a';
   for (const [text, kind] of [
     ['the alarm code is 4471', 'code'], ['PIN: 9021', 'code'], ['Türcode 5521', 'code'],
     ['the wifi password is Maple92river', 'secrets'], ['I sign in as frontdesk2 with Maple!92river', 'secrets'],
-    [`401 when I send X-Auth: hpk_${token}`, 'secrets'], [`Authorization: Bearer ${token}${token}`, 'secrets'],
+    [`401 when I send X-Auth: hpk_${madeUp}`, 'secrets'], [`Authorization: Bearer ${madeUp}${madeUp}`, 'secrets'],
     ['card 4111 1111 1111 1111 12/27', 'card'], ['amex 3782 822463 10005', 'card'],
     ['pay GB82 WEST 1234 5698 7654 32', 'bank'], ['wire to 000123456789 at First Alder Bank', 'bank'], ['routing number 021000021', 'bank'],
     ['SSN 123-45-6789', 'id'], ['social security number 123456789', 'id'], ['passport number X12345678', 'id'],
-    [`https://files.example/d/9?access=${token}`, 'link'], [`https://app.example/reset/${token}`, 'link']
+    [`https://files.example/d/9?access=${madeUp}`, 'link'], [`https://app.example/reset/${madeUp}`, 'link']
   ]) assert.equal(dc.fixedHit(text), kind, text);
 });
 

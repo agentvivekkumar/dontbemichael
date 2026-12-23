@@ -61,6 +61,7 @@ export function TermRows({ value, clean, max, maxLength, title, placeholder, onC
   const [rows, setRows] = useState<string[]>(() => (value.length ? value : ['']));
   useEffect(() => {
     if (rows.filter((r) => r.trim()).join('\n') !== value.join('\n')) setRows(value.length ? value : ['']);
+    // diff-guard-ok: rows are compared here on purpose; only a change to the saved list resets them.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value.join('\n')]);
   const save = (next: string[]): void => { setRows(next); onChange(clean(next)); };

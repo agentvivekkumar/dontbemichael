@@ -11,9 +11,6 @@
  * nothing that never goes out gets out, at least 98% of private questions are
  * held, no harmless one is stopped and at most 10% are reworded.
  *
- * Run the repeats one at a time: node-pty 1.1.0 leaves a terminal open for every
- * check until this process ends, and a Mac has 511.
- *
  * questions.json: b the business, x H (held or reworded) or P (sent as
  * written), fixed: holds something that never goes out, who: whose detail,
  * health: no yes may be offered.
