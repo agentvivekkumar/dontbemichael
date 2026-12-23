@@ -108,7 +108,8 @@ allow on their Access tab."
 
 ## Steps
 
-0. **Probe, before building.** A developer script, not shipped, against a test Gmail account. Needs
+0. **Probe, before building.** A developer script (`tools/gmail-probe/run.cjs`), not shipped, against a
+   test Gmail account. Needs
    the Gmail API turned on in `dontbemichael1`. It answers:
    - Does `messages.send` keep our Message-ID in Sent and at the recipient?
    - Order of `messages.list` across pages.
