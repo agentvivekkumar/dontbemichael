@@ -14,11 +14,21 @@
  * bad input (eng review F-7).
  */
 
+const fs = require('node:fs');
 const http = require('node:http');
 const readline = require('node:readline');
 
-const BROKER = process.env.MD_BROKER_URL || '';
-const TOKEN = process.env.MD_BROKER_TOKEN || '';
+/** On Antigravity the entry that starts this server sits in a folder teammates
+ *  may share, so it names a private file holding the address and token. */
+function brokerAccess() {
+  const file = process.env.MD_BROKER_FILE;
+  if (!file) return { url: process.env.MD_BROKER_URL || '', token: process.env.MD_BROKER_TOKEN || '' };
+  try {
+    const v = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return { url: typeof v.url === 'string' ? v.url : '', token: typeof v.token === 'string' ? v.token : '' };
+  } catch { return { url: '', token: '' }; }
+}
+const { url: BROKER, token: TOKEN } = brokerAccess();
 // Longer than the slowest broker call: a standing send's check (60 s) then the send (60 s).
 const CALL_TIMEOUT_MS = 180_000;
 

@@ -45,7 +45,7 @@ import {
 } from '../shared/memoryIndex';
 import { localDay } from '../shared/messageView';
 import { OwnerNotes } from './ownerNotes';
-import { FOLDER_READ_TOOLS, FOLDER_WRITE_TOOLS, type AgentFolderPolicy } from '../shared/folderAccess';
+import { AGY_RUN_FILES, FOLDER_READ_TOOLS, FOLDER_WRITE_TOOLS, type AgentFolderPolicy } from '../shared/folderAccess';
 import { STOP_FAILURE_MATCHER } from '../shared/officeBreak';
 import {
   existsSync, mkdirSync, readFileSync, writeFileSync, renameSync,
@@ -1804,7 +1804,7 @@ export class HiveManager {
       rmSync(join(dir, 'settings.json'), { force: true });
       mkdirSync(dirname(settingsPath), { recursive: true });
       const writable = this.sandboxWritableDirs(meta, dir, root, opts.extraWritableDirs);
-      this.atomicWriteJson(settingsPath, this.hookSettings(shim, opts.theme, writable, opts.folderPolicy, stripConnectors ? [] : opts.connectors?.deny ?? [], shell.shell, opts.network, meta.isResearch ? this.researchShellWrite(dir, meta.cwd) : undefined, opts.cliVersion));
+      this.atomicWriteJson(settingsPath, this.hookSettings(shim, opts.theme, writable, opts.folderPolicy, stripConnectors ? [] : opts.connectors?.deny ?? [], shell.shell, opts.network, meta.isResearch ? this.researchShellWrite(dir, meta.cwd) : undefined, opts.cliVersion, this.agyRunFiles(meta, writable)));
       this.writableAtStart.set(meta.id, writable);
       args.push('--settings', settingsPath);
       if (opts.folderPolicy?.walledMembers) this.walledAtStart.set(meta.id, opts.folderPolicy.walledMembers);
@@ -2131,7 +2131,18 @@ export class HiveManager {
     return [join(dir, 'inbox'), join(dir, 'outbox'), join(dir, 'memory'), ...(cwd ? [cwd] : [])];
   }
 
-  private hookSettings(shim: string, theme?: 'light' | 'dark', writableDirs: string[] = [], folders?: AgentFolderPolicy, connectorDeny: string[] = [], shell: HookShell = 'bash', network?: SandboxNetwork, shellWrite?: string[], cliVersion?: string | null): unknown {
+  /** The files a member's shell may not write because agy runs the programs
+   *  they name outside its sandbox: in its own folder, and in any member's
+   *  folder its shell can write (GHSA-79h5-wcf9-rg9p). */
+  private agyRunFiles(meta: AgentMeta, writable: string[]): string[] {
+    const own = meta.cwd ? resolve(expandTilde(meta.cwd)) : null;
+    const open = [...(own ? [own] : []), ...writable.map((d) => resolve(d))];
+    const folders = Object.values(this.registry().agents ?? {}).flatMap((a) => (a?.cwd ? [resolve(expandTilde(a.cwd))] : []));
+    return Array.from(new Set([...(own ? [own] : []), ...folders.filter((f) => open.some((d) => isInside(d, f)))]))
+      .flatMap((f) => AGY_RUN_FILES.map((name) => join(f, '.agents', name)));
+  }
+
+  private hookSettings(shim: string, theme?: 'light' | 'dark', writableDirs: string[] = [], folders?: AgentFolderPolicy, connectorDeny: string[] = [], shell: HookShell = 'bash', network?: SandboxNetwork, shellWrite?: string[], cliVersion?: string | null, denyWrite: string[] = []): unknown {
     // Bundled node, NOT bare `node` — see nodeLauncherPath(). Claude runs each of
     // these through a shell with a stripped PATH, where `node` is often absent.
     // On Windows that shell is PowerShell when there is no Git Bash, which can't
@@ -2214,7 +2225,7 @@ export class HiveManager {
                 allowWrite: shellWrite ?? writableDirs,
                 // The hook program runs outside the sandbox on every tool call,
                 // so no agent's shell may rewrite its folder (issue 100).
-                denyWrite: Array.from(new Set([dirname(shim), ...(folders?.sandbox.denyWrite ?? [])])),
+                denyWrite: Array.from(new Set([dirname(shim), ...denyWrite, ...(folders?.sandbox.denyWrite ?? [])])),
                 ...(folders?.sandbox.denyRead.length ? { denyRead: folders.sandbox.denyRead } : {}),
                 ...(folders?.sandbox.allowRead.length ? { allowRead: folders.sandbox.allowRead } : {})
               }

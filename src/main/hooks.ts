@@ -105,7 +105,7 @@ export const ASK_TOOL_REFUSAL =
   "Don't ask the owner here: nobody answers your terminal. File it as one new file in the hive's triage folder (your questions as one \"ask\", what you were doing in \"description\"). Michael checks it and puts it on the owner's ASK ME board.";
 
 import { GUARDED_TOOLS, harnessWriteDecision } from './harnessGuard';
-import { FOLDER_READ_TOOLS, FOLDER_WRITE_TOOLS, windowsShellWallDecision, shellTextWallDecision, AGY_SHELL_WALL, AGY_AGENTS_WALL, namesAgentsFolder, agentTmpDecision, agentTmpName, folderDecision, folderToolTarget, AGENT_TMP_DIR, isSharedTempSave, researchFolderDecision, sharedTempWriteDecision, tempFolders, researchWallDecision, memberWallDecision } from '../shared/folderAccess';
+import { FOLDER_READ_TOOLS, FOLDER_WRITE_TOOLS, windowsShellWallDecision, shellTextWallDecision, AGY_SHELL_WALL, AGY_AGENTS_WALL, isAgyRunFile, namesAgentsFolder, namesAgyRunFile, agentTmpDecision, agentTmpName, folderDecision, folderToolTarget, AGENT_TMP_DIR, isSharedTempSave, researchFolderDecision, sharedTempWriteDecision, tempFolders, researchWallDecision, memberWallDecision } from '../shared/folderAccess';
 import { REFUSAL_WEB_TOOL, REFUSAL_WEB_TOOL_OFF, RESEARCH_DESK_DIR, RESEARCH_ID, RESEARCH_NAME, RESEARCH_SANDBOX_ONLY, RESEARCH_UNCHECKED_TOOL, researchText } from '../shared/research';
 import { folderLayoutFor } from './officeFile';
 import { expandTilde } from './fs';
@@ -1028,8 +1028,11 @@ export class HookServer {
     // An Antigravity member (Michael included) keeps off its own `.agents`
     // folder: agy runs the hooks and servers listed there outside its
     // sandbox, so a file or shell step there would step around every wall.
-    if (event === 'PreToolUse' && agentId && this.onAntigravity(agentId)) {
-      const d = this.agentsFolderWall(agentId, toolName, p.tool_input, p.cwd);
+    // Everyone else keeps off the two files there that name those programs.
+    if (event === 'PreToolUse' && agentId) {
+      let d: { deny: boolean; reason?: string };
+      try { d = this.onAntigravity(agentId) ? this.agentsFolderWall(agentId, toolName, p.tool_input, p.cwd) : this.agyRunFilesWall(toolName, p.tool_input, p.cwd); }
+      catch { d = { deny: true, reason: HOOK_PATH_UNCHECKED }; }
       if (d.deny) {
         this.emitRefused(agentId, event, p, 'folder');
         return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: d.reason } };
@@ -1720,13 +1723,24 @@ export class HookServer {
       const command = input && typeof input === 'object' ? (input as Record<string, unknown>).command : undefined;
       return namesAgentsFolder(command) ? { deny: true, reason: AGY_AGENTS_WALL } : { deny: false };
     }
-    // Reads too: with members sharing a folder, its MCP file holds another
-    // member's mail token while that member runs.
+    // Reads too: the owner's own servers listed there may hold keys.
     if (!FOLDER_WRITE_TOOLS.has(tool) && !FOLDER_READ_TOOLS.has(tool)) return { deny: false };
     const file = folderToolTarget(tool, input, cwd);
     if (!file) return { deny: false };
     const parts = file.replace(/\\/g, '/').toLowerCase().split('/');
     return parts.includes('.agents') ? { deny: true, reason: AGY_AGENTS_WALL } : { deny: false };
+  }
+
+  /** Any other member's step on the files that name programs agy runs outside
+   *  its sandbox, by the path asked for and the file it really is. */
+  private agyRunFilesWall(tool: string, input: unknown, cwd: string | undefined): { deny: boolean; reason?: string } {
+    const no = { deny: true, reason: AGY_AGENTS_WALL };
+    if (SHELL_TOOLS.has(tool)) return namesAgyRunFile((input as { command?: unknown } | undefined)?.command) ? no : { deny: false };
+    if (!FOLDER_WRITE_TOOLS.has(tool) && !FOLDER_READ_TOOLS.has(tool)) return { deny: false };
+    const file = folderToolTarget(tool, input, cwd);
+    if (!file) return { deny: false };
+    const real = realPathOf(file);
+    return isAgyRunFile(file) || (!!real && isAgyRunFile(real)) ? no : { deny: false };
   }
 
   /** The shell text wall (Windows, and Antigravity everywhere): every other member's work folder and hive folder

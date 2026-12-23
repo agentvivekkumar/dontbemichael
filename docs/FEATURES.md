@@ -552,6 +552,9 @@ moving, and brings you only the decisions that need you.
   show anything and what kind of screen it was stuck on, never the words on it. Not yet proven on the Windows computer that reported it.
 - On a Mac, every finished terminal is given back. Before, an office left open long enough could run out
   and start nobody.
+- Security: an Antigravity member's mail access is no longer kept in its work folder, where a teammate
+  sharing the folder could read it. No team member, on any engine, can change the two files there that
+  list programs for Antigravity to run. Reported privately by Antoine Gaubil (Konvu).
 
 ### 0.7.0 (2026-12-21)
 - Opus 5.6 and Sonnet 5.6 lead their groups in every model list, and a new office starts on Opus

@@ -301,12 +301,13 @@ Pulse shows "Google plan" in an Antigravity member's cost cells instead of a dol
 
 - **Mail (D2).** agy reads MCP servers from its global file and `<workspace>/.agents/mcp_config.json`
   only (docs: mcp; `--settings` cannot carry them). So the spawn merges the app's `md-mail`
-  server (the app's node, the bundled server, a fresh broker token) into the member's
+  server (the app's node, the bundled server) into the member's
   workspace file, owner read and write only, and takes it out again at teardown
-  (`writeAgyMailServer`, `removeMdMailMcp`). The bridge names its calls `mcp__md-mail__*`, so
+  (`writeAgyMailServer`, `removeMdMailMcp`). The fresh broker token is not in that file: the
+  entry names a file in the app's private folder that holds it (`src/main/agyMail.ts`). The bridge names its calls `mcp__md-mail__*`, so
   the mail gate (Send, Draft only, Also sends from) checks them exactly as a Claude member's.
-  Gap: the token sits in the member's own folder while it runs; its sandboxed shell reaches no
-  host, and other members are walled from the folder.
+  Until 0.7.0 the token sat in the member's own folder, where a teammate sharing the folder
+  could read it.
 - **Connectors** (`md-integrations`, QuickBooks, GitHub, Google, WhatsApp) stay Claude only;
   the Engine info line says so.
 
@@ -426,8 +427,14 @@ A second review round tightened these:
   looked up in the member's own folder first). A path with a character cmd.exe
   reads specially (`& < > ( ) @ ^ | % !`) stops the start, because a hook that
   cannot run lets every step through.
-- File tools may not read `.agents` either: with members sharing a folder, the
-  MCP file holds another member's mail token while that member runs.
+- File tools may not read `.agents` either.
+- **`hooks.json` and `mcp_config.json` in any `.agents` folder are shut to every
+  member on every engine**, not only Antigravity ones. An entry planted before the
+  first Antigravity start there would be recorded as the owner's and kept. The hook
+  refuses file tools and shell commands that name them, and Claude's shell sandbox
+  may not write them. The rest of `.agents` stays open (Codex skills live there).
+  Limits: on Windows the shell part reads the command's text only, and an entry
+  planted before this change cannot be told from the owner's own.
 - The app's own folders on the shell wall (private folder, Claude's
   transcripts, agy history) match by full path only, so `../projects` or
   `../private` in a member's own work is not refused.

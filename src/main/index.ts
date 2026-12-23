@@ -152,6 +152,7 @@ const GMAIL_SIGNIN = SHOW_GOOGLE && __GMAIL_SIGNIN__ && !!googleClient;
 import { writeFileAtomic } from './atomicFile';
 import { IntegrationBroker } from './integrationBroker';
 import * as integrations from './integrations';
+import { agyMailServer } from './agyMail';
 import { MailService, MailError, GoogleAccountMailError, GOOGLE_MAIL_REFUSED, handleMailRequest, saveGmailSignIn, saveMailbox, removeMailbox, setMailboxKeep, setAgentCapabilities, setSendOnly, cannotStoreReason, classifyMailError, type AddMailboxInput } from './mail';
 import { EMAIL_IPC, gmailMessageUrl, parseEmailHref, type OpenAttachmentResult, type OriginalFailure, type OriginalResult } from '../shared/emailLink';
 import { fetchableUrl, frameNavigationAllowed, remotePictureUrls } from '../shared/emailFrame';
@@ -2099,12 +2100,12 @@ function mdIntegrationsScriptPath(): string {
 }
 
 /** Antigravity members' workspaces that hold the app's md-mail server, by
- *  agent id, so teardown takes the token back out. */
+ *  agent id, so teardown takes it back out. */
 const agyMailWorkspaces = new Map<string, string>();
 
 /** Put (or with `server` null, take out) the app's md-mail server in an
  *  Antigravity workspace's `.agents/mcp_config.json`, keeping the owner's own
- *  servers. Owner read and write only: it holds a broker token. */
+ *  servers. It never holds the broker token (agyMail.ts). */
 function writeAgyMailServer(workspace: string, server: Record<string, unknown> | null): void {
   const file = join(workspace, '.agents', 'mcp_config.json');
   let existing: string | null = null;
@@ -2125,8 +2126,7 @@ function writeAgyMailServer(workspace: string, server: Record<string, unknown> |
   if (!baseline) { mkdirSync(dirname(baselineFile), { recursive: true }); writeFileSync(baselineFile, JSON.stringify(owner.baseline, null, 2), { mode: 0o600 }); }
   mkdirSync(dirname(file), { recursive: true });
   const next = mergedMcpFile(JSON.stringify({ ...current, mcpServers: owner.kept }), server ? { 'md-mail': server } : {}, server ? [] : ['md-mail']);
-  // It holds a broker token: a new file, owner only, renamed over the old, so
-  // an existing file's wider mode never carries the token.
+  // Owner only: the owner's own servers may hold keys.
   const tmp = `${file}.${process.pid}.tmp`;
   writeFileSync(tmp, JSON.stringify(next, null, 2), { mode: 0o600 });
   try { chmodSync(tmp, 0o600); } catch { /* Windows */ }
@@ -4786,8 +4786,8 @@ async function spawnAgentCore(opts: AgentSpawnOptions, owner: Electron.WebConten
   // Antigravity members get the mail tools too (owner, 2026-12-18, D2). agy
   // reads MCP servers only from its global file and the workspace's
   // `.agents/mcp_config.json`, so the app's server goes in the member's own
-  // workspace, merged by name, with a fresh broker token each start, and comes
-  // out again at teardown. The hook bridge names its calls mcp__md-mail__*, so
+  // workspace, merged by name, and comes out again at teardown. Its fresh broker
+  // token goes in the app's private folder, never there. The hook bridge names its calls mcp__md-mail__*, so
   // the mail gate checks them as it checks a Claude member's. Connectors stay
   // Claude only (the Access tab says so).
   if (provider === 'antigravity' && opts.hive?.id && opts.hive.role !== 'worker' && integrationBroker.running()) {
@@ -4797,8 +4797,8 @@ async function spawnAgentCore(opts: AgentSpawnOptions, owner: Electron.WebConten
     if (workspace && SHOW_MAILBOXES && hasMailTools(cfg.agentCapabilities?.[agentId])) {
       try {
         const token = integrationBroker.grant(opts.id, [], agentId);
-        const env = { MD_BROKER_URL: integrationBroker.url(), MD_BROKER_TOKEN: token };
-        writeAgyMailServer(workspace, { command: hive.agyNodeCommand(), args: [mdMailScriptPath()], env });
+        if (!cfg.harnessHome) throw new Error('no office folder for the token');
+        writeAgyMailServer(workspace, agyMailServer(expandTilde(cfg.harnessHome), agentId, { url: integrationBroker.url(), token }, hive.agyNodeCommand(), mdMailScriptPath()));
         agyMailWorkspaces.set(agentId, workspace);
       } catch (e) { console.error('[mail] antigravity md-mail config:', e); }
     }
