@@ -174,7 +174,7 @@
     "mailFileGone": "This file is no longer kept.",
     "mailFilesPutBack": "Put back files taken off: {{count}}",
     "asks": "Their asks",
-    "asksTip": "What the message asked, and how this reply covers each. The app checked it before the card was filed.",
+    "asksTip": "What the message asked, and how this reply covers each. Asks we answered in an earlier message are left out. The app checked it before the card was filed.",
     "asksNotChecked": "Asks not checked",
     "asksNotCheckedTip": "The app could not check this reply against the message it answers. Read both before you send.",
     "asksBeforeEdit": "Checked before your edit",

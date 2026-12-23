@@ -527,7 +527,8 @@ moving, and brings you only the decisions that need you.
 - The weekly business count adds the industry, one of the list's names, beside your own words.
 - A reply card shows the email of the person being answered, also when one person of a group writes back alone,
   and the reply check reads that person's question. When someone who was on their email is not on the reply,
-  the card says so ("Not on this reply").
+  the card says so ("Not on this reply"). "Their asks" lists only what this reply is about: asks we answered
+  in an earlier message are left out.
 - The weekly count also sends the owner's name and the public email in the company profile, so we can
   contact owners about the app. Setup and Settings say so by both fields. An office already set up is asked
   once, by Michael's card on Needs you, and sends neither unless its owner presses Save.

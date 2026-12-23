@@ -1,6 +1,6 @@
 # A reply card shows the email of the person it answers
 
-Status: CEO review in progress, 2026-12-23
+Status: built 2026-12-23 (CEO reviewed the same day); not shipped
 Branch: mit/review-pr-878-f3dc63
 Follows: [reply-card-last-email.md](reply-card-last-email.md) (A1, F2, M1), [mixed-topic-messages.md](mixed-topic-messages.md)
 
@@ -63,7 +63,7 @@ Who the reply goes to | member's choice, owner approves | same | same | same | s
 |---|---|---|
 | M1 | **Who is being answered**, in order: the sender of the email the reply starts at, when they are outside the business (today's rule, unchanged); else the sender of the email the member named in `answers`, when it is outside, in the same mailbox and can be read; else whoever the reply goes to | The member already says which email it answers. Today that is ignored as soon as the reply also threads on one of our own sends, which every member that sends only must do |
 | M2 | **Their last email** is that person's newest in the conversation: the named one, or a newer one from them that references the start email. When the named email is not in the start email's thread, their newest with the same subject counts too | Keeps the 18 Dec fix: they may have written again since, or a broken thread may hide it |
-| M3 | Nobody named: walk back to the first email not ours. If that sender is on the reply, their email or a newer one from anyone on the reply. If not, the newest from someone on the reply that answers ours or has the same subject. None of them wrote: today's result | A member that names nothing gets the right card too |
+| M3 | Nobody named: walk back through the thread to the newest email from someone on the reply, or a newer one from anyone on it. If the walk finds none, the newest from someone on the reply that answers ours or has the same subject. None of them wrote: the newest email not ours, as before | A member that names nothing gets the right card too |
 | M4 | The named email is read before the walk back. When it settles who is answered, the walk is skipped. The limits stay: 6 emails read, 5 hits a folder, 10 seconds in all | No extra time; usually fewer reads than today |
 | M5 | The check starts from the same email (already so, F2), so it reads that person's asks | One finder, one answer |
 | M6 | **Not on this reply** is worked out when the card is filed, from the email in "Their last email": its From, To and Cc, less the business's own connected addresses and less the reply's To and Cc. A sender whose Reply-To address is on the reply counts as reached. No email found, nothing shown | Website forms send from one address and ask for replies at another; without the Reply-To rule each would show a false line |
@@ -180,3 +180,60 @@ REALITY: binding-decisions pass A1 and F2 of the 18 Dec plan are kept and made t
 REALITY: numbers pass 1 of 13 cards, 0 of 6 replies [measured: office data, read only, 2026-12-23]; task times [estimated] docs/designs/reply-card-right-person.md:27
 REALITY: deferred-asks pass no linked issue docs/designs/reply-card-right-person.md:7
 REALITY: pr-count pass one PR, with the next release docs/FEATURES.md:504
+
+## Added after the build: asks this reply is not about (owner, 2026-12-23)
+
+"still seeing the whole answered section. the email is not being replied to any of the questions"
+
+The card in question was filed before the fix and keeps what it was filed with. But its label was wrong in its own right:
+15 asks our 21 Dec email had answered were marked "Answered", as if this one line reply answered them. "Answered before"
+exists for that; the model picks the state and nothing checked it.
+
+| # | Change |
+|---|---|
+| N1 | When there is an earlier reply of ours, the model also gives the words that cover each ask. If they stand only in the earlier reply, the app sets "Answered before". Both states cover an ask, so what is sent back never changes |
+| N2 | A card lists only the asks this reply is about. Asks an earlier reply answered are left out, and with none left the section is hidden. An ask nobody answered always shows |
+
+Live, through the app's own runner on made up mail, 20 runs each: 19 right before the change and 19 after, so it costs
+nothing. The wrong label did not come back in those runs, so N1 is proven by its tests, not by a live before and after.
+
+## Outside review (DeepSeek V4 Pro, plan, 2026-12-23)
+
+It read the plan while the build was in the tree, so it judged both.
+
+| # | Finding | Result |
+|---|---|---|
+| 1 | High: with nobody named, the walk stopped at the first outside sender, so a person on the reply who wrote earlier under another subject was missed | Fixed, tested |
+| 2 | Medium: an `answers` link to another mailbox, with no `reply_to`, is read there | Kept: that is where the reply starts since 18 Dec, and the member learns nothing from it |
+| 3 | Medium: a newer email that references the named one but not ours was missed | Fixed, tested |
+| 4 | Low: a named email that is gone used one of the six reads | Fixed |
+| 5 | Low: M7 said 50 people, the code keeps 12 | M7 already corrected |
+| 6 | Low: an address with an apostrophe is compared without what stands before it | Kept: both sides are read the same way; it needs two people whose addresses differ only there |
+
+## Completion Summary
+
+| Item | Result |
+|---|---|
+| Mode | HOLD SCOPE |
+| Sections 1 to 11 | 0 open issues; 0 critical gaps |
+| Outside voice | DeepSeek, completed |
+| TODOS.md | 0 proposed |
+| CEO plan | skipped by mode |
+| Reality rows | 7/7, 0 unverified |
+| Unresolved decisions | 0 |
+
+## GSTACK REVIEW REPORT
+
+| Review | Trigger | Why | Runs | Status | Findings |
+|--------|---------|-----|------|--------|----------|
+| CEO Review | `/plan-ceo-review` | Scope & strategy | 1 | CLEAR | mode: HOLD_SCOPE, 0 critical gaps |
+| Outside Review | DeepSeek V4 Pro through codex exec (owner's rule) | Independent 2nd opinion | 1 | completed | 6 findings; 6 resolved; 0 unresolved |
+| Eng Review | `/plan-eng-review` | Architecture & tests (required) | 0 | not run for this plan | |
+| Design Review | `/plan-design-review` | UI/UX gaps | 0 | not run | |
+| DX Review | `/plan-devex-review` | Developer experience gaps | 0 | not run | |
+
+- **OUTSIDE COVERAGE:** DeepSeek, plan review, completed, 6 findings.
+- **CROSS-MODEL:** both agree on the fix; DeepSeek found two gaps in how the right email is found.
+- **VERDICT:** CEO CLEARED. eng review required
+
+NO UNRESOLVED DECISIONS

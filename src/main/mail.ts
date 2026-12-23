@@ -1394,8 +1394,8 @@ export class MailService {
       const outside = (m: Seen): boolean => !ours.has(m.fromAddress);
       const later = (a: Seen | null, b: Seen | null): Seen | null => (!a || (b && b.date > a.date) ? b : a);
       /** Their newest email that answers the start, sent after `after`. */
-      const answering = async (from: (m: Seen) => boolean, after: number): Promise<Seen | null> =>
-        (at.messageId ? newestIn({ header: { references: at.messageId } }, (m) => outside(m) && from(m) && m.date > after) : null);
+      const answering = async (from: (m: Seen) => boolean, after: number, to: string = at.messageId): Promise<Seen | null> =>
+        (to ? newestIn({ header: { references: to } }, (m) => outside(m) && from(m) && m.date > after) : null);
       const chain = [first.messageId, ...[...first.references].reverse()].filter(Boolean);
       const known = new Set(chain);
       /** Their newest email with this subject, for a thread that broke. */
@@ -1422,19 +1422,23 @@ export class MailService {
         if (named && outside(named)) {
           const from = named.fromAddress;
           theirs = later(named, await answering((m) => m.fromAddress === from, named.date));
+          // Written to their own email instead of ours.
+          theirs = later(theirs, await answering((m) => m.fromAddress === from, theirs!.date, named.messageId));
           // Named from a thread this one lost: a newer one may be lost too.
           if (!known.has(named.messageId) && !named.references.some((id) => known.has(id))) theirs = later(theirs, await bySubject([addressKey(from)]));
         } else {
-          // None named: back through the thread to the first email not ours,
-          // then whoever the reply goes to, before anyone else in it.
-          let back: Seen | null = null;
-          for (let i = 1; i < chain.length && !back; i++) {
-            const m = await within(chain[i]);
-            if (!m) break;
-            if (outside(m)) back = m;
-          }
+          // None named, or it is gone, which costs the walk no read: back
+          // through the thread to the newest email from someone the reply
+          // goes to, keeping the first from anyone else in case none wrote.
+          if (reply.named && !named && reads) reads--;
           const to = [...new Set(reply.people.map(addressKey))].filter((a) => a && !ours.has(a));
           const isTo = (m: Seen): boolean => to.includes(addressKey(m.fromAddress));
+          let back: Seen | null = null;
+          for (let i = 1; i < chain.length && !(back && isTo(back)); i++) {
+            const m = await within(chain[i]);
+            if (!m) break;
+            if (outside(m) && (!back || isTo(m))) back = m;
+          }
           if (back && isTo(back)) theirs = later(back, await answering(isTo, back.date));
           else {
             theirs = later(await answering(isTo, 0), await bySubject(to));

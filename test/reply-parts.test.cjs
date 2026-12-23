@@ -242,3 +242,28 @@ test('stored parts are read back in the fixed shape only', () => {
   assert.equal(R.readStoredParts('x'), undefined);
   assert.deepEqual(R.readStoredParts([{ label: 'a', wants: true, state: 'answered' }, { label: 'b', wants: true, state: 'bogus' }, 3]), [{ label: 'a', wants: true, state: 'answered' }]);
 });
+
+test('an ask only our earlier reply answered is never called answered by this one', () => {
+  // Value: protects=the owner is not told a one line reply answered 15 asks (owner, 2026-12-23); fails_when=the model's "answered" stands though its words are in the earlier reply, or a card lists asks this reply is not about; why_new=nothing checked the model's state; seam=none; no_claim=how often the model is wrong
+  const texts = {
+    reply: { text: 'Hi Dana, NTCA stands for the North Town Chamber Association.' },
+    messages: [{ from: 'Lee', text: 'Could you add a morning huddle? Will there be voice?' }],
+    earlier: 'The morning huddle exists today, in Schedules. Voice is planned.'
+  };
+  const read = (parts, t = texts) => R.readReplyParts(JSON.stringify({ parts }), t).parts;
+  const part = (state, covered_by) => ({ words: 'Could you add a morning huddle?', part: 'Morning huddle', wants_reply: true, state, covered_by });
+  for (const s of ['answered', 'acknowledged', 'declined']) assert.equal(read([part(s, 'The morning huddle exists today')])[0].state, 'answered-before', s);
+  assert.equal(read([part('answered', 'NTCA stands for the North Town')])[0].state, 'answered', 'words of this reply');
+  assert.equal(read([part('answered')])[0].state, 'answered', 'no words given: the model\'s state stands');
+  assert.equal(read([part('no', 'The morning huddle exists today')])[0].state, 'no', 'a miss stays a miss');
+  assert.equal(read([part('answered', 'The morning huddle exists today')], { ...texts, reply: { text: 'The morning huddle exists today.' } })[0].state, 'answered', 'said again now');
+  // The card: only what this reply is about.
+  const ask = (state) => ({ label: 'x', wants: true, state });
+  assert.equal(R.showsParts(Array(15).fill(ask('answered-before'))), false);
+  assert.equal(R.showsParts([ask('answered-before'), ask('answered')]), false);
+  assert.deepEqual(R.cardAsks([ask('answered-before'), ask('no'), { ...ask('answered'), wants: false }]), [ask('no')]);
+  assert.equal(R.showsParts([ask('answered-before'), ask('no')]), true, 'a miss always shows');
+  // Only a conversation with an earlier reply asks for the words.
+  assert.match(R.replyPartsPrompt(texts.reply, texts.messages, 'n', texts.earlier), /"covered_by":"\.\.\."/);
+  assert.doesNotMatch(R.replyPartsPrompt(texts.reply, texts.messages, 'n'), /covered_by/);
+});

@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { showsParts, type PartState, type ReplyPart } from '@shared/replyParts';
+import { cardAsks, showsParts, type PartState, type ReplyPart } from '@shared/replyParts';
 import { InfoTip } from './InfoTip';
 
 /** State words carry the meaning; color only supports them (design D18). */
@@ -32,7 +32,7 @@ export function ReplyAsks({ parts, unchecked, edited, heading }: { parts?: Reply
     );
   }
   if (!showsParts(parts)) return null;
-  const asks = parts!.filter((p) => p.wants);
+  const asks = cardAsks(parts);
   return (
     <div data-reply-asks={edited ? 'stale' : 'checked'} style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
       <span id="reply-asks-heading" style={{ ...heading, display: 'flex', alignItems: 'center', gap: 4 }}>

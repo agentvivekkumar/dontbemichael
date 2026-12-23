@@ -225,6 +225,13 @@ test('finder: the person on the reply wrote earlier in the same thread than some
   const o = msg({ id: '<g1@business.example>', from: `Ops <${OWN}>`, refs: ['<a0@else.example>', '<b1@client.example>'], body: 'Yes.', date: D('Mon, 21') });
   const svc = fake({ Archive: [{ uid: 1, src: ann1 }, { uid: 2, src: brad }], Sent: [{ uid: 3, src: o }] });
   assert.equal((await svc.lastFromThem('ops', G1, toAnn)).theirs.messageId, '<a0@else.example>');
+  // Her subject differs from the reply's, so only the walk can find it (DeepSeek, 2026-12-23).
+  const other = fake({ Archive: [{ uid: 1, src: ann1.toString().replace('Subject: testimonial', 'Subject: Can you help?') }, { uid: 2, src: brad }], Sent: [{ uid: 3, src: o }] });
+  assert.equal((await other.lastFromThem('ops', G1, toAnn)).theirs.messageId, '<a0@else.example>');
+  // Ann writes again under her own email, not ours.
+  const ann2 = msg({ id: '<a9@else.example>', from: 'Ann <ann@else.example>', refs: ['<a0@else.example>'], body: 'One more.', date: D('Tue, 22') });
+  const more = fake({ Archive: [{ uid: 1, src: ann1 }, { uid: 2, src: brad }, { uid: 4, src: ann2 }], Sent: [{ uid: 3, src: o }] });
+  assert.equal((await more.lastFromThem('ops', G1, { ...toAnn, named: '<a0@else.example>' })).theirs.messageId, '<a9@else.example>');
 });
 
 test('finder: nobody on the reply wrote, so the last email stands, and it says who is left out', async () => {
