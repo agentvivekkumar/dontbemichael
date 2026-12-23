@@ -2,7 +2,7 @@
 
 Status: owner chose the move on 2026-12-21. Step 0, the probe, was answered on 2026-12-23
 (below). Steps 1 to 5 were built the same day, behind `GMAIL_SIGNIN`, which stays off in releases.
-Left: step 6 on a real Gmail account, then Google's steps. Replaces decision GS-3 of
+Step 6, the live check, passed on 2026-12-23. Left: Google's steps. Replaces decision GS-3 of
 [gmail-signin.md](gmail-signin.md) (IMAP and SMTP with `https://mail.google.com/`). Everything else
 decided there stands: one Google project, the mailbox linked to the Google account (GS-5), several
 Gmail accounts per business each given to its own members (GS-R1), the `GMAIL_SIGNIN` flag (GS-6),
@@ -171,7 +171,7 @@ The flag stays off through all of it, so a half finished move can ship in a norm
 | Check | Result |
 |---|---|
 | Search and read | Works, on an inbox of 937 emails |
-| Paging fast through a big inbox | Refused by Gmail a few times. Fixed: reads keep a pace per account. Not yet seen live |
+| Paging fast through a big inbox | Refused by Gmail a few times. Fixed: reads keep a pace per account. Seen live after the fix: 10 pages of 50 in about two minutes, no refusals, longest wait 52 seconds |
 | Save an attachment | Works: a 127 KB picture, and an 18 MB PDF identical to the original (same SHA-256) |
 | Draft | Saved. It stays in Drafts after the reply goes out, because the app never deletes mail |
 | Archive with a label, then open by the same id | Works, one email and hundreds in batches |
@@ -179,8 +179,11 @@ The flag stays off through all of it, so a half finished move can ship in a norm
 | `in:spam` typed in a search | Treated as plain words |
 | Approved send, as a reply | Sent once |
 | Approved send with the 18 MB PDF (upload path) | Sent once, same size in Sent |
-| A customer's reply | Arrived, as the owner saw it. Not yet read by the member |
-| Switch from an app password, two accounts for two members, remove | Not done yet |
+| A customer's reply | Arrived, and the member found and read it |
+| Two Gmail accounts, two members | Each member lists and searches only their own |
+| Keep mail in the inbox | Filed mail is labelled, stays in the inbox and leaves the member's search |
+| Switch from an app password to Google | Works. Two emails handled before the switch stayed handled (7 found, 9 with handled mail) |
+| Remove the mailbox, then its Google account | The member's mailbox list is empty; the other member's mailbox is untouched |
 
 ## Tests
 
