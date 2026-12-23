@@ -4,7 +4,7 @@
  * (docs/designs/gmail-api.md, step 0), before the Gmail API client is built.
  * Developers only: not part of npm test, and not in the app.
  *
- *   node tools/gmail-probe/run.cjs <test account> [second test account]
+ *   node tools/gmail-probe/run.cjs <test account> [second test account] [--only=search]
  *
  * Use an account with no real mail. It opens Google's sign in page in the
  * browser, once per account, and asks for gmail.modify. It only sends to the
@@ -68,12 +68,15 @@ function client(token, fetchImpl = fetch, wait = sleep) {
 const build = (msg) => new Promise((resolve, reject) => new MailComposer(msg).compile().build((e, out) => (e ? reject(e) : resolve(out))));
 /** The app's own Message-ID shape (MailService.newMessageId). */
 const newMessageId = (address) => `<${randomBytes(12).toString('hex')}@${address.split('@')[1]}>`;
+/** Search words as words only: Gmail runs an operator, OR or a brace even inside
+ *  quotes, so everything but letters and digits goes, and capitals with it. */
+const plainWords = (text) => `"${text.toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ').trim()}"`;
 const header = (m, name) => (m.payload?.headers ?? []).find((h) => h.name.toLowerCase() === name.toLowerCase())?.value ?? null;
 const headersOf = (c, id) => c.get(`messages/${id}`, { format: 'metadata' });
 const down = (xs) => xs.every((x, i) => i === 0 || xs[i - 1] >= x);
 
-/** Runs every question. `second` is optional. Returns the answers. */
-async function probe({ address, c, second, wait = sleep, log = () => {} }) {
+/** Runs every question, or those whose name matches `only`. `second` is optional. Returns the answers. */
+async function probe({ address, c, second, only, wait = sleep, log = () => {} }) {
   const tag = `dbm-probe-${randomBytes(4).toString('hex')}`;
   const mine = new Set();
   const theirs = new Set();
@@ -81,6 +84,7 @@ async function probe({ address, c, second, wait = sleep, log = () => {} }) {
   const answers = {};
   let labelId = null;
   const ask = async (name, fn) => {
+    if (only && !['account', 'label'].includes(name) && !only.test(name)) return;
     try { answers[name] = await fn(); } catch (e) { answers[name] = { failed: e.message }; }
     log(name, answers[name]);
   };
@@ -94,16 +98,27 @@ async function probe({ address, c, second, wait = sleep, log = () => {} }) {
     return { ids: [], ms: Date.now() - from };
   };
   const to = second?.address ?? address;
-  const base = (subject, more = {}) => ({ from: address, to, subject: `${tag} ${subject}`, text: `Probe ${subject}`, messageId: newMessageId(address), ...more });
+  const base = (subject, more = {}) => ({ from: address, to, subject: `${tag} ${subject}`, text: `Probe ${subject}`, messageId: newMessageId(address), headers: { 'X-DBM-Send': subject }, ...more });
 
   /** What became of the Message-ID of one sent message, here and at the recipient. */
   const kept = async (sentId, wanted, subject) => {
     const m = await headersOf(c, sentId);
     const got = header(m, 'Message-ID');
-    const out = { kept: got === wanted, originalHeader: header(m, 'X-Google-Original-Message-ID') === wanted, sentLabel: (m.labelIds ?? []).includes('SENT') };
-    const byId = await find(c, `rfc822msgid:${wanted.replace(/[<>]/g, '')}`);
-    out.foundByOurId = byId.ids.includes(sentId);
-    out.foundAfterMs = out.foundByOurId ? byId.ms : null;
+    const hex = wanted.slice(1, wanted.indexOf('@'));
+    const bare = (v) => String(v).replace(/[<>]/g, '');
+    const out = {
+      kept: got === wanted,
+      // Where it went, if not: the new one's domain, and any header still holding ours.
+      nowEndsIn: got ? got.slice(got.indexOf('@')) : null,
+      oursStillIn: (m.payload?.headers ?? []).filter((h) => h.value.includes(hex)).map((h) => h.name),
+      ownHeaderKept: header(m, 'X-DBM-Send') === subject,
+      sentLabel: (m.labelIds ?? []).includes('SENT')
+    };
+    // The one it has now is looked for too: a slow search must not read as a lost id.
+    const now = await find(c, `rfc822msgid:${bare(got)}`);
+    out.foundByItsId = now.ids.includes(sentId);
+    out.foundAfterMs = out.foundByItsId ? now.ms : null;
+    out.foundByOurId = out.kept ? out.foundByItsId : (await find(c, `rfc822msgid:${bare(wanted)}`, 2)).ids.includes(sentId);
     if (second) {
       const there = await find(second.c, `subject:"${tag} ${subject}"`, 24);
       there.ids.forEach((i) => theirs.add(i));
@@ -138,13 +153,16 @@ async function probe({ address, c, second, wait = sleep, log = () => {} }) {
       const msg = base('draft');
       const d = await c.post('drafts', { message: { raw: (await build(msg)).toString('base64url') } });
       drafts.add(d.id);
-      const inDraft = header(await headersOf(c, d.message.id), 'Message-ID') === msg.messageId;
+      const draftId = header(await headersOf(c, d.message.id), 'Message-ID');
       const sent = await c.post('drafts/send', { id: d.id });
       mine.add(sent.id);
       let gone = false;
       try { await c.get(`drafts/${d.id}`); } catch (e) { gone = e.status === 404; }
       if (gone) drafts.delete(d.id);
-      return { keptInDraft: inDraft, draftGoneAfterSend: gone, newId: sent.id !== d.message.id, ...(await kept(sent.id, msg.messageId, 'draft')) };
+      // The draft's conversation is known before the send: does it lead to the sent email?
+      const thread = await c.get(`threads/${d.message.threadId}`, { format: 'minimal' }).catch(() => ({}));
+      const inThread = (thread.messages ?? []).some((x) => x.id === sent.id && (x.labelIds ?? []).includes('SENT'));
+      return { keptInDraft: draftId === msg.messageId, sameIdAsDraft: draftId === header(await headersOf(c, sent.id), 'Message-ID'), draftGoneAfterSend: gone, newId: sent.id !== d.message.id, foundInDraftsThread: inThread, ...(await kept(sent.id, msg.messageId, 'draft')) };
     });
 
     await ask('threads', async () => {
@@ -182,7 +200,6 @@ async function probe({ address, c, second, wait = sleep, log = () => {} }) {
       return out;
     });
 
-    // The rest puts messages straight into the mailbox: nothing is sent.
     await ask('label', async () => { labelId = (await c.post('labels', { name: tag })).id; return { made: true }; });
     if (!labelId) return answers;
     const insert = async (raw, more = [], source = 'dateHeader') => {
@@ -191,6 +208,29 @@ async function probe({ address, c, second, wait = sleep, log = () => {} }) {
       return m.id;
     };
 
+    await ask('one draft, sent twice', async () => {
+      const copies = async (subject) => {
+        await wait(5000);
+        const ids = (await c.get('messages', { labelIds: ['SENT'], q: `subject:"${tag} ${subject}"`, maxResults: 10 })).messages ?? [];
+        ids.forEach((m) => mine.add(m.id));
+        return ids.length;
+      };
+      const send = (id) => c.post('drafts/send', { id }).then((m) => { mine.add(m.id); return 'sent'; }, (e) => `refused ${e.status}`);
+      const draft = async (subject) => {
+        const d = await c.post('drafts', { message: { raw: (await build(base(subject))).toString('base64url') } });
+        drafts.add(d.id);
+        return d.id;
+      };
+      const a = await draft('again');
+      const inTurn = [await send(a), await send(a)];
+      const b = await draft('together');
+      const together = await Promise.all([send(b), send(b)]);
+      drafts.delete(a);
+      drafts.delete(b);
+      return { inTurn, copiesInTurn: await copies('again'), together, copiesTogether: await copies('together') };
+    });
+
+    // Up to the reply below, messages go straight into the mailbox: nothing is sent.
     await ask('order', async () => {
       // Dates out of step with arrival, so the two orders can be told apart.
       const days = [5, 1, 9, 3, 11, 7, 2, 10, 4, 8, 6, 12];
@@ -227,14 +267,44 @@ async function probe({ address, c, second, wait = sleep, log = () => {} }) {
     });
 
     await ask('search', async () => {
-      const a = await insert(await build({ ...base('findme'), text: 'the words in:spam are here' }));
+      const first = base('findme', { text: 'the words in:spam are here, don\'t miss Caf\u00e9 no. 12-B' });
+      const firstId = first.messageId;
+      const a = await insert(await build(first));
       const other = await insert(await build({ ...base('findme two'), text: 'nothing to see' }));
-      const count = async (o) => ((await c.get('messages', { maxResults: 50, ...o })).messages ?? []).map((m) => m.id);
-      await find(c, `subject:"${tag} findme two"`);
-      const both = await count({ labelIds: [labelId], q: `subject:"${tag} findme"` });
-      const words = await count({ labelIds: [labelId], q: '"in:spam"' });
-      const elsewhere = await count({ labelIds: ['SENT'], q: `subject:"${tag} findme"` });
-      return { labelAndQueryTogether: both.includes(a) && both.includes(other) && !elsewhere.includes(a), quotedOperatorIsWords: words.includes(a) && !words.includes(other) };
+      const list = async (o) => ((await c.get('messages', { maxResults: 50, ...o })).messages ?? []).map((m) => m.id);
+      const which = (ids) => [ids.includes(a) && 'first', ids.includes(other) && 'second'].filter(Boolean).join(' and ') || 'neither';
+      const from = Date.now();
+      let waited = 0;
+      while (!(await list({ labelIds: [labelId], q: `subject:"${tag} findme"` })).includes(other) && waited < 24) { waited++; await wait(2500); }
+      return {
+        // Wanted: first and second, first and second, neither, first, first, neither.
+        subject: which(await list({ q: `subject:"${tag} findme"` })),
+        labelAndSubject: which(await list({ labelIds: [labelId], q: `subject:"${tag} findme"` })),
+        otherLabelAndSubject: which(await list({ labelIds: ['DRAFT'], q: `subject:"${tag} findme"` })),
+        plainWord: which(await list({ labelIds: [labelId], q: '"words"' })),
+        quotedOperator: which(await list({ labelIds: [labelId], q: '"in:spam"' })),
+        bareOperator: which(await list({ labelIds: [labelId], q: 'in:spam' })),
+        // "subject:findme" is in no text: both here means quotes do not stop an operator.
+        quotedSubjectOperator: which(await list({ labelIds: [labelId], q: '"subject:findme"' })),
+        // Wanted: first for each, the words with the colon taken out.
+        colonAsSpace: which(await list({ labelIds: [labelId], q: '"in spam"' })),
+        colonAsSpaceInPhrase: which(await list({ labelIds: [labelId], q: '"words in spam are"' })),
+        // Wanted: neither. An OR, a minus or a brace in quotes is not a command.
+        quotedOr: which(await list({ labelIds: [labelId], q: '"words OR nothing"' })),
+        quotedMinus: which(await list({ labelIds: [labelId], q: '"-words"' })),
+        quotedBraces: which(await list({ labelIds: [labelId], q: '"{words nothing}"' })),
+        cleaned: Object.fromEntries(await Promise.all([
+          // Wanted: first for these four.
+          'in:spam', 'don\'t miss', 'CAF\u00c9', 'no. 12-B',
+          // Wanted: neither for these three, then second (its text has that word).
+          'subject:findme', 'words OR nothing', '{words nothing}', '-nothing'
+        ].map(async (w) => [w, which(await list({ labelIds: [labelId], q: plainWords(w) }))]))),
+        // Wanted: first and second, neither.
+        fromAddress: which(await list({ labelIds: [labelId], q: `from:${address}` })),
+        fromOther: which(await list({ labelIds: [labelId], q: 'from:nobody@example.com' })),
+        idKeptOnInsert: header(await headersOf(c, a), 'Message-ID') === firstId,
+        searchableAfterMs: waited < 24 ? Date.now() - from : null
+      };
     });
 
     await ask('filing', async () => {
@@ -247,6 +317,21 @@ async function probe({ address, c, second, wait = sleep, log = () => {} }) {
       await c.post(`messages/${id}/modify`, { addLabelIds: ['SPAM'] });
       const junk = await labels();
       return { startedInInbox: start.includes('INBOX') && start.includes('UNREAD'), archivedSameId: !archived.includes('INBOX') && !archived.includes('UNREAD') && archived.includes(labelId), junk: junk.includes('SPAM') };
+    });
+
+    await ask('reply through a draft', async () => {
+      const first = base('question');
+      const asked = await headersOf(c, await insert(await build(first)));
+      const raw = await build({ ...base('question', { inReplyTo: first.messageId, references: [first.messageId], headers: { 'X-DBM-Send': 'reply' } }), subject: `Re: ${first.subject}` });
+      const d = await c.post('drafts', { message: { raw: raw.toString('base64url'), threadId: asked.threadId } });
+      drafts.add(d.id);
+      const sent = await c.post('drafts/send', { id: d.id });
+      drafts.delete(d.id);
+      mine.add(sent.id);
+      // After a lost answer only the conversation and our header are known.
+      const thread = await c.get(`threads/${asked.threadId}`, { format: 'metadata' });
+      const ours = (thread.messages ?? []).filter((m) => (m.labelIds ?? []).includes('SENT') && header(m, 'X-DBM-Send') === 'reply').map((m) => m.id);
+      return { joins: sent.threadId === asked.threadId, foundByOwnHeader: ours.length === 1 && ours[0] === sent.id };
     });
     return answers;
   } finally {
@@ -300,18 +385,20 @@ async function signedIn(key, address) {
 }
 
 async function main() {
-  const [address, other] = process.argv.slice(2);
+  const args = process.argv.slice(2);
+  const only = args.find((a) => a.startsWith('--only='))?.slice('--only='.length);
+  const [address, other] = args.filter((a) => !a.startsWith('--'));
   if (![address, ...(other ? [other] : [])].every((a) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a ?? ''))) {
-    console.error('Usage: node tools/gmail-probe/run.cjs <test account> [second test account]');
+    console.error('Usage: node tools/gmail-probe/run.cjs <test account> [second test account] [--only=words in a question]');
     process.exit(2);
   }
   const key = googleKey();
   if (!key) throw new Error('No Google key: set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or put them in .env.');
   const first = await signedIn(key, address);
   const second = other ? await signedIn(key, other) : undefined;
-  const answers = await probe({ ...first, second, log: (name, a) => console.log(`\n${name}\n  ${JSON.stringify(a)}`) });
+  const answers = await probe({ ...first, second, ...(only ? { only: new RegExp(only, 'i') } : {}), log: (name, a) => console.log(`\n${name}\n  ${JSON.stringify(a)}`) });
   if (Object.values(answers).some((a) => a.failed)) process.exitCode = 1;
 }
 
-module.exports = { probe, client };
+module.exports = { probe, client, googleKey, signedIn };
 if (require.main === module) main().catch((e) => { console.error(e.message); process.exit(1); });
