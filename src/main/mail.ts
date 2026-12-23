@@ -66,7 +66,7 @@ import { ATTACHMENT_MAX_BYTES, AttachmentSaveError, saveAttachmentFile } from '.
 
 export { ATTACHMENT_MAX_BYTES };
 import { emailLabel, emailLinkFor, readEmailLink, type OriginalEmail } from '../shared/emailLink';
-import { OWN_SENDS_ONLY, GROUP_BODY_MAX, blankProblem, readPeople, approvedFiles, approvedThread, readPromises, proposalSendProblem, standingProblem, standingTooLong, threadFrom, STANDING_KIND_MAX, type CardEmail, type GroupPerson, type MailProposal, type SendRecord, type StandingApproval, type StandingCheckEmail, type ThreadHeaders } from '../shared/mailProposals';
+import { OWN_SENDS_ONLY, GROUP_BODY_MAX, blankProblem, readPeople, approvedFiles, approvedThread, readPromises, proposalSendProblem, standingProblem, standingTooLong, threadFrom, STANDING_KIND_MAX, addressKey, addressesIn, leftOutOf, type CardEmail, type GroupPerson, type LeftOut, type MailPeople, type MailPerson, type MailProposal, type SendRecord, type StandingApproval, type StandingCheckEmail, type ThreadHeaders } from '../shared/mailProposals';
 import { unfoundedMoneyReason } from '../shared/standingFacts';
 import { resolve as resolvePath } from 'node:path';
 import { OUTGOING_HELD_MAX, OutgoingFileError, contentTypeOf, parseAttachPaths, type OutgoingFile, type OutgoingFiles } from './outgoingFiles';
@@ -545,6 +545,12 @@ function withTimeout<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
   });
 }
 
+/** Each person in a parsed From, To, Cc or Reply-To, a group's members too. */
+function peopleOf(a: any): MailPerson[] {
+  return (Array.isArray(a) ? a : a ? [a] : []).flatMap((x: any) => x.value ?? []).flatMap((v: any) => v.group ?? [v])
+    .filter((v: any) => v?.address).map((v: any) => ({ ...(v.name ? { name: String(v.name) } : {}), address: String(v.address) }));
+}
+
 function addrText(a: any): string {
   if (!a) return '';
   if (Array.isArray(a)) return a.map(addrText).filter(Boolean).join(', ');
@@ -562,14 +568,9 @@ export interface MailRef { mailbox: string; id: string; messageId?: string }
 
 /** What the last email finder found: the other person's newest email, and
  *  the office's own newest when it came after theirs (MailService.lastFromThem). */
-export interface LastEmails { theirs?: CardEmail; ours?: CardEmail }
+export interface LastEmails { theirs?: CardEmail; ours?: CardEmail; leftOut?: LeftOut }
 /** Why the finder found nothing it could trust, as one fixed word for the log (M6). */
 export type LastEmailMiss = 'not-found' | 'timeout' | 'too-many' | 'unreadable';
-
-/** The addresses in a To or Cc line, lowercased: "Rob <rob@x.example>, b@y.example". */
-export function addressesIn(line: string): string[] {
-  return [...new Set((line.match(/[^\s<>,;"'()]+@[^\s<>,;"'()]+/g) ?? []).map((a) => a.toLowerCase()))];
-}
 
 /** A subject without its reply and forward prefixes, for matching a
  *  conversation whose thread headers broke: "Re: Fwd: Tours" is "Tours". */
@@ -1329,7 +1330,7 @@ export class MailService {
    *  both, since handled mail is archived (eng E1). Bounded by reads and one
    *  deadline; any failure gives a reason word, never a partial answer.
    *  Nothing found is `{}`, not a failure. Nothing here reaches the writer. */
-  async lastFromThem(id: string, start: { ref?: MailRef; messageId?: string }, reply: { people: string[]; subject: string }, budgetMs = LAST_EMAIL_BUDGET_MS): Promise<LastEmails | { unread: LastEmailMiss }> {
+  async lastFromThem(id: string, start: { ref?: MailRef; messageId?: string }, reply: { people: string[]; subject: string; named?: string }, budgetMs = LAST_EMAIL_BUDGET_MS): Promise<LastEmails | { unread: LastEmailMiss }> {
     const deadline = Date.now() + budgetMs;
     const left = (): number => {
       const ms = deadline - Date.now();
@@ -1337,13 +1338,14 @@ export class MailService {
       return ms;
     };
     const ours = this.businessAddresses();
-    type Seen = { messageId: string; from: string; fromAddress: string; date: number; references: string[]; subject: string };
+    type Seen = { messageId: string; from: string; fromAddress: string; date: number; references: string[]; subject: string; mail: MailPeople };
     const head = async (buf: Buffer): Promise<Seen> => {
       const p = await simpleParser(buf, { skipHtmlToText: true, skipTextToHtml: true, skipImageLinks: true });
       return {
         messageId: p.messageId ?? '', from: addrText(p.from), fromAddress: (p.from?.value?.[0]?.address ?? '').toLowerCase(),
         date: p.date?.getTime() ?? 0, subject: p.subject ?? '',
-        references: Array.isArray(p.references) ? p.references : p.references ? [p.references] : []
+        references: Array.isArray(p.references) ? p.references : p.references ? [p.references] : [],
+        mail: { from: peopleOf(p.from), replyTo: peopleOf(p.replyTo), to: peopleOf(p.to), cc: peopleOf(p.cc) }
       };
     };
     const card = (m: Seen): CardEmail => ({ mailbox: id, messageId: m.messageId, label: emailLabel(m.from, m.date ? new Date(m.date).toISOString() : ''), at: m.date });
@@ -1363,7 +1365,7 @@ export class MailService {
             const uids = newestFirst(await c.search({ ...query, draft: false }, { uid: true })).slice(0, LAST_EMAIL_MAX_HITS);
             let top: Seen | null = null;
             for (const uid of uids) {
-              const m = await c.fetchOne(String(uid), { uid: true, headers: ['message-id', 'from', 'date', 'subject', 'references'] }, { uid: true }).catch(() => null) as { headers?: Buffer | string } | false | null;
+              const m = await c.fetchOne(String(uid), { uid: true, headers: ['message-id', 'from', 'reply-to', 'to', 'cc', 'date', 'subject', 'references'] }, { uid: true }).catch(() => null) as { headers?: Buffer | string } | false | null;
               if (!m || !m.headers) continue;
               const seen = await head(Buffer.isBuffer(m.headers) ? m.headers : Buffer.from(String(m.headers)));
               if (seen.messageId && keep(seen) && (!top || seen.date > top.date)) top = seen;
@@ -1388,38 +1390,66 @@ export class MailService {
         first = await read(start.messageId);
       }
       if (!first) return { unread: 'not-found' };
-      // Back through the thread, newest first, to their newest email. The
-      // first email of ours met on the way is our newest.
-      let theirs: Seen | null = null;
-      let ourNewest: Seen | null = null;
+      const at = first;
+      const outside = (m: Seen): boolean => !ours.has(m.fromAddress);
+      const later = (a: Seen | null, b: Seen | null): Seen | null => (!a || (b && b.date > a.date) ? b : a);
+      /** Their newest email that answers the start, sent after `after`. */
+      const answering = async (from: (m: Seen) => boolean, after: number): Promise<Seen | null> =>
+        (at.messageId ? newestIn({ header: { references: at.messageId } }, (m) => outside(m) && from(m) && m.date > after) : null);
       const chain = [first.messageId, ...[...first.references].reverse()].filter(Boolean);
-      let exhausted = false;
-      for (let i = 0; i < chain.length && !theirs; i++) {
-        const m = i === 0 ? first : await read(chain[i]).catch((e) => { if (e instanceof MailError && e.message === 'too-many') { exhausted = true; return null; } throw e; });
-        if (!m) break;
-        if (ours.has(m.fromAddress)) { ourNewest ??= m; continue; }
-        theirs = m;
-      }
       const known = new Set(chain);
-      if (theirs) {
-        // They may have written again since, answering any email of the chain.
-        const from = theirs.fromAddress;
-        const newer = await newestIn({ header: { references: first.messageId } }, (m) => !ours.has(m.fromAddress) && m.fromAddress === from && m.date > theirs!.date);
-        if (newer) theirs = newer;
+      /** Their newest email with this subject, for a thread that broke. */
+      const bySubject = async (addresses: string[]): Promise<Seen | null> => {
+        const people = addresses.slice(0, LAST_EMAIL_MAX_PEOPLE);
+        const subject = plainSubject(reply.subject || at.subject);
+        if (!people.length || !subject) return null;
+        const fromQuery = people.length === 1 ? { from: people[0] } : { or: people.map((a) => ({ from: a })) };
+        return newestIn({ ...fromQuery, subject }, (m) => outside(m) && people.includes(addressKey(m.fromAddress)) && plainSubject(m.subject).toLowerCase() === subject.toLowerCase());
+      };
+      // Who is being answered (reply-card-right-person.md, M1). A group
+      // conversation holds emails from several people, and the reply may
+      // start at our own.
+      let theirs: Seen | null = null;
+      let exhausted = false;
+      if (outside(first)) {
+        // The email it starts at is theirs. They may have written again since.
+        const from = first.fromAddress;
+        theirs = later(first, await answering((m) => m.fromAddress === from, first.date));
       } else {
-        // The chain holds none of theirs: their newest email with this
-        // subject, from the people the reply goes to.
-        const people = [...new Set(reply.people.map((a) => a.toLowerCase()).filter((a) => a && !ours.has(a)))].slice(0, LAST_EMAIL_MAX_PEOPLE);
-        const subject = plainSubject(reply.subject || first.subject);
-        if (people.length && subject) {
-          const fromQuery = people.length === 1 ? { from: people[0] } : { or: people.map((a) => ({ from: a })) };
-          theirs = await newestIn({ ...fromQuery, subject }, (m) => people.includes(m.fromAddress) && plainSubject(m.subject).toLowerCase() === subject.toLowerCase() && !known.has(m.messageId));
+        const within = async (messageId: string): Promise<Seen | null> => read(messageId).catch((e) => { if (e instanceof MailError && e.message === 'too-many') { exhausted = true; return null; } throw e; });
+        // The email the member says it answers.
+        const named = reply.named && reply.named !== first.messageId ? await within(reply.named) : null;
+        if (named && outside(named)) {
+          const from = named.fromAddress;
+          theirs = later(named, await answering((m) => m.fromAddress === from, named.date));
+          // Named from a thread this one lost: a newer one may be lost too.
+          if (!known.has(named.messageId) && !named.references.some((id) => known.has(id))) theirs = later(theirs, await bySubject([addressKey(from)]));
+        } else {
+          // None named: back through the thread to the first email not ours,
+          // then whoever the reply goes to, before anyone else in it.
+          let back: Seen | null = null;
+          for (let i = 1; i < chain.length && !back; i++) {
+            const m = await within(chain[i]);
+            if (!m) break;
+            if (outside(m)) back = m;
+          }
+          const to = [...new Set(reply.people.map(addressKey))].filter((a) => a && !ours.has(a));
+          const isTo = (m: Seen): boolean => to.includes(addressKey(m.fromAddress));
+          if (back && isTo(back)) theirs = later(back, await answering(isTo, back.date));
+          else {
+            theirs = later(await answering(isTo, 0), await bySubject(to));
+            if (!theirs && back) {
+              const from = back.fromAddress;
+              theirs = later(back, await answering((m) => m.fromAddress === from, back.date));
+            }
+          }
         }
       }
       // A chain longer than the reads allow, with nothing found by subject
       // either, is a miss to log, not "they never wrote".
       if (!theirs) return exhausted ? { unread: 'too-many' } : {};
-      return { theirs: card(theirs), ...(ourNewest && ourNewest.date > theirs.date ? { ours: card(ourNewest) } : {}) };
+      const leftOut = leftOutOf(theirs.mail, reply.people, [...ours]);
+      return { theirs: card(theirs), ...(!outside(first) && first.date > theirs.date ? { ours: card(first) } : {}), ...(leftOut ? { leftOut } : {}) };
     } catch (e) {
       if (e instanceof MailError && e.message === 'too-many') return { unread: 'too-many' };
       const kind = classifyMailError(e).kind;
@@ -2621,7 +2651,7 @@ async function runMailRequest(
     const at = replyStart();
     if (!at) return null;
     const people = addressesIn(`${input.to},${input.cc ?? ''}`);
-    const got = await Promise.resolve().then(() => svc.lastFromThem(at.mailbox, at.start, { people, subject: input.subject })).catch((): { unread: LastEmailMiss } => ({ unread: 'unreadable' }));
+    const got = await Promise.resolve().then(() => svc.lastFromThem(at.mailbox, at.start, { people, subject: input.subject, ...(answersLink && (answersLink.mailbox || mailbox) === at.mailbox ? { named: answersLink.messageId } : {}) })).catch((): { unread: LastEmailMiss } => ({ unread: 'unreadable' }));
     if ('unread' in got) {
       try { deps.audit?.({ kind: 'reply-last-unread', agentId, mailbox: at.mailbox, reason: got.unread }); } catch { /* the reply goes on */ }
       return null;
@@ -2629,9 +2659,9 @@ async function runMailRequest(
     return got;
   })();
   /** What a filed card keeps of the finder: nothing when it found none. */
-  const lastOnCard = async (): Promise<{ theirLast?: CardEmail; ourLast?: CardEmail }> => {
+  const lastOnCard = async (): Promise<{ theirLast?: CardEmail; ourLast?: CardEmail; leftOut?: LeftOut }> => {
     const l = await lastEmails();
-    return l?.theirs ? { theirLast: l.theirs, ...(l.ours ? { ourLast: l.ours } : {}) } : {};
+    return l?.theirs ? { theirLast: l.theirs, ...(l.ours ? { ourLast: l.ours } : {}), ...(l.leftOut ? { leftOut: l.leftOut } : {}) } : {};
   };
   /** The check's outcome, or null when there is nothing to check. */
   const checkParts = async (path: 'send' | 'card' | 'draft', email: { to: string; subject: string; body: string }) => {

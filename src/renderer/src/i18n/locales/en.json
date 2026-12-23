@@ -3431,6 +3431,8 @@
     "replyingTo": "Replying to",
     "theirLast": "Their last email",
     "ourLast": "Our last email",
+    "notOnReply": "Not on this reply: {{people}}",
+    "notOnReplyMore": "{{people}} and {{more}} more",
     "attachmentOpen": "Open {{name}}",
     "attachmentOpening": "Opening",
     "attachmentKind": "This kind of file only opens from your mail app.",

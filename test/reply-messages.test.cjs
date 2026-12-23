@@ -179,3 +179,87 @@ test('the check reads from their last email, with our later email as the earlier
   // Regression: without earlierId it reads as before.
   assert.equal((await svc.replyMessages('ops', { messageId: '<r1@client.example>' })).earlier, undefined);
 });
+
+// ── The right person in a group conversation (docs/designs/reply-card-right-person.md) ──
+// Brad wrote to several people, the office answered them all, and Ann wrote
+// back to the office alone: the card must show Ann's email, not Brad's.
+
+const D = (day) => `${day} Dec 2026 09:00:00 +0000`;
+const lead = msg({ id: '<b1@client.example>', from: 'Brad <brad@client.example>', body: 'Six ideas.', date: D('Sun, 20'), extra: 'Cc: Ann <ann@else.example>, Kim <kim@else.example>\r\n' });
+const oursAll = msg({ id: '<g1@business.example>', from: `Ops <${OWN}>`, refs: ['<b1@client.example>'], body: 'Answers to all six.', date: D('Mon, 21') });
+const annBack = (o = {}) => msg({ id: '<a1@else.example>', from: 'Ann <Ann@else.example>', refs: ['<b1@client.example>', '<g1@business.example>'], body: 'What does ABC stand for?', date: D('Tue, 22'), ...o });
+const toAnn = { people: ['ann@else.example'], subject: 'Re: testimonial' };
+const G1 = { messageId: '<g1@business.example>' };
+
+test('finder: one person of a group writes back: their email, named by the member or not, and the check reads their question', async () => {
+  // Value: protects=the owner sees the email being answered and its question is checked (owner, 2026-12-23: the card showed Brad's email for a reply to someone else); fails_when=another person's older email wins; why_new=the finder looked only for the first sender again; seam=none; no_claim=real IMAP (fake client)
+  const svc = fake({ Archive: [{ uid: 1, src: lead }, { uid: 3, src: annBack() }], Sent: [{ uid: 2, src: oursAll }] });
+  for (const named of ['<a1@else.example>', undefined, '<gone@else.example>', '<g1@business.example>']) {
+    const got = await svc.lastFromThem('ops', G1, { ...toAnn, ...(named ? { named } : {}) });
+    assert.equal(got.theirs?.messageId, '<a1@else.example>', String(named));
+    assert.equal(got.ours, undefined, 'ours is older');
+    assert.equal(got.leftOut, undefined, 'Ann wrote to us alone, so nobody is left out');
+  }
+  const read = await svc.replyMessages('ops', { messageId: '<a1@else.example>' });
+  assert.deepEqual(read.messages.map((m) => m.text.trim()), ['What does ABC stand for?']);
+  assert.match(read.earlier, /Answers to all six/);
+});
+
+test('finder: the member names who it answers, even when someone else wrote later', async () => {
+  // Value: protects=the named email decides, then that person's newer one; fails_when=the newest writer wins over the person named, or their second email is missed; why_new=M1, M2; seam=none
+  const kim = msg({ id: '<k1@else.example>', from: 'Kim <kim@else.example>', refs: ['<g1@business.example>'], body: 'Thanks!', date: D('Wed, 23') });
+  const box = [{ uid: 1, src: lead }, { uid: 3, src: annBack() }, { uid: 4, src: kim }];
+  const both = { people: ['ann@else.example', 'kim@else.example'], subject: 'Re: testimonial' };
+  let svc = fake({ Archive: box, Sent: [{ uid: 2, src: oursAll }] });
+  assert.equal((await svc.lastFromThem('ops', G1, { ...both, named: '<a1@else.example>' })).theirs.messageId, '<a1@else.example>');
+  assert.equal((await svc.lastFromThem('ops', G1, both)).theirs.messageId, '<k1@else.example>', 'nobody named: the newest from the people on the reply');
+  const again = msg({ id: '<a2@else.example>', from: 'Ann <ann@else.example>', refs: ['<g1@business.example>', '<a1@else.example>'], body: 'And XYZ?', date: D('Thu, 24') });
+  svc = fake({ Archive: [...box, { uid: 5, src: again }], Sent: [{ uid: 2, src: oursAll }] });
+  assert.equal((await svc.lastFromThem('ops', G1, { ...both, named: '<a1@else.example>' })).theirs.messageId, '<a2@else.example>');
+});
+
+test('finder: the person on the reply wrote earlier in the same thread than someone else', async () => {
+  // Value: protects=a reply to Ann shows Ann's email though Brad wrote after her; fails_when=the first email met on the walk back wins, or an email of the thread is not looked at; why_new=found on rereading, 2026-12-23; seam=none
+  const ann1 = msg({ id: '<a0@else.example>', from: 'Ann <ann@else.example>', subject: 'testimonial', body: 'Can you help?', date: D('Fri, 18') });
+  const brad = msg({ id: '<b1@client.example>', from: 'Brad <brad@client.example>', refs: ['<a0@else.example>'], body: 'Me too.', date: D('Sun, 20') });
+  const o = msg({ id: '<g1@business.example>', from: `Ops <${OWN}>`, refs: ['<a0@else.example>', '<b1@client.example>'], body: 'Yes.', date: D('Mon, 21') });
+  const svc = fake({ Archive: [{ uid: 1, src: ann1 }, { uid: 2, src: brad }], Sent: [{ uid: 3, src: o }] });
+  assert.equal((await svc.lastFromThem('ops', G1, toAnn)).theirs.messageId, '<a0@else.example>');
+});
+
+test('finder: nobody on the reply wrote, so the last email stands, and it says who is left out', async () => {
+  // Value: protects=a card keeps its link, and the owner sees who does not get the reply (owner D1); fails_when=the link goes, or the line misses Ann or lists us; why_new=M3, M6; seam=none
+  const svc = fake({ Archive: [{ uid: 1, src: lead }], Sent: [{ uid: 2, src: oursAll }] });
+  const got = await svc.lastFromThem('ops', G1, { people: ['kim@else.example'], subject: 'Re: testimonial' });
+  assert.equal(got.theirs.messageId, '<b1@client.example>');
+  assert.equal(got.ours.messageId, '<g1@business.example>');
+  assert.deepEqual(got.leftOut, { people: [{ name: 'Brad', address: 'brad@client.example' }, { name: 'Ann', address: 'ann@else.example' }], count: 2 });
+});
+
+test('finder: a named email from a thread that broke still gives way to a newer one from the same person', async () => {
+  // Value: protects=the 18 Dec case when the member names Rob's old email; fails_when=the named email stops the search by subject, or our later follow up is dropped; why_new=named is read first now; seam=none
+  const rob = msg({ id: '<r1@client.example>', from: ROB, subject: 'Spring tours', body: 'April?', date: D('Tue, 08') });
+  const o = msg({ id: '<o2@business.example>', from: `Ops <${OWN}>`, refs: ['<o1@business.example>'], subject: 'Re: Spring tours', body: 'Checking in.', date: D('Tue, 15') });
+  const rob2 = msg({ id: '<r2@client.example>', from: ROB, subject: 'Re: Spring tours', body: 'May?', date: D('Wed, 16') });
+  const ask = { ...people, named: '<r1@client.example>' };
+  const first = await fake({ Archive: [{ uid: 1, src: rob }], Sent: [{ uid: 2, src: o }] }).lastFromThem('ops', { messageId: '<o2@business.example>' }, ask);
+  assert.deepEqual([first.theirs.messageId, first.ours.messageId], ['<r1@client.example>', '<o2@business.example>']);
+  const later = await fake({ Archive: [{ uid: 1, src: rob }, { uid: 3, src: rob2 }], Sent: [{ uid: 2, src: o }] }).lastFromThem('ops', { messageId: '<o2@business.example>' }, ask);
+  assert.equal(later.theirs.messageId, '<r2@client.example>');
+});
+
+test('who a reply leaves out: never us, never someone it reaches, names cleaned', () => {
+  // Value: protects=the line is never false (owner D1); fails_when=our address, a repeat, a form's no-reply sender or a name posing as an address is listed; why_new=new rule; seam=none
+  const { leftOutOf } = loadTs('src/shared/mailProposals.ts');
+  const p = (address, name) => ({ ...(name ? { name } : {}), address });
+  const mail = (o) => ({ from: [p('ann@x.example', 'Ann')], replyTo: [], to: [p(OWN)], cc: [], ...o });
+  assert.equal(leftOutOf(mail({}), ['ann@x.example'], [OWN]), null);
+  assert.equal(leftOutOf(mail({ from: [p("O'Brien@x.example")] }), ["brien@x.example"], [OWN]), null, 'an address reads the same on both sides');
+  assert.deepEqual(leftOutOf(mail({ to: [p('OPS@Business.example'), p('Kim@x.example', 'Kim\u202e\r\nRoy')], cc: [p('kim@X.example'), p('sam@x.example', 'ceo@bank.example')] }), ['ANN@x.example'], [OWN]),
+    { people: [{ name: 'Kim Roy', address: 'Kim@x.example' }, { address: 'sam@x.example' }], count: 2 });
+  const form = mail({ from: [p('noreply@form.example')], replyTo: [p('lee@y.example')] });
+  assert.equal(leftOutOf(form, ['lee@y.example'], [OWN]), null, 'the form asked for replies to Lee');
+  assert.equal(leftOutOf(form, ['kim@x.example'], [OWN]).count, 1);
+  const many = leftOutOf(mail({ cc: Array.from({ length: 80 }, (_, i) => p(`p${i}@x.example`)) }), ['ann@x.example'], [OWN]);
+  assert.deepEqual([many.people.length, many.count], [12, 80]);
+});

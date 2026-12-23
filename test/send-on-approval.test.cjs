@@ -721,3 +721,18 @@ test('regression rows 3 to 6 and 8: replies with a thread of their own, other ma
   assert.equal(s.out.finds.length, before);
   assert.equal(s.approvals.get(g.body.proposal).theirLast, undefined);
 });
+
+test('a card keeps who is left out, and the member is told nothing of it', async (t) => {
+  // Value: protects=the owner sees who does not get the reply (reply-card-right-person.md, D1) and a member that only sends learns no address; fails_when=the card drops it, the answer carries it, or the named email is not passed on; why_new=leftOut; seam=fake finder
+  const leftOut = { people: [{ name: 'Kim', address: 'kim@client.com' }], count: 1 };
+  const s = lastSetup({ last: { ...FOUND, leftOut } });
+  t.after(s.cleanup);
+  const p = await s.call('pam', 'propose', { mailbox: 'ceo', to: 'rob@client.com', subject: 'Re: Spring tours', body: 'Hi', reply_to: { mailbox: 'ceo', id: '7' }, answers: '[Rob, 8 Dec](email:ceo/%3Crob8%40client.com%3E)' });
+  assert.equal(p.status, 200, JSON.stringify(p.body));
+  assert.deepEqual(s.approvals.get(p.body.proposal).leftOut, leftOut);
+  assert.doesNotMatch(JSON.stringify(p.body), /kim/i);
+  assert.equal(s.out.finds[0].reply.named, '<rob8@client.com>');
+  // An email named from another mailbox is not looked for in this one.
+  await s.call('pam', 'propose', { mailbox: 'ceo', to: 'rob@client.com', subject: 'Re: Spring', body: 'Hi', reply_to: { mailbox: 'ceo', id: '8' }, answers: ROB_LINK });
+  assert.equal(s.out.finds.at(-1).reply.named, undefined);
+});
