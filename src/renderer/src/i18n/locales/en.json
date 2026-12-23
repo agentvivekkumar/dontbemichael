@@ -998,7 +998,7 @@
   },
   "industryCard": {
     "title": "Which industry are you in?",
-    "why": "Your team works from it, and it goes in the weekly count.",
+    "why": "Your team works from it.",
     "failed": "That could not be saved. Try again.",
     "notNow": "Not now",
     "save": "Save"

@@ -92,7 +92,7 @@ Needs you, once per business, for "Something else", SaaS/Consulting and Pro Serv
  Which industry are you in?
  [Michael]
  [ Pick one                                                 v ]
- Your team works from it, and it goes in the weekly count.
+ Your team works from it.
                                             [ Not now ] [ Save ]
 ```
 
