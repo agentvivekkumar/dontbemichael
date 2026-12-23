@@ -103,14 +103,17 @@ test('cards name links; documents show them as written (D3, D5, D6, R2)', () => 
   assert.match(view, /if \(card && isExternal\(h\)\) \{/, 'naming only in card mode');
   assert.match(view, /const name = bare \? linkName\(h\) : null;/);
   assert.match(view, /if \(!bare \|\| name\) \{/, 'an unparseable pasted URL keeps its raw text');
-  assert.match(view, /<Icon name=\{mail \? 'mail' : 'external'\}/);
+  assert.match(view, /<Icon name="external"/);
   assert.match(view, /\{'\\u2060'\}/, 'a word joiner keeps the icon on the last word');
-  assert.match(view, /t\(mail \? 'markdown\.opensInEmail' : 'markdown\.opensInBrowser'\)/);
+  assert.match(view, /t\('markdown\.opensInBrowser'\)/);
+  // No address on a card starts an email (owner, 2026-12-22): it is caught before any branch that opens a link.
+  const mail = view.indexOf("if (card && /^mailto:/i.test(h)) {");
+  assert.ok(mail > 0 && mail < view.indexOf('openExternal?.(h)'), 'an address copies');
   assert.match(view, /\{real && <span className="cth-md-linkhost"> \(\{real\}\)<\/span>\}/);
   assert.match(read('src/renderer/src/components/Icon.tsx'), /'external' \| 'mail'/);
   for (const loc of ['en']) {
     const m = JSON.parse(read(`src/renderer/src/i18n/locales/${loc}.json`)).markdown;
-    assert.ok(m?.opensInBrowser && m?.opensInEmail, `${loc} has both phrases`);
+    assert.ok(m?.opensInBrowser && m?.copyAddress && m?.addressCopied && m?.addressCopyFailed, `${loc} has its phrases`);
   }
 });
 

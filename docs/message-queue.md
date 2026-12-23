@@ -3,7 +3,8 @@
 Every agent runs a real CLI in a real PTY. That CLI has exactly one input line, and
 you are not the only one who wants it: you type into the terminal directly, and the
 harness also has messages of its own to deliver. This document is the contract for
-who gets that line and when.
+who gets that line and when. Since 0.7.1 the only terminal you type into is Michael's: a
+team member's terminal is watch only (`docs/designs/remove-one-to-one.md`).
 
 Two different queues get called "the queue". They are not the same thing:
 

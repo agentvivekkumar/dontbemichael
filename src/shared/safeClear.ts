@@ -8,7 +8,7 @@
  *    prompt cache has gone cold, so its next message would reread it all at
  *    full price anyway.
  *  - Safe: nothing is open for it (cards, inbox, replies it's waiting on, Ask me
- *    questions it raised), and it isn't paused, on hold or busy.
+ *    questions it raised), and it isn't paused or busy.
  *  - Handoff: the agent writes what's unfinished to memory/handoff.md first; the
  *    new conversation starts with it.
  *  - Undo: Claude Code keeps the old conversation, and the app can restart the
@@ -33,7 +33,6 @@ export interface ClearFacts {
   isAssistant: boolean;
   /** Claude Code is the engine this can type `/clear` into. */
   isClaude: boolean;
-  held: boolean;
   paused: boolean;
   contextTokens: number;
   /** Since the agent last printed anything or last hit a hook. */
@@ -53,7 +52,7 @@ export function clearBlocker(f: ClearFacts, idleNeededMs = CLEAR_IDLE_MS): strin
   if (f.isGod) return 'michael';
   if (f.isAssistant) return 'assistant';
   if (!f.isClaude) return 'engine';
-  if (f.held || f.paused) return 'held';
+  if (f.paused) return 'held';
   if (f.contextTokens < CLEAR_MIN_TOKENS) return 'small';
   if (f.idleMs < idleNeededMs) return 'active';
   if (f.openCards > 0) return 'open-card';

@@ -205,7 +205,7 @@ test('#837: a failed background call reports how Claude was started and which co
   assert.deepEqual(F.cleanContext('hidden-call-failed', { launch: 'C:\\npm\\claude.cmd', missing: 'claude.cmd' }), {}, 'only the closed words');
   assert.deepEqual(F.cleanContext('trust-check-failed', { way: 'in', size: 'under-2k', launch: 'exe', missing: 'claude' }), { launch: 'exe', missing: 'claude', size: 'under-2k', way: 'in' });
   const runner = read('src/main/hiddenClaude.ts');
-  assert.match(runner, /if \(!r\.ok\) \{\s*const missing = r\.exitCause === 'command-not-found' \? missingCommand\(tail\) : null;\s*r = \{ \.\.\.r, exitContext: \{ launch, \.\.\.\(missing \? \{ missing \} : \{\}\) \} \};\s*\}\s*tail = '';/, 'read before the tail is cleared');
+  assert.match(runner, /if \(!r\.ok\) \{\s*const missing = r\.exitCause === 'command-not-found' \? missingCommand\(tail\) : null;\s*const stalled = [^\n]+\s*r = \{ \.\.\.r, exitContext: \{ launch, \.\.\.\(missing \? \{ missing \} : \{\}\), \.\.\.\(stalled \? \{ drew: firstDrawBucket\(drewMs\) \} : \{\}\), [^\n]+\} \};\s*\}\s*tail = '';/, 'read before the tail is cleared');
   const sites = {
     'src/main/fileFitCheck.ts': 1, 'src/main/standingCheck.ts': 1, 'src/main/workStyleConvert.ts': 2
   };

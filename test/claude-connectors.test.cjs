@@ -203,7 +203,8 @@ test('the hook shim refuses MCP calls when it cannot reach the app, and leaves o
     assert.equal(JSON.parse(run('ReadMcpResourceTool', env).stdout).hookSpecificOutput.permissionDecision, 'deny');
     const bash = run('Bash', env);
     assert.equal(bash.status, 0);
-    assert.equal(bash.stdout, '', 'built-in tools go on as before');
+    assert.match(JSON.parse(bash.stdout).hookSpecificOutput.permissionDecisionReason, /Run it again/, 'a shell command waits for the app (plain-member-asks.md, P6)');
+    assert.equal(run('Glob', env).stdout, '', 'other built-in tools go on as before');
     // Research's every call fails closed: the hook is its file tools' only wall (ship review pass 3).
     for (const tool of ['Read', 'Grep', 'Write', 'Bash']) {
       const r = JSON.parse(run(tool, { ...env, AGENT_ID: 'research' }).stdout);
@@ -462,7 +463,7 @@ test('an MCP call over the hook frame limit is checked on its short fields and a
   const big = { body: 'x'.repeat(300_000), title: 'Notes' };
   assert.equal(shimDecision(await throughShim(t, GRANTED, { tool_name: 'mcp__claude_ai_HubSpot__x', tool_input: big })), 'allow');
   assert.equal(shimDecision(await throughShim(t, GRANTED, { tool_name: 'mcp__claude_ai_Google_Drive__x', tool_input: big })), 'deny', 'still refused when not given');
-  assert.equal(await throughShim(t, GRANTED, { tool_name: 'Bash', tool_input: big }), '', 'built-in tools are unchanged');
+  assert.equal(await throughShim(t, GRANTED, { tool_name: 'Bash', tool_input: big }), '{}', 'a long shell command reaches the app and runs');
 });
 
 // Value: protects=inside a Task subagent every gate checks the call as the team member, and a subagent finishing is not the agent finishing; fails_when=the shim keeps Claude Code's subagent id in agent_id (grants refused, folder privacy skipped) or the hook treats SubagentStop as the agent's stop; why_new=Claude Code 2.1.287 sets agent_id inside subagents and no test sent one; seam=none

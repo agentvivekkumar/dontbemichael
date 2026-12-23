@@ -1,3 +1,5 @@
+import type { WAITING_SCREEN } from '../shared/failureReport';
+
 /**
  * The answer a hidden Claude session is writing, read off its rendered screen
  * while it streams (owner, 2026-10-03: "Suggest me" sat on "Writing..." with no
@@ -51,4 +53,28 @@ export function screenThinking(lines: string[]): number | null {
     if (m) return Number(m[1] ?? 0) * 60 + Number(m[2]);
   }
   return null;
+}
+
+/** What a session that never took its question shows, as one fixed word for a
+ *  failure report (issue 873). `lines` are the rendered screen's, `typed` what
+ *  the app typed: only text of ours in the box counts as the question, so the
+ *  hint Claude shows in an empty box does not. */
+export function waitingScreen(lines: readonly string[], typed: string): (typeof WAITING_SCREEN)[number] {
+  const bare = (t: string): string => t.replace(/[^\p{L}\p{N}]/gu, '');
+  const own = bare(typed);
+  const ours = (t: string, least: number): boolean => { const b = bare(t).slice(0, 60); return b.length >= least && own.includes(b); };
+  const shown = lines.map((l) => l.trim()).filter(Boolean);
+  const rule = (l: string | undefined): boolean => /^\u2500{10}/.test(l ?? '');
+  // The last box: a rule, what is in it, a rule.
+  let top = shown.length - 3;
+  while (top >= 0 && !(rule(shown[top]) && !rule(shown[top + 1]) && shown.slice(top + 2).some(rule))) top--;
+  if (top >= 0) {
+    const inBox = shown[top + 1].replace(/^\u276f\s*/, '');
+    // A list to choose from is drawn with the same marks.
+    if (/^\d+\./.test(inBox)) return 'unknown';
+    if (/^\[Pasted text/.test(inBox) || ours(inBox, 4)) return 'typed';
+    return shown[top + 1].startsWith('\u276f') ? 'empty-box' : 'unknown';
+  }
+  // No box yet: only Claude's name, or our own typing shown back.
+  return shown.every((l) => ours(l, 1) || !bare(l) || /Claude\s?Code\s?v\d/.test(l)) ? 'starting' : 'unknown';
 }

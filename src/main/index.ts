@@ -36,8 +36,9 @@ import {
 } from './engineSetup';
 import { runHiddenClaude, setHiddenClaudeAuthEnv } from './hiddenClaude';
 import { sweepIsolatedLeftovers } from './isolatedSweep';
-import { makeTrustLayer, TRUST_MODEL, TRUST_TIMEOUT_MS } from './trustLayer';
-import { dataClassSettings } from '../shared/dataClasses';
+import { makeTrustLayer, TRUST_MODEL, TRUST_START_MS, TRUST_TIMEOUT_MS } from './trustLayer';
+import { privacyPolicy, type PrivacyPolicy } from '../shared/privacyRule';
+import { alwaysTerm, nameIsKept } from '../shared/researchKept';
 import { agentAccessSummary } from '../shared/agentAccess';
 import { decodeCaseLogo, drawCaseSvg } from './caseLogoImage';
 import { RESEARCH_DESK_DIR, RESEARCH_ID, RESEARCH_NAME, RESEARCH_WORK_STYLE } from '../shared/research';
@@ -72,6 +73,7 @@ import { makeScheduleRequests } from './scheduleRequests';
 import { getBranch, isRepo, addWorktree, removeWorktree } from './git';
 import { linkWorktreeDeps } from './worktreeDeps';
 import { HiveManager, type AgentMeta, type HiveMessage, type HiveTask } from './hive';
+import { emailIsSuspect } from '../shared/suspect';
 import { HookServer, type PlanSignal } from './hooks';
 import { OfficeBreak, type OfficeBreakState } from './officeBreak';
 import { breakTimeLabel, countsTowardErrorStorm, heldByBreak, type OfficeStopReason } from '../shared/officeBreak';
@@ -151,6 +153,7 @@ const GMAIL_SIGNIN = SHOW_GOOGLE && __GMAIL_SIGNIN__ && !!googleClient;
 import { writeFileAtomic } from './atomicFile';
 import { IntegrationBroker } from './integrationBroker';
 import * as integrations from './integrations';
+import { agyMailServer } from './agyMail';
 import { MailService, MailError, GoogleAccountMailError, GOOGLE_MAIL_REFUSED, handleMailRequest, saveGmailSignIn, saveMailbox, removeMailbox, setMailboxKeep, setAgentCapabilities, setSendOnly, cannotStoreReason, classifyMailError, type AddMailboxInput } from './mail';
 import { EMAIL_IPC, gmailMessageUrl, parseEmailHref, type OpenAttachmentResult, type OriginalFailure, type OriginalResult } from '../shared/emailLink';
 import { fetchableUrl, frameNavigationAllowed, remotePictureUrls } from '../shared/emailFrame';
@@ -166,6 +169,7 @@ import { claudeBinFor, readClaudeMcpList } from './claudeMcpList';
 import { MemberAskStore } from './memberAsks';
 import { plainWordsCheck } from './memberAskWords';
 import { toolKind } from '../shared/stuckCause';
+import { SHELL_TOOLS } from '../shared/lossList';
 import { GIT_MCP_SERVER, GOOGLE_MCP_SERVER, INTEGRATIONS_MCP_SERVER, WHATSAPP_MCP_SERVER, connectorCarryOver, emailCalendarAllowed, isEmailCalendarKey, isMailConnectorKey, isQuickBooksKey, renamedKeys, spawnConnectorPlan, usableConnectors, type SpawnConnectorPlan } from '../shared/claudeConnectors';
 import { quickbooksAccessToSave } from '../shared/quickbooks';
 import { cleanGitHubCapability, githubAccess, isGitHubConnectorUrl, normalizeRepo, reposFromListing } from '../shared/github';
@@ -195,6 +199,8 @@ import { fetchHireManifest, readHireManifestFiles } from './hire';
 import { parseHireDeepLink, type HireManifest } from '../shared/hire';
 import { ClosingTimeController } from './closingTime';
 import { SilentWatch, type WatchMember } from './silentWatch';
+import { leftOnPrompt } from '../shared/terminalPrompt';
+import { stripAnsi } from '../shared/ansiText';
 import { mailFor, noticeForOpened, transcriptSince, waitingOnClaude, TRANSCRIPT_TAIL_BYTES, type SilentEpisode } from '../shared/silentEngine';
 import {
   argsWithAutoModeFlag,
@@ -222,7 +228,7 @@ import { copyOfficeData, homeFolderStatus, homeReadyAtLaunch } from './homeFolde
 import { backfillOfficeRecord, credentialFiles, findOffice, folderLayoutFor, isUsableTeamFolder, officeSwitchGuard, readOfficeRecord, syncOfficeRecord } from './officeFile';
 import { CLOSED_WAITS_FILE, createClosedBusinessReminder } from './closedBusinessReminder';
 import { addBusiness, adoptOpenOffice, businessDraft, businessNameAt, currentOfficeId, listBusinesses, migrateToOfficeSettings, neverOpenedBusiness, noteOfficeClosed, officeClaudeDir, officesAfterMove, relocateBusiness, removeMissingBusiness, removeUnfinishedBusiness, saveBusinessDraft } from './officeSettings';
-import { folderPolicy, AGENT_TMP_DIR, agentTmpName, researchFolderPolicy, withAgentTmpWall, withGitMirrorWall, withMemberWall, RESEARCH_TMP_DIR, shellTempWalls, withResearchWall, type AgentFolderPolicy, type FolderLayout } from '../shared/folderAccess';
+import { FOLDER_READ_TOOLS, FOLDER_WRITE_TOOLS, folderPolicy, AGENT_TMP_DIR, agentTmpName, researchFolderPolicy, withAgentTmpWall, withGitMirrorWall, withMemberWall, RESEARCH_TMP_DIR, shellTempWalls, withResearchWall, type AgentFolderPolicy, type FolderLayout } from '../shared/folderAccess';
 import { sandboxNetwork } from '../shared/webAccess';
 import { businessNameMismatch, isOfficeId, legacyBusinessFolder, touchesOffice } from '../shared/officeRecord';
 import { cleanCompanyProfile, companyProfileContext } from '../shared/companyProfile';
@@ -709,7 +715,7 @@ const hookServer = new HookServer(
 // Pulse's Kept safe: each step a setting stopped, by gate (proposal 3).
 hookServer.onRefused = (agentId, gate) => pulseTelemetry.record({ agentId: agentId ?? null, kind: 'refused', ts: Date.now(), attrs: { gate } });
 // A member stopped on a prompt is restarted by the window, the same restart as
-// Restart & Continue (owner, 2026-10-15: no terminals or 1:1 for the owner).
+// Restart & Continue (owner, 2026-10-15: no terminals for the owner).
 hookServer.restartStuck = (agentId) => {
   const wc = liveWebContents();
   if (!wc) return false;
@@ -947,6 +953,13 @@ function silentBeat(): void {
     };
   });
   silentWatch.beat(members);
+  // A question only a person can answer, on an engine that does not say so
+  // itself (remove-one-to-one.md, R4). One that isn't reporting has its card.
+  const now = Date.now();
+  for (const m of members) {
+    if (silentWatch.episode(m.id)) continue;
+    if (leftOnPrompt(m, now, () => stripAnsi(ptyManager.recentOutput(m.ptyId)))) hookServer.promptOnScreen(m.id);
+  }
 }
 // Its mail: held for Michael, or by terminal when kept (SD12).
 hive.memberMail = (agentId) => mailFor(silentWatch?.episode(agentId));
@@ -1696,16 +1709,24 @@ const memberAsks = new MemberAskStore({
   tell: (to, msg, fromOwner) => { if (hive.enabled()) hive.send({ to, ...msg }, fromOwner ? 'human' : 'system', undefined, fromOwner); },
   changed: () => { try { liveWebContents()?.send('memberAsks:updated'); } catch { /* window gone */ } },
   filed: (ask) => {
+    // The card stands on the app's own words until this answers, or if it never does.
     void askWords({ key: ask.key, tool: ask.tool, command: ask.command, says: ask.says, name: foundationsNameOf(ask.agentId) })
-      .then((w) => { if (w) memberAsks.setWords(ask.id, w.plain, w.risk); })
-      .catch(() => { /* the card keeps Claude's words */ });
+      .then((w) => { if (w) memberAsks.setWords(ask.id, w); })
+      .catch(() => { /* the card keeps the app's words */ });
   },
-  count: (agentId, tool, outcome) => {
-    console.log(`[asks] ${outcome} ${agentId} ${toolKind(tool)}`);
-    try { hive.appendLog({ kind: 'member-asked', agentId, tool: toolKind(tool), outcome }); } catch { /* best effort */ }
+  count: (agentId, tool, outcome, losses) => {
+    const loss = [...new Set((losses ?? []).map((l) => l.kind))].join(',');
+    console.log(`[asks] ${outcome} ${agentId} ${toolKind(tool)} ${loss}`);
+    try { hive.appendLog({ kind: 'member-asked', agentId, tool: toolKind(tool), outcome, ...(loss ? { loss } : {}) }); } catch { /* best effort */ }
   }
 });
 hookServer.memberAsks = memberAsks;
+/** Cards 0.7.0 made for commands that lose nothing leave (plain-member-asks.md, 4). */
+function recheckMemberAsks(): void {
+  if (!hive.enabled()) return;
+  memberAsks.recheck((a) => (SHELL_TOOLS.has(a.tool) ? hookServer.readLoss(a.agentId, a.tool, a.command, a.cwd)
+    : FOLDER_READ_TOOLS.has(a.tool) || FOLDER_WRITE_TOOLS.has(a.tool) ? { losses: [], unread: false } : null));
+}
 
 /** What the md-google tools run with. */
 function googleRequestDeps(): GoogleRequestDeps {
@@ -1756,9 +1777,8 @@ const localGit = new LocalGit({
   log: (line) => console.log(line)
 });
 /** Whether this member gets the local git tools: the flag, a GitHub connection, repo rows. */
-function wantsLocalGit(agentId: string): boolean {
+function wantsLocalGit(agentId: string, cfg: HarnessConfig = readConfig()): boolean {
   if (!SHOW_LOCAL_GIT) return false;
-  const cfg = readConfig();
   return cleanGitHubCapability(cfg.agentCapabilities?.[agentId]?.github).repos.length > 0
     && (cfg.integrations ?? []).some((r) => r.kind === 'mcp' && r.enabled && isGitHubConnectorUrl(r.baseUrl) && !!cfg.agentCapabilities?.[agentId]?.integrations?.[r.id]);
 }
@@ -1783,9 +1803,10 @@ setInterval(() => {
   try { repoVisibility.refreshAll(listedRepos()); } catch (e) { console.error('[github] refresh', e); }
   try { githubHeld.sweep(); } catch (e) { console.error('[github] sweep', e); }
   try { calendarHeld.sweep(); } catch (e) { console.error('[calendar] sweep', e); }
-  try { memberAsks.sweep(); } catch (e) { console.error('[asks] sweep', e); }
+  try { memberAsks.sweep(); recheckMemberAsks(); memberAsks.retryWords(); } catch (e) { console.error('[asks] sweep', e); }
 }, VISIBILITY_REFRESH_MS).unref?.();
 setTimeout(() => { try { repoVisibility.refreshAll(listedRepos()); githubHeld.sweep(); } catch { /* next tick */ } }, 15_000).unref?.();
+setTimeout(() => { try { recheckMemberAsks(); } catch (e) { console.error('[asks] recheck', e); } }, 15_000).unref?.();
 
 /** The job and memory checks' own empty folder (the hire overlap check, a job
  *  change, writing a work style, the focus check, memory tidy), never the
@@ -1902,6 +1923,19 @@ function sweepOldCheckTranscripts(): void {
   }
 }
 
+/** What the privacy check goes by, read at each check: the owner's choices and
+ *  their Always share list with the company profile's public side, and every AI
+ *  team member's name, which passes as written (owner, 2026-10-16). */
+function privacyPolicyNow(): PrivacyPolicy {
+  const cfg = readConfig();
+  const reg = hive.registry();
+  return privacyPolicy(
+    { ...cfg, industry: businessPackInfo(cfg.businessType).displayName },
+    publicTermsNow(),
+    [...Object.values(reg.agents ?? {}).map((a) => a?.name), resolveGodName(reg.agents?.[reg.godId ?? 'god']?.name), hive.researchName()].filter((n): n is string => !!n)
+  );
+}
+
 const trustLayer = makeTrustLayer({
   run: async (prompt, info) => {
     sweepOldCheckTranscripts();
@@ -1923,6 +1957,7 @@ const trustLayer = makeTrustLayer({
       settingsJson: JSON.stringify({ disableAllHooks: true }),
       thinking: false,
       timeoutMs: TRUST_TIMEOUT_MS,
+      promptTakenMs: TRUST_START_MS,
       dropTranscript: true
     });
     // Why a check got no answer, beside the layer's own deny line, so the next
@@ -1940,16 +1975,7 @@ const trustLayer = makeTrustLayer({
     // Why it failed rides on the deny, for Pulse's held list (owner, 2026-10-16).
     return r.ok && r.text ? r.text : r.ok ? null : { error: r.error ?? 'unknown' };
   },
-  settings: () => dataClassSettings(readConfig().dataClasses),
-  // The owner's Always allowed list (Settings, Research & privacy).
-  // The owner's list and Company profile's public details (shared/publicTerms.ts).
-  publicTerms: () => publicTermsNow(),
-  // Every AI team member's name, Michael's and Research's included, passes as
-  // written; real people's names stay private (owner, 2026-10-16).
-  teamNames: () => {
-    const reg = hive.registry();
-    return [...Object.values(reg.agents ?? {}).map((a) => a?.name), resolveGodName(reg.agents?.[reg.godId ?? 'god']?.name), hive.researchName()];
-  },
+  policy: () => privacyPolicyNow(),
   log: (event) => {
     try { hive.appendLog(event); } catch { /* best-effort */ }
     // Pulse's Kept safe: the decision only, never the text it judged.
@@ -2074,12 +2100,12 @@ function mdIntegrationsScriptPath(): string {
 }
 
 /** Antigravity members' workspaces that hold the app's md-mail server, by
- *  agent id, so teardown takes the token back out. */
+ *  agent id, so teardown takes it back out. */
 const agyMailWorkspaces = new Map<string, string>();
 
 /** Put (or with `server` null, take out) the app's md-mail server in an
  *  Antigravity workspace's `.agents/mcp_config.json`, keeping the owner's own
- *  servers. Owner read and write only: it holds a broker token. */
+ *  servers. It never holds the broker token (agyMail.ts). */
 function writeAgyMailServer(workspace: string, server: Record<string, unknown> | null): void {
   const file = join(workspace, '.agents', 'mcp_config.json');
   let existing: string | null = null;
@@ -2100,8 +2126,7 @@ function writeAgyMailServer(workspace: string, server: Record<string, unknown> |
   if (!baseline) { mkdirSync(dirname(baselineFile), { recursive: true }); writeFileSync(baselineFile, JSON.stringify(owner.baseline, null, 2), { mode: 0o600 }); }
   mkdirSync(dirname(file), { recursive: true });
   const next = mergedMcpFile(JSON.stringify({ ...current, mcpServers: owner.kept }), server ? { 'md-mail': server } : {}, server ? [] : ['md-mail']);
-  // It holds a broker token: a new file, owner only, renamed over the old, so
-  // an existing file's wider mode never carries the token.
+  // Owner only: the owner's own servers may hold keys.
   const tmp = `${file}.${process.pid}.tmp`;
   writeFileSync(tmp, JSON.stringify(next, null, 2), { mode: 0o600 });
   try { chmodSync(tmp, 0o600); } catch { /* Windows */ }
@@ -3432,8 +3457,7 @@ function writeFleetSnapshot(): void {
           sessionUsd,
           lastTool: spans.length ? spans[spans.length - 1].tool : null,
           lastActiveSecAgo: u ? Math.round((now - u.ts) / 1000) : null,
-          inboxBacklog: hive.inboxBacklog(id),
-          onHold: !!a.onHold
+          inboxBacklog: hive.inboxBacklog(id)
         };
       });
     hive.writeFleetSnapshot({ ts: now, agents });
@@ -4762,8 +4786,8 @@ async function spawnAgentCore(opts: AgentSpawnOptions, owner: Electron.WebConten
   // Antigravity members get the mail tools too (owner, 2026-12-18, D2). agy
   // reads MCP servers only from its global file and the workspace's
   // `.agents/mcp_config.json`, so the app's server goes in the member's own
-  // workspace, merged by name, with a fresh broker token each start, and comes
-  // out again at teardown. The hook bridge names its calls mcp__md-mail__*, so
+  // workspace, merged by name, and comes out again at teardown. Its fresh broker
+  // token goes in the app's private folder, never there. The hook bridge names its calls mcp__md-mail__*, so
   // the mail gate checks them as it checks a Claude member's. Connectors stay
   // Claude only (the Access tab says so).
   if (provider === 'antigravity' && opts.hive?.id && opts.hive.role !== 'worker' && integrationBroker.running()) {
@@ -4773,8 +4797,8 @@ async function spawnAgentCore(opts: AgentSpawnOptions, owner: Electron.WebConten
     if (workspace && SHOW_MAILBOXES && hasMailTools(cfg.agentCapabilities?.[agentId])) {
       try {
         const token = integrationBroker.grant(opts.id, [], agentId);
-        const env = { MD_BROKER_URL: integrationBroker.url(), MD_BROKER_TOKEN: token };
-        writeAgyMailServer(workspace, { command: hive.agyNodeCommand(), args: [mdMailScriptPath()], env });
+        if (!cfg.harnessHome) throw new Error('no office folder for the token');
+        writeAgyMailServer(workspace, agyMailServer(expandTilde(cfg.harnessHome), agentId, { url: integrationBroker.url(), token }, hive.agyNodeCommand(), mdMailScriptPath()));
         agyMailWorkspaces.set(agentId, workspace);
       } catch (e) { console.error('[mail] antigravity md-mail config:', e); }
     }
@@ -5631,12 +5655,6 @@ ipcMain.handle('hive:renameAgent', (_evt, id: unknown, name: unknown) => {
   }
   return r;
 });
-ipcMain.handle('hive:setAgentHold', (_evt, id: unknown, hold: unknown) => {
-  if (typeof id !== 'string' || typeof hold !== 'boolean') {
-    return { ok: false, error: 'Invalid hold request' };
-  }
-  return hive.setAgentHold(id, hold);
-});
 ipcMain.handle('hive:board', () => hive.board());
 // The owner's surfaces never see a card still in triage (card-lifecycle.md 10).
 ipcMain.handle('hive:tasks', () => ownerLedger(hive.tasks()));
@@ -6030,13 +6048,8 @@ ipcMain.handle('calendarHeld:decide', async (evt, id: unknown, decision: unknown
 ipcMain.handle('githubHeld:list', () => githubHeld.waiting().filter((h) => memberPresent(h.agentId)));
 ipcMain.handle('memberAsks:list', () => memberAsks.waiting().filter((a) => memberPresent(a.agentId)));
 ipcMain.handle('memberAsks:decide', (evt, id: unknown, decision: unknown, note: unknown) => {
-  if (!fromAppPage(evt) || typeof id !== 'string' || (decision !== 'once' && decision !== 'always' && decision !== 'deny')) return { ok: false };
+  if (!fromAppPage(evt) || typeof id !== 'string' || (decision !== 'allow' && decision !== 'deny')) return { ok: false };
   try { return { ok: memberAsks.decide(id, decision, typeof note === 'string' ? note : undefined) }; } catch (e) { console.error('[asks] decide', e); return { ok: false }; }
-});
-ipcMain.handle('memberAsks:rules', (_evt, agentId: unknown) => (typeof agentId === 'string' ? memberAsks.rulesOf(agentId) : []));
-ipcMain.handle('memberAsks:removeRule', (evt, agentId: unknown, words: unknown) => {
-  if (!fromAppPage(evt) || typeof agentId !== 'string' || typeof words !== 'string') return { ok: false };
-  try { return { ok: memberAsks.removeRule(agentId, words) }; } catch (e) { console.error('[asks] remove rule', e); return { ok: false }; }
 });
 ipcMain.handle('githubHeld:decide', (_evt, id: unknown, decision: unknown, note: unknown) => {
   if (typeof id !== 'string' || (decision !== 'approve' && decision !== 'decline' && decision !== 'changes')) return { ok: false };
@@ -6174,7 +6187,10 @@ function connectorStart(cfg: HarnessConfig, agentId: string): { plan: SpawnConne
   const signedIn = usableConnectors(cfg, agentId, books).map((c) => `${c.key}:${c.status}`).sort().join(',');
   // MCP connections with a token load at start too, so a change needs a restart.
   const mcp = mcpIntegrationsFor(cfg, agentId, integrations.listRecordsRedacted()).join(',');
-  return { plan, sig: `${plan.strip ? 'strip' : [...plan.deny].sort().join('|')}#${signedIn}#${mcp}` };
+  // The local git tools and the repos its shell may read are set at start, and
+  // the owner picks repos after turning GitHub on (issue 867).
+  const git = wantsLocalGit(agentId, cfg) ? cleanGitHubCapability(cfg.agentCapabilities?.[agentId]?.github).repos.map((r) => r.repo).sort().join(',') : '';
+  return { plan, sig: `${plan.strip ? 'strip' : [...plan.deny].sort().join('|')}#${signedIn}#${mcp}#${git}` };
 }
 onConfigWritten((cfg) => {
   for (const rec of connectorPlans.values()) {
@@ -6220,33 +6236,31 @@ ipcMain.handle('connectors:setGrant', (_evt, agentId: unknown, key: unknown, gra
 });
 /** Research (shared/research.ts, issue #230): is it on, and how many asks
  *  wait for it (turning it off sends them back, design review D7). */
-// What the privacy check kept back from team members' questions (Ask me),
-// and the owner's answers to it (owner, 2026-11-20). Always allow adds the
-// words to the business's Always allowed list, Keep private takes them off it:
-// only these, and Settings, write it.
-ipcMain.handle('research:kept', () => hive.researchKept());
+// The questions the privacy check held that the owner's yes would help (Needs
+// you), and the owner's answer (shared/researchKept.ts). Always share adds a
+// company's name to the business's list: only this, and Settings, write it.
+ipcMain.handle('research:kept', () => {
+  const { rules } = privacyPolicyNow();
+  return hive.researchKept().map((k) => { const always = alwaysTerm(k, rules); return { ...k, nameKept: nameIsKept(k.who, rules), ...(always ? { always } : {}) }; });
+});
 function publicTermsNow(): string[] {
   const cfg = readConfig();
   return allowedPublicTerms(cfg.researchPublic, publicProfile(cfg.companyProfile, cfg.businessName));
 }
-ipcMain.handle('research:allow', (_evt, term: unknown) => {
-  const t = cleanPublicTerm(term);
-  if (!t) return { ok: false };
+ipcMain.handle('research:keptDecide', (_evt, id: unknown, action: unknown) => {
+  if (typeof id !== 'string' || (action !== 'share' && action !== 'always' && action !== 'keep')) return { ok: false, why: 'missing' };
+  if (action !== 'always') return hive.decideKept(id, action);
+  const k = hive.researchKept().find((x) => x.id === id);
+  const term = k ? cleanPublicTerm(alwaysTerm(k, privacyPolicyNow().rules)) : null;
+  if (!term) return { ok: false, why: 'missing' };
   const now = cleanPublicTerms(readConfig().researchPublic);
-  if (now.length >= MAX_PUBLIC_TERMS && !now.some((x) => x.toLowerCase() === t.toLowerCase())) return { ok: false, full: true };
-  writeConfig({ researchPublic: cleanPublicTerms([...now, t]) });
-  return { ok: true };
+  const known = now.some((x) => x.toLowerCase() === term.toLowerCase());
+  if (now.length >= MAX_PUBLIC_TERMS && !known) return { ok: false, why: 'full' };
+  // The list only changes with a question that really went.
+  const r = hive.decideKept(id, 'share');
+  if (r.ok && !known) writeConfig({ researchPublic: cleanPublicTerms([...now, term]) });
+  return r;
 });
-ipcMain.handle('research:disallow', (_evt, term: unknown) => {
-  const t = cleanPublicTerm(term);
-  if (!t) return { ok: false };
-  writeConfig({ researchPublic: cleanPublicTerms(readConfig().researchPublic).filter((x) => x.toLowerCase() !== t.toLowerCase()) });
-  return { ok: true };
-});
-ipcMain.handle('research:keptPrivate', (_evt, id: unknown, part: unknown, on: unknown) =>
-  typeof id === 'string' && typeof part === 'string' ? { ok: hive.setKeptPrivate(id, part, on === true) } : { ok: false });
-ipcMain.handle('research:keptDecide', (_evt, id: unknown, action: unknown) =>
-  typeof id === 'string' && (action === 'again' || action === 'keep' || action === 'later') ? { ok: hive.decideKept(id, action, publicTermsNow()) } : { ok: false });
 ipcMain.handle('research:status', () => {
   const cfg = readConfig();
   return { on: !!cfg.research?.on, live: hive.researchOn(), waiting: hive.researchOn() ? hive.researchWaiting() : 0, notice: !!cfg.research?.notice };
@@ -7534,11 +7548,6 @@ ipcMain.handle('control:resume', (_evt, agentId: unknown) => {
   control.resume(agentId);
   return control.snapshot(agentId);
 });
-ipcMain.handle('control:steer', (_evt, agentId: unknown, text: unknown) => {
-  if (typeof agentId !== 'string' || typeof text !== 'string') return null;
-  control.steer(agentId, text);
-  return control.snapshot(agentId);
-});
 ipcMain.handle('control:halt', (_evt, agentId: unknown) => {
   if (typeof agentId !== 'string') return null;
   control.halt(agentId);
@@ -8024,6 +8033,11 @@ ipcMain.handle(EMAIL_IPC.openAttachment, async (evt, href: unknown, index: unkno
     // No name or Message-ID in the log (the office log rule, D14).
     if (!kind) { console.log(`[mail] owner-attachment ${ref.mailbox} kind`); return { ok: false, reason: 'kind', gmailUrl }; }
     mkdirSync(openedAttachmentsDir(), { recursive: true });
+    // Its card may have marked the sender as a suspect while the file came in.
+    if (emailIsSuspect((hive.tasks() as { tasks?: HiveTask[] }).tasks ?? [], ref.messageId)) {
+      console.log(`[mail] owner-attachment ${ref.mailbox} suspect`);
+      return { ok: false, reason: 'failed', gmailUrl };
+    }
     // Marked as from outside before it opens, so Word or Excel open it in Protected View.
     const path = saveAttachmentFile({ folder: openedAttachmentsDir(), name: got.name, ending: kind.ending, bytes: got.bytes }, markFromOutsideNow);
     // Read only: the folder is cleared at quit, so a change saved here would be
@@ -8063,7 +8077,7 @@ ipcMain.handle('agent:deleted', (_evt, id: unknown): { withdrawn: number; cards:
   const agentCapabilities = { ...(readConfig().agentCapabilities ?? {}) };
   delete agentCapabilities[id];
   writeConfig({ agentCapabilities });
-  // Its always allowed commands and held asks go too (member-asks-to-run.md).
+  // Its held asks go too (member-asks-to-run.md).
   try { memberAsks.dropMember(id); } catch (e) { console.error('[asks] drop member', e); }
   if (!hive.enabled()) return { withdrawn: 0, cards: 0 };
   try { return hive.memberDeleted(id); } catch (e) { console.error('[hive] memberDeleted failed:', e); return { withdrawn: 0, cards: 0 }; }
@@ -8374,7 +8388,6 @@ const safeClearer = new SafeClearer({
           isGod: id === reg.godId || !!a.isGod,
           isAssistant: !!a.isAssistant,
           isClaude: isClaudeProvider(a.provider ?? 'claude'),
-          held: !!a.onHold,
           paused: snap.paused || snap.halted || snap.autoDeliveryPaused,
           contextTokens: tokens,
           openCards: hive.openCardsFor(id),

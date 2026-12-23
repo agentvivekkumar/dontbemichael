@@ -78,8 +78,8 @@ export interface TerminalEntry {
    * prompt (Ctrl-U, a respawn reset) has to clear both or the next keystroke
    * resurrects the deleted text as a phantom draft. */
   lineBuf: string;
-  /** The owner may only watch this terminal, not type into it: a team member
-   *  outside 1:1 (docs/designs/owner-talks-via-michael.md). Blocks the OWNER's
+  /** The owner may only watch this terminal, not type into it: a team member's
+   *  (docs/designs/remove-one-to-one.md). Blocks the OWNER's
    *  input paths only (keys, paste, drop, IME). The app's own writes (queued
    *  delivery, terminal replies to the program) never go through them. */
   inputLocked: boolean;
@@ -982,8 +982,8 @@ function registerMarkdownLinkProvider(term: Terminal, ptyId: string): void {
   } catch { /* proposed API unavailable — feature silently off */ }
 }
 
-/** Let the owner type into this terminal, or only watch it (a team member
- *  outside 1:1). Only the owner's input is affected; see TerminalEntry.inputLocked. */
+/** Let the owner type into this terminal, or only watch it (a team member's,
+ *  docs/designs/remove-one-to-one.md). Only the owner's input is affected; see TerminalEntry.inputLocked. */
 export function setTerminalInputLocked(ptyId: string, locked: boolean): void {
   const entry = pool.get(ptyId);
   if (!entry) return;

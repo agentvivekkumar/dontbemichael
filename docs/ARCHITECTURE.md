@@ -151,6 +151,9 @@ src/
     scheduleRequests.ts      team members' schedule requests: they go to Michael to approve or decline, and he passes one to
                              the owner on Ask me only when the facts can't settle it; his own changes apply at once. Moved out
                              of index.ts with everything it touches passed in, so tests run it with a fake config and hive
+    memberAsks.ts            a member's command held for the owner (docs/designs/plain-member-asks.md): the asks and
+                             answers in the app's data folder, a yes used by one run; memberAskWords.ts is the quick
+                             check that says in plain words what the command does
     standingCheck.ts         the separate quick check (hidden Claude, no tools) that an email fits a standing approval;
                              anything it can't read counts as no, so the email goes to the owner
     integrations.ts          the secret store: every saved password and key in one safeStorage-encrypted file
@@ -167,6 +170,8 @@ src/
                              whose transcript shows it only waiting on Claude is not flagged, for up to 30 minutes
     messageFile.ts           reads a file an agent could have written without following a link or waiting on a pipe
                              (the router and Pulse's backfill)
+    savedResults.ts          a result too long for one answer, which Claude Code keeps beside its conversations: the
+                             member that made it gets a copy (up to 20 MB) in its own temporary folder
     trustLayer.ts            the trust layer around Pete, the Research team member (docs/designs/research-agent-privacy.md):
                              inbound it passes, cleans or denies anything for him; outbound it strips instructions aimed
                              at agents and flags a steering answer to Michael; fixed patterns mark and recheck what
@@ -331,6 +336,11 @@ src/
                              asks he is told to tidy (asksToTidy: open off Blocked, several open, written as a list,
                              about an email with no email: link, a change option that sends without coming back), and
                              the owner's questions in Michael's conversation dock (docs/designs/michael-replies.md)
+    lossList.ts              which shell commands would lose work for good (lossOf), read before each one runs;
+                             memberAsks.ts the held ask's shape and the messages about it
+    suspect.ts               an ask about someone the team suspects or a change to where money goes: what the card
+                             must say, which links and files open from it, and which emails it locks
+                             (docs/designs/suspected-scam-cards.md)
     mailProposals.ts         Send on approval's rules: proposals and their states, what an approved send may carry,
                              standing approvals and the fit check's prompt, threading from a Send only member's own sends
     standingFacts.ts         the fit check's countable half (#490): under a kind not about money, money a standing send
@@ -350,11 +360,15 @@ src/
                              heldByBreak (Claude agents only)
     research.ts              the Research team member: its id, default name (Pete; the owner may rename it, and
                              researchText shows the current one), house rule 9, refusal reasons and the reply label
-    publicTerms.ts / researchKept.ts   Always allowed, the owner's list of the business's own public names and
-                             links the privacy check keeps as written (passwords and keys never pass), and what the
-                             check kept back from a question, offered on Ask me (ResearchKeptCards)
-    dataClasses.ts           the kinds of data the owner keeps private (Settings, Research & privacy) and the fixed
-                             patterns the trust layer marks them with
+    privacyRule.ts           what may go to Research: the owner's four choices, the groups whose names are locked,
+                             where each starts per business and country, and the instruction the check reads
+                             (measure any change to it with tools/privacy-check/run.cjs). The check is asked twice
+                             at once, a third time when the two disagree; an answer that could not decide
+                             alone counts on the next try (trustLayer.ts)
+    dataClasses.ts           what has an exact shape: what never goes out (fixedHit) and the hints for the check
+    publicTerms.ts / researchKept.ts   Always share, the owner's list of names and links kept as written, and a
+                             question the owner may share once, always or keep private (ResearchKeptCards). The app
+                             sends its own stored copy (HiveManager.decideKept), never an agent's
     webAccess.ts             who may use web pages and search (the Research agent alone, in every office), and the empty
                              shell network list everyone else's sandbox gets, Michael included
     teamPerformance.ts       Pulse's measures (docs/designs/team-performance.md); teamAdvice.ts its ways to save,
@@ -382,6 +396,8 @@ src/
     costFold.ts              the cost running total rule the lifetime ledger and Pulse share
     runCompare.ts            comparing a run that went wrong with one that went well: the pick, the transcript slices,
                              the prompt and the suggestion's states (main/runCompare.ts runs it)
+    terminalPrompt.ts        whether a terminal shows a question only a person can answer, for an engine that does not
+                             say so itself (Antigravity)
     failureReport.ts         the failure report's schema: the kinds, the closed fields, frame scrubbing, and the issue's
                              title and body; it imports nothing, so the reports repo's Action runs it on its own
   preload/                   contextBridge → typed window.cth API
@@ -415,6 +431,10 @@ src/
     MailProposalCards,       Ask me cards for emails waiting on approval (edit, Approve, Ask for changes, Don't send,
                              and the agent's offer to send that kind without asking); sendingLabels.ts names each
                              Sending choice
+    MemberAskCards,          Needs you cards for a member's held ask, such as a command that would lose work (Allow,
+                             Don't allow; the folder and the command under See details)
+    SuspectBlock,            on a suspect card: why, their own words, who to check with and the record;
+                             markdown/cardLinks.tsx limits what the card opens and makes email addresses copy
     CapabilitiesTab,         every agent's Access tab (Michael included): the Email section (the addresses
                              it uses: the one inbox it watches and the one it sends only from, each with
                              Can send / Send on approval / Draft only, and Add a mailbox), the Claude connectors card (a switch per
@@ -444,12 +464,13 @@ src/
     AddAgentModal,           the hire wizard (Who, Job, Role, Finalize); EditAgentModal edits the plain work style
                              and holds the Danger zone's Delete (shell/deleteTeamMember.ts); store/leaveGuard.ts
                              asks before any way out of Edit loses unsaved changes
-    ResearchPrivacySettings, Settings > Research & privacy: Pete's on and off row and what the team may send him;
+    ResearchPrivacySettings, Settings > Research & privacy: Pete's on and off row, who the business looks after
+                             (CareQuestion, also in setup) and what the team may send him;
                              shell/research.ts starts and stops it, in every office, and gives its current name
     ErrorBoundary,           a crash in the window shows a recovery screen with Reload, not a blank window
     ProfileTab,              the first tab on every agent: job, folder (Open folder), full instructions
     MemoryNotes,             an agent's Memory tab as grouped notes; "Show the file" keeps the raw text
-    OwnerViaMichaelBar,      replaces a team member's message box outside 1:1 (Message Michael / Talk 1:1)
+    OwnerViaMichaelBar,      under a team member's watch only terminal: Message Michael about them
     OfficeFolderMissing,     launch screen shown only when the office folder is missing
     YourBusinesses,          Settings, General, Your businesses: the same rows as the top bar's business menu
                              (shell/BusinessMenu.tsx, shell/businessMenuRows.ts), with Open, Find it and Remove, and
@@ -497,6 +518,8 @@ resources/md-google-mcp.cjs  md-google MCP server: a member's Calendar and Drive
 docs/                        `model-catalog.json` and `hero.json` (fetched by the app at runtime)
 docs/demo/studio-lab.html    the studio lab, built by `npm run lab`
 tools/studio-lab/            the studio lab and the reference screens (`npm run lab`, `npm run shoot`)
+tools/privacy-check/         measures the privacy check's instruction on the app's own check (costs model calls, not in
+                             the test suite)
 tools/failure-reports/       the reports repo's promotion Action and the release canary; its README.md is the owner runbook
 docs/designs/                design docs, including business-mode-office-packs.md (the business mode design and its decisions)
                              (the old project's website files still here are tracked for removal in TODOS.md)

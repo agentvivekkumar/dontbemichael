@@ -44,12 +44,9 @@
     "deliveryPaused": "queued messages held (whole floor)",
     "halting": "stopping after this step…",
     "steersQueued": "{{count}} notes waiting",
-    "steerPlaceholder": "send this agent a note… (arrives as context on its next turn, nothing is typed into its terminal)",
-    "steer": "steer",
     "flashResumed": "tools allowed again",
     "flashPaused": "tools blocked from the next call on",
     "flashHalt": "will stop after the current step",
-    "flashSteer": "note queued, arrives on its next turn",
     "allowTools": "allow tools",
     "allowToolsTip": "Give its tools back. The agent keeps its session and picks up where it stopped.",
     "allowToolsAria": "Allow tools again",
@@ -58,9 +55,7 @@
     "blockToolsAria": "Block this agent from using tools",
     "stopAfterStep": "stop after this step",
     "stopAfterStepTip": "Let it finish the step it is on, then stop. The process and its session survive, so Restart and Continue can pick it back up. To end the process outright, use the X.",
-    "stopAfterStepAria": "Stop this agent after the current step",
-    "steerTip": "Hands the agent a note at its next turn boundary. It does not interrupt what it is doing now, and nothing is typed into its terminal.",
-    "steerAria": "Send this agent a note"
+    "stopAfterStepAria": "Stop this agent after the current step"
   },
   "askMe": {
     "lockedClosing": "Closing time: answers open again when the office does.",
@@ -70,6 +65,9 @@
     "restShow_other": "Show them",
     "sources": "Sources",
     "lookedIn": "Looked in: {{places}}",
+    "suspectWhy": "Why we are wary of",
+    "suspectSaid": "What they wrote",
+    "suspectConfirm": "Check with",
     "sourceOpens": "{{label}}, opens {{site}}",
     "addFile": "Add a file",
     "deptFilter": "Show one department",
@@ -213,20 +211,47 @@
     "partAnswer": "Your answer",
     "partOwn": "Or your own answer",
     "anythingElse": "Anything else, or a question (optional)",
-    "keptTitle": "{{research}} didn't get all of {{name}}'s question",
-    "keptCleaned": "The privacy check took these out of \"{{subject}}\" before it went to {{research}}:",
-    "keptDenied": "The privacy check stopped \"{{subject}}\": it needs these, which are kept private:",
-    "keptList": "Taken out",
-    "keptAllow": "Allow",
-    "keptAllowAria": "Allow {{part}}",
-    "keptHint": "Allow only what is your business's own and public.",
+    "keptTitle": {
+      "name": "{{name}} needs your OK to search a name",
+      "company": "{{name}} needs your OK to name a company",
+      "fact": "{{name}} needs your OK to search something private"
+    },
+    "keptStopped": "{{research}} can't look this up without the private part.",
+    "keptShort": "{{research}} was asked a reworded question, and {{name}} says that wasn't enough: \"{{why}}\"",
+    "keptReason": {
+      "name": {
+        "customer": "You keep customers' names in.",
+        "person": "You keep private people's names in.",
+        "staff": "You keep staff and applicants' names in.",
+        "company": "You keep companies' names in.",
+        "also": "It has words you keep private.",
+        "own": "It gives your own private numbers or plans."
+      },
+      "fact": {
+        "customer": "It says something private about a customer.",
+        "person": "It says something private about a person.",
+        "staff": "It says something private about someone on the staff or applying.",
+        "company": "It says something private about a company.",
+        "also": "It has words you keep private.",
+        "own": "It gives your own private numbers or plans."
+      }
+    },
+    "keptWould": "Would go to the internet",
+    "keptShows": "Shows: {{shows}}",
+    "keptAlways": "Always share",
+    "keptAlwaysTip": "Share this, and always let the team name {{term}}. Undo it in Settings, Research & privacy.",
+    "keptOnce": "Share once",
     "keptKeep": "Keep private",
-    "keptFromProfile": "In your Company profile. Change it there.",
-    "keptKeepAria": "Keep {{part}} private",
-    "keptWillAsk": "{{name}}'s question goes to {{research}} again.",
-    "keptDone": "Done",
-    "keptDoneForNow": "Done for now",
-    "keptFailed": "That didn't work. Try again.",
+    "keptClose": "Close",
+    "keptGone": "{{name}} is no longer on the team, so nothing can be sent.",
+    "keptFailed": {
+      "missing": "This card was already answered.",
+      "gone": "{{name}} is no longer on the team, so nothing was sent.",
+      "locked": "Your privacy settings don't allow this any more, so nothing was sent.",
+      "off": "{{research}} is off, so nothing was sent. Turn {{research}} on in Settings, Research & privacy.",
+      "full": "Your Always share list is full. Remove one in Settings, Research & privacy.",
+      "failed": "That didn't work, and nothing was sent. Try again."
+    },
     "questionsShown": "Questions {{from}} to {{to}} of {{total}}",
     "questionsBack": "Previous",
     "questionsNext_one": "Next question",
@@ -1509,14 +1534,9 @@
     "watching": "Watching",
     "aboutPrefix": "About {{name}}: ",
     "regionAria": "Reaching {{name}}",
-    "explain": "{{name}} takes work from {{godName}}. To ask {{name}} something, tell {{godName}}, or talk to {{name}} 1:1.",
+    "explain": "{{name}} takes work from {{godName}}.",
     "stuck": "{{name}} stopped on something in their session. The app restarts them to clear it.",
-    "message": "Message {{godName}} about {{name}}",
-    "talk": "Talk 1:1",
-    "holdFailed": "Couldn't start the 1:1. Try again.",
-    "inOneOnOne": "In 1:1 with {{name}}",
-    "inOneOnOneNote": "In 1:1 with {{name}}. {{godName}} sends {{name}} no work until you end it.",
-    "endOneOnOne": "End 1:1"
+    "message": "Message {{godName}} about {{name}}"
   },
   "memoryNotes": {
     "title": "{{name}}'s memory",
@@ -2096,6 +2116,9 @@
     "filesCount_other": "{{count}} files",
     "showChanges": "Show the changes",
     "noGit": "Git is not installed here, so {{name}} edits through the GitHub tools only.",
+    "noCopy": "{{name}} edits one file at a time with this connector.",
+    "noCopyLabel": "Working on a full copy",
+    "noCopyTip": "To let team members work on a full copy of the code and run its tests, add GitHub with a token in Settings, Connections, then give them that one here.",
     "noGitLabel": "Installing git",
     "noGitTip": "With git, team members work on a copy of the code on this computer: changes of any size, and tests before they push. On a Mac, open Terminal and type git, then accept the offer to install it. On Windows, install Git for Windows from gitforwindows.org. Then press Check again.",
     "checkAgain": "Check again",
@@ -2327,7 +2350,9 @@
   "markdown": {
     "openPlace": "Open {{place}}",
     "opensInBrowser": "opens in your browser",
-    "opensInEmail": "opens your email app",
+    "copyAddress": "Copy {{address}}",
+    "addressCopied": "Copied",
+    "addressCopyFailed": "Couldn't copy",
     "copyLinkAddress": "Copy link address",
     "table": "Table",
     "copyPost": "Copy the text to post"
@@ -2355,22 +2380,17 @@
     "windowsTeam": "On Windows, your team's commands can still reach the internet.",
     "windowsTeamTip": "Windows can't hold the team's commands off the internet yet: only their web tools are refused there. On a Mac, only {{name}} uses the internet.",
     "sendTitle": "What your team may send to {{name}}",
-    "sendTip": "Every message to {{name}} is checked. Anything private goes back to the sender, and nothing leaves.",
-    "publicTitle": "Allowed",
-    "publicTip": "Your business's own public details, like your name, the business name or a public web page. The privacy check lets these through, even inside a link. Only you can add to this list. Passwords and keys never go out.",
+    "sendTip": "Every message to {{name}} is checked first. A question goes as written unless it ties a person or business to something private, or names someone you keep in.",
+    "publicTitle": "Always share",
+    "publicTip": "Names and web addresses your team may always use in a question to Research, like your business name or a supplier. Private facts about them still stay in. Passwords and keys never go out.",
     "publicPlaceholder": "A name or web address",
-    "publicAria": "Allowed {{n}}",
     "publicRemove": "Remove {{term}}",
     "publicRemoveShort": "Remove",
     "publicAdd": "Add",
     "publicFromProfile": "From Company profile",
-    "publicFromProfileTip": "Your business name, your name, website, public email and social links in Company profile are always allowed. Change them there.",
+    "publicFromProfileTip": "Your business name, your name, website, public email and social links in Company profile are always shared. Change them there.",
     "publicMax": "{{count}} is the most.",
-    "count": "{{allowed}} allowed, {{private}} private",
     "usedWhenOn": "Used when {{name}} is on.",
-    "allowed": "Allowed",
-    "private": "Private",
-    "alwaysPrivate": "Always private",
     "teamSummary": "Looks things up on the internet for the team, and sees no office data.",
     "teamTag": "uses the internet",
     "privacyCheck": "Privacy check",
@@ -2379,57 +2399,125 @@
     "noticeOpen": "Open Research & privacy",
     "class": {
       "places": {
-        "name": "Places",
-        "tip": "Countries, regions, cities, time zones."
+        "name": "Places"
       },
       "industry": {
-        "name": "Industry and market topics",
-        "tip": "Product types, trends, regulations, standards."
+        "name": "Industry and market topics"
       },
       "dates": {
-        "name": "Dates and general timing",
-        "tip": "Next quarter, holidays, deadlines in general."
+        "name": "Dates and general timing"
       },
       "general": {
-        "name": "General questions",
-        "tip": "How to, definitions, reference facts."
+        "name": "General questions"
       },
       "names": {
-        "name": "People's names",
-        "tip": "Customers, staff, contacts."
+        "name": "People's names"
       },
       "contact": {
-        "name": "Contact details",
-        "tip": "Emails, phone numbers, street addresses."
+        "name": "Contact details"
       },
       "companies": {
-        "name": "Company and brand names",
-        "tip": "Customers, suppliers, competitors, any named business."
+        "name": "Company and brand names"
       },
       "money": {
-        "name": "Money",
-        "tip": "Your prices, invoices, revenue, bank and card details."
+        "name": "Money"
       },
       "accounts": {
-        "name": "Account numbers and IDs",
-        "tip": "Customer IDs, order numbers, government IDs."
+        "name": "Account numbers and IDs"
       },
       "health": {
-        "name": "Health and personal life",
-        "tip": "Medical, family, personal circumstances."
+        "name": "Health and personal life"
       },
       "quoted": {
-        "name": "Text from your files and email",
-        "tip": "Quoted passages from documents or messages."
+        "name": "Text from your files and email"
       },
       "secrets": {
-        "name": "Passwords and keys",
-        "tip": "Passwords, API keys, tokens. Never sent, whatever you choose."
+        "name": "Passwords and keys"
+      },
+      "customer": {
+        "name": "A customer's private details"
+      },
+      "staff": {
+        "name": "Someone on the staff or applying"
+      },
+      "person": {
+        "name": "A person's private details"
+      },
+      "company": {
+        "name": "A company's private details"
+      },
+      "own": {
+        "name": "Your own private numbers or plans"
+      },
+      "also": {
+        "name": "Words you keep private"
+      },
+      "never": {
+        "name": "Something that never goes out"
+      },
+      "code": {
+        "name": "An access code"
+      },
+      "link": {
+        "name": "A private link"
+      },
+      "card": {
+        "name": "A card number"
+      },
+      "bank": {
+        "name": "A bank account number"
+      },
+      "id": {
+        "name": "A government ID number"
       }
     },
     "otherEngines": "{{names}} run on another engine, so these rules don't reach them yet.",
     "otherEnginesLabel": "Members on other engines",
-    "otherEnginesTip": "The app can fence in Claude agents only. A member on another engine keeps its own web tools and shell."
+    "otherEnginesTip": "The app can fence in Claude agents only. A member on another engine keeps its own web tools and shell.",
+    "publicSentence": "This no longer counts. Only a name or a web address can be always shared.",
+    "mayGo": "May go",
+    "keepIn": "Keep in",
+    "alwaysKeptIn": "Always kept in",
+    "choice": {
+      "customers": {
+        "name": "Customers' names and contacts",
+        "tip": "Also other private people. What they owe or complain about never goes with a name, whatever you choose."
+      },
+      "staff": {
+        "name": "Staff and applicants",
+        "tip": "The names and contacts of people who work for you or apply to."
+      },
+      "companies": {
+        "name": "Companies you deal with",
+        "tip": "Suppliers, partners and competitors by name. What they charge you never goes with the name, whatever you choose."
+      },
+      "own": {
+        "name": "Your own private numbers and plans",
+        "tip": "Your sales, costs and unannounced plans, when your business is named."
+      }
+    },
+    "care": {
+      "title": "Do you look after any of these?",
+      "tip": "The law often protects their names. If you do, their names never go to the internet.",
+      "patients": "Patients",
+      "legal": "Legal clients",
+      "tax": "Tax or accounting clients",
+      "borrowers": "Borrowers",
+      "children": "Children or students",
+      "none": "None of these",
+      "lockedTip": "You look after them, so this can't be switched off.",
+      "names": {
+        "patients": "Patients' names and contacts",
+        "legal": "Clients' names and contacts",
+        "tax": "Clients' names and contacts",
+        "borrowers": "Borrowers' names and contacts",
+        "children": "Students' and children's names and contacts"
+      }
+    },
+    "also": "Also keep these private",
+    "alsoTip": "Names or words that should never go to the internet, like a project nobody knows about yet.",
+    "alsoPlaceholder": "A name or project",
+    "never": "Never sent: passwords, private links, card and bank numbers, government IDs, and health details about a person."
   },
   "pulse": {
     "googlePlan": "Google plan",
@@ -2734,7 +2822,8 @@
           "clean": "{{who}} to {{research}} had private parts taken out",
           "stop": "{{who}} to {{research}} was stopped",
           "pass": "{{who}} to {{research}} went as written",
-          "rewritten": "{{who}} to {{research}} was mostly rewritten"
+          "rewritten": "{{who}} to {{research}} was mostly rewritten",
+          "shared": "{{who}} to {{research}} went as written, with your OK"
         },
         "next": {
           "clean": {
@@ -3280,6 +3369,8 @@
     "showPictures": "Show pictures",
     "showingPictures": "Loading pictures",
     "somePicturesFailed": "Some pictures could not load.",
+    "suspectOff": "Links, attachments and web pictures are off: your team suspects this sender.",
+    "suspectUnknown": "Links, attachments and web pictures are off until the office's cards load.",
     "tooLarge": "Too large to show in full. This is its text.",
     "tryAgain": "Try again",
     "openMailboxes": "Open Mailboxes",
@@ -3512,24 +3603,48 @@
     "windowsHint": "Press the Windows key and H together, then speak"
   },
   "memberAsk": {
+    "title": {
+      "data": "{{name}} wants to wipe data",
+      "history": "{{name}} wants to erase saved history",
+      "folder": "{{name}} wants to delete a folder",
+      "many": "{{name}} wants to delete several files",
+      "unsaved": "{{name}} wants to throw away unsaved changes",
+      "aside": "{{name}} wants to throw away changes set aside"
+    },
     "titleRun": "{{name}} asks to run a command",
-    "titleTool": "{{name}} asks to use a tool",
-    "outside": "Runs outside {{name}}'s usual limits. You can allow it once only.",
-    "risk": "Could go wrong: {{risk}}",
+    "titleTool": "{{name}} wants to use {{tool}}",
+    "wouldLose": "You'd lose: {{what}}.",
+    "forGood": "This can't be undone.",
+    "lose": {
+      "data": "the records it removes",
+      "history": "earlier versions in the {{folder}} folder",
+      "folder_one": "everything in the {{folder}} folder",
+      "folder_other": "everything in the {{folder}} folders",
+      "many": "the files it picks in the {{folder}} folder",
+      "unsaved": "any changes in the {{folder}} folder that were not saved yet",
+      "aside": "changes that were set aside in the {{folder}} folder"
+    },
+    "loseUnnamed": {
+      "data": "the records it removes",
+      "history": "earlier versions of the work",
+      "folder_one": "everything in the folder it picks",
+      "folder_other": "everything in the folders it picks",
+      "many": "the files it picks",
+      "unsaved": "any changes that were not saved yet",
+      "aside": "changes that were set aside"
+    },
+    "outside": "Runs outside {{name}}'s usual limits.",
     "similar_one": "You allowed a similar command from {{name}} {{count}} minute ago.",
     "similar_other": "You allowed a similar command from {{name}} {{count}} minutes ago.",
     "showDetails": "See details",
     "hideDetails": "Hide details",
     "folder": "Folder",
+    "command": "Command",
     "claudeSays": "Claude's words",
     "why": "Why not? Optional",
     "cancel": "Cancel",
     "deny": "Don't allow",
-    "always": "Always allow {{rules}}",
-    "once": "Allow once",
-    "failed": "Couldn't save. Try again.",
-    "rulesTitle": "Always allowed",
-    "rulesInfo": "Commands you said this member may always run. Remove one and it asks you again.",
-    "remove": "Remove"
+    "allow": "Allow",
+    "failed": "Couldn't save. Try again."
   }
 }

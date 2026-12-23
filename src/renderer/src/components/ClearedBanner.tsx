@@ -8,7 +8,7 @@ import { PixelButton } from './PixelButton';
  * is lost by a clear: Claude Code keeps the old conversation, and this
  * restarts the agent into it. Shown for a day after the clear, unless hidden.
  *
- * A stacked note like the 1:1 line and the "takes work from Michael" bar
+ * A stacked note like the "takes work from Michael" bar
  * (docs/designs/cleared-banner.md): the sentence, then the button row.
  */
 const SHOW_FOR_MS = 24 * 60 * 60_000;

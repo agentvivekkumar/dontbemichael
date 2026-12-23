@@ -6,20 +6,22 @@ import { PixelButton } from './PixelButton';
 import { Spinner } from './GetMichaelReady';
 import { RadioRows } from './CapabilitiesTab';
 import type { HarnessConfig } from '@/store/config';
-import { allowedCount, DATA_CLASSES, dataClassSettings, type DataClassId, type DataClassSetting } from '../../../shared/dataClasses';
+import { ALSO_MAX, MAX_ALSO, PRIVACY_CHOICES, cleanPrivacyChoices, privacyRules, type PrivacyChoices, type PrivacySetting } from '@shared/privacyRule';
+import type { CompanyProfile } from '@shared/companyProfile';
+import { CareQuestion } from './CareQuestion';
 import { researchOnFloor, startResearch, stopResearch } from '@/shell/research';
 import { useStore } from '@/store/store';
 import { isClaudeProvider } from '@shared/agentProvider';
 import { RESEARCH_ID } from '../../../shared/research';
 import { useResearchName } from '@/shell/research';
 import { groupName, hint, panelStyle } from './fieldText';
-import { PublicTermsList } from './PublicTermsList';
+import { PublicTermsList, TermRows } from './PublicTermsList';
 import { cleanPublicTerms, publicProfile, publicSuggestions } from '@shared/publicTerms';
 
 /**
  * Settings, Research & privacy (issue #230, docs/designs/research-agent-privacy.md,
  * design review D3 to D14): the Research row first, then what the team may
- * send it. Turn on and Turn off act at once, with live states (D6); the classes
+ * send it. Turn on and Turn off act at once, with live states (D6); the choices
  * are a preference, staged for the footer Save like every other setting.
  */
 
@@ -29,14 +31,18 @@ type Phase = 'off' | 'starting' | 'on' | 'failed' | 'stopping';
  *  (app-style-rollout.md AS2, AS3); the rows keep their own spacing. */
 const group: CSSProperties = { ...panelStyle, gap: 0 };
 const head: CSSProperties = { ...groupName, marginBottom: 10, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' };
+const row: CSSProperties = { display: 'flex', alignItems: 'center', gap: 10, minHeight: 40, borderTop: '1px solid var(--cth-line)' };
+const rowName: CSSProperties = { flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--cth-ink-900)', overflowWrap: 'anywhere' };
 const dot = (color: string): CSSProperties => ({ width: 8, height: 8, borderRadius: '50%', background: color, flexShrink: 0 });
 
-export function ResearchPrivacySettings({ config, classes, onClassesChange, publicTerms, onPublicTermsChange }: {
+export function ResearchPrivacySettings({ config, choices, profile, onChoicesChange, publicTerms, onPublicTermsChange }: {
   config: HarnessConfig;
-  /** The classes as staged (unsaved changes included). */
-  classes: Partial<Record<DataClassId, DataClassSetting>> | undefined;
-  onClassesChange: (next: Partial<Record<DataClassId, DataClassSetting>>) => void;
-  /** Always allowed as staged (shared/publicTerms.ts). */
+  /** The owner's choices as staged (unsaved changes included). */
+  choices: PrivacyChoices;
+  /** Where the business is sets where customers' names start. */
+  profile: CompanyProfile | undefined;
+  onChoicesChange: (next: PrivacyChoices) => void;
+  /** Always share as staged (shared/publicTerms.ts). */
   publicTerms: string[] | undefined;
   onPublicTermsChange: (next: string[]) => void;
 }) {
@@ -89,9 +95,10 @@ export function ResearchPrivacySettings({ config, classes, onClassesChange, publ
   // its own web tools and shell (ship review D4).
   const agents = useStore((s) => s.agents);
   const uncovered = agents.filter((a) => a.id !== RESEARCH_ID && !isClaudeProvider(a.provider ?? 'claude')).map((a) => a.name);
-  const settings = dataClassSettings(classes);
-  const counts = allowedCount(settings);
-  const setClass = (id: DataClassId, v: DataClassSetting): void => onClassesChange({ ...(classes ?? {}), [id]: v });
+  const rules = privacyRules(choices, profile);
+  const change = (next: PrivacyChoices): void => onChoicesChange({ ...choices, ...next });
+  // One locked row for each group they look after; two kinds of client are one.
+  const locked = [...new Set(rules.care.map((g) => t(`research.care.names.${g}`)))];
 
   const line = phase === 'on' ? { color: 'var(--cth-green)', text: t('research.on', { name: researchName }) }
     : phase === 'failed' ? { color: 'var(--cth-coral)', text: t('research.failed', { name: researchName }) }
@@ -145,36 +152,42 @@ export function ResearchPrivacySettings({ config, classes, onClassesChange, publ
         <h3 style={head}>
           {t('research.sendTitle', { name: researchName })}
           <InfoTip label={t('research.sendTitle', { name: researchName })} text={t('research.sendTip', { name: researchName })} />
-          <span style={hint}>
-            {t('research.count', { allowed: counts.allowed, private: counts.private })}
-          </span>
         </h3>
         {phase !== 'on' && <div style={{ ...hint, margin: '-4px 0 6px' }}>{t('research.usedWhenOn', { name: researchName })}</div>}
-        <div style={{ display: 'flex', flexDirection: 'column' }}>
-          {DATA_CLASSES.map((c, i) => {
-            const name = t(`research.class.${c.id}.name`);
+        <CareQuestion value={choices.care} onChange={(care) => change({ care })} />
+        <div style={{ display: 'flex', flexDirection: 'column', marginTop: 10 }}>
+          {locked.map((name) => (
+            <div key={name} style={row}>
+              <span style={rowName}>{name}<InfoTip label={name} text={t('research.care.lockedTip')} /></span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11.5, color: 'var(--cth-ink-3)', paddingInlineEnd: 4, flexShrink: 0 }}>
+                <Icon name="lock" size={0.75} /><span>{t('research.alwaysKeptIn')}</span>
+              </span>
+            </div>
+          ))}
+          {PRIVACY_CHOICES.filter((id) => id !== 'customers' || !locked.length).map((id) => {
+            const name = t(`research.choice.${id}.name`);
             return (
-              <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 40, borderTop: i === 0 ? 'none' : '1px solid var(--cth-line)' }}>
-                <span style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--cth-ink-900)', overflowWrap: 'anywhere' }}>
-                  {name}<InfoTip label={name} text={t(`research.class.${c.id}.tip`)} />
+              <div key={id} style={row}>
+                <span style={rowName}>{name}<InfoTip label={name} text={t(`research.choice.${id}.tip`)} /></span>
+                <span style={{ flexShrink: 0 }}>
+                  <RadioRows
+                    inline
+                    label={name}
+                    value={rules[id]}
+                    options={[{ value: 'go', label: t('research.mayGo') }, { value: 'keep', label: t('research.keepIn') }]}
+                    onChange={(v) => change({ [id]: v as PrivacySetting })}
+                  />
                 </span>
-                {c.locked
-                  ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11.5, color: 'var(--cth-ink-3)', paddingInlineEnd: 4, flexShrink: 0 }}>
-                      <Icon name="lock" size={0.75} /><span>{t('research.alwaysPrivate')}</span>
-                    </span>
-                  : <span style={{ flexShrink: 0 }}>
-                      <RadioRows
-                        inline
-                        label={name}
-                        value={settings[c.id]}
-                        options={[{ value: 'allowed', label: t('research.allowed') }, { value: 'private', label: t('research.private') }]}
-                        onChange={(v) => setClass(c.id, v as DataClassSetting)}
-                      />
-                    </span>}
               </div>
             );
           })}
         </div>
+        <div style={{ ...row, minHeight: 34, borderTop: '1px solid var(--cth-line)' }}>
+          <span style={rowName}>{t('research.also')}<InfoTip label={t('research.also')} text={t('research.alsoTip')} /></span>
+        </div>
+        <TermRows value={rules.also} clean={(rows) => cleanPrivacyChoices({ also: rows }).also ?? []} max={MAX_ALSO} maxLength={ALSO_MAX}
+          title={t('research.also')} placeholder={t('research.alsoPlaceholder')} onChange={(also) => change({ also })} />
+        <div style={{ ...hint, marginTop: 10 }}>{t('research.never')}</div>
         {uncovered.length > 0 && (
           <div style={{ ...hint, marginTop: 10, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             {t('research.otherEngines', { names: uncovered.join(', ') })}

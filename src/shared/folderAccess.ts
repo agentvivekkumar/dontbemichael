@@ -602,6 +602,30 @@ export function namesAgentsFolder(command: unknown): boolean {
   return /(^|[\s/=:;&|(<>])\.agents($|[\s/;&|)<>])/.test(text);
 }
 
+/** The files in an `.agents` folder that name programs agy runs outside its
+ *  sandbox. Shut to every member on every engine, since a teammate may share
+ *  the folder and a member may move to Antigravity later (GHSA-79h5-wcf9-rg9p).
+ *  The rest of `.agents` (Codex skills, say) stays open. */
+export const AGY_RUN_FILES = ['hooks.json', 'mcp_config.json'] as const;
+
+/** Whether a path is one of them. Windows reads `x.json.`, `x.json ` and
+ *  `x.json::$DATA` as `x.json`, so those count too. */
+export function isAgyRunFile(path: string): boolean {
+  const parts = path.replace(/\\/g, '/').toLowerCase().split('/').filter(Boolean)
+    .map((p) => (/^[a-z]:$/.test(p) ? p : p.replace(/:.*$/, '').replace(/(?!^)[. ]+$/, '')));
+  return parts.at(-2) === '.agents' && (AGY_RUN_FILES as readonly string[]).includes(parts.at(-1) ?? '');
+}
+
+/** Whether a shell command names one, or moves a whole `.agents` folder in.
+ *  Its text only: the shell sandbox is the wall where there is one. */
+export function namesAgyRunFile(command: unknown): boolean {
+  if (typeof command !== 'string' || !namesAgentsFolder(command)) return false;
+  const text = command.replace(/["'`]/g, '').replace(/\\+/g, '/').toLowerCase();
+  if (/(^|[\s/=;&|(<>])(hooks|mcp_config)\.json/.test(text)) return true;
+  return /\.agents\/?($|[\s;&|)])/.test(text)
+    && /(^|[\s;&|(])(mv|cp|ln|rsync|move|copy|xcopy|robocopy|ren|rename-item|move-item|copy-item|mklink|new-item)\s/.test(text);
+}
+
 /** A shell command judged by its text, on any platform: one naming another
  *  member's folder, by full path or as a sibling ("../Sales"), or one of the
  *  `exact` folders by full path, is refused with `reason`. Narrows the gap where no sandbox walls the shell's reads. */

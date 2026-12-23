@@ -43,7 +43,7 @@ test('history holds received and sent mail, handled or not, newest first', async
 test('the tab reads the history and is read only', () => {
   const panel = read('src/renderer/src/components/ThreadsPanel.tsx');
   assert.match(panel, /window\.cth\.hiveHistory\(agentId\)/);
-  assert.doesNotMatch(panel, /hiveSend|<textarea/, 'no reply box: talk through Michael or in 1:1');
+  assert.doesNotMatch(panel, /hiveSend|<textarea/, 'no reply box: talk through Michael');
   for (const loc of ['en']) {
     const d = JSON.parse(read(`src/renderer/src/i18n/locales/${loc}.json`)).threads;
     for (const k of ['emptyHistory', 'you']) assert.ok(d[k], `${loc} ${k}`);

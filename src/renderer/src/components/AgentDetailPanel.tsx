@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next';
 import { PixelButton } from './PixelButton';
 import { PtyTerminalView } from './PtyTerminalView';
 import { terminalInstanceKey } from './terminalRecovery';
-import { MessageQueueComposer } from './MessageQueueComposer';
 import { CommandCenterPanel, MemoryTab } from './CommandCenterPanel';
 import { disposeTerminal } from './terminalPool';
 import { SidebarTabs } from './SidebarTabs';
@@ -20,7 +19,7 @@ import { useStore, type Agent } from '@/store/store';
 import { releaseBindingsOf } from '@/shell/releaseBindings';
 import { usePtyParser } from '@/hooks/usePtyParser';
 import { closeConfirmText } from './triggers/ScheduleList';
-import { OneOnOneLine, OwnerViaMichaelBar } from './OwnerViaMichaelBar';
+import { OwnerViaMichaelBar } from './OwnerViaMichaelBar';
 import { PanelCard, PanelHeader } from '@/shell/PanelChrome';
 import { roleOf } from '@/scene/studio/layout';
 import { SilentPanelLine } from './SilentEngine';
@@ -131,7 +130,7 @@ export function AgentDetailPanel({ agent }: AgentDetailPanelProps) {
         }}>{openTerminalError}</div>
       )}
 
-      {/* #7C — operator control (pause / halt / steer) for live agents */}
+      {/* #7C — operator control (pause / halt) for live agents */}
       {isReal && <ClearedBanner agentId={agent.id} name={agent.name} />}
       {isReal && <AgentControlStrip agentId={agent.id} />}
 
@@ -158,12 +157,12 @@ export function AgentDetailPanel({ agent }: AgentDetailPanelProps) {
                     }
                   }}
                   embedded
-                  // Team members take work from Michael; the owner types to
-                  // one only in 1:1 (docs/designs/owner-talks-via-michael.md).
-                  inputLocked={!agent.onHold}
+                  // Watch only: the owner talks to Michael, never to a team
+                  // member (docs/designs/remove-one-to-one.md).
+                  inputLocked
                 />
               </div>
-              {agent.onHold ? <><OneOnOneLine agent={agent} /><MessageQueueComposer agent={agent} /></> : <OwnerViaMichaelBar agent={agent} />}
+              <OwnerViaMichaelBar agent={agent} />
             </div>
           ) : (
             <EmptyTab title={t('agentDetail.noPty')}>

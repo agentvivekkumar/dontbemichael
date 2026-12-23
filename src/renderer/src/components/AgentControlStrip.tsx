@@ -1,14 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PixelButton } from './PixelButton';
-import { useStore } from '@/store/store';
-import { isComposingKey } from '@shared/imeGuard';
 import { SHOW_AGENT_BRAKES } from '@shared/buildFeatures';
 
 /**
  * Operator control for one agent (#7C.1-7C.3) — pause (deny tools at the next
- * boundary), graceful halt (clean stop), and mid-run steering (inject context
- * without typing into the TUI). All ride Claude Code's hook-return protocol; no
+ * boundary) and graceful halt (clean stop). Both ride Claude Code's hook-return protocol; no
  * PTY keystrokes. A thin strip under the agent header.
  *
  * The labels used to be "CONTROL", "pause", "halt", "steer", which told you the
@@ -21,10 +18,6 @@ import { SHOW_AGENT_BRAKES } from '@shared/buildFeatures';
  * The heading is gone: once the buttons read as sentences it was labelling the
  * obvious, and a row of three clear verbs needs no title above it.
  *
- * The 1:1 hold sits here too. It is a different KIND of control — the other two
- * restrain the AGENT, 1:1 restrains MICHAEL, and the agent keeps running and
- * answering you — so that distinction now lives in its tooltip rather than in
- * the layout.
  */
 interface Snapshot {
   paused: boolean;
@@ -37,10 +30,6 @@ interface Snapshot {
 export function AgentControlStrip({ agentId }: { agentId: string }) {
   const { t } = useTranslation();
   const [snap, setSnap] = useState<Snapshot | null>(null);
-  const [steer, setSteer] = useState('');
-  // The steer note is a message to the agent, so it is only offered in 1:1
-  // (docs/designs/owner-talks-via-michael.md). The two brakes stay in every mode.
-  const inOneOnOne = useStore((s) => !!s.agents.find((a) => a.id === agentId)?.onHold);
   const [note, setNote] = useState('');
   const noteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -66,18 +55,7 @@ export function AgentControlStrip({ agentId }: { agentId: string }) {
     if (s) setSnap(s);
     flash(t('agentControl.flashHalt'));
   };
-  const sendSteer = async () => {
-    const t_ = steer.trim();
-    if (!t_) return;
-    const s = await window.cth.controlSteer(agentId, t_);
-    if (s) setSnap(s);
-    setSteer('');
-    flash(t('agentControl.flashSteer'));
-  };
-
-  // With the brakes hidden (SHOW_AGENT_BRAKES) only the 1:1 steer note is left,
-  // so outside 1:1 the strip has nothing to show.
-  if (!SHOW_AGENT_BRAKES && !inOneOnOne) return null;
+  if (!SHOW_AGENT_BRAKES) return null;
 
   return (
     <div style={{
@@ -85,7 +63,7 @@ export function AgentControlStrip({ agentId }: { agentId: string }) {
       padding: '6px 8px', background: 'var(--cth-paper-100)',
       borderBottom: '1px solid var(--cth-ink-300)', flexShrink: 0
     }}>
-      {SHOW_AGENT_BRAKES && <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
         {/* Neither of these kills anything, and the old two-word labels never
             said so — the difference is WHEN the agent stops and whether it keeps
             its session. Say the consequence on the button, the detail on hover. */}
@@ -109,8 +87,6 @@ export function AgentControlStrip({ agentId }: { agentId: string }) {
             {t('agentControl.stopAfterStep')}
           </span>
         </PixelButton>
-        {/* 1:1 moved to the bar under the terminal (Talk 1:1 / End 1:1), which every
-            team member has (owner, 2026-09-25). */}
         {/* v0.3.4: the auto-delivery switch moved to the god's Command Center
             header — ONE floor-wide control instead of a per-agent toggle. */}
         {snap?.autoDeliveryPaused && (
@@ -118,28 +94,7 @@ export function AgentControlStrip({ agentId }: { agentId: string }) {
         )}
         {snap?.halted && <span style={{ fontSize: 11, color: 'var(--cth-coral)' }}>{t('agentControl.halting')}</span>}
         {!!snap?.pendingSteers && <span style={{ fontSize: 11, color: 'var(--cth-ink-500)' }}>{t('agentControl.steersQueued', { count: snap.pendingSteers })}</span>}
-      </div>}
-      {inOneOnOne && <div style={{ display: 'flex', gap: 6 }}>
-        <input
-          className="cth-input"
-          value={steer}
-          onChange={(e) => setSteer(e.target.value)}
-          onKeyDown={(e) => { if (isComposingKey(e)) return; if (e.key === 'Enter') sendSteer(); }}
-          placeholder={t('agentControl.steerPlaceholder')}
-          style={{
-            flex: 1, padding: '4px 6px', background: 'var(--cth-paper-100)', border: 'none',
-            fontFamily: 'var(--cth-font-ui)',
-            fontSize: 12, color: 'var(--cth-ink-900)', outline: 'none'
-          }}
-        />
-        <PixelButton variant="secondary" size="sm" onClick={sendSteer} disabled={!steer.trim()}>
-          <span
-            className="cth-tip cth-tip-wrap"
-            data-tip={t('agentControl.steerTip')}
-            aria-label={t('agentControl.steerAria')}
-          >{t('agentControl.steer')}</span>
-        </PixelButton>
-      </div>}
+      </div>
       {note && <span style={{ fontSize: 11, color: 'var(--cth-ink-500)' }}>{note}</span>}
     </div>
   );

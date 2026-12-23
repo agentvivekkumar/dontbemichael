@@ -3,7 +3,8 @@
  * DD2, R2): the email as sent, on a white sheet, with nothing able to run,
  * navigate or reach the network.
  *
- * Three controls: the frame's `sandbox="allow-popups"` (no scripts, no same
+ * Three controls: the frame's `sandbox="allow-popups"`, or an empty one for a
+ * suspect's email, which then opens no window either (no scripts, no same
  * origin, no forms, no top navigation), the CSP below (`default-src 'none'`, pictures only as `data:`),
  * and main refusing every navigation of a frame (index.ts). The rewriting here
  * is the fourth, cheap one: tags that navigate (`<meta http-equiv>`, `<base>`)
@@ -77,11 +78,17 @@ export interface FrameInput {
   /** Fetched web pictures by address as written, once the owner chose Show
    *  pictures; null before. */
   pictures: Record<string, string> | null;
+  /** A suspect's email (docs/designs/suspected-scam-cards.md): the tab's frame
+   *  opens nothing, and each link shows the address it would have opened. */
+  locked?: boolean;
 }
+
+/** Each link's address after its words, whatever the email's own styles say. */
+const LOCKED_STYLE = '<style>a[href]:not(#_)::after{content:" (" attr(href) ")"!important;display:inline!important;visibility:visible!important;color:#666!important;font:12px Arial,sans-serif!important;overflow-wrap:anywhere}a{cursor:default!important}</style>';
 
 /** The whole document for the frame's `srcdoc`. */
 export function buildEmailFrame(input: FrameInput): string {
-  const head = `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${CSP}"><base target="_blank">`
+  const head = `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${CSP}">${input.locked ? LOCKED_STYLE : '<base target="_blank">'}`
     + '<style>html,body{margin:0;background:#fff;color:#222}body{padding:20px 24px;font:14px/1.5 Arial,Helvetica,sans-serif;overflow-wrap:anywhere}img{max-width:100%;height:auto}pre{white-space:pre-wrap;margin:0;font:13px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}</style>';
   if (input.html === null || !input.html.trim()) return `<!doctype html>${head}<pre>${escapeHtml(input.text)}</pre>`;
   const body = swapAddresses(

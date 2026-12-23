@@ -21,6 +21,9 @@ test.after(() => fs.rmSync(home, { recursive: true, force: true }));
 
 const { runHiddenClaude } = loadTs('src/main/hiddenClaude.ts');
 const { projectDir } = loadTs('src/main/transcript.ts');
+const { FIRST_DRAW } = loadTs('src/shared/failureReport.ts');
+/** Every band for a session that did show something. */
+const DREW = FIRST_DRAW.filter((b) => b !== 'never');
 
 // The fake: "signin" shows a login screen and ignores input, noting any it
 // gets in FAKE_INPUT. "unknown" does the same on a screen the app does not
@@ -34,7 +37,12 @@ const path = require('path');
 const id = process.argv[process.argv.indexOf('--session-id') + 1];
 const line = (type, text) => JSON.stringify({ type, message: { content: [{ type: 'text', text }] } }) + '\\n';
 let enters = 0;
-if (process.env.FAKE_MODE === 'signin' || process.env.FAKE_MODE === 'unknown') {
+if (process.env.FAKE_MODE === 'mute') {
+  process.stdin.setRawMode(true);
+  process.stdin.on('data', () => {});
+} else if (process.env.FAKE_MODE === 'stalled') {
+  setTimeout(() => {}, 60000);
+} else if (process.env.FAKE_MODE === 'signin' || process.env.FAKE_MODE === 'unknown') {
   process.stdout.write(process.env.FAKE_MODE === 'signin' ? 'Select login method:\\r\\n' : 'Something new to choose\\r\\n');
   process.stdin.on('data', (d) => { if (process.env.FAKE_INPUT) fs.appendFileSync(process.env.FAKE_INPUT, d); });
 } else {
@@ -109,7 +117,8 @@ test('a session that starts on the sign-in screen is given up on before anything
     model: 'haiku', cwd, command: bin, noTools: true, promptTakenMs: 20_000, timeoutMs: 60_000,
     env: { FAKE_MODE: 'signin', FAKE_INPUT: input }
   });
-  assert.deepEqual(r, { ok: false, error: 'hidden session never took the prompt (signed out, or a screen is waiting)', exitCause: 'signed-out', exitContext: { launch: 'direct' } });
+  assert.deepEqual(r, { ok: false, error: 'hidden session never took the prompt (signed out, or a screen is waiting)', exitCause: 'signed-out', exitContext: { launch: 'direct', drew: r.exitContext.drew } });
+  assert.ok(DREW.includes(r.exitContext.drew), r.exitContext.drew);
   assert.ok(Date.now() - t0 < 8_000, `gave up after ${Date.now() - t0} ms, not at promptTakenMs`);
   assert.equal(fs.existsSync(input), false, 'nothing was typed into the sign in screen');
 });
@@ -121,9 +130,56 @@ test('a screen the app does not know is still given up on at promptTakenMs', { s
     model: 'haiku', cwd, command: bin, noTools: true, promptTakenMs: 3000, timeoutMs: 60_000,
     env: { FAKE_MODE: 'unknown' }
   });
-  assert.deepEqual(r, { ok: false, error: 'hidden session never took the prompt (signed out, or a screen is waiting)', exitContext: { launch: 'direct' } });
+  assert.deepEqual(r, { ok: false, error: 'hidden session never took the prompt (signed out, or a screen is waiting)', exitContext: { launch: 'direct', drew: r.exitContext.drew, screen: 'unknown' } });
+  assert.ok(DREW.includes(r.exitContext.drew), r.exitContext.drew);
   const took = Date.now() - t0;
   assert.ok(took >= 3000 && took < 15_000, `gave up after ${took} ms`);
+});
+
+test('a session that never showed anything says so in its report (issue 872)', { skip: !POSIX }, async () => {
+  // Value: protects=the next blank screen report tells a slow start from a stuck one; fails_when=the first drawing is not timed, or a blank session gets a time; why_new=issue 872, a Windows check gave up on a blank screen with nothing to say which; seam=fake claude in a real PTY; no_claim=what real Claude draws on Windows
+  const { bin, cwd } = fakeClaude();
+  const r = await runHiddenClaude('Is this a distinct job?', {
+    model: 'haiku', cwd, command: bin, noTools: true, bootCapMs: 4000, promptTakenMs: 1000, timeoutMs: 60_000,
+    env: { FAKE_MODE: 'mute' }
+  });
+  assert.deepEqual(r, { ok: false, error: 'hidden session never took the prompt (signed out, or a screen is waiting)', exitCause: 'blank', exitContext: { launch: 'direct', drew: 'never' } });
+});
+
+test('our own question shown back by the terminal is not Claude drawing', { skip: !POSIX }, async () => {
+  // Value: protects=a report on a Claude that never started says never, not the moment we typed; fails_when=the terminal's echo of the question counts; why_new=ship review 2026-12-23; seam=fake claude that never reads, in a real PTY
+  const { bin, cwd } = fakeClaude();
+  const r = await runHiddenClaude('Is this a distinct job?\nAnswer yes or no.', {
+    model: 'haiku', cwd, command: bin, noTools: true, bootCapMs: 1500, promptTakenMs: 1000, timeoutMs: 60_000,
+    env: { FAKE_MODE: 'stalled' }
+  });
+  assert.equal(r.ok, false);
+  assert.equal(r.exitContext.drew, 'never');
+  // The terminal keeps about 1,024 typed bytes, so its echo can stop inside the mark that ends a paste.
+  for (const size of [1012, 1015]) {
+    const cut = await runHiddenClaude('a'.repeat(size), {
+      model: 'haiku', cwd, command: bin, noTools: true, bootCapMs: 1500, promptTakenMs: 1000, timeoutMs: 60_000,
+      env: { FAKE_MODE: 'stalled' }
+    });
+    assert.equal(cut.exitContext.drew, 'never', String(size));
+  }
+});
+
+test('a screen with no name says which kind it was, never its text (issue 873)', () => {
+  // Value: protects=the next report like 873 tells a slow start, a lost question, an Enter that did nothing and a new Claude screen apart; fails_when=Claude's own hint reads as our question, a list reads as the box, or our typing shown back reads as a new screen; why_new=issue 873 said only that something was on screen; seam=lines as Claude Code 2.1.357 draws them; no_claim=what Windows draws
+  const { waitingScreen } = loadTs('src/main/screenAnswer.ts');
+  const rule = '\u2500'.repeat(60);
+  const typed = JSON.stringify('Judge this text about a supplier.\nThe supplier wrote about prices.');
+  const box = (inside) => ['Claude Code v2.1.357', 'Haiku', rule, ...inside, rule, '  bypass permissions on (shift+tab to cycle)'];
+  assert.equal(waitingScreen(box(['\u276f ']), typed), 'empty-box');
+  assert.equal(waitingScreen(box(['\u276f Try "fix typecheck errors"']), typed), 'empty-box', 'the hint is not our question');
+  assert.equal(waitingScreen(box(['\u276f "Judge this text about a sup', '  plier.\\nThe supplier wrote']), typed), 'typed');
+  assert.equal(waitingScreen(box(['  supplier wrote about pri', '  ces."']), typed), 'typed', 'a long question scrolled in its box');
+  assert.equal(waitingScreen(box(['\u276f [Pasted text #1 +40 lines]']), typed), 'typed');
+  assert.equal(waitingScreen(box(['\u276f 1. Yes, go on', '  2. No']), typed), 'unknown');
+  assert.equal(waitingScreen(['Choose the text style that looks best'], typed), 'unknown');
+  assert.equal(waitingScreen(['"Judge this text about', '', ' a supplier.'], typed), 'starting', 'our typing shown back before Claude draws');
+  assert.equal(waitingScreen(['Claude Code v2.1.357'], typed), 'starting');
 });
 
 test('promptWait gives up at once only on a sign-in screen, and on slowness only at promptTakenMs', () => {
@@ -149,7 +205,8 @@ test('a check that times out says what its screen showed (issue 803)', { skip: !
     model: 'haiku', cwd, command: bin, noTools: true, promptTakenMs: 3000, timeoutMs: 4000,
     env: { FAKE_MODE: 'overloaded', FAKE_PROJECT_DIR: projectDir(cwd) }
   });
-  assert.deepEqual(r, { ok: false, error: 'hidden session timed out', exitCause: 'overloaded', exitContext: { launch: 'direct' } });
+  assert.deepEqual(r, { ok: false, error: 'hidden session timed out', exitCause: 'overloaded', exitContext: { launch: 'direct', drew: r.exitContext.drew } });
+  assert.ok(DREW.includes(r.exitContext.drew), r.exitContext.drew);
 });
 
 test('while Claude thinks, its seconds are read off the screen (issue 804)', { skip: !POSIX }, async () => {

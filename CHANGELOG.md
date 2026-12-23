@@ -6,6 +6,27 @@ All notable changes to this project are documented here. The format is based on
 
 Don't Be Michael keeps its own version line, starting at 0.0.1.
 
+## [0.7.1] (2026-12-23)
+
+### Added
+- **A suspect card says why.** When the team suspects someone, on email, WhatsApp, HubSpot, an invoice or any other system, the card shows up to three reasons, the person's own words and a link to the record. A card missing any of these goes back to Michael first. Nothing of theirs opens from it: their links, attachments and web pictures are off, and an email it cites prints where each link would go.
+- **A request to change where money goes is always checked.** "We changed banks, pay here from now on" gets the same card, however real it looks, with who to check with from your own records. Nothing is paid or changed before you answer.
+- **Privacy choices that fit your business.** Settings, Research & privacy has four choices in place of twelve: customers' names, staff names, companies you deal with, and your own private numbers and plans. They start where your kind of business and country need them. Names of patients, legal and tax clients, borrowers and children are locked in. Passwords, access codes, private links, card, bank and government ID numbers never go out.
+- **Read a long result.** When a result is too long for one answer, such as a big file from GitHub, the team member gets its own copy of up to 20 MB to read.
+
+### Changed
+- **You talk only to Michael.** Talk 1:1, the message box and the note to a team member are gone. The Work tab stays for watching, with Message Michael about them. Anyone left in 1:1 is released when the app starts.
+- **A command asks only when work could be lost for good.** Unsaved changes thrown away, a folder or many files deleted, a database wiped, saved history erased. The app checks this itself on every computer, Michael included. The card says what would be lost, with the command under See details. Allow covers one run, and Always allow is gone.
+- **Research questions go out as written unless they tie someone to something private.** Ordinary amounts, dates and public facts are no longer taken out. A privacy card comes only when a team member is stuck without the private words. Share once covers that one question, and Always share is offered only for a company.
+- **An email address on a card copies when you click it.** It never starts an email.
+
+### Fixed
+- **An office left open for days can keep starting people.** On a Mac, finished terminals were not given back, and after about 500 nobody could start.
+- **The privacy check copes with a slow computer.** Claude gets about 50 seconds to start instead of about 27, and a good answer is kept for the next try (issues 872 and 873). A failure report now says how long Claude took and what kind of screen it was stuck on, never the words on it.
+- **A repo you give a running team member works at once.** The member restarts when idle and gets the tools for a full copy of the code. Before, it edited one file at a time until its next start (issue 867). On Claude's own GitHub connector, the Access tab now says so and how to change it.
+- **A team member stuck on a question on Antigravity is restarted after two minutes,** as on Claude Code.
+- **Safer mail access for Antigravity team members.** Their mail access is no longer kept in a work folder teammates can share, and no team member can change the two files there that list programs to run. Thanks to Antoine Gaubil (Konvu) for reporting it privately.
+
 ## [0.7.0] (2026-12-21)
 
 ### Added

@@ -1,5 +1,5 @@
 /**
- * What a watch-only terminal (a team member outside 1:1) still sends to its
+ * What a watch-only terminal (a team member's) still sends to its
  * program. Keys, paste and drop are stopped before xterm sees them, but a
  * program that turns on mouse tracking or focus events would still get the
  * owner's clicks, wheel and focus changes as input. Those are dropped here.

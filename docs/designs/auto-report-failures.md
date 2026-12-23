@@ -374,7 +374,13 @@ which check the swept file failed, so a delivery a Windows scan held for a
 moment is told from a direct write (issue 807). `trust-check-failed` adds
 `way` (`in` for a message to Research, `out` for Research's own) and `size`,
 how much text the check read (`under-2k`, `2-10k`, `10-30k`, `over-30k`
-characters), so a Windows timeout can be placed (issue 808). Times are bands only (`under-1m`, `1-5m`, `5-15m`, `15-60m`,
+characters), so a Windows timeout can be placed (issue 808). Both also carry `drew` when
+Claude never took the question or ran out of time: how long it took to show
+anything (`under-5s`, `5-15s`, `15-30s`, `30-60s`, `over-60s`, `never`), because
+a blank screen could not tell a slow start from a stuck one (issue 872). When Claude
+never took the question on a screen with no name, `screen` says which kind it
+was: `starting`, `empty-box` (ready, the question was lost), `typed` (there but
+not sent) or `unknown`, never its text (issue 873). Times are bands only (`under-1m`, `1-5m`, `5-15m`, `15-60m`,
 `1-4h`, `over-4h`, `never`). Context is rendered as `context.<key>` rows, is
 not in the fingerprint (a failure groups the same whatever its context), and a
 bad entry is dropped by the app rather than losing the report; the validator

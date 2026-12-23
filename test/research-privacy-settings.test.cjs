@@ -2,7 +2,7 @@
 
 /**
  * Settings, Research & privacy (issue #230, design review D3 to D22): the
- * Research row's live states, the class rows, the update card, the Team step
+ * Research row's live states, the choices, the update card, the Team step
  * row and the copy, checked in the source the way the other UI tests are.
  */
 
@@ -21,7 +21,7 @@ test('one Settings section, after Connections, with Research first', () => {
   assert.match(modal, /'Connections', 'Research & privacy', 'Memory & Knowledge'/);
   assert.equal(en.settings.nav.research, 'Research & privacy');
   assert.ok(ui.indexOf("t('research.title')") < ui.indexOf("t('research.sendTitle'"));
-  assert.match(modal, /classes=\{pending\.dataClasses \?\? config\.dataClasses\}/, 'classes are staged for the footer Save');
+  assert.match(modal, /choices=\{savedChoices\(pending\.privacy \?\? config\.privacy, config\.dataClasses\)\}/, 'choices are staged for the footer Save');
 });
 
 test('the Research row speaks every state and acts at once', () => {
@@ -43,19 +43,18 @@ test('turning off with asks waiting asks first, with focus on Cancel', () => {
   assert.equal(en.research.waitingMany, '{{count}} asks are waiting. They go back to the sender.');
 });
 
-test('classes are named radio groups in a fixed order; passwords are locked', () => {
-  // Value: protects=keyboard and screen reader owners can set privacy; fails_when=classes lose their group, words or order; why_new=design review D4, D12, D13; seam=source
-  assert.match(ui, /DATA_CLASSES\.map\(\(c, i\) =>/);
+test('four choices, each a named radio group; a group they look after is locked', () => {
+  // Value: protects=keyboard and screen reader owners can set privacy, and a lock is said in words; fails_when=a choice loses its group, words or order; why_new=owner 2026-12-22; seam=source
+  assert.match(ui, /PRIVACY_CHOICES\.filter\(\(id\) => id !== 'customers' \|\| !locked\.length\)\.map/);
   assert.match(ui, /<RadioRows\n\s+inline\n\s+label=\{name\}/);
   assert.match(read('src/renderer/src/components/CapabilitiesTab.tsx'), /<div role="radiogroup" aria-label=\{label\} onKeyDown=\{onKey\}/);
-  assert.match(ui, /<Icon name="lock" size=\{0\.75\} \/><span>\{t\('research\.alwaysPrivate'\)\}<\/span>/, 'the locked state is spoken as visible text');
+  assert.match(ui, /<Icon name="lock" size=\{0\.75\} \/><span>\{t\('research\.alwaysKeptIn'\)\}<\/span>/, 'the locked state is spoken as visible text');
   assert.match(ui, /t\('research\.otherEngines', \{ names: uncovered\.join\(', '\) \}\)/, 'members on other engines are named (D4)');
-  for (const id of ['places', 'industry', 'dates', 'general', 'names', 'contact', 'companies', 'money', 'accounts', 'health', 'quoted', 'secrets']) {
-    for (const lang of ['en']) {
-      const l = JSON.parse(read(`src/renderer/src/i18n/locales/${lang}.json`));
-      assert.ok(l.research.class[id].name && l.research.class[id].tip, `${lang} ${id}`);
-    }
-  }
+  assert.ok(ui.indexOf('<CareQuestion') < ui.indexOf('PRIVACY_CHOICES.filter'), 'what sets the start comes first');
+  for (const id of ['customers', 'staff', 'companies', 'own']) assert.ok(en.research.choice[id].name && en.research.choice[id].tip, id);
+  assert.match(en.research.never, /^Never sent: passwords, private links, card and bank numbers, government IDs/);
+  // Pulse's history still names the older kinds, and the new ones.
+  for (const id of ['places', 'names', 'quoted', 'secrets', 'customer', 'staff', 'person', 'company', 'own', 'also', 'never', 'code', 'link', 'card', 'bank', 'id']) assert.ok(en.research.class[id].name, id);
   assert.equal(en.research.usedWhenOn, 'Used when {{name}} is on.');
 });
 

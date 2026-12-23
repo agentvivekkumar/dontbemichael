@@ -385,7 +385,14 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
 }
 .cth-md-card a.cth-md-named:hover { text-decoration-thickness: 2px; }
 .cth-md-card a.cth-md-named:focus-visible { outline: 2px solid var(--cth-indigo); outline-offset: 2px; }
-.cth-md-card .cth-md-linkhost { color: var(--cth-ink-3); font-weight: 400; }
+/* An email address: a click copies it, and it never starts an email. */
+.cth-md-address {
+  display: inline; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: start; cursor: copy;
+  user-select: text; -webkit-user-select: text; text-decoration: underline dotted; text-underline-offset: 2px; border-radius: 3px;
+}
+.cth-md-address:hover { text-decoration-style: solid; }
+.cth-md-address:focus-visible { outline: 2px solid var(--cth-indigo); outline-offset: 2px; }
+.cth-md-linkhost { color: var(--cth-ink-3); font-weight: 400; }
 .cth-md-card > :last-child { margin-bottom: 0; }
 .cth-md-card p { margin: 1.1em 0; }
 .cth-md-card h1, .cth-md-card h2, .cth-md-card h3,

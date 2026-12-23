@@ -37,66 +37,81 @@ async function setup(t, extra = {}) {
   const told = [];
   const store = new MemberAskStore({ path: path.join(home, `asks-${Math.random()}.json`), tell: (to, m) => told.push({ to, ...m }), changed: () => {}, ...extra });
   server.memberAsks = store;
-  const ask = (tool, input, more = {}) => server.handle({ hook_event_name: 'PermissionRequest', agent_id: 'nick', tool_name: tool, tool_input: input, cwd: home, ...more });
-  return { hive, server, store, told, ask };
+  const ask = (tool, input, more = {}) => server.handle({ hook_event_name: 'PermissionRequest', agent_id: 'nick', tool_name: tool, tool_input: input, cwd: '/w', ...more });
+  const pre = (tool, input, more = {}) => server.handle({ hook_event_name: 'PreToolUse', agent_id: 'nick', tool_name: tool, tool_input: input, cwd: '/w', ...more });
+  return { hive, server, store, told, ask, pre };
 }
 
 const decision = (r) => r && r.hookSpecificOutput && r.hookSpecificOutput.decision;
 
-test('a risky command is held on a card and the member is told to carry on', async (t) => {
-  // Value: protects=the stall Nick hit: a hook's "are you sure?" becomes a card, not a terminal prompt; fails_when=no answer is given or no card is filed; why_new=new hook; seam=none; no_claim=Claude Code reading the answer (live check T9)
-  const { store, ask } = await setup(t);
-  const r = ask('Bash', { command: 'git reset --hard abc', description: 'Reset' });
-  assert.equal(decision(r).behavior, 'deny');
-  assert.match(decision(r).message, /^Held for the owner/);
-  assert.equal(store.waiting().length, 1);
-  const id = store.waiting()[0].id;
-  store.decide(id, 'once');
-  assert.equal(decision(ask('Bash', { command: 'git reset --hard abc', description: 'Reset again' })).behavior, 'allow');
-  assert.equal(decision(ask('Bash', { command: 'git reset --hard abc' })).behavior, 'deny', 'spent after one run');
+const refused = (r) => r?.hookSpecificOutput?.permissionDecision === 'deny' ? r.hookSpecificOutput.permissionDecisionReason : null;
+const RESET = { command: 'git reset --hard abc', description: 'Reset' };
+const logged = (hive) => fs.readFileSync(path.join(hive.root(), 'log.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+
+test('a loss waits for the owner before it runs, then runs once', async (t) => {
+  // Value: protects=every install asks before work is lost, with no hook of the owner's own; fails_when=the command runs unasked, twice, or never after Allow; why_new=CEO D3; seam=none; no_claim=Claude Code reading the answer (live run)
+  const { store, pre } = await setup(t);
+  assert.match(refused(pre('Bash', RESET, { tool_use_id: 'u1' })), /^Held for the owner/);
+  assert.deepEqual(store.waiting()[0].losses, [{ kind: 'unsaved', where: '/w' }]);
+  store.decide(store.waiting()[0].id, 'allow');
+  assert.equal(refused(pre('Bash', { ...RESET, description: 'Again' }, { tool_use_id: 'u2' })), null);
+  assert.match(refused(pre('Bash', RESET, { tool_use_id: 'u3' })), /^Held/);
 });
 
-test('the member\'s own messages and the app\'s own tools pass without a card', async (t) => {
-  // Value: protects=D5 and app tools: a member's own messages never become cards; fails_when=an outbox write or an md-mail call makes a card; why_new=new hook; seam=none; no_claim=none beyond protects
-  const { store, ask } = await setup(t);
-  const outbox = path.join(home, 'hive', 'agents', 'nick', 'outbox', 'a.json');
-  assert.equal(decision(ask('Write', { file_path: outbox, content: '{}' })).behavior, 'allow');
-  assert.equal(decision(ask('Write', { file_path: path.join(home, 'hive', 'triage', '20261221-nick.json'), content: '{}' })).behavior, 'allow');
+test('ordinary commands, a cut down frame and other tools pass the first check', async (t) => {
+  // Value: protects=members keep working; fails_when=a harmless or unreadable command is refused, or an unread one leaves no trace; why_new=new check; seam=none; no_claim=none beyond protects
+  const { hive, store, pre } = await setup(t);
+  assert.equal(refused(pre('Bash', { command: 'git status' })), null);
+  assert.equal(refused(pre('Bash', { description: 'x' }, { tool_input_trimmed: true })), null);
+  assert.equal(store.waiting().length, 0);
+  assert.equal(logged(hive).filter((e) => e.kind === 'loss-unread').length, 1);
+});
+
+test('PowerShell and Michael are held like anyone', async (t) => {
+  // Value: protects=no way round the question by shell or role; fails_when=one of them is let through; why_new=E4; seam=none; no_claim=a real Windows machine
+  const { store, pre } = await setup(t);
+  assert.match(refused(pre('PowerShell', { command: 'Remove-Item -Recurse old' })), /^Held/);
+  assert.match(refused(pre('Bash', RESET)), /^Held/);
+  assert.match(refused(pre('Bash', RESET, { agent_id: 'god' })), /^Held/);
+  assert.equal(store.waiting().length, 3);
+});
+
+test('Claude\'s own ask is answered yes for work that loses nothing', async (t) => {
+  // Value: protects=the owner's complaint: a cut off or cautious hook never makes a card for harmless work; fails_when=such an ask is held; why_new=owner 2026-12-22; seam=none; no_claim=Claude Code reading the answer (live run)
+  const { hive, store, ask } = await setup(t);
+  assert.equal(decision(ask('Bash', { command: 'grep -r "git reset --hard" .' })).behavior, 'allow');
+  assert.equal(decision(ask('Write', { file_path: '/w/a.md', content: 'x' })).behavior, 'allow');
   assert.equal(decision(ask('mcp__md-mail__read_mail', { mailbox: 'hello' })).behavior, 'allow');
   assert.equal(store.waiting().length, 0);
+  assert.equal(logged(hive).filter((e) => e.outcome === 'ran-unasked').length, 2);
 });
 
-test('a link in the member\'s own folder never opens a way out of it', { skip: process.platform === 'win32' }, async (t) => {
-  // Value: protects=the pass for own messages covers the real file, not only its name; fails_when=a link inside inbox or outbox lets a write or a read reach a file outside with no card; why_new=0.7.0 ship review (DeepSeek); seam=none; no_claim=links made after the check, or on Windows
+test('Claude\'s own ask about a loss needs the same yes, once', async (t) => {
+  // Value: protects=an owner's own hook on top of the list never makes a second card or a second question; fails_when=a passed call is held again, or a loss with no yes runs; why_new=one yes, two hooks; seam=none; no_claim=none beyond protects
+  const { server, store, pre, ask } = await setup(t);
+  assert.match(decision(ask('Bash', RESET)).message, /^Held/, 'the first check was cut off');
+  store.decide(store.waiting()[0].id, 'allow');
+  assert.equal(refused(pre('Bash', RESET, { tool_use_id: 'u1' })), null);
+  assert.equal(decision(ask('Bash', RESET)).behavior, 'allow');
+  // The owner's own hook refused it after all: the yes is still good.
+  server.handle({ hook_event_name: 'PostToolBatch', agent_id: 'nick', tool_calls: [{ tool_use_id: 'u1' }], cwd: '/w' });
+  assert.equal(refused(pre('Bash', RESET, { tool_use_id: 'u2' })), null);
+  server.handle({ hook_event_name: 'PostToolUse', agent_id: 'nick', tool_name: 'Bash', tool_input: RESET, tool_use_id: 'u2', cwd: '/w' });
+  server.handle({ hook_event_name: 'PostToolBatch', agent_id: 'nick', tool_calls: [{ tool_use_id: 'u2' }], cwd: '/w' });
+  assert.match(decision(ask('Bash', RESET)).message, /^Held/);
+});
+
+test('outside the walls and connectors keep their card; question tools and cut down asks keep the prompt', async (t) => {
+  // Value: protects=the default yes never opens the walls or a connected service; fails_when=either runs unasked, or a question tool is answered by the app; why_new=the default is now yes; seam=none; no_claim=none beyond protects
   const { store, ask } = await setup(t);
-  const me = path.join(home, 'hive', 'agents', 'nick');
-  const away = path.join(home, 'away');
-  fs.mkdirSync(path.join(away, 'deep'), { recursive: true });
-  fs.mkdirSync(path.join(me, 'outbox'), { recursive: true });
-  const made = [['k', path.join(away, 'secret')], ['d', path.join(away, 'deep')]].map(([n, to]) => { const p = path.join(me, 'outbox', n); fs.symlinkSync(to, p); return p; });
-  t.after(() => made.forEach((p) => fs.rmSync(p, { force: true })));
-  assert.equal(decision(ask('Write', { file_path: made[0], content: 'x' })).behavior, 'deny', 'a link to a file not there yet');
-  fs.writeFileSync(path.join(away, 'secret'), 's');
-  assert.equal(decision(ask('Write', { file_path: made[0], content: 'x' })).behavior, 'deny');
-  assert.equal(decision(ask('Write', { file_path: path.join(made[1], 'x.json'), content: 'x' })).behavior, 'deny');
-  for (const c of ['cat outbox/k', 'cat outbox/d/x', 'cat outbox/d/../secret', 'cat outbox/*', 'cd outbox/d && cat x']) {
-    assert.equal(decision(ask('Bash', { command: c }, { cwd: me })).behavior, 'deny', c);
-  }
-  assert.equal(store.waiting().length, 7);
-  assert.equal(decision(ask('Bash', { command: 'cat outbox/a.json' }, { cwd: me })).behavior, 'allow', 'its plain files still pass');
-});
-
-test('no answer where the terminal should still ask', async (t) => {
-  // Value: protects=1:1, question tools and odd frames keep today's prompt; fails_when=the app answers for a session the owner is driving; why_new=new hook; seam=none; no_claim=none beyond protects
-  const { hive, store, ask } = await setup(t);
+  assert.equal(decision(ask('Bash', { command: 'ls', dangerouslyDisableSandbox: true })).behavior, 'deny');
+  assert.equal(store.waiting()[0].outside, true);
+  assert.equal(decision(ask('mcp__claude_ai_Drive__create_file', { name: 'x' })).behavior, 'deny');
+  assert.equal(store.waiting().length, 2);
   assert.deepEqual(ask('AskUserQuestion', { questions: [] }), {});
   assert.deepEqual(ask('ExitPlanMode', {}), {});
-  assert.deepEqual(ask('Bash', { command: 'git reset' }, { cwd: '' }), {});
-  assert.deepEqual(ask('Bash', { command: 'git reset' }, { tool_input_trimmed: true }), {});
-  hive.setAgentHold('nick', true);
-  assert.deepEqual(ask('Bash', { command: 'git reset' }), {});
-  hive.setAgentHold('nick', false);
-  assert.equal(store.waiting().length, 0);
+  assert.deepEqual(ask('Bash', RESET, { cwd: '' }), {});
+  assert.deepEqual(ask('Bash', RESET, { tool_input_trimmed: true }), {});
 });
 
 test('Michael is held as any member is, even where an older version left auto mode off', async (t) => {
@@ -106,7 +121,7 @@ test('Michael is held as any member is, even where an older version left auto mo
   const server = new HookServer(hive, () => null, () => cfg);
   t.after(() => server.stop());
   server.memberAsks = new MemberAskStore({ path: path.join(home, 'asks-god.json'), tell: () => {}, changed: () => {} });
-  const ask = () => server.handle({ hook_event_name: 'PermissionRequest', agent_id: 'god', tool_name: 'Bash', tool_input: { command: 'git reset' }, cwd: home });
+  const ask = () => server.handle({ hook_event_name: 'PermissionRequest', agent_id: 'god', tool_name: 'Bash', tool_input: { command: 'git reset --hard' }, cwd: home });
   cfg = { harnessHome: home, autoMode: false };
   assert.equal(decision(ask()).behavior, 'deny');
   cfg = { harnessHome: home };
@@ -117,7 +132,7 @@ test('a store that cannot save refuses, naming Michael', async (t) => {
   // Value: protects=fail closed: a broken store never lets a call run; fails_when=the error escapes or becomes allow; why_new=new hook; seam=none; no_claim=none beyond protects
   const { server } = await setup(t);
   server.memberAsks = new MemberAskStore({ path: path.join(home, 'no', 'such', 'dir', 'asks.json'), tell: () => {}, changed: () => {} });
-  const r = server.handle({ hook_event_name: 'PermissionRequest', agent_id: 'nick', tool_name: 'Bash', tool_input: { command: 'git reset' }, cwd: home });
+  const r = server.handle({ hook_event_name: 'PermissionRequest', agent_id: 'nick', tool_name: 'Bash', tool_input: { command: 'git reset --hard' }, cwd: home });
   assert.equal(decision(r).behavior, 'deny');
   assert.match(decision(r).message, /could not ask the owner/);
 });

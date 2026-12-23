@@ -13,6 +13,8 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next';
 import { cardsByEmail, cardsCiting, emailHref, type EmailRef, type OriginalEmail, type OriginalFailure } from '@shared/emailLink';
 import { parseTasks, type HiveTask } from './hiveTasks';
+import { emailIsSuspect } from '@shared/suspect';
+import { refreshNeedsYou, useNeedsYou } from '@/shell/useNeedsYou';
 import { buildEmailFrame, remotePictureUrls } from '@shared/emailFrame';
 import { useStore } from '@/store/store';
 import type { FileTab } from '@/store/fileTabs';
@@ -78,12 +80,21 @@ export function EmailTabView({ tab }: { tab: FileTab }) {
   const [load, setLoad] = useState<Load>({ status: 'reading' });
   const [tries, setTries] = useState(0);
   const [pics, setPics] = useState<Pictures>({ status: 'hidden' });
+  // A suspect's email opens nothing (docs/designs/suspected-scam-cards.md, D3).
+  // The cards are read again on opening and then every few seconds, so an email
+  // already open locks once its card is marked; until they load, it is locked.
+  // Its web pictures stay off too: loading one tells the sender it was opened.
+  const cards = useNeedsYou();
+  useEffect(() => { refreshNeedsYou(); }, [tab.id]);
+  const known = cards.status === 'ready';
+  const suspect = useMemo(() => !!tab.email && emailIsSuspect(cards.tasks, tab.email.messageId), [cards.tasks, tab.email]);
+  const locked = !known || suspect;
   // Each attachment the owner opened: opening, or why it did not open
   // (docs/designs/source-attachments.md). Whether it opens is known only once
   // main has fetched and checked it.
   const [att, setAtt] = useState<Record<number, 'opening' | 'kind' | 'too-big' | 'failed'>>({});
   const openAttachment = (i: number): void => {
-    if (!href || att[i] === 'opening') return;
+    if (!href || locked || att[i] === 'opening') return;
     setAtt((m) => ({ ...m, [i]: 'opening' }));
     void window.cth.mailOpenAttachment(href, i).then(
       (r) => setAtt((m) => { const next = { ...m }; if (r.ok) delete next[i]; else next[i] = r.reason === 'kind' || r.reason === 'too-big' ? r.reason : 'failed'; return next; }),
@@ -116,11 +127,11 @@ export function EmailTabView({ tab }: { tab: FileTab }) {
   const email = load.status === 'ok' ? load.email : null;
   const hasWebPictures = !!email?.html && remotePictureUrls(email.html).length > 0;
   const srcDoc = useMemo(() => (email
-    ? buildEmailFrame({ html: email.html, text: email.text, inline: email.inline, pictures: pics.status === 'shown' ? pics.pictures : null })
-    : ''), [email, pics]);
+    ? buildEmailFrame({ html: email.html, text: email.text, inline: email.inline, pictures: pics.status === 'shown' && !locked ? pics.pictures : null, locked })
+    : ''), [email, pics, locked]);
 
   const showPictures = () => {
-    if (!href || pics.status !== 'hidden') return;
+    if (!href || locked || pics.status !== 'hidden') return;
     setPics({ status: 'loading' });
     void window.cth.mailOriginalPictures(href).then(
       (r) => setPics({ status: 'shown', pictures: r.pictures, failed: r.failed }),
@@ -165,7 +176,12 @@ export function EmailTabView({ tab }: { tab: FileTab }) {
           {e.date && <><dt style={label}>{t('emailTab.date')}</dt><dd style={value}>{emailDate(e.date)}</dd></>}
           {tab.email && <EmailCardsRow email={tab.email} label={label} value={value} />}
         </dl>
-        {(e.large || (hasWebPictures && !(pics.status === 'shown' && pics.failed === 0))) && (
+        {locked && (
+          <div role="status" data-email-locked style={{ padding: '8px 20px', fontSize: 12, color: 'var(--cth-ink-2)', background: 'var(--cth-card-2)', borderBottom: '1px solid var(--cth-line)' }}>
+            {t(suspect ? 'emailTab.suspectOff' : 'emailTab.suspectUnknown')}
+          </div>
+        )}
+        {(e.large || (!locked && hasWebPictures && !(pics.status === 'shown' && pics.failed === 0))) && (
           <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 20px', fontSize: 12, color: 'var(--cth-ink-2)', background: 'var(--cth-card-2)', borderBottom: '1px solid var(--cth-line)' }}>
             {!e.large && <span aria-hidden style={{ color: 'var(--cth-ink-3)', display: 'grid' }}><Icon name="image" size={0.875} /></span>}
             <span style={{ flex: 1 }}>{e.large ? t('emailTab.tooLarge') : pics.status === 'shown' ? t('emailTab.somePicturesFailed') : t('emailTab.picturesHidden')}</span>
@@ -177,9 +193,11 @@ export function EmailTabView({ tab }: { tab: FileTab }) {
           </div>
         )}
         <div style={{ flex: 1, minHeight: 0, padding: '16px 20px', background: 'var(--cth-bg)', overflow: 'auto', display: 'flex' }}>
+          {/* A frame takes its sandbox when it loads, so a change of lock loads it again. */}
           <iframe
+            key={locked ? 'locked' : 'open'}
             title={t('emailTab.frameTitle', { sender: e.fromName || e.fromAddress })}
-            sandbox="allow-popups"
+            sandbox={locked ? '' : 'allow-popups'}
             referrerPolicy="no-referrer"
             srcDoc={srcDoc}
             style={{ flex: 1, minWidth: 320, minHeight: 360, border: 0, borderRadius: 'var(--cth-r-md)', background: '#FFFFFF', boxShadow: '0 0 0 1px var(--cth-line)' }}
@@ -193,12 +211,12 @@ export function EmailTabView({ tab }: { tab: FileTab }) {
                   type="button"
                   className="cth-email-attachment"
                   onClick={() => openAttachment(i)}
-                  disabled={att[i] === 'opening'}
-                  aria-label={t('emailTab.attachmentOpen', { name: a.name })}
-                  style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, padding: '0 6px', margin: '0 -6px', border: 0, borderRadius: 'var(--cth-r-sm)', background: 'transparent', cursor: att[i] === 'opening' ? 'default' : 'pointer', fontFamily: 'var(--cth-font-ui)', fontSize: 12, color: 'var(--cth-ink-2)', textAlign: 'start' }}
+                  disabled={locked || att[i] === 'opening'}
+                  aria-label={locked ? a.name : t('emailTab.attachmentOpen', { name: a.name })}
+                  style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, padding: '0 6px', margin: '0 -6px', border: 0, borderRadius: 'var(--cth-r-sm)', background: 'transparent', cursor: locked || att[i] === 'opening' ? 'default' : 'pointer', fontFamily: 'var(--cth-font-ui)', fontSize: 12, color: 'var(--cth-ink-2)', textAlign: 'start' }}
                 >
                   <span aria-hidden style={{ color: 'var(--cth-ink-3)', display: 'grid' }}><Icon name="file" size={0.875} /></span>
-                  <span dir="auto" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--cth-indigo-text)' }}>{a.name}</span>
+                  <span dir="auto" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: locked ? 'inherit' : 'var(--cth-indigo-text)' }}>{a.name}</span>
                   <span style={{ fontSize: 11, color: 'var(--cth-ink-3)' }}>{att[i] === 'opening' ? t('emailTab.attachmentOpening') : sizeWords(a.size)}</span>
                 </button>
                 {att[i] && att[i] !== 'opening' && (

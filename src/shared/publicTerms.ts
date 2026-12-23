@@ -1,19 +1,17 @@
 /**
- * Always allowed (owner, 2026-11-20): what the owner says is the business's
- * own and public, which the privacy check keeps as written when the team asks
- * Research something. The check treats any named person, company or brand as
- * private, so the owner's own name in a public web address (a releases page
- * under the owner's handle) was taken out of a question and Research had
- * nothing to read.
+ * Always share (owner, 2026-11-20; renamed from Always allowed 2026-12-22):
+ * names and addresses the owner lets the team use in a question to Research
+ * whatever the choices say: the business's own public side, and companies they
+ * said Always share to on a card. Only the name goes for good: a private fact
+ * about one is still held back, and nothing here lets out what never goes out
+ * or the names of a group the business looks after.
  *
- * Only the owner adds to it, in Settings, Research & privacy: no agent writes
- * settings. Company profile's public details count as allowed too (owner,
- * 2026-11-26: "dontbemichael.com is already part of business owners company
- * profile"): the business and legal names, the owner, the website, the public
+ * Only the owner adds to it, in Settings, Research & privacy, or on a card: no
+ * agent writes settings. Company profile's public details count too (owner,
+ * 2026-11-26): the business and legal names, the owner, the website, the public
  * email and the social links. Agents fill only opening hours and the fiscal
- * year there (main/foundations.ts PROFILE_LINKS), never these. Passwords and
- * keys are never let through, whatever the list says. Pure, so it tests as a
- * module.
+ * year there (main/foundations.ts PROFILE_LINKS), never these. Pure, so it
+ * tests as a module.
  */
 
 import { MAX_SOCIAL, cleanCompanyProfile } from './companyProfile';
@@ -45,6 +43,18 @@ export function cleanPublicTerms(value: unknown, max = MAX_PUBLIC_TERMS): string
 }
 
 export type PublicProfile = { businessName?: string; legalName?: string; ceo?: string; website?: string; email?: string; social?: string[] };
+
+/**
+ * Whether an entry still counts: a web or email address, or a name. An older
+ * card could save a whole sentence as allowed for good ("I need this by 10 am
+ * on Wednesday"); such a line lets nothing through any more, and Settings says
+ * so beside it (owner, 2026-12-22).
+ */
+export function countsAsShared(term: string): boolean {
+  const t = term.trim();
+  if (!/\s/.test(t)) return t.length > 0;
+  return t.length <= 60 && t.split(/\s+/).length <= 6 && !/[!?]$/.test(t);
+}
 
 /** What Company profile already says in public: the business and legal names,
  *  the owner, the website, the public email and the social links. Those
@@ -142,30 +152,6 @@ function publicPattern(term: string): RegExp {
 }
 
 /**
- * Whether allowing `term` lets the whole of `part` through: the card, the
- * answered card and Keep private ask this of one piece the check took out. The
- * entry must be all of the piece (a domain: the piece is an address, page or
- * subdomain on it), never a word inside a longer piece: an allowed business
- * name does not cover "Acme Bakery payroll figures", nor acme.com the page
- * https://evil.io/acme.com.
- */
-export function coversPart(term: string, part: string): boolean {
-  if (!term.trim()) return false;
-  const k = publicKey(term);
-  // Quotes, brackets and end punctuation around the piece are not part of it.
-  const p = part.trim().replace(/^["'“‘(<[]+/u, '').replace(/["'”’)>\].,;:!?]+$/u, '');
-  if (!p) return false;
-  if (isDomain(k)) {
-    return new RegExp(`^(?:https?:\\/\\/|mailto:)?(?:[\\p{L}\\p{N}._%+-]+@)?(?:[\\p{L}\\p{N}-]+\\.)*${escape(k)}\\.?(?::\\d{1,5})?(?:[/?#]\\S*)?$`, 'iu').test(p);
-  }
-  // An address that is not a whole site covers the pages under it, and an
-  // email address its mailto: link.
-  const under = /:\/\//.test(k) ? `(?:[/?#]\\S*)?` : '';
-  const mail = /^[^\s@]+@[^\s@]+$/.test(k) ? '(?:mailto:)?' : '';
-  return new RegExp(`^${mail}${escape(k.replace(/\/+$/, ''))}${under}$`, 'iu').test(p);
-}
-
-/**
  * The owner's entries a rewrite left out: for each entry the original has and
  * the rewrite does not, its words as written in the original (to name on the
  * card). A rewrite that still has the entry in another form (the bare domain
@@ -182,23 +168,6 @@ export function droppedPublic(terms: readonly string[], original: string, rewrit
     }
   }
   return out;
-}
-
-/**
- * What the privacy check took out, one row per thing to decide: variants of
- * one site (acme.com, https://acme.com, https://www.acme.com/download) are one
- * row, keyed by the shortest of them as the domain. A row's key is what
- * Always allow adds; it covers every piece in the row. Order follows the
- * pieces' first appearance.
- */
-export function groupKept(parts: readonly string[]): Array<{ key: string; parts: string[] }> {
-  const groups: Array<{ key: string; parts: string[]; first: number }> = [];
-  const order = parts.map((p, i) => ({ p, i })).sort((a, b) => publicKey(a.p).length - publicKey(b.p).length || a.i - b.i);
-  for (const { p, i } of order) {
-    const g = groups.find((x) => coversPart(x.key, p));
-    if (g) { g.parts.push(p); g.first = Math.min(g.first, i); } else groups.push({ key: publicKey(p), parts: [p], first: i });
-  }
-  return groups.sort((a, b) => a.first - b.first).map(({ key, parts: ps }) => ({ key, parts: ps.sort((a, b) => parts.indexOf(a) - parts.indexOf(b)) }));
 }
 
 /** The text with every always allowed entry taken out (any case), for the

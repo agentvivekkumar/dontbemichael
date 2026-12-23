@@ -8,6 +8,8 @@ as HubSpot that takes to it rather showing the raw link".
 Status: design review complete (/plan-design-review, 2026-10-11), D2 to D6 approved.
 Eng review complete (/plan-eng-review, 2026-10-11): structure, R2 and R3 approved,
 E1, E2 and E5 corrected below. Eng review questions are written eng D1 to eng D4.
+R2 was replaced on 2026-12-22 (suspected-scam-cards.md): an email address on a card copies and never starts an
+email, so it has no mail icon.
 Mockup: [`named-links.html`](./named-links.html) (option A approved).
 
 ## Premise

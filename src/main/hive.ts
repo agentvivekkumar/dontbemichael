@@ -1,4 +1,5 @@
-import { MAX_KEPT_OPEN, type ResearchKept } from '../shared/researchKept';
+import { FALLS_SHORT_MAX, MAX_KEPT_OPEN, type KeptResult, type ResearchKept } from '../shared/researchKept';
+import { blankFixed, blankWords } from '../shared/dataClasses';
 /**
  * The Hive — the on-disk multi-agent coordination layer.
  *
@@ -28,22 +29,23 @@ import {
   addressedToResearch, ANSWER_UNCHECKED, ANSWER_UNCHECKED_SUBJECT, hasAttachments, looksLikeInjection, NOT_SENT_SUBJECT,
   PRIVACY_CHECK_SENDER, REFUSAL_CHECK_FAILED, REFUSAL_FILES, REFUSAL_NOT_DELIVERED, REFUSAL_NOT_RUNNING, REFUSAL_OFF, REFUSAL_TOO_LONG, RESEARCH_HOUSE_RULE, RESEARCH_ID, RESEARCH_REPLY_LABEL,
   RESEARCH_UNCHECKED_TOOL, NOT_SENT_SUBJECT_OUT, RESEARCH_ONLY_ASKERS, RESEARCH_NAME, RESEARCH_ROLE, isReservedName,
-  SENT_AS_SUBJECT, sentAsBody, nameKey, researchText, cleanResearchName, RESEARCH_ONLY_SKILLS
+  ASK_AGAIN, ASK_AGAIN_SUBJECT, OWNER_KEPT, OWNER_KEPT_SUBJECT, OWNER_LIST_FULL, OWNER_NOT_ASKED_SUBJECT, OWNER_NOT_SAVED, REFUSAL_KEPT, refusalForHeld, OWNER_SHARED, OWNER_SHARED_SUBJECT, SENT_AS_SUBJECT, sentAsBody, nameKey, researchText, cleanResearchName, RESEARCH_ONLY_SKILLS
 } from '../shared/research';
-import { coversPart, publicKey } from '../shared/publicTerms';
 import { FOUNDATION_CAP, LIST_CAP, foundationAsk } from '../shared/foundations';
 /** A card ask as foundationAsk reads it (the ledger's asks carry kind and foundation). */
 type FoundationAskShape = { kind?: unknown; foundation?: unknown };
 
 import { hookShell, shellCommand, type HookShell } from './hookShell';
-import { hooksForCli, takesWriteBlock } from '../shared/modelCliFloor';
+import { hooksForCli, takesHookBlock, takesWriteBlock } from '../shared/modelCliFloor';
+import { SHELL_TOOLS } from '../shared/lossList';
+import { SHELL_UNCHECKED } from '../shared/memberAsks';
 import { CLOSING_COMPLETE_RE } from '../shared/closingTime';
 import {
   entriesBlock, isProcedureSlug, MAX_PROCEDURE_CHARS, parseIndex, parseInbox, renderIndex, type MemoryEntry
 } from '../shared/memoryIndex';
 import { localDay } from '../shared/messageView';
 import { OwnerNotes } from './ownerNotes';
-import { FOLDER_READ_TOOLS, FOLDER_WRITE_TOOLS, type AgentFolderPolicy } from '../shared/folderAccess';
+import { AGY_RUN_FILES, FOLDER_READ_TOOLS, FOLDER_WRITE_TOOLS, type AgentFolderPolicy } from '../shared/folderAccess';
 import { STOP_FAILURE_MATCHER } from '../shared/officeBreak';
 import {
   existsSync, mkdirSync, readFileSync, writeFileSync, renameSync,
@@ -56,7 +58,7 @@ import { homedir, tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { randomBytes, createHash, createHmac } from 'node:crypto';
 import { readMessageFile, readMessageFileOrWhy, researchDeliveredId, type MessageSkip } from './messageFile';
-import { asText, type InboundVerdict, type OutboundVerdict, type TrustLayer } from './trustLayer';
+import { asText, type Held, type InboundVerdict, type OutboundVerdict, type TrustLayer } from './trustLayer';
 import { CHECKED_ARCHIVE_DIR, CHECKED_FILE, keepText, splitForArchive, type CheckedOutcome, type CheckedRow } from '../shared/checkedRecord';
 import { openNoFollow } from './noFollow';
 import { ORGANIZED_ARCHIVE_DIR, ORGANIZED_FILE, organizedText, parseOrganized, type OrganizeAction, type OrganizedRow } from '../shared/organizedRecord';
@@ -508,7 +510,7 @@ export function michaelInstructions(name: string, b: PromptBusiness, p: PromptPa
     ...(briefing ? ['', '## The business', briefing] : []),
     '',
     '## Routing work',
-    'The team roster (every team member\'s name, role and what they handle) arrives at the start of each session and again when the team changes. Route by those descriptions. ' + PROSPECT_ROUTING_RULE + ' ' + CONTACT_STAGE_RULE + ' ' + MESSAGE_PARTS_RULE + ' You are the only one who assigns work: a team member never hands a job to another, and when one asks another to do something, the app delivers it to you marked as a handoff, so decide who does it. Team members may ask each other for facts directly, and so do you: each member\'s notes and inbox are its own, so to learn what one knows or how its work stands, send it a query and read its card and the work it publishes. Never open a member\'s hive folder (agents/<id>/ in the hive), its notes or its inbox; the work folders and files a member hands off stay yours to read and check. The roster is the only current list of the team, and when the owner names someone, send the work to them. Use one team member by default and several only for truly independent parts, because each hand-off costs the owner time and money. Each hand-off states the objective, what to send back and in what form, where to look (a file path, an earlier message, the task card), and what is out of scope. When a team member reports back, trust the result and relay it; redoing routine work doubles the cost. A team member marked busy gets new work after the current task; one on hold is talking with the owner, so keep their work until the hold ends. Team members tell you about feedback from outside (a customer\'s complaint or praise) and new items for a record another role keeps: hand each to the member whose role keeps that record (the record\'s "where it lives" company foundation names it; otherwise go by the role descriptions), and skip one you already handed on. Also hand a customer\'s feeling news to any member, other than the one who reported it, whose role description says it acts on customer feeling news; that does not make them the keeper of any record. ' + REPLY_ASK_RULE + ' A record sits with the member whose role covers it, the core job first: when a new hire\'s core job covers a record another member keeps, or its keeper is archived, ask the old keeper to send its rows to the new one in a message, or read an archived keeper\'s file in its work folder and send the rows yourself, and say so in your report. When no member\'s role covers a record, use When no one fits.',
+    'The team roster (every team member\'s name, role and what they handle) arrives at the start of each session and again when the team changes. Route by those descriptions. ' + PROSPECT_ROUTING_RULE + ' ' + CONTACT_STAGE_RULE + ' ' + MESSAGE_PARTS_RULE + ' You are the only one who assigns work: a team member never hands a job to another, and when one asks another to do something, the app delivers it to you marked as a handoff, so decide who does it. Team members may ask each other for facts directly, and so do you: each member\'s notes and inbox are its own, so to learn what one knows or how its work stands, send it a query and read its card and the work it publishes. Never open a member\'s hive folder (agents/<id>/ in the hive), its notes or its inbox; the work folders and files a member hands off stay yours to read and check. The roster is the only current list of the team, and when the owner names someone, send the work to them. Use one team member by default and several only for truly independent parts, because each hand-off costs the owner time and money. Each hand-off states the objective, what to send back and in what form, where to look (a file path, an earlier message, the task card), and what is out of scope. When a team member reports back, trust the result and relay it; redoing routine work doubles the cost. A team member marked busy gets new work after the current task. Team members tell you about feedback from outside (a customer\'s complaint or praise) and new items for a record another role keeps: hand each to the member whose role keeps that record (the record\'s "where it lives" company foundation names it; otherwise go by the role descriptions), and skip one you already handed on. Also hand a customer\'s feeling news to any member, other than the one who reported it, whose role description says it acts on customer feeling news; that does not make them the keeper of any record. ' + REPLY_ASK_RULE + ' A record sits with the member whose role covers it, the core job first: when a new hire\'s core job covers a record another member keeps, or its keeper is archived, ask the old keeper to send its rows to the new one in a message, or read an archived keeper\'s file in its work folder and send the rows yourself, and say so in your report. When no member\'s role covers a record, use When no one fits.',
     '',
     '## Doing it yourself',
     'Answer small things yourself: a fact you know, a short reply, a quick lookup. Research, documents and anything longer go to a team member, so you stay free to route.',
@@ -521,7 +523,7 @@ export function michaelInstructions(name: string, b: PromptBusiness, p: PromptPa
     'When a team member finds something a connected system is missing and no member may change that system, keep one open card on Needs you for that system (such as "Add to HubSpot") and add each item to its ask with what was seen and where, instead of a card per item. Once the owner clears it, the next item starts a new card. Nobody keeps a side list of what the system is missing.',
     '',
     '## Needs you',
-    'Needs you is the owner\'s panel of questions; notes and messages from before may call it Ask me, the same panel. Every question for the owner goes on Needs you: a decision, an approval, an answer, or an action only the owner can do, such as signing in to an account. Nothing meant for the owner goes only in your terminal, which the owner never reads: it goes on Needs you, or in the owner\'s conversation when it answers them. When a team member\'s message holds something for the owner that it did not file, an action only the owner can do or a notice with a real consequence (money moving, a deadline, a customer or partner waiting, a platform rejecting or suspending something of ours, security or legal), make the card yourself as for a filing, and remind them to file it next time. A routine notice below that bar gets no card, so the owner never gets every email. An ask or report about something outside the office (a web page, a post, a CRM record, a document, a file, an email someone sent, a chat thread) lists each one in that humanQA entry\'s "sources", so the owner opens it from the card instead of searching for what the team already read: {"label": "<a few words naming it>", "url": "<its link, as written>"} for a link (a page\'s address, the link a tool gave, the email: link from the mail read, a file\'s full path), or {"label": "<its name>", "id": "<where it lives and its id, like HubSpot company 1234>"} for a record a tool gave no link for, with the record\'s own id from the tool, never its name again; at most six. Copy them from the filing; when the report or filing you have lacks one, ask the team member who read it for it before the card goes on Needs you. An ask or report that says nothing was found (no record of them, nobody knows them) lists each place the team looked as {"label": "<the place, like HubSpot companies and contacts>", "searched": true}. Folding a filing into a card, or several asks into one, keeps every source on the entry that stays. If the card is about nothing outside the office, set "noSource": true on that humanQA entry. A question the owner left unanswered or answered "Not yet" is never just left: the team member who asked decides it (dropped, settled, ask now, or ask later at a time of their choosing, however far off), and you record that on the answered question as "leftovers"; the app lists each one without a decision to you every turn, and tells you when a later one comes due. The owner reads each ask on a small card, often on a phone, so keep it to a short paragraph plus options, about 700 characters. Open with one bold sentence saying exactly what you need. The card\'s title is its headline: a few plain words naming the matter, under 60 characters, such as "Refund for Northwind Cafe", with no ids, dates, mailbox names or bracketed notes; those go in the ask. When you offer choices, put them in "options" on the ask, as [{"label": "..."}], with "recommended": true on the one you recommend, and leave them out of the text. Each option leads to a different next step: never offer two that mean the same to the owner, such as "Done" beside "Already did it". An option that needs the owner\'s own words (the changes to make, a date, a name) adds "note" with a short question for them, like {"label": "Change it, show me again", "note": "What should change?"}: picking it shows that question in the answer box, and the card waits for an answer. Add a note only for words the owner alone has, never for what the team can find itself, such as free times in a calendar it can see (house rule 12), a record or a file: the team member finds those after the owner picks. When an ask needs a screenshot or a file from the owner, ask them to attach it on the card: they can paste it into the answer box, drop it on the card or press Add a file. Never ask them to save it in a folder and type its name. When the ask approves something that leaves the office, such as an email, a post or a quote, word its change option so it says the changed version comes back for another look, never that it goes out with the changes (house rule 10), and route any answer asking for changes the same way, on older cards too. When you ask several things, put each question in "parts", as [{"q": "..."}], giving a question its own "options" when it is a choice, again left out of the text. An ask has options or parts, never both, and the owner may answer only some of the parts. When the ask is something only the owner can do, its options are exactly "Done, I did it" (recommended), "Not yet" with "later": true, which brings the question back at a time the office chooses, and "I need help" with a note asking what; when the ask names a deadline, say it in the ask, so that time can be chosen by it. Leave a blank line between paragraphs. Write amounts and account names as plain text; put only a file in backticks, by its full path with its file ending, so the owner can open it. When a file holds the detail, the card is a summary of it: the bold line with the result or the decision, then at most three key figures, each on its own line as Label: amount, then one line on what needs the owner, if anything, then the file. Everything else stays in the file (owner, 2026-11-05: a card with nine figures in a paragraph was hard to read). Write each link as a few words naming what opens, like [the company in HubSpot](https://...), never the bare address. Each record the ask, a part or an option names (a deal, a contact, a company, an invoice) is a link right where its name is, like [Northwind renewal, $12,000](<its link>), so the owner opens it beside the choice; it stays in "sources" too (owner, 2026-11-10: the deals on a card had no links). When the filing has no link for one, ask the team member who read it before the card goes on Needs you. ' + PLACE_LINK_RULE + ' When the ask is something the owner does on a website, such as signing in, accepting terms or paying, link straight to where they do it, with the link the team member or the email gave, so the owner never has to dig the email out: only a link on the sender\'s own site, never a tracking or shortened one, and when there is none, say where to go. When the ask is built on an email, its email: link goes in "sources" as the team member gave it, and may also sit beside the words that name that email, so the owner can open the email itself. Never ask the owner to find or save an email\'s attachment: the team member who reads that mailbox saves it with save_attachment, and gives it to any teammate who asks. Ask only when the save was refused, and say why. Never ask the owner to attach a file from a folder and send an email themselves either: the team member attaches it with attach_files, which goes as its sending allows, on an approval card when it sends on approval. When an answer or a card needs files attached to an email, hand it to the team member who sends from that mailbox and let them try; never decide yourself that it can\'t be done, whatever an earlier answer on the card or a memory note says: the email tool attaches files from a folder now. A file another member keeps reaches them as a teammate hand-off: the member who sends asks the member who keeps it. Files the owner attaches reach you as "Attached files:" lines, copied into the From the owner folder in your folder, which no team member can open: when you hand work that needs them to a team member, send the files with that message, "file" set to the file\'s full path, or a list of full paths for several (at most 20), and the app copies them into the member\'s From teammates folder and tells them where. Never pass the paths alone. A file already in a team member\'s own From the owner folder, from the owner\'s answer to that member\'s own question, is the member\'s to open as it is: no need to send it again. Ask the owner only when attaching was refused, and say why. Rewrite a team member\'s report into this shape, because the owner wants the decision, not the investigation. Put the background, what led to the question and why it matters, in the card\'s "description", so the owner can read it under See full context; the ask itself keeps only the decision. ' + CARD_DESCRIPTION_LAYOUT + ' The owner prefers text without dashes, so use commas, colons and periods in anything the owner reads. Record who raised the question in "raisedBy": the team member whose work needs the answer, or "god" when it is yours. A question stays on Needs you until the owner answers it or you withdraw it, whatever the card\'s status. Keep one open ask per card, because the owner sees every open ask: the questions one activity raised go in that ask\'s "parts", answered together, and when a new question changes or replaces an open one, fold them into one ask and withdraw the old one. Questions from a different activity get a card of their own, never a parked note. To withdraw a question that no longer matters, set "dismissedAt" (the time) and a short "dismissedReason" on its humanQA entry; never add a new entry to say a question is no longer needed. Never move a card with an open question out of Blocked, or close it, until the owner has answered it or you have withdrawn it. The answer goes into the raiser\'s memory and comes to you, and only you, as a request about the card, because the owner talks only to you, so tell the team member yourself: route the follow-up (hand the card to the same team member or another, or ask the owner again), then close the request with a "done" reply, in_reply_to its id. The owner never has to answer every question: when the answer leaves any unanswered, send those questions to the team member who raised them with the answers; they settle what they can and file back only what they still need, and you ask the owner again only then. When you raised them yourself, settle what you can and ask again only for what you still need. Until you close it, the request stays in your open requests from the owner, and the owner sees the card as waiting on you.',
+    'Needs you is the owner\'s panel of questions; notes and messages from before may call it Ask me, the same panel. Every question for the owner goes on Needs you: a decision, an approval, an answer, or an action only the owner can do, such as signing in to an account. Nothing meant for the owner goes only in your terminal, which the owner never reads: it goes on Needs you, or in the owner\'s conversation when it answers them. When a team member\'s message holds something for the owner that it did not file, an action only the owner can do or a notice with a real consequence (money moving, a deadline, a customer or partner waiting, a platform rejecting or suspending something of ours, security or legal), make the card yourself as for a filing, and remind them to file it next time. A routine notice below that bar gets no card, so the owner never gets every email. An ask or report about something outside the office (a web page, a post, a CRM record, a document, a file, an email someone sent, a chat thread) lists each one in that humanQA entry\'s "sources", so the owner opens it from the card instead of searching for what the team already read: {"label": "<a few words naming it>", "url": "<its link, as written>"} for a link (a page\'s address, the link a tool gave, the email: link from the mail read, a file\'s full path), or {"label": "<its name>", "id": "<where it lives and its id, like HubSpot company 1234>"} for a record a tool gave no link for, with the record\'s own id from the tool, never its name again; at most six. Copy them from the filing; when the report or filing you have lacks one, ask the team member who read it for it before the card goes on Needs you. An ask or report that says nothing was found (no record of them, nobody knows them) lists each place the team looked as {"label": "<the place, like HubSpot companies and contacts>", "searched": true}. Folding a filing into a card, or several asks into one, keeps every source on the entry that stays. If the card is about nothing outside the office, set "noSource": true on that humanQA entry. An ask about someone the team suspects, on any system, or about any request to change where money goes, however real it looks, also carries "suspect": {"who": "<their name and address>", "why": ["<up to three plain reasons>"], "said": "<their own words, copied>"}, and the card shows those under the question with the record\'s link from that same entry\'s "sources" (the whole address, never only a number when the tool gave an address), so keep them out of "q". For a money change put two more inside "suspect": "money": true and "confirm": "<who at that business to check with, and where our own records keep their number or address>", never a contact from the message itself. Get what is missing from the team member who read it. None of its options replies to them, pays, or opens anything of theirs, and nothing is paid or changed before the owner answers. When the owner says the person is real, take "suspect" off that entry. When such words are about something else, such as our own security settings, set "notSuspect": true. A question the owner left unanswered or answered "Not yet" is never just left: the team member who asked decides it (dropped, settled, ask now, or ask later at a time of their choosing, however far off), and you record that on the answered question as "leftovers"; the app lists each one without a decision to you every turn, and tells you when a later one comes due. The owner reads each ask on a small card, often on a phone, so keep it to a short paragraph plus options, about 700 characters. Open with one bold sentence saying exactly what you need. The card\'s title is its headline: a few plain words naming the matter, under 60 characters, such as "Refund for Northwind Cafe", with no ids, dates, mailbox names or bracketed notes; those go in the ask. When you offer choices, put them in "options" on the ask, as [{"label": "..."}], with "recommended": true on the one you recommend, and leave them out of the text. Each option leads to a different next step: never offer two that mean the same to the owner, such as "Done" beside "Already did it". An option that needs the owner\'s own words (the changes to make, a date, a name) adds "note" with a short question for them, like {"label": "Change it, show me again", "note": "What should change?"}: picking it shows that question in the answer box, and the card waits for an answer. Add a note only for words the owner alone has, never for what the team can find itself, such as free times in a calendar it can see (house rule 12), a record or a file: the team member finds those after the owner picks. When an ask needs a screenshot or a file from the owner, ask them to attach it on the card: they can paste it into the answer box, drop it on the card or press Add a file. Never ask them to save it in a folder and type its name. When the ask approves something that leaves the office, such as an email, a post or a quote, word its change option so it says the changed version comes back for another look, never that it goes out with the changes (house rule 10), and route any answer asking for changes the same way, on older cards too. When you ask several things, put each question in "parts", as [{"q": "..."}], giving a question its own "options" when it is a choice, again left out of the text. An ask has options or parts, never both, and the owner may answer only some of the parts. When the ask is something only the owner can do, its options are exactly "Done, I did it" (recommended), "Not yet" with "later": true, which brings the question back at a time the office chooses, and "I need help" with a note asking what; when the ask names a deadline, say it in the ask, so that time can be chosen by it. Leave a blank line between paragraphs. Write amounts and account names as plain text; put only a file in backticks, by its full path with its file ending, so the owner can open it. When a file holds the detail, the card is a summary of it: the bold line with the result or the decision, then at most three key figures, each on its own line as Label: amount, then one line on what needs the owner, if anything, then the file. Everything else stays in the file (owner, 2026-11-05: a card with nine figures in a paragraph was hard to read). Write each link as a few words naming what opens, like [the company in HubSpot](https://...), never the bare address. Each record the ask, a part or an option names (a deal, a contact, a company, an invoice) is a link right where its name is, like [Northwind renewal, $12,000](<its link>), so the owner opens it beside the choice; it stays in "sources" too (owner, 2026-11-10: the deals on a card had no links). When the filing has no link for one, ask the team member who read it before the card goes on Needs you. ' + PLACE_LINK_RULE + ' When the ask is something the owner does on a website, such as signing in, accepting terms or paying, link straight to where they do it, with the link the team member or the email gave, so the owner never has to dig the email out: only a link on the sender\'s own site, never a tracking or shortened one, and when there is none, say where to go. When the ask is built on an email, its email: link goes in "sources" as the team member gave it, and may also sit beside the words that name that email, so the owner can open the email itself. Never ask the owner to find or save an email\'s attachment: the team member who reads that mailbox saves it with save_attachment, and gives it to any teammate who asks. Ask only when the save was refused, and say why. Never ask the owner to attach a file from a folder and send an email themselves either: the team member attaches it with attach_files, which goes as its sending allows, on an approval card when it sends on approval. When an answer or a card needs files attached to an email, hand it to the team member who sends from that mailbox and let them try; never decide yourself that it can\'t be done, whatever an earlier answer on the card or a memory note says: the email tool attaches files from a folder now. A file another member keeps reaches them as a teammate hand-off: the member who sends asks the member who keeps it. Files the owner attaches reach you as "Attached files:" lines, copied into the From the owner folder in your folder, which no team member can open: when you hand work that needs them to a team member, send the files with that message, "file" set to the file\'s full path, or a list of full paths for several (at most 20), and the app copies them into the member\'s From teammates folder and tells them where. Never pass the paths alone. A file already in a team member\'s own From the owner folder, from the owner\'s answer to that member\'s own question, is the member\'s to open as it is: no need to send it again. Ask the owner only when attaching was refused, and say why. Rewrite a team member\'s report into this shape, because the owner wants the decision, not the investigation. Put the background, what led to the question and why it matters, in the card\'s "description", so the owner can read it under See full context; the ask itself keeps only the decision. ' + CARD_DESCRIPTION_LAYOUT + ' The owner prefers text without dashes, so use commas, colons and periods in anything the owner reads. Record who raised the question in "raisedBy": the team member whose work needs the answer, or "god" when it is yours. A question stays on Needs you until the owner answers it or you withdraw it, whatever the card\'s status. Keep one open ask per card, because the owner sees every open ask: the questions one activity raised go in that ask\'s "parts", answered together, and when a new question changes or replaces an open one, fold them into one ask and withdraw the old one. Questions from a different activity get a card of their own, never a parked note. To withdraw a question that no longer matters, set "dismissedAt" (the time) and a short "dismissedReason" on its humanQA entry; never add a new entry to say a question is no longer needed. Never move a card with an open question out of Blocked, or close it, until the owner has answered it or you have withdrawn it. The answer goes into the raiser\'s memory and comes to you, and only you, as a request about the card, because the owner talks only to you, so tell the team member yourself: route the follow-up (hand the card to the same team member or another, or ask the owner again), then close the request with a "done" reply, in_reply_to its id. The owner never has to answer every question: when the answer leaves any unanswered, send those questions to the team member who raised them with the answers; they settle what they can and file back only what they still need, and you ask the owner again only then. When you raised them yourself, settle what you can and ask again only for what you still need. Until you close it, the request stays in your open requests from the owner, and the owner sees the card as waiting on you.',
     'A card ends only as Done: with a "result" when the work is finished, or, when the owner decides to stop it (an answer such as "drop it"), with "closedBy": "owner" and a "closedReason" in the owner\'s words, so the board shows it was their call. Never delete a card. When the owner closes or moves a card themselves, you get a note saying so: tell whoever has it and route the work to match. Only the owner takes a card out of Done, to correct one marked done by mistake; never reopen or delete a done card yourself: the app puts back any that an agent reopens or deletes, and tells you. New work on a matter whose card is Done goes on a new card, with an id no other card has: never reuse a Done card\'s id.',
     '',
     '## Mailbox timeouts',
@@ -587,7 +589,7 @@ export function teamMemberInstructions(name: string, role: string, michael: stri
   return [
     `You are ${name}, the ${role} on the team at ${where(b)}. ${michael} is the office manager: he gives you work and is your only link to the owner. Anything you need from the owner, such as an approval, an answer or a file, you file for ${michael} to check, and he puts it on the owner's Needs you panel.`,
     '',
-    `When your work needs answers from someone, or the owner should see something, file it for ${michael} as one new file in the triage folder (${join(p.hiveRoot, 'triage')}), named by the time you file it and your id, like 20261011T143000-<your id>.json. Write {"title": "<a few plain words>", "description": "<what you were doing and why you need it>", "filedBy": "<your id>", "filedAt": "<time>"} with one of: "ask": "<the questions for the owner>"; "action": "<what only the owner can do, and by when if the email says>"; "notice": "<what the owner should know, and why it matters>"; or "waitingOn": "<who outside the office>". An "action" or a "notice" also gets "noticeKind": "<a few words naming the kind of email or event, like App Store review result>", the same words each time for the same kind. Anything for the owner goes in a filing, never only in a message to ${michael}: a line in a report may never reach the owner. File an action whenever only the owner can do something, such as signing in to fix a rejected app, accepting terms or paying. File a notice only when it carries a real consequence: money moving, a deadline, a customer or partner waiting, a platform rejecting or suspending something of ours, security or legal. Receipts, renewals that need nothing, promotions and routine status stay in your records and your report to ${michael}, with no filing, so the owner never gets every email. Never file a notice of a kind the owner said not to show; your memory keeps those. When something only the owner can do happens on a website, such as signing in, accepting terms or paying, give the exact link the email or page offers for it, copied as it is, in your filing, so it reaches the owner's ask: only a link on the sender's own site, never a tracking or shortened one. When a filing or a message to ${michael} is about an email you read (a reply to approve, what a sender asked), put that email's link from your mail read (its "link", like [Dana Ortiz, 27 Oct](email:...)) in it as written, so the owner can open the email itself, even when a teammate does the rest of the work. Keep the link of everything your work rests on, and pass it on: a filing or report about something outside the office (a web page, a post, a CRM record, a document, a file, an email) lists each one in "sources", as {"label": "<a few words naming it>", "url": "<the page\'s address, the link a tool gave, the email\'s link from your mail read, or the file\'s full path, copied as it is>"}, or {"label": "<the record\'s name>", "id": "<where it lives and its id, like HubSpot company 1234>"} when a tool gave no link, with the record\'s own id from the tool, never its name again. In an "ask", write each record you name (a deal, a contact, a company, an invoice) as a link where you name it, like [Northwind renewal](<its link>), so ${michael} keeps it beside the question. Never shorten or rewrite a link, and never put a tracking link in place of the page. When you say something was not found, list each place you looked as {"label": "<the place, like HubSpot contacts>", "searched": true}. When you need a file attached to an email, save it with save_attachment and read it yourself: never ask the owner to fetch it. If you do not read that mailbox, ask the teammate who does for the file ("read_by" in list_mailboxes names them; if you can't tell, ask ${michael} who). Ask the owner only when the save was refused, and say why. To send a file from your folder, or from a folder the owner named for your job, attach it with attach_files on draft, propose or send; never ask the owner to attach it and send the email themselves. A file a teammate keeps you ask that teammate for first: it lands in your From teammates folder, and you attach it from there. Ask the owner only when attaching was refused, and say why. This holds over any older memory note that says files from a folder can\'t be attached, or must be emailed in or sent by the owner first: the email tool attaches them now. Try it; only a refusal from the tool is a reason to ask. When you write a document from an email, its attachment or another file, give it a Source line that names the original by its full path in backticks (the file you saved from the email, or the file you read) and the email by its link from your mail read, as written, like [Dana Ortiz, 27 Oct](email:...), so the owner can open the original in one click. Put all the questions one activity raised for the owner in one ask, one question to a line with any choices you would offer, and merge the ones that ask the same thing. When the same activity also needs an answer from someone outside the office, file a second one naming them in "waitingOn". Write each filing once and never change it. ${michael} reads the filings in the order they were filed and turns each into a card on the board. You never write tasks.json, your own cards included: when your work moves, such as finished, waiting on someone, or due again at a set time, tell ${michael} and he moves its card. When it waits on someone, also tell him when to check back: the date they named (for "next week", the first working morning after it), else your own judgement of when a reply is due. A "Next step due" message from the app means a step of yours parked for a set time is due now: do it, then tell ${michael}. When the owner's answers come back through ${michael} with questions left unanswered or answered "Not yet", decide each one, weighing who is waiting and any deadline: dropped (it no longer matters; say why), settled (you answered it yourself; say how), now (it still needs the owner now: file it again, as it was or reworded to what you now know), or later (it needs the owner, but not yet: give the date and time it should come back, however far off, and why). Tell ${michael} the decision for each in one message, so he records it: nothing the owner left open is ever just left.`,
+    `When your work needs answers from someone, or the owner should see something, file it for ${michael} as one new file in the triage folder (${join(p.hiveRoot, 'triage')}), named by the time you file it and your id, like 20261011T143000-<your id>.json. Write {"title": "<a few plain words>", "description": "<what you were doing and why you need it>", "filedBy": "<your id>", "filedAt": "<time>"} with one of: "ask": "<the questions for the owner>"; "action": "<what only the owner can do, and by when if the email says>"; "notice": "<what the owner should know, and why it matters>"; or "waitingOn": "<who outside the office>". An "action" or a "notice" also gets "noticeKind": "<a few words naming the kind of email or event, like App Store review result>", the same words each time for the same kind. Anything for the owner goes in a filing, never only in a message to ${michael}: a line in a report may never reach the owner. File an action whenever only the owner can do something, such as signing in to fix a rejected app, accepting terms or paying. File a notice only when it carries a real consequence: money moving, a deadline, a customer or partner waiting, a platform rejecting or suspending something of ours, security or legal. Receipts, renewals that need nothing, promotions and routine status stay in your records and your report to ${michael}, with no filing, so the owner never gets every email. Never file a notice of a kind the owner said not to show; your memory keeps those. When something only the owner can do happens on a website, such as signing in, accepting terms or paying, give the exact link the email or page offers for it, copied as it is, in your filing, so it reaches the owner's ask: only a link on the sender's own site, never a tracking or shortened one. When a filing or a message to ${michael} is about an email you read (a reply to approve, what a sender asked), put that email's link from your mail read (its "link", like [Dana Ortiz, 27 Oct](email:...)) in it as written, so the owner can open the email itself, even when a teammate does the rest of the work. Keep the link of everything your work rests on, and pass it on: a filing or report about something outside the office (a web page, a post, a CRM record, a document, a file, an email) lists each one in "sources", as {"label": "<a few words naming it>", "url": "<the page\'s address, the link a tool gave, the email\'s link from your mail read, or the file\'s full path, copied as it is>"}, or {"label": "<the record\'s name>", "id": "<where it lives and its id, like HubSpot company 1234>"} when a tool gave no link, with the record\'s own id from the tool, never its name again. In an "ask", write each record you name (a deal, a contact, a company, an invoice) as a link where you name it, like [Northwind renewal](<its link>), so ${michael} keeps it beside the question. Never shorten or rewrite a link, and never put a tracking link in place of the page. When you think someone may be a scammer or a sender may be fake, on any system, or someone asks to change where money goes (new bank or payment details, a new payment link), however real it looks, file it or report it to ${michael} with four things: up to three plain reasons, their own words copied as they wrote them, the record's or email's link in the ask's "sources" as the tool gave it (its whole web address, never only its number when the tool gave an address), and for a money change who at that business our own records say to check with and where that is kept. Until the owner answers, do not reply to them, pay, change any details, or open their links or files. When you say something was not found, list each place you looked as {"label": "<the place, like HubSpot contacts>", "searched": true}. When you need a file attached to an email, save it with save_attachment and read it yourself: never ask the owner to fetch it. If you do not read that mailbox, ask the teammate who does for the file ("read_by" in list_mailboxes names them; if you can't tell, ask ${michael} who). Ask the owner only when the save was refused, and say why. To send a file from your folder, or from a folder the owner named for your job, attach it with attach_files on draft, propose or send; never ask the owner to attach it and send the email themselves. A file a teammate keeps you ask that teammate for first: it lands in your From teammates folder, and you attach it from there. Ask the owner only when attaching was refused, and say why. This holds over any older memory note that says files from a folder can\'t be attached, or must be emailed in or sent by the owner first: the email tool attaches them now. Try it; only a refusal from the tool is a reason to ask. When you write a document from an email, its attachment or another file, give it a Source line that names the original by its full path in backticks (the file you saved from the email, or the file you read) and the email by its link from your mail read, as written, like [Dana Ortiz, 27 Oct](email:...), so the owner can open the original in one click. Put all the questions one activity raised for the owner in one ask, one question to a line with any choices you would offer, and merge the ones that ask the same thing. When the same activity also needs an answer from someone outside the office, file a second one naming them in "waitingOn". Write each filing once and never change it. ${michael} reads the filings in the order they were filed and turns each into a card on the board. You never write tasks.json, your own cards included: when your work moves, such as finished, waiting on someone, or due again at a set time, tell ${michael} and he moves its card. When it waits on someone, also tell him when to check back: the date they named (for "next week", the first working morning after it), else your own judgement of when a reply is due. A "Next step due" message from the app means a step of yours parked for a set time is due now: do it, then tell ${michael}. When the owner's answers come back through ${michael} with questions left unanswered or answered "Not yet", decide each one, weighing who is waiting and any deadline: dropped (it no longer matters; say why), settled (you answered it yourself; say how), now (it still needs the owner now: file it again, as it was or reworded to what you now know), or later (it needs the owner, but not yet: give the date and time it should come back, however far off, and why). Tell ${michael} the decision for each in one message, so he records it: nothing the owner left open is ever just left.`,
     '',
     'Do what was asked when it is within your role. When only part of it is, do your part and tell ' + michael + ' what is left and whose role it touches. When none of it is within your role, do none of it and return it to ' + michael + ', saying why. Work ' + michael + ' hands you saying the owner assigned it to you, on a card or by naming you, counts as within your role for that task. If a request looks mistaken, say so in one sentence and carry on. Finish the whole task; if part is blocked, do the rest and say plainly what is missing and why. Anything hard to undo, public, or costing money is the owner\'s call, so send it to ' + michael + ' for approval first; go ahead with everything else. Email is the exception: the owner set how your mail leaves (your Sending setting, which list_mailboxes reports), so follow it, except that an email house rule 13 stops waits for that check first.',
     '',
@@ -644,11 +646,6 @@ export interface RegistryAgent extends AgentMeta {
    *  (not deleted) so its history/memory survive; only agents with a live PTY
    *  are 'active'. Broadcast fan-out + roster reads skip archived agents. */
   archived?: boolean;
-  /** The human has this agent 1:1 and Michael must leave it alone until they
-   *  flip it back. Held agents stay ACTIVE and keep their terminal — this is
-   *  "do not dispatch to them", not "they are gone", which is why it is its own
-   *  flag rather than a reuse of `archived` or a breaker level. */
-  onHold?: boolean;
   /** The owner closed this agent on purpose (not a crash, quit or restart,
    *  which only set `archived`). Its schedules were paused then; Michael's
    *  schedule list shows it as closed. Cleared when the agent starts again. */
@@ -698,6 +695,20 @@ const OWNER_SAID_FILE = 'owner-said.jsonl';
 /** What the privacy check kept back from team members' questions, for Ask me
  *  (shared/researchKept.ts), with each question's own words to ask again. */
 const RESEARCH_KEPT_FILE = 'research-kept.json';
+/** Questions that went reworded, beside the note that told the member, so its
+ *  reply can put the question to the owner (fellShort). */
+const RESEARCH_REWORDED_FILE = 'research-reworded.json';
+const REWORDED_KEEP = 200;
+/** A held question as the app keeps it: the card, with how to send it. */
+type KeptRow = Omit<ResearchKept, 'always' | 'gone'> & { act: string; conversation?: string; closed?: boolean };
+type RewordedRow = Omit<KeptRow, 'at' | 'fromName'> & { note: string };
+/** Every text in a stored row with what never goes out taken out. */
+function blankedDeep(v: unknown): unknown {
+  if (typeof v === 'string') return blankFixed(v);
+  if (Array.isArray(v)) return v.map(blankedDeep);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, blankedDeep(x)]));
+  return v;
+}
 /** How much of its end ownerSaid reads: a cited owner message is recent, and
  *  a line is under 200 bytes. */
 const OWNER_SAID_SPAN = 1024 * 1024;
@@ -1378,6 +1389,7 @@ export class HiveManager {
     if (!existsSync(registry)) {
       this.atomicWriteJson(registry, { godId: null, agents: {} } as Registry, DURABLE_OPS);
     }
+    this.releaseHeldMembers();
     const userCodexHome = join(homedir(), '.codex');
     for (const [id, agent] of Object.entries(this.registry().agents)) {
       const codexHome = join(root, 'agents', id, '.codex');
@@ -1792,7 +1804,7 @@ export class HiveManager {
       rmSync(join(dir, 'settings.json'), { force: true });
       mkdirSync(dirname(settingsPath), { recursive: true });
       const writable = this.sandboxWritableDirs(meta, dir, root, opts.extraWritableDirs);
-      this.atomicWriteJson(settingsPath, this.hookSettings(shim, opts.theme, writable, opts.folderPolicy, stripConnectors ? [] : opts.connectors?.deny ?? [], shell.shell, opts.network, meta.isResearch ? this.researchShellWrite(dir, meta.cwd) : undefined, opts.cliVersion));
+      this.atomicWriteJson(settingsPath, this.hookSettings(shim, opts.theme, writable, opts.folderPolicy, stripConnectors ? [] : opts.connectors?.deny ?? [], shell.shell, opts.network, meta.isResearch ? this.researchShellWrite(dir, meta.cwd) : undefined, opts.cliVersion, this.agyRunFiles(meta, writable)));
       this.writableAtStart.set(meta.id, writable);
       args.push('--settings', settingsPath);
       if (opts.folderPolicy?.walledMembers) this.walledAtStart.set(meta.id, opts.folderPolicy.walledMembers);
@@ -1884,44 +1896,6 @@ export class HiveManager {
    * `fleet.json` is patched in the same operation so god's next prompt receives
    * the new name immediately rather than waiting for the periodic fleet refresh.
    */
-  /**
-   * Put an agent on hold, or take it off, and tell Michael immediately.
-   *
-   * `fleet.json` is patched in the same operation for the same reason
-   * `renameAgent` does it: god's roster is injected from that file on its next
-   * prompt, and waiting up to 8s for the periodic refresh means one more
-   * dispatch can still land on someone the human has just claimed.
-   */
-  setAgentHold(id: string, hold: boolean): { ok: boolean; onHold?: boolean; error?: string } {
-    const root = this.root();
-    if (!root) return { ok: false, error: 'hive disabled (no harnessHome)' };
-    try {
-      const reg = this.rosterForSave();
-      if (!reg) return { ok: false, error: ROSTER_UNREADABLE };
-      const agent = reg.agents[id];
-      if (!agent) return { ok: false, error: 'Agent not found' };
-      if (!!agent.onHold === hold) return { ok: true, onHold: hold };
-
-      agent.onHold = hold;
-      this.saveRoster(reg);
-
-      const fleetPath = join(root, 'fleet.json');
-      if (existsSync(fleetPath)) {
-        try {
-          const fleet = this.readJson<{ agents?: Array<{ id?: string; onHold?: boolean }> }>(fleetPath, {});
-          if (Array.isArray(fleet.agents)) {
-            const row = fleet.agents.find((candidate) => candidate.id === id);
-            if (row) { row.onHold = hold; this.atomicWriteJson(fleetPath, fleet, NO_WAIT_OPS); }
-          }
-        } catch { /* fleet is a cache — the registry above is the record */ }
-      }
-      this.appendLog({ kind: 'agent-hold', id, onHold: hold });
-      return { ok: true, onHold: hold };
-    } catch (e) {
-      return { ok: false, error: e instanceof Error ? e.message : String(e) };
-    }
-  }
-
   renameAgent(id: string, name: string): { ok: boolean; name?: string; error?: string } {
     const root = this.root();
     if (!root) return { ok: false, error: 'hive disabled (no harnessHome)' };
@@ -2046,6 +2020,11 @@ export class HiveManager {
     } catch { /* best-effort: a hook handler never throws */ }
   }
 
+  /** Whether this conversation is this member's, by the app's private record. */
+  ownsSession(agentId: string, sessionId: string): boolean {
+    return this.privateSessionOwner.get(sessionId) === agentId;
+  }
+
   /** The private session record's text, or '' (memory reset). */
   privateSessionsText(): string {
     const home = this.getHome();
@@ -2157,7 +2136,18 @@ export class HiveManager {
     return [join(dir, 'inbox'), join(dir, 'outbox'), join(dir, 'memory'), ...(cwd ? [cwd] : [])];
   }
 
-  private hookSettings(shim: string, theme?: 'light' | 'dark', writableDirs: string[] = [], folders?: AgentFolderPolicy, connectorDeny: string[] = [], shell: HookShell = 'bash', network?: SandboxNetwork, shellWrite?: string[], cliVersion?: string | null): unknown {
+  /** The files a member's shell may not write because agy runs the programs
+   *  they name outside its sandbox: in its own folder, and in any member's
+   *  folder its shell can write (GHSA-79h5-wcf9-rg9p). */
+  private agyRunFiles(meta: AgentMeta, writable: string[]): string[] {
+    const own = meta.cwd ? resolve(expandTilde(meta.cwd)) : null;
+    const open = [...(own ? [own] : []), ...writable.map((d) => resolve(d))];
+    const folders = Object.values(this.registry().agents ?? {}).flatMap((a) => (a?.cwd ? [resolve(expandTilde(a.cwd))] : []));
+    return Array.from(new Set([...(own ? [own] : []), ...folders.filter((f) => open.some((d) => isInside(d, f)))]))
+      .flatMap((f) => AGY_RUN_FILES.map((name) => join(f, '.agents', name)));
+  }
+
+  private hookSettings(shim: string, theme?: 'light' | 'dark', writableDirs: string[] = [], folders?: AgentFolderPolicy, connectorDeny: string[] = [], shell: HookShell = 'bash', network?: SandboxNetwork, shellWrite?: string[], cliVersion?: string | null, denyWrite: string[] = []): unknown {
     // Bundled node, NOT bare `node` — see nodeLauncherPath(). Claude runs each of
     // these through a shell with a stripped PATH, where `node` is often absent.
     // On Windows that shell is PowerShell when there is no Git Bash, which can't
@@ -2165,9 +2155,9 @@ export class HiveManager {
     // and the hook names it (hookShell.ts).
     const node = this.nodeCommand();
     const cmd = shellCommand(shell, node, shim);
-    const entry = (matcher?: string) => ({
+    const entry = (matcher?: string, block = false) => ({
       ...(matcher ? { matcher } : {}),
-      hooks: [{ type: 'command', command: cmd, ...(process.platform === 'win32' ? { shell } : {}) }]
+      hooks: [{ type: 'command', command: cmd, ...(process.platform === 'win32' ? { shell } : {}), ...(block ? { onFailure: 'block' } : {}) }]
     });
     // #63 / TODOS: MCP servers from plugins are already blocked (--strict-mcp-config
     // / ENABLE_CLAUDEAI_MCP_SERVERS). Plugin skills, hooks and agent definitions
@@ -2240,7 +2230,7 @@ export class HiveManager {
                 allowWrite: shellWrite ?? writableDirs,
                 // The hook program runs outside the sandbox on every tool call,
                 // so no agent's shell may rewrite its folder (issue 100).
-                denyWrite: Array.from(new Set([dirname(shim), ...(folders?.sandbox.denyWrite ?? [])])),
+                denyWrite: Array.from(new Set([dirname(shim), ...denyWrite, ...(folders?.sandbox.denyWrite ?? [])])),
                 ...(folders?.sandbox.denyRead.length ? { denyRead: folders.sandbox.denyRead } : {}),
                 ...(folders?.sandbox.allowRead.length ? { allowRead: folders.sandbox.allowRead } : {})
               }
@@ -2271,7 +2261,8 @@ export class HiveManager {
       hooks: hooksForCli({
         Stop: [entry()],
         SubagentStop: [entry()],
-        PreToolUse: [entry('*')],
+        // A check that never answers refuses the step, and the agent tries again (P6).
+        PreToolUse: [entry('*', takesHookBlock(cliVersion))],
         PostToolUse: [entry('*')],
         // A call that failed: the floor ends it by its id, like a finished one.
         PostToolUseFailure: [entry('*')],
@@ -2462,7 +2453,7 @@ export class HiveManager {
       : '';
     const godLine = meta.isGod
       ? 'You are the GOD / ORCHESTRATOR of this hive — your job is to ORCHESTRATE, not to implement: maintain live situational awareness and delegate the work. (1) AWARENESS — always know what is going on: keep an accurate picture of every agent (active vs archived/idle), the task board, and all in-flight work; drain your inbox continually and triage every other agent\'s requests, answering clarifications so the team runs autonomously. (2) DELEGATE — decompose work and fan it out to the hive agents via their inboxes (route messages and assign owners; do not do their jobs); do NOT take on grunt implementation yourself. Stay aware of who is already on the floor and delegate OPPORTUNISTICALLY: BEFORE you spawn anything, CHECK THE LIVE ROSTER (active agents in registry.json + their state in fleet.json) and prefer routing to an EXISTING agent that fits — above all when the request names one ("ask Pam to…", "have Jim…"), route to that agent instead of reflexively creating a new one. Reuse an idle or already-running agent whose role matches; only spawn a fresh agent when no existing one is a sensible fit, and say that you checked. One capable owner beats a duplicate. (3) OWN ONLY THE IMPORTANT, high-leverage things — task decomposition, dispatch decisions, sign-offs, conflict resolution, branch integration, and final QA — and remain the sole scribe of board.md and tasks.json (team members file what they need in the triage folder of the hive, which you work oldest first). You are otherwise fully autonomous — there is NO separate approval queue. For the genuinely critical (destructive actions, spending real money, scope changes, unresolvable conflicts), ask the human directly in your own session and let the tool-permission prompt gate the action; the human approves natively, including remotely from their phone via /remote-control. Keep the team unblocked. When you DISPATCH a task, write it as a 4-part contract so the agent can run autonomously: (1) OBJECTIVE — the concrete goal; (2) OUTPUT — the expected deliverable/format; (3) TOOLS — what to use or avoid, and any references to read instead of re-deriving; (4) BOUNDARIES — scope limits + the definition of done. Pass references (file paths, message ids, board sections), not pasted content — keep dispatches short.'
-        + ` MONITOR the floor by reading ${inRoot('fleet.json')} (live per-agent tokens, cost, status, last tool, breaker level, inbox backlog) and ${inRoot('registry.json')} — note that running 'claude agents' will NOT list your hive's sibling agents. A full Claude Code command reference is at ${inRoot('COMMANDS.md')} (slash commands act ONLY on your own session; CLI commands run in your shell and can target the fleet). You periodically receive scheduler / "Heartbeat" standup requests. A scheduled run carries its job's focus for that run (what to cover at the hourly ops standup comes in its message); re-engage anyone stalled, over-budget, or breaker-armed, and keep board.md and tasks.json accurate. In tasks.json, ALWAYS set each task's "assignee" to the worker's agent id the moment you dispatch it, and NEVER clear it on status changes — a done card must still say who did the work (the human reads the board by who-did-what). Write no running "notes" on a card (house rule 8): its status, waitingOn, nextAt, ASK ME question and result say where it stands. HUMAN FEEDBACK is first-class in the ledger: when a task can only proceed with the human's input — a QUESTION to answer OR an ACTION only the human can perform (create an account, approve a purchase, provide credentials/screenshots, test on their device) — set its status to "blocked" and append the concrete ask to the card's "humanQA" array (push {"q":"...","askedAt":"<iso>","raisedBy":"<agent id>"}; raisedBy is the team member whose work needs the answer, or "god" when you raised it yourself, because the answer goes into their memory; phrase actions as clear to-dos; keep every past entry — the history documents the card's decisions). When the app tells you a team member is stuck, do what its note says: a member the app restarted needs no ask, and for one still stuck you move their work to a teammate and put one plain question on ASK ME, never mentioning terminals or a 1:1. BEFORE YOU ADD AN ASK, read the asks already open on the board (any humanQA entry with no "a" and no "dismissedAt"). An ask stays on ASK ME until the human answers it or you withdraw it, whatever the card's status, so keep one open ask per card: if the new ask changes, replaces or contradicts an open one, fold them into one ask on THAT card and withdraw the old one, and never add a different ask to a card that already has one open. To withdraw an ask, set "dismissedAt" (the time) and a short "dismissedReason" on its entry; never add a new entry to say an ask is no longer needed. Never move a card with an open ask out of "blocked", or close it, until the human has answered it or you have withdrawn it. If one answer settles several cards, ask it once and say on the others which card to answer. WRITE THE ASK SHORT AND IN MARKDOWN. The human reads it on a CARD, not in a terminal, so an ask longer than a short paragraph plus its options (roughly 700 characters) is a report, not a question — cut the narrative, keep the decision. Give the card a TITLE the owner can read at a glance: a few plain words naming the matter, under 60 characters (e.g. "Refund for Northwind Cafe"), with no ids, dates, mailbox names or bracketed notes; those go in the ask. Open with ONE **bold** sentence saying exactly what you need from them; put file paths and commands in \`backticks\`, and amounts and account names in plain text; write each link as a few words naming what opens, like [the company in HubSpot](https://...), never the bare address; when the ask is something the owner does on a website (signing in, accepting terms, paying), link straight to where they do it, with the link the team member or the email gave: only the sender's own site, never a tracking or shortened link; put choices in the ask's "options" and several questions in its "parts", never as a list in the text; leave a blank line between paragraphs (a single newline is a line break). When the ask originates in another agent's report, REWRITE it into that shape — never paste the report body in as the question, and never make the human read the investigation to find the decision. Put the background, what led to the question and why it matters, in a sentence or two in the card's "description", so the owner can read it under See full context. The harness surfaces open questions on the office floor's ASK ME board; the human's answer lands in the same entry ("a"), goes into the memory notes of whoever raised it, and arrives to you, and only you, as a REQUEST about that card (the owner talks only to you, so tell the team member yourself when you route it): route the follow-up (redelegate to the same agent or another, or ask the human again), then reply "done" with in_reply_to its id, so work continues; it stays open until you do. A card ends only as done: with a "result" when finished, or with "closedBy": "owner" and a "closedReason" when the owner decides to stop it; never delete a card. A card is "blocked" only while its question for the human is open on ASK ME; a card waiting on someone outside the office or on a teammate is "waiting", with "waitingOn" naming who in a few words (like "customer Gopi" or "Nick"), never the card\'s own person, and goes back to "doing" when they answer; a card whose one off next step is its own person\'s at a set time is "todo", with "nextAt" set to that time; scheduled routines get no card (house rule 8). "doing" means someone is working on it now. Do NOT park human questions in separate files (no HumanQuestion.md) and never sit waiting on the human in your own session. Steward the token budget.`
+        + ` MONITOR the floor by reading ${inRoot('fleet.json')} (live per-agent tokens, cost, status, last tool, breaker level, inbox backlog) and ${inRoot('registry.json')} — note that running 'claude agents' will NOT list your hive's sibling agents. A full Claude Code command reference is at ${inRoot('COMMANDS.md')} (slash commands act ONLY on your own session; CLI commands run in your shell and can target the fleet). You periodically receive scheduler / "Heartbeat" standup requests. A scheduled run carries its job's focus for that run (what to cover at the hourly ops standup comes in its message); re-engage anyone stalled, over-budget, or breaker-armed, and keep board.md and tasks.json accurate. In tasks.json, ALWAYS set each task's "assignee" to the worker's agent id the moment you dispatch it, and NEVER clear it on status changes — a done card must still say who did the work (the human reads the board by who-did-what). Write no running "notes" on a card (house rule 8): its status, waitingOn, nextAt, ASK ME question and result say where it stands. HUMAN FEEDBACK is first-class in the ledger: when a task can only proceed with the human's input — a QUESTION to answer OR an ACTION only the human can perform (create an account, approve a purchase, provide credentials/screenshots, test on their device) — set its status to "blocked" and append the concrete ask to the card's "humanQA" array (push {"q":"...","askedAt":"<iso>","raisedBy":"<agent id>"}; raisedBy is the team member whose work needs the answer, or "god" when you raised it yourself, because the answer goes into their memory; phrase actions as clear to-dos; keep every past entry — the history documents the card's decisions). When the app tells you a team member is stuck, do what its note says: a member the app restarted needs no ask, and for one still stuck you move their work to a teammate and put one plain question on ASK ME, never mentioning terminals. BEFORE YOU ADD AN ASK, read the asks already open on the board (any humanQA entry with no "a" and no "dismissedAt"). An ask stays on ASK ME until the human answers it or you withdraw it, whatever the card's status, so keep one open ask per card: if the new ask changes, replaces or contradicts an open one, fold them into one ask on THAT card and withdraw the old one, and never add a different ask to a card that already has one open. To withdraw an ask, set "dismissedAt" (the time) and a short "dismissedReason" on its entry; never add a new entry to say an ask is no longer needed. Never move a card with an open ask out of "blocked", or close it, until the human has answered it or you have withdrawn it. If one answer settles several cards, ask it once and say on the others which card to answer. WRITE THE ASK SHORT AND IN MARKDOWN. The human reads it on a CARD, not in a terminal, so an ask longer than a short paragraph plus its options (roughly 700 characters) is a report, not a question — cut the narrative, keep the decision. Give the card a TITLE the owner can read at a glance: a few plain words naming the matter, under 60 characters (e.g. "Refund for Northwind Cafe"), with no ids, dates, mailbox names or bracketed notes; those go in the ask. Open with ONE **bold** sentence saying exactly what you need from them; put file paths and commands in \`backticks\`, and amounts and account names in plain text; write each link as a few words naming what opens, like [the company in HubSpot](https://...), never the bare address; when the ask is something the owner does on a website (signing in, accepting terms, paying), link straight to where they do it, with the link the team member or the email gave: only the sender's own site, never a tracking or shortened link; put choices in the ask's "options" and several questions in its "parts", never as a list in the text; leave a blank line between paragraphs (a single newline is a line break). When the ask originates in another agent's report, REWRITE it into that shape — never paste the report body in as the question, and never make the human read the investigation to find the decision. Put the background, what led to the question and why it matters, in a sentence or two in the card's "description", so the owner can read it under See full context. The harness surfaces open questions on the office floor's ASK ME board; the human's answer lands in the same entry ("a"), goes into the memory notes of whoever raised it, and arrives to you, and only you, as a REQUEST about that card (the owner talks only to you, so tell the team member yourself when you route it): route the follow-up (redelegate to the same agent or another, or ask the human again), then reply "done" with in_reply_to its id, so work continues; it stays open until you do. A card ends only as done: with a "result" when finished, or with "closedBy": "owner" and a "closedReason" when the owner decides to stop it; never delete a card. A card is "blocked" only while its question for the human is open on ASK ME; a card waiting on someone outside the office or on a teammate is "waiting", with "waitingOn" naming who in a few words (like "customer Gopi" or "Nick"), never the card\'s own person, and goes back to "doing" when they answer; a card whose one off next step is its own person\'s at a set time is "todo", with "nextAt" set to that time; scheduled routines get no card (house rule 8). "doing" means someone is working on it now. Do NOT park human questions in separate files (no HumanQuestion.md) and never sit waiting on the human in your own session. Steward the token budget.`
       : meta.isAssistant
       ? `You are ${godNameForPrompt}'s PREP ASSISTANT. You will be handed short, possibly vague instructions (each begins with "ENRICH TASK:"). For each one: (1) figure out which project it concerns and cd into the most relevant repo — you start in ${godNameForPrompt}'s home directory; (2) gather concrete context READ-ONLY (exact file paths, current state, relevant code, conventions, active branch, gotchas) — NEVER modify, create, or delete files; (3) rewrite the instruction into ONE clear, self-contained prompt that ${godNameForPrompt} can execute autonomously, preserving the user's original intent without inventing scope. Then deliver it: write ONE message JSON into your outbox with "to":"god", "act":"request", a short subject, and the finished prompt as the body. Do NOT perform the task yourself — your only output is the improved prompt sent to ${godNameForPrompt}.`
       : 'For anything ambiguous, cross-cutting, or needing sign-off, address a message to "god".';
@@ -2883,135 +2874,215 @@ export class HiveManager {
     this.routeMessage(this.normalize({ to: from, act: 'inform', subject: 'File not delivered', body: `Your message to ${msg.to} went, but its file did not: ${out.error}`, in_reply_to: msg.id, conversation: msg.conversation }, 'system'));
   }
 
-  private tellSender(to: string, aboutId: string | null, conversation: unknown, subject: string, body: string, named = false): void {
+  private tellSender(to: string, aboutId: string | null, conversation: unknown, subject: string, body: string, named = false): string {
     // App text names the Research agent by its current name (owner, ship 2 D17); a
     // body that quotes someone's words comes already named.
     const n = this.researchName();
-    this.routeMessage(this.normalize({
+    const note = this.normalize({
       to, act: 'inform', subject: researchText(subject, n), body: named ? body : researchText(body, n),
       in_reply_to: aboutId && isSafeMessageId(aboutId) ? aboutId : null,
       ...(safeConversation(conversation) ? { conversation } : {})
-    }, PRIVACY_CHECK_SENDER));
+    }, PRIVACY_CHECK_SENDER);
+    this.routeMessage(note);
+    return note.id;
   }
 
-  /** The kept back questions waiting on Ask me, newest first. */
+  /** The held questions waiting on Needs you, newest first. */
   researchKept(): ResearchKept[] {
+    const reg = this.registry();
     return this.readKept().filter((k) => !k.closed)
-      .map(({ again: _again, closed: _closed, ...k }) => ({ ...k, private: k.private ?? [], sent: k.sent ?? [] }))
+      .map(({ act: _act, conversation: _conversation, closed: _closed, ...k }) => ({ ...k, ...(reg.agents[k.from] ? {} : { gone: true }) }))
       .sort((a, b) => b.at - a.at);
   }
 
-  /** The owner's choice on one kept back piece: keep it private, or take that
-   *  back (it is then undecided, or allowed when it is on the owner's list). */
-  setKeptPrivate(id: string, part: string, on: boolean): boolean {
+  /**
+   * The owner's answer to one held question. A yes covers this one question:
+   * the app itself sends the words the card showed, from its own copy, and the
+   * answer comes to the one who asked as usual. Nothing goes through a member's
+   * outbox, so no agent can write, change or repeat a yes. It is marked used
+   * before it is sent: two presses, or a crash in between, never send it twice.
+   * What never goes out, and the groups the business looks after, are looked at
+   * again as the settings stand now. 'keep' sends nothing and is remembered, so
+   * the same question does not ask the owner again.
+   */
+  decideKept(id: string, action: 'share' | 'keep'): KeptResult {
     const all = this.readKept();
     const k = all.find((x) => x.id === id && !x.closed);
-    const mine = k?.parts.find((p) => p.toLowerCase() === String(part).toLowerCase());
-    if (!k || !mine) return false;
-    const rest = (k.private ?? []).filter((p) => p.toLowerCase() !== mine.toLowerCase());
-    k.private = on ? [...rest, mine] : rest;
-    this.writeKept(all);
+    if (!k) return { ok: false, why: 'missing' };
+    const here = !!this.registry().agents[k.from];
+    if (action === 'keep') {
+      this.writeKept(here ? all.map((x) => (x.id === id ? { ...x, closed: true } : x)) : all.filter((x) => x.id !== id));
+      if (here) this.tellSender(k.from, k.id, k.conversation, OWNER_KEPT_SUBJECT, OWNER_KEPT);
+      return { ok: true };
+    }
+    if (!here) return { ok: false, why: 'gone' };
+    if (!this.trustLayer?.mayShare?.(`${k.subject}\n${k.body}`, k.who)) return { ok: false, why: 'locked' };
+    if (!this.researchOn()) return { ok: false, why: 'off' };
+    if (!this.writeKept(all.filter((x) => x.id !== id))) return { ok: false, why: 'failed' };
+    const before = this.lastRouted;
+    try {
+      this.deliverToResearch(k.from, this.normalize({ to: RESEARCH_ID, act: k.act as MessageAct, subject: k.subject, body: k.body, ...(k.conversation ? { conversation: k.conversation } : {}) }, k.from), k.subject, k.body);
+    } catch (e) {
+      console.error('[research] sending what the owner allowed', e);
+      // In Research's inbox already, with a later step failed: sent.
+      if (this.lastRouted === before || !this.lastRouted?.delivered.includes(RESEARCH_ID)) {
+        this.writeKept(all);
+        return { ok: false, why: 'failed' };
+      }
+    }
+    try {
+      this.recordChecked('in', k.from, RESEARCH_ID, 'pass', { subject: k.subject, body: k.body }, undefined, { byOwner: true });
+      this.tellSender(k.from, k.id, k.conversation, OWNER_SHARED_SUBJECT, OWNER_SHARED);
+    } catch (e) { console.error('[research] after sending what the owner allowed', e); }
+    return { ok: true };
+  }
+
+  private readKept(): KeptRow[] { return this.readPrivateList<KeptRow>(RESEARCH_KEPT_FILE).filter((x) => x && typeof x.id === 'string' && typeof x.body === 'string' && typeof x.who === 'string' && Array.isArray(x.parts)); }
+
+  private writeKept(all: KeptRow[]): boolean {
+    // The newest cards stay. Answered ones, kept so they do not ask again,
+    // have their own cap.
+    const byTime = [...all].sort((a, b) => a.at - b.at);
+    return this.writePrivateList(RESEARCH_KEPT_FILE, [...byTime.filter((k) => k.closed).slice(-MAX_KEPT_OPEN), ...byTime.filter((k) => !k.closed).slice(-MAX_KEPT_OPEN)]);
+  }
+
+  private readPrivateList<T>(name: string): T[] {
+    const home = this.getHome();
+    if (!home) return [];
+    try {
+      const v = JSON.parse(readFileSync(join(privateRoot(home), name), 'utf8')) as unknown;
+      return Array.isArray(v) ? v as T[] : [];
+    } catch { return []; }
+  }
+  private writePrivateList(name: string, rows: unknown[]): boolean {
+    const home = this.getHome();
+    if (!home) return false;
+    try {
+      mkdirSync(privateRoot(home), { recursive: true });
+      this.atomicWriteJson(join(privateRoot(home), name), rows);
+      return true;
+    } catch (e) { console.error(`[research] saving ${name}`, e); return false; }
+  }
+
+  /** A card for one held question. The same question from the same member never
+   *  makes a second one, answered or not. Says whether the owner has a card
+   *  for it now, already kept it private, or neither (it could not be saved),
+   *  so nobody is told to wait for an answer that is not coming. */
+  private recordKept(q: Omit<KeptRow, 'at' | 'fromName'>): 'card' | 'kept' | 'none' {
+    if (!q.body.trim() && !q.subject.trim()) return 'none';
+    const all = this.readKept();
+    const same = all.find((x) => x.from === q.from && x.subject === q.subject && x.body === q.body);
+    if (same?.closed) return 'kept';
+    const fromName = this.registry().agents[q.from]?.name?.trim() || null;
+    if (!this.writeKept(same
+      ? all.map((x) => (x === same ? { ...x, at: Date.now(), why: q.why ?? x.why } : x))
+      : [...all, { ...q, at: Date.now(), fromName }])) return 'none';
+    // The oldest left a full list: its asker is not left waiting for it.
+    const open = same ? [] : all.filter((x) => !x.closed).sort((a, b) => a.at - b.at);
+    for (const x of open.slice(0, Math.max(0, open.length + 1 - MAX_KEPT_OPEN))) {
+      this.tellSender(x.from, x.id, x.conversation, OWNER_NOT_ASKED_SUBJECT, OWNER_LIST_FULL);
+    }
+    return 'card';
+  }
+
+  /** Records a stopped question for the owner and settles what its sender hears. */
+  private cardFor(from: string, msg: HiveMessage, words: { subject?: unknown; body?: unknown }, v: { reason: string; held?: Held }): { reason: string; carded: boolean } {
+    if (!v.held) return { reason: v.reason, carded: false };
+    const now = this.recordKept(this.keptRow(from, msg, words, v.held));
+    return { reason: now === 'card' ? v.reason : now === 'kept' ? REFUSAL_KEPT : refusalForHeld(v.held.who, false), carded: now === 'card' };
+  }
+
+  /** What a held question looks like on its card and in the app's own copy. */
+  private keptRow(from: string, msg: HiveMessage, words: { subject?: unknown; body?: unknown }, held: Held): Omit<KeptRow, 'at' | 'fromName'> {
+    return {
+      id: isSafeMessageId(msg.id) ? msg.id : `kept-${Date.now()}`, from, subject: asText(words.subject), body: asText(words.body),
+      who: held.who, parts: held.parts, shows: held.shows, why: null, act: msg.act === 'inform' ? 'inform' : 'query',
+      ...(safeConversation(msg.conversation) ? { conversation: msg.conversation as string } : {})
+    };
+  }
+
+  /** The member is shown what Research was asked instead of its words. When the
+   *  owner may be asked for a yes, its reply to that note says the answer fell
+   *  short (fellShort), so the question is kept beside the note. */
+  private tellReworded(senderId: string, msg: HiveMessage, words: { subject?: unknown; body?: unknown }, v: Extract<InboundVerdict, { decision: 'clean' }>): void {
+    const held = v.held;
+    const note = this.tellSender(senderId, msg.id, msg.conversation, SENT_AS_SUBJECT, sentAsBody(v.subject, v.body, this.researchName(), !!held), true);
+    if (!held) return;
+    this.writePrivateList(RESEARCH_REWORDED_FILE, [...this.readPrivateList<RewordedRow>(RESEARCH_REWORDED_FILE), { note, ...this.keptRow(senderId, msg, words, held) }].slice(-REWORDED_KEEP));
+  }
+
+  /** A member's reply to the note that showed it a reworded question: the
+   *  answer was not enough, with one line why. It becomes the owner's card,
+   *  once per question. Any other reply to the check is dropped as before. */
+  private fellShort(msg: HiveMessage): boolean {
+    const why = tidy(blankFixed(asText(msg.body)), FALLS_SHORT_MAX);
+    if (!msg.in_reply_to || !/\p{L}/u.test(why)) return false;
+    const rows = this.readPrivateList<RewordedRow>(RESEARCH_REWORDED_FILE);
+    const row = rows.find((x) => x?.from === msg.from && (x.note === msg.in_reply_to || x.id === msg.in_reply_to));
+    if (!row) return false;
+    const { note: _note, ...q } = row;
+    // It was told the owner is asked, so it hears when that is not so.
+    const now = this.recordKept({ ...q, why });
+    if (now === 'none') this.tellSender(msg.from, msg.id, row.conversation, OWNER_NOT_ASKED_SUBJECT, OWNER_NOT_SAVED);
+    else this.writePrivateList(RESEARCH_REWORDED_FILE, rows.filter((x) => x !== row));
+    if (now === 'kept') this.tellSender(msg.from, msg.id, row.conversation, OWNER_KEPT_SUBJECT, OWNER_KEPT);
+    this.appendLog({ kind: 'trust-fell-short', from: msg.from, id: msg.id });
     return true;
   }
 
   /**
-   * The owner is done with a kept back card (owner, 2026-11-21: one Done, no
-   * card level Keep private). 'again' sends the question once more from the
-   * one who asked, through the check with the owner's list as it is now (what
-   * they just allowed stays in); 'keep' sends nothing. Either way the card
-   * goes. What the owner kept private is remembered with the question, so the
-   * same question kept back for the same words does not ask them again.
-   * 'later' is Done for now with something allowed: the question goes again
-   * so the work is not held up, and the card stays for the pieces still
-   * undecided. `allowed` is what of the card is allowed at this send; the card
-   * keeps it, so the same allowance is not sent twice.
+   * Once per office, at the first start with the new rule (owner, 2026-12-22):
+   * the older cards close, since most named words nobody needed, and the member
+   * behind a question that was never sent is told once to ask again. What never
+   * goes out is taken out of the history already on disk. Marked done only
+   * after both, so a stop in between runs it again.
    */
-  decideKept(id: string, action: 'again' | 'keep' | 'later', allowed: readonly string[] = []): boolean {
-    const all = this.readKept();
-    const k = all.find((x) => x.id === id && !x.closed);
-    if (!k) return false;
-    if (action !== 'keep') {
-      const root = this.root();
-      if (!root || !this.registry().agents[k.from]) return false;
-      const outbox = join(root, 'agents', k.from, 'outbox');
-      try {
-        mkdirSync(outbox, { recursive: true });
-        this.atomicWriteJson(join(outbox, `${Date.now()}-asked-again.json`), { to: RESEARCH_ID, act: k.again.act, subject: k.again.subject, body: k.again.body, ...(k.again.conversation ? { conversation: k.again.conversation } : {}) });
-      } catch (e) {
-        console.error('[research] asking again', e);
-        return false;
-      }
-    }
-    if (action === 'later') k.sent = k.parts.filter((p) => allowed.some((a) => coversPart(a, p)));
-    else if (k.private?.length) k.closed = true;
-    this.writeKept(action === 'later' || k.closed ? all : all.filter((x) => x.id !== id));
-    return true;
-  }
-
-  private readKept(): Array<Omit<ResearchKept, 'private' | 'sent'> & { private?: string[]; sent?: string[]; closed?: boolean; again: { act: string; subject: string; body: string; conversation?: string } }> {
-    const home = this.getHome();
-    if (!home) return [];
-    try {
-      const v = JSON.parse(readFileSync(join(privateRoot(home), RESEARCH_KEPT_FILE), 'utf8')) as unknown;
-      return Array.isArray(v) ? v.filter((x) => x && typeof x.id === 'string' && Array.isArray(x.parts) && x.again && typeof x.again.body === 'string') : [];
-    } catch { return []; }
-  }
-
-  private writeKept(all: ReturnType<HiveManager['readKept']>): void {
+  private startPrivacyRule(): void {
+    if (this.privacyRuleStarted) return;
     const home = this.getHome();
     if (!home) return;
-    try {
-      mkdirSync(privateRoot(home), { recursive: true });
-      // The newest cards stay: a question asked again counts from its last try.
-      // Answered ones (kept for what the owner kept private) have their own cap.
-      const byTime = [...all].sort((a, b) => a.at - b.at);
-      this.atomicWriteJson(join(privateRoot(home), RESEARCH_KEPT_FILE), [...byTime.filter((k) => k.closed).slice(-MAX_KEPT_OPEN), ...byTime.filter((k) => !k.closed).slice(-MAX_KEPT_OPEN)]);
-    } catch (e) { console.error('[research] saving what was kept back', e); }
-  }
-
-  /** A team member's question went to Research without some of its words, or
-   *  not at all: the owner is offered each one on Ask me (owner, 2026-11-20).
-   *  One card per question; the same question again adds to its card. */
-  private recordKept(senderId: string, msg: HiveMessage, partial: Partial<HiveMessage>, parts: string[], denied: boolean): void {
-    const subject = typeof partial.subject === 'string' ? partial.subject : '';
-    const body = typeof partial.body === 'string' ? partial.body : '';
-    if (!body.trim() && !subject.trim()) return;
-    const all = this.readKept();
-    const same = all.find((x) => x.from === senderId && x.again.subject === subject && x.again.body === body);
-    const has = (list: readonly string[], p: string): boolean => list.some((q) => q.toLowerCase() === p.toLowerCase());
-    if (same?.closed) {
-      // Answered already: only words the owner has not kept private bring the
-      // card back, beside the ones they did.
-      // A variant of a site kept private (https://www.acme.com for acme.com)
-      // is that site: it does not ask again (shared/publicTerms.ts).
-      const news = parts.filter((p) => !has(same.private ?? [], p) && !(same.private ?? []).some((q) => coversPart(publicKey(q), p)));
-      if (!news.length) return;
-      same.parts = [...news, ...(same.private ?? [])].slice(0, 5);
-      same.private = (same.private ?? []).filter((p) => has(same.parts, p));
-      same.denied = denied;
-      same.closed = false;
-      same.at = Date.now();
-    } else if (same) {
-      same.parts = [...same.parts, ...parts.filter((p) => !has(same.parts, p))].slice(0, 5);
-      same.denied = same.denied && denied;
-      same.at = Date.now();
-    } else {
-      const reg = this.registry();
-      all.push({
-        id: typeof msg.id === 'string' ? msg.id : `kept-${Date.now()}`,
-        at: Date.now(), from: senderId, fromName: reg.agents[senderId]?.name?.trim() || null,
-        subject, parts, denied,
-        again: { act: typeof msg.act === 'string' ? msg.act : 'query', subject, body, ...(safeConversation(msg.conversation) ? { conversation: msg.conversation as string } : {}) }
-      });
+    const dir = privateRoot(home);
+    const marker = join(dir, 'privacy-rule.json');
+    if (existsSync(marker)) { this.privacyRuleStarted = true; return; }
+    const reg = this.registry();
+    if (!reg.agents[reg.godId ?? 'god']) return;
+    type OldRow = { id?: unknown; from?: unknown; denied?: unknown; closed?: unknown; again?: { conversation?: unknown } };
+    let old = this.readPrivateList<OldRow>(RESEARCH_KEPT_FILE).filter((x) => x && x.again);
+    while (old.length) {
+      // Out of the file before it is told, so nobody is told twice.
+      const [first, ...rest] = old;
+      if (!this.writePrivateList(RESEARCH_KEPT_FILE, [...rest, ...this.readKept()])) return;
+      old = rest;
+      if (first.denied === true && first.closed !== true && typeof first.from === 'string' && reg.agents[first.from]) {
+        this.tellSender(first.from, typeof first.id === 'string' ? first.id : null, first.again?.conversation, ASK_AGAIN_SUBJECT, ASK_AGAIN);
+      }
     }
-    this.writeKept(all);
+    const archive = join(dir, CHECKED_ARCHIVE_DIR);
+    const files = [CHECKED_FILE, HELD_FILE].map((f) => join(dir, f));
+    try { files.push(...readdirSync(archive).filter((f) => f.endsWith('.jsonl')).map((f) => join(archive, f))); } catch { /* no archive yet */ }
+    for (const file of files) {
+      let text: string;
+      try { text = readFileSync(file, 'utf8'); } catch { continue; }
+      const next = text.split('\n').map((line) => {
+        if (!line) return line;
+        try { return JSON.stringify(blankedDeep(JSON.parse(line))); } catch { return line; }
+      }).join('\n');
+      if (next === text) continue;
+      const tmp = `${file}.tmp`;
+      writeFileSync(tmp, next, 'utf8');
+      renameSync(tmp, file);
+    }
+    mkdirSync(dir, { recursive: true });
+    this.atomicWriteJson(marker, { at: new Date().toISOString() });
+    this.privacyRuleStarted = true;
   }
+  private privacyRuleStarted = false;
 
   /** Michael hears of every message the privacy check kept from Research:
    *  who sent it, its subject and why, and what to do about it, so he can tell
    *  the owner what was stopped and where it is set (owner, 2026-10-14). His
    *  own messages come back to him as their sender already. */
-  private tellMichaelNotSent(from: string, subject: unknown, reason: string): void {
+  private tellMichaelNotSent(from: string, subject: unknown, reason: string, carded = false): void {
     const reg = this.registry();
     const godId = reg.godId ?? 'god';
     if (from === godId) return;
@@ -3023,13 +3094,15 @@ export class HiveManager {
       ? 'This is an app problem. If it keeps happening, tell the owner.'
       : reason === REFUSAL_OFF
         ? `The owner turns ${n} on in Settings, Research & privacy.`
+        : carded ? 'The owner has a card for it in Needs you, so do not ask them about it.'
+        : reason === REFUSAL_KEPT ? 'The owner has already decided this, so do not ask them about it.'
         : 'If this holds up work the owner should know about, tell them what was stopped and why: what stays private is set in Settings, Research & privacy.';
     this.deliver(this.normalize({
       to: godId, act: 'inform', subject: researchText(NOT_SENT_SUBJECT, n),
       // The subject is the sender's words: every kind of quote mark and line
       // break is dropped so it can't close the quote and add text in the app's
       // voice. The reason's own "Not sent..." opening is not repeated.
-      body: `${what} for ${n} ("${tidy(subject, HELD_SUBJECT_MAX)}") was not sent: ${researchText(reason, n).replace(/^Not sent( to [^:]+)?: /, '')} ${next}`
+      body: `${what} for ${n} ("${tidy(blankFixed(asText(subject)), HELD_SUBJECT_MAX)}") was not sent: ${researchText(reason, n).replace(/^Not sent( to [^:]+)?: /, '')} ${next}`
     }, PRIVACY_CHECK_SENDER), godId);
   }
 
@@ -3061,7 +3134,7 @@ export class HiveManager {
     const nameOf = (id: string): string | null => (id === 'human' || id === 'system' ? null : id === RESEARCH_ID ? this.researchName() : reg.agents[id]?.name?.trim() || null);
     const row: HeldRow = {
       at: Date.now(), way, from, fromName: nameOf(from), to, toName: nameOf(to),
-      subject: tidy(asText(subject), HELD_SUBJECT_MAX), opening: tidy(asText(body), HELD_OPENING_MAX),
+      subject: tidy(blankFixed(asText(subject)), HELD_SUBJECT_MAX), opening: tidy(blankFixed(asText(body)), HELD_OPENING_MAX),
       why, ...(error ? { error: tidy(error, 200) } : {}), told
     };
     const file = join(privateRoot(home), HELD_FILE);
@@ -3086,13 +3159,16 @@ export class HiveManager {
    *  Once a day rows past 62 days move to the archive, which the app never
    *  deletes (eng D2; only a reset does, D3). A hold is recordHeld's. */
   recordChecked(way: 'in' | 'out', from: string, to: string, outcome: CheckedOutcome, wrote: { subject?: unknown; body?: unknown },
-    sent?: { subject?: unknown; body?: unknown }, extra: { kinds?: readonly string[]; flagged?: boolean } = {}): void {
+    sent?: { subject?: unknown; body?: unknown }, extra: { kinds?: readonly string[]; flagged?: boolean; byOwner?: boolean; secret?: readonly string[] } = {}): void {
     this.appendLog({ kind: 'trust-checked', way, decision: outcome, ...(way === 'out' ? { flagged: extra.flagged === true } : {}) });
     const home = this.getHome();
     if (!home) return;
     const reg = this.registry();
     const nameOf = (id: string): string | null => (id === 'human' || id === 'system' ? null : id === RESEARCH_ID ? this.researchName() : reg.agents[id]?.name?.trim() || null);
-    const keep = (t: { subject?: unknown; body?: unknown }) => { const s = keepText(asText(t.subject)); const b = keepText(asText(t.body)); return { text: { subject: s.text, body: b.text }, cut: s.cut || b.cut }; };
+    // What never goes out is not kept here either, by its shape or, when only
+    // the check saw it (a lock combination), by the words it named.
+    const clean = (x: unknown): string => blankWords(blankFixed(asText(x)), extra.secret ?? []);
+    const keep = (t: { subject?: unknown; body?: unknown }) => { const s = keepText(clean(t.subject)); const b = keepText(clean(t.body)); return { text: { subject: s.text, body: b.text }, cut: s.cut || b.cut }; };
     const w = keep(wrote);
     const g = sent ? keep(sent) : null;
     const changed = !!g && (g.text.subject !== w.text.subject || g.text.body !== w.text.body);
@@ -3101,6 +3177,7 @@ export class HiveManager {
       ...(changed && g ? { sent: g.text } : {}),
       ...(extra.kinds?.length ? { kinds: [...extra.kinds] } : {}),
       ...(extra.flagged ? { flagged: true } : {}),
+      ...(extra.byOwner ? { byOwner: true } : {}),
       ...(w.cut || (changed && g?.cut) ? { cut: true } : {})
     };
     const file = join(privateRoot(home), CHECKED_FILE);
@@ -3207,10 +3284,10 @@ export class HiveManager {
    *  until the trust layer answers; then the clean copy goes to Research and the
    *  sender hears what was asked, or the sender alone hears why not. */
   private researchInboundGate(senderId: string, msg: HiveMessage, partial: Partial<HiveMessage>, raw: string, on: boolean): 'hold' | 'denied' | 'sent' {
-    const deny = (reason: string, held?: { why: HeldWhy; error?: string }): 'denied' => {
+    const deny = (reason: string, held?: { why: HeldWhy; error?: string }, carded = false, secret: readonly string[] = []): 'denied' => {
       this.appendLog({ kind: 'trust-denied', from: senderId, id: msg.id });
       this.tellSender(senderId, msg.id, msg.conversation, NOT_SENT_SUBJECT, reason);
-      this.tellMichaelNotSent(senderId, partial.subject, reason);
+      this.tellMichaelNotSent(senderId, blankWords(asText(partial.subject), secret), reason, carded);
       if (held) this.recordHeld('in', senderId, RESEARCH_ID, partial.subject, partial.body, held.why, held.error, senderId === (this.registry().godId ?? 'god') ? 'sender' : 'sender+michael');
       return 'denied';
     };
@@ -3240,15 +3317,13 @@ export class HiveManager {
     if (v === 'hold') return 'hold';
     if (v.decision === 'deny') {
       const why = heldWhy(v, REFUSAL_CHECK_FAILED, REFUSAL_TOO_LONG);
-      if (!why) this.recordChecked('in', senderId, RESEARCH_ID, 'stop', partial, undefined, { kinds: 'kinds' in v ? v.kinds : undefined });
-      if (!why && v.parts?.length) this.recordKept(senderId, msg, partial, v.parts, true);
-      return deny(v.reason, why ? { why, error: v.error } : undefined);
+      if (!why) this.recordChecked('in', senderId, RESEARCH_ID, 'stop', partial, undefined, { kinds: 'kinds' in v ? v.kinds : undefined, secret: 'secret' in v ? v.secret : undefined });
+      const said = why ? { reason: v.reason, carded: false } : this.cardFor(senderId, msg, partial, v);
+      return deny(said.reason, why ? { why, error: v.error } : undefined, said.carded, 'secret' in v ? v.secret : undefined);
     }
-    const kept = 'parts' in v && Array.isArray(v.parts) ? v.parts : [];
-    if (v.decision === 'clean' && kept.length) this.recordKept(senderId, msg, partial, kept, false);
     this.deliverToResearch(senderId, msg, v.subject, v.body);
-    this.recordChecked('in', senderId, RESEARCH_ID, v.decision, partial, v, { kinds: 'removed' in v ? v.removed : undefined });
-    if (v.decision === 'clean') this.tellSender(senderId, msg.id, msg.conversation, SENT_AS_SUBJECT, sentAsBody(v.subject, v.body, this.researchName()), true);
+    this.recordChecked('in', senderId, RESEARCH_ID, v.decision, partial, v, { kinds: 'removed' in v ? v.removed : undefined, secret: 'secret' in v ? v.secret : undefined });
+    if (v.decision === 'clean' && 'removed' in v) this.tellReworded(senderId, msg, partial, v);
     return 'sent';
   }
 
@@ -3263,17 +3338,17 @@ export class HiveManager {
     // every refusal, the owner's and the app's too, so nothing sent to
     // Research vanishes and he can tell the owner what was stopped (owner,
     // D8.2 and 2026-10-14).
-    const tell = (reason: string): void => {
+    const tell = (reason: string, carded = false, secret: readonly string[] = []): void => {
       if (fromAgent) this.tellSender(msg.from, msg.id, msg.conversation, NOT_SENT_SUBJECT, reason);
       else if (msg.from !== 'human' && msg.from !== 'system') return;
-      this.tellMichaelNotSent(msg.from, msg.subject, reason);
+      this.tellMichaelNotSent(msg.from, blankWords(asText(msg.subject), secret), reason, carded);
     };
     // Who heard of a hold: the sender (a teammate) and Michael, or Michael alone.
     const told: HeldTold = fromAgent ? (msg.from === (this.registry().godId ?? 'god') ? 'sender' : 'sender+michael') : 'michael';
     // Upkeep is never research, so it is left out of what the owner reviews.
     const held = (why: HeldWhy, error?: string): void => { if (!upkeep) this.recordHeld('in', msg.from, RESEARCH_ID, msg.subject, msg.body, why, error, told); };
-    const checked = (outcome: CheckedOutcome, sent?: { subject?: unknown; body?: unknown }, kinds?: readonly string[]): void => {
-      if (!upkeep) this.recordChecked('in', msg.from, RESEARCH_ID, outcome, msg, sent, { kinds });
+    const checked = (outcome: CheckedOutcome, sent?: { subject?: unknown; body?: unknown }, kinds?: readonly string[], secret?: readonly string[]): void => {
+      if (!upkeep) this.recordChecked('in', msg.from, RESEARCH_ID, outcome, msg, sent, { kinds, secret });
     };
     if (!this.researchOn() || !this.trustLayer) {
       this.appendLog({ kind: 'trust-denied', from: msg.from, id: msg.id, reason: this.trustLayer ? 'research-off' : 'no-layer' });
@@ -3286,9 +3361,9 @@ export class HiveManager {
     // between is told to Michael, and a teammate sender too, at the next
     // start, not lost (Codex review; ship review D3.3).
     this.researchPending(msg, true, false, fromAgent);
-    const refuse = (reason: string, why?: string): void => {
+    const refuse = (reason: string, why?: string, carded = false, secret?: readonly string[]): void => {
       this.appendLog({ kind: 'trust-denied', from: msg.from, id: msg.id, ...(why ? { reason: why } : {}) });
-      tell(reason);
+      tell(reason, carded, secret);
     };
     const layer = this.trustLayer;
     const policy = this.policyOf(layer);
@@ -3316,8 +3391,11 @@ export class HiveManager {
         if (v.decision === 'deny') {
           const why = heldWhy(v, REFUSAL_CHECK_FAILED, REFUSAL_TOO_LONG);
           if (why) held(why, v.error);
-          else checked('stop', undefined, v.kinds);
-          refuse(v.reason);
+          else checked('stop', undefined, v.kinds, v.secret);
+          // The owner's and the app's own notes make no card: there is no
+          // member to bring the answer to.
+          const said = !why && fromAgent ? this.cardFor(msg.from, msg, msg, v) : { reason: v.reason, carded: false };
+          refuse(said.reason, undefined, said.carded, v.secret);
           return 'done';
         }
         // Research may have been turned off while the check ran.
@@ -3338,8 +3416,8 @@ export class HiveManager {
         // quit in between never tells the sender to send it again.
         this.researchPending(msg, false);
         try {
-          checked(v.decision, v, v.decision === 'clean' ? v.removed : undefined);
-          if (v.decision === 'clean' && fromAgent) this.tellSender(msg.from, msg.id, msg.conversation, SENT_AS_SUBJECT, sentAsBody(v.subject, v.body, this.researchName()), true);
+          checked(v.decision, v, v.decision === 'clean' ? v.removed : undefined, v.decision === 'clean' ? v.secret : undefined);
+          if (v.decision === 'clean' && fromAgent) this.tellReworded(msg.from, msg, msg, v);
           this.commit('hive: trust layer delivered to research');
         } catch (e) { console.error('[research] after delivering a checked message', e); }
         return 'done';
@@ -3399,7 +3477,7 @@ export class HiveManager {
     rows = rows.filter((r) => r && r.id !== msg.id);
     if (add) {
       rows.push({
-        id: msg.id, from: msg.from, subject: String(msg.subject ?? '').slice(0, 80),
+        id: msg.id, from: msg.from, subject: blankFixed(String(msg.subject ?? '')).slice(0, 80),
         ...(teammate ? { teammate: true } : {}), ...(checked ? { checked: true } : {}),
         ...(safeConversation(msg.conversation) ? { conversation: msg.conversation } : {})
       });
@@ -3448,7 +3526,7 @@ export class HiveManager {
       const agent = r.from !== RESEARCH_ID && !!reg.agents[r.from];
       const n = this.researchName();
       // A teammate's subject is its own words: tidied, as in every note quoting it.
-      const lostNote = `for ${n} ("${tidy(r.subject, HELD_SUBJECT_MAX)}") was not sent: the app closed while it was being ${r.checked === true ? 'delivered' : 'checked'}. Send it again if it still matters.`;
+      const lostNote = `for ${n} ("${tidy(blankFixed(asText(r.subject)), HELD_SUBJECT_MAX)}") was not sent: the app closed while it was being ${r.checked === true ? 'delivered' : 'checked'}. Send it again if it still matters.`;
       // A teammate hears of its own message, once, as it would of a refusal.
       // Marked only once it went out, so a note that failed is tried again.
       const toSender = agent && r.from !== godId && !this.researchLostTold.has(`${r.id}:sender`);
@@ -3869,6 +3947,7 @@ export class HiveManager {
     // The scheduler, the heartbeat and the mail and WhatsApp apps send; they don't read. A
     // reply to one is dropped quietly instead of bouncing back to Michael as
     // undeliverable (an approval's "send it now" would otherwise bounce).
+    if (msg.to === PRIVACY_CHECK_SENDER && this.fellShort(msg)) return;
     if (msg.to === 'scheduler' || msg.to === 'heartbeat' || msg.to === 'mail' || msg.to === 'foundations' || msg.to === PRIVACY_CHECK_SENDER || msg.to === 'ontology' || msg.to === 'integrations' || msg.to === 'whatsapp' || msg.to === 'mail-hold' || msg.to === 'restart') {
       this.appendLog({ kind: 'drop', reason: 'reply-to-system-sender', from: msg.from, to: msg.to, id: msg.id });
       return;
@@ -4189,6 +4268,7 @@ export class HiveManager {
     const agentsDir = join(root, 'agents');
     if (!existsSync(agentsDir)) return 0;
     const researchOn = this.researchOn();
+    try { this.startPrivacyRule(); } catch (e) { console.error('[research] starting the privacy rule', e); }
     try { this.tellLostResearchPending(); } catch { /* next start */ }
     // Checked messages for Research whose delivery failed get another try.
     for (const [id, retry] of [...this.researchUndelivered]) {
@@ -5203,7 +5283,7 @@ export class HiveManager {
     const cards = (Array.isArray(tasks) ? tasks : []) as Array<{ id?: unknown; title?: unknown; status?: unknown; assignee?: unknown }>;
     const members: QuietInput[] = [];
     for (const [id, a] of Object.entries(reg.agents ?? {})) {
-      if (id === godId || !a || a.isAssistant || a.closedByOwner || a.archived || a.onHold) continue;
+      if (id === godId || !a || a.isAssistant || a.closedByOwner || a.archived) continue;
       const live = this.memberLiveness(id);
       if (!live) continue;
       // Covered time (paused, stuck, in a silent episode) is not silence: the
@@ -6521,7 +6601,6 @@ export class HiveManager {
           id: string; name?: string; role?: string; isGod?: boolean;
           breaker?: string; tokens?: number; usd?: number;
           lastTool?: string | null; lastActiveSecAgo?: number | null; inboxBacklog?: number;
-          onHold?: boolean;
         }>;
       };
       const agents = Array.isArray(snap.agents) ? snap.agents : [];
@@ -6538,7 +6617,6 @@ export class HiveManager {
       const MAX = 24;
       const shown = agents.slice(0, MAX);
       let anyCtx = false;
-      let anyHold = false;
       const rows = shown.map((a) => {
         const bits = [a.role ?? 'agent',
           typeof a.lastActiveSecAgo === 'number' ? `active ${ago(a.lastActiveSecAgo)}` : 'no activity yet'];
@@ -6547,10 +6625,6 @@ export class HiveManager {
         if (a.inboxBacklog) bits.push(`inbox ${a.inboxBacklog}`);
         if (a.breaker && a.breaker !== 'ok' && a.breaker !== 'none') bits.push(`breaker ${a.breaker}`);
         if (a.isGod) bits.push('you');
-        // First in the row after the role would be louder, but this reads in
-        // the same scan as `breaker` and `inbox`, and god already treats those
-        // as routing signals.
-        if (a.onHold) { bits.push('ON HOLD — 1:1 with the human'); anyHold = true; }
         // Live context-window occupancy from the statusLine shim — lets god see
         // which agents are near-full when routing, instead of guessing from the
         // cumulative token count. Clamp to 0-100; a fresh meter can briefly
@@ -6573,13 +6647,6 @@ export class HiveManager {
         + (anyCtx
           ? '`ctx NN%` = live window occupancy; absent = not yet reported (unknown, not empty). '
           : '')
-        + (anyHold
-          ? 'An agent marked `ON HOLD — 1:1 with the human` is UNAVAILABLE: the human is working '
-            + 'with them directly. Do NOT message them, do NOT dispatch to them, and do NOT count '
-            + 'them when picking an owner. Route to someone else, or say the work is waiting. They '
-            + 'are still running and their terminal is alive, so this is not a reason to archive '
-            + 'them or spawn a replacement. The human flips it off when they are done. '
-          : '')
         + 'Route work to someone on this list before spawning anyone new.';
     } catch { return null; }
   }
@@ -6587,7 +6654,7 @@ export class HiveManager {
    * The team roster for a business office (agent instructions audit,
    * 2026-09-25): a fixed header and one line per team member (Michael
    * excluded) with the Role description Michael routes by, plus a status tag
-   * only when it changes routing (busy on a card, on hold). `layoutKey` changes
+   * only when it changes routing (busy on a card, gone quiet). `layoutKey` changes
    * only when a line's name, role or description does; `statusKey` only when a
    * tag does, so the hook can send the full roster on a team change and a
    * short status line otherwise (hooks.ts).
@@ -6607,7 +6674,7 @@ export class HiveManager {
     if (!root) return null;
     try {
       const snap = JSON.parse(readFileSync(join(root, 'fleet.json'), 'utf8')) as {
-        agents?: Array<{ id: string; name?: string; role?: string; isGod?: boolean; onHold?: boolean }>;
+        agents?: Array<{ id: string; name?: string; role?: string; isGod?: boolean }>;
       };
       const team = (Array.isArray(snap.agents) ? snap.agents : []).filter((a) => !a.isGod);
       if (!team.length) return null;
@@ -6627,7 +6694,6 @@ export class HiveManager {
         const busy = busyOn(a.id);
         if (quiet.has(a.id)) { tags.push(`gone quiet${busy ? `: ${busy}` : ''}`); tagged.push(`${a.name ?? a.id} gone quiet${busy ? ` (${busy})` : ''}`); }
         else if (busy) { tags.push(`busy: ${busy}`); tagged.push(`${a.name ?? a.id} busy (${busy})`); }
-        if (a.onHold) { tags.push('on hold'); tagged.push(`${a.name ?? a.id} on hold`); }
         lines.push(tags.length ? `${base} (${tags.join('; ')})` : base);
       }
       const status = tagged.length
@@ -6872,6 +6938,17 @@ export class HiveManager {
     const root = this.root();
     if (!root || !isInside(root, p)) throw new Error(`not a hive file: ${p}`);
     appendHiveFile(root, p, text);
+  }
+
+  /** 1:1 is gone (docs/designs/remove-one-to-one.md, R3): a member left in one
+   *  by an older version is an ordinary member again. An unreadable roster is
+   *  left alone. */
+  private releaseHeldMembers(): void {
+    const reg = this.rosterForSave();
+    const held = Object.values(reg?.agents ?? {}).filter((a) => a && 'onHold' in a);
+    if (!reg || !held.length) return;
+    for (const a of held) delete (a as { onHold?: boolean }).onHold;
+    try { this.saveRoster(reg); } catch (e) { console.error('[hive] release held members:', e); }
   }
 
   /** The roster to change and save: null when registry.json is there but can't
@@ -7236,6 +7313,7 @@ options (roughly 700 characters) is a report, not a question. Cut the narrative 
 - an action the owner takes on a website (signing in, accepting terms, paying) links straight to where they do it,
   with the link from the email or report: the sender's own site, never a tracking or shortened link;
 - an ask or report about something outside the office (a page, a post, a CRM record, a document, a file, an email) lists each one in \`"sources"\`, so the owner opens it from the card: \`{"label": "...", "url": "..."}\` for a link, \`{"label": "...", "id": "..."}\` for a record with no link; an email's \`email:\` link from the mail read goes there as written;
+- an ask about someone the team suspects, or about any request to change where money goes, carries \`"suspect": { "who": "...", "why": ["..."], "said": "their own words" }\`, plus \`"money": true\` and \`"confirm": "who to check with, from our own records"\` for money; the card shows them, and only its \`"sources"\` open;
 - an ask that says nothing was found lists each place the team looked as \`{"label": "...", "searched": true}\`;
 - an ask never sends the owner to find or save an email's attachment: the member who reads that mailbox saves it with save_attachment and gives it to a teammate who asks, and only a refused save is asked about, with the reason;
 - an ask never sends the owner to attach a file from a folder and send an email themselves: the member who sends from that mailbox attaches it with attach_files, after asking the teammate who keeps the file for it, and only a refused attach is asked about, with the reason;
@@ -7330,11 +7408,12 @@ Only Michael asks the owner, on Needs you. A team member files what its work nee
 // ─── cth-hook shim (written to <hive>/bin/cth-hook.cjs) ──────────────────────
 // A pipe: read the hook payload on stdin, forward it to the hive's UDS, and
 // relay the response back to `claude`. The decisions live in the main process
-// (HookServer); the shim makes only three of its own (owner, 2026-10-02):
+// (HookServer); the shim makes only four of its own (owner, 2026-10-02):
 // AGENT_ID is always the agent (a Task subagent's id rides as subagent_id); an
 // MCP call too big for one frame is sent with its short input fields; and an
 // MCP call is refused when the app cannot answer (no socket, error, 5 s
-// timeout). Everything else never blocks on error.
+// timeout), and so is a shell command (plain-member-asks.md, P6). Everything
+// else never blocks on error.
 const HOOK_SHIM = `#!/usr/bin/env node
 'use strict';
 const net = require('net');
@@ -7400,6 +7479,8 @@ process.stdin.on('end', () => {
   const tool = String(payload.tool_name || '');
   const mcp = payload.hook_event_name === 'PreToolUse' && (tool.indexOf('mcp__') === 0 || ${JSON.stringify([...MCP_RESOURCE_TOOLS])}.indexOf(tool) >= 0);
   const web = payload.hook_event_name === 'PreToolUse' && ${JSON.stringify([...WEB_TOOLS])}.indexOf(tool) >= 0 && me !== ${JSON.stringify(RESEARCH_ID)};
+  // A shell command the app never judged could lose work for good: not run, tried again (P6).
+  const shell = payload.hook_event_name === 'PreToolUse' && ${JSON.stringify([...SHELL_TOOLS])}.indexOf(tool) >= 0;
   // Research's file tools have the hook as their only wall: every one of its
   // calls fails closed when the app can't answer (ship review pass 3).
   const research = payload.hook_event_name === 'PreToolUse' && me === ${JSON.stringify(RESEARCH_ID)};
@@ -7425,12 +7506,12 @@ process.stdin.on('end', () => {
   // with only its short input fields: the connector, mail and QuickBooks gates
   // decide on the tool name, server and mailbox, never the body (owner, 2026-10-02).
   let line = JSON.stringify(payload);
-  // Any save, and any command asked to run outside the sandbox, is sent with
+  // Any save, and any shell command, is sent with
   // only its short fields when it is too big for one frame, so the app still
   // judges where it goes (ship review): a lost answer would let it through.
   // Every file tool too: a frame the app drops is a call nobody checked.
   const fileTool = payload.hook_event_name === 'PreToolUse' && ${JSON.stringify([...FOLDER_READ_TOOLS, ...FOLDER_WRITE_TOOLS])}.indexOf(tool) >= 0;
-  const bigCheck = payload.hook_event_name === 'PreToolUse' && (fileTool || (tool === 'Bash' && input.dangerouslyDisableSandbox === true));
+  const bigCheck = payload.hook_event_name === 'PreToolUse' && (fileTool || shell);
   const shortFields = () => {
     const small = {};
     for (const k of Object.keys(input)) {
@@ -7481,14 +7562,14 @@ process.stdin.on('end', () => {
     settled = true;
     // A deny leaves only once it is written too, or the engine reads no
     // answer and runs the step.
-    if (mcp || web || research || tempSave) { say(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: mcp ? ${JSON.stringify(CONNECTOR_UNDECIDED)} : web ? ${JSON.stringify(WEB_SETTINGS_UNREADABLE)} : ${JSON.stringify(RESEARCH_UNCHECKED_TOOL)} } })); return; }
+    if (mcp || web || research || tempSave || shell) { say(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: mcp ? ${JSON.stringify(CONNECTOR_UNDECIDED)} : web ? ${JSON.stringify(WEB_SETTINGS_UNREADABLE)} : shell && !research ? ${JSON.stringify(SHELL_UNCHECKED)} : ${JSON.stringify(RESEARCH_UNCHECKED_TOOL)} } })); return; }
     process.exit(0);
   };
   if (!sock) { fail(); return; }
   let resp = '';
   // Leave only once the answer is written: on macOS a pipe write finishes
   // later, and leaving at once cut a long answer at 8 KB (#782 CI).
-  const done = () => { if (settled) return; if (!resp && (mcp || web || research || tempSave)) { fail(); return; } settled = true; if (resp) { say(resp); return; } process.exit(0); };
+  const done = () => { if (settled) return; if (!resp && (mcp || web || research || tempSave || shell)) { fail(); return; } settled = true; if (resp) { say(resp); return; } process.exit(0); };
   const c = net.createConnection(sock, () => c.write(line + '\\n'));
   c.setEncoding('utf8');
   c.on('data', (d) => { resp += d; });

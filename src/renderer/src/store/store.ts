@@ -142,10 +142,6 @@ export interface Agent {
   /** Michael's prep assistant — send-only; enriches prompts and forwards them to
    *  the god. Excluded from broadcast fan-out and from the restorable-dead sweep. */
   isAssistant?: boolean;
-  /** The human has this agent 1:1 and Michael has been told to leave it alone.
-   *  Mirrors `RegistryAgent.onHold`; main owns the record, this is the copy the
-   *  title bar renders from. */
-  onHold?: boolean;
   /** The plain words the owner reads for `goal`, with the fingerprint of the
    *  instructions they describe (shared/jobChange.ts, eng D5). */
   goalPlain?: PlainWords;
@@ -268,24 +264,24 @@ interface State {
    *  set by the window's size. The Needs you board ignores it (WD1). */
   panelWide: boolean;
   setPanelWide: (on: boolean) => void;
-  /** The 1:1 with Michael opens wide in the center (design review 2026-10-17,
+  /** Michael's chat opens wide in the center (design review 2026-10-17,
    *  1A): its own choice, remembered on this computer, set only by its Open
    *  wide button (7A). */
   dockWide: boolean;
   setDockWide: (on: boolean) => void;
-  /** Esc sent the wide 1:1 back to the side for now (6B); cleared on close. */
+  /** Esc sent Michael's wide chat back to the side for now (6B); cleared on close. */
   dockSideForNow: boolean;
   setDockSideForNow: (on: boolean) => void;
-  /** A file shown while the 1:1 was wide sent it to the side, so closing the
+  /** A file shown while Michael's chat was wide sent it to the side, so closing the
    *  file brings it back (open-file-from-wide-dock.md, decision 2). */
   dockAsideForFile: boolean;
-  /** The file that just took the center from the wide 1:1, for its view to
+  /** The file that just took the center from Michael's wide chat, for its view to
    *  focus its title and say it opened (decision 3). */
   fileOpened: { id: string; seq: number } | null;
   /** The view has focused and announced it: going back to that tab later
    *  says nothing again (decision 3, only when the file takes the center). */
   clearFileOpened: () => void;
-  /** Who opened last, the 1:1 or the right column: that one takes the center
+  /** Who opened last, Michael's chat or the right column: that one takes the center
    *  (8A, shell/wideCenter.ts). Never remembered. */
   centerClaim: CenterClaim;
   /** A long Needs you card open wide in the center (needs-you-card-wide.md):
@@ -363,7 +359,7 @@ interface State {
    *  board whenever anything waits and nothing may close it then. */
   rightColumn: RightColumn;
   /** `claim: false` for the app's own opening (an ask arriving), which never
-   *  takes the center from the 1:1 (8A counts the owner's actions only). */
+   *  takes the center from Michael's chat (8A counts the owner's actions only). */
   setRightColumn: (column: RightColumn, opts?: { claim?: boolean }) => void;
   /** The column shrunk to a slim strip with the count (docs/designs/needs-you-minimize.md):
    *  for this session only, never while a panel is wide. Every owner action that
@@ -565,8 +561,8 @@ const initialFloorView: FloorView = (() => {
 // dead session's context gauge after a restart until the poll caught up.
 /** A team member's `action` while its terminal shows a prompt only a person can
  *  answer (a permission or a question). Team members read as "waiting", never
- *  "blocked", so this marker is what tells the panel to offer Talk 1:1
- *  (docs/designs/owner-talks-via-michael.md). */
+ *  "blocked", so this marker is what tells the panel to say the app
+ *  restarts them (docs/designs/remove-one-to-one.md). */
 export const ACTION_AT_PROMPT = 'waiting at a prompt';
 /** What an agent's card and bubble say while it comes back after a launch, or
  *  starts for the first time: office words, not "reconnecting" or "starting
@@ -1004,7 +1000,7 @@ function newQueuedId(): string {
   return `q-${Date.now()}-${queuedSeq}`;
 }
 
-/** The store's part of a file taking the center from the wide 1:1: the 1:1 to
+/** The store's part of a file taking the center from Michael's wide chat: Michael's chat to
  *  the side, and the file named so its view focuses and says it opened. */
 function fileTakesCenter(s: { dockOpen: boolean; dockWide: boolean; dockSideForNow: boolean; fileOpened: { seq: number } | null; wideCard: WideCard | null }, id: string): Partial<Pick<State, 'dockSideForNow' | 'dockAsideForFile' | 'fileOpened' | 'wideCard'>> {
   // A wide Needs you card goes to the side for now too (needs-you-card-wide.md, M6).
@@ -1101,7 +1097,7 @@ export const useStore = create<State>((set, get) => ({
   dockWide: initialDockWide,
   setDockWide: (on) => {
     try { window.localStorage.setItem(LS_DOCK_WIDE, on ? '1' : '0'); } catch { /* noop */ }
-    // The wide 1:1 opened last takes the center from a wide card (8A, E2).
+    // Michael's wide chat opened last takes the center from a wide card (8A, E2).
     if (on) set({ wideCard: null });
     set(on ? { dockWide: on, dockSideForNow: false, dockAsideForFile: false, centerClaim: 'dock' } : { dockWide: on, dockSideForNow: false, dockAsideForFile: false });
   },
@@ -1414,9 +1410,9 @@ export const useStore = create<State>((set, get) => ({
   dockOpen: false,
   dockFocus: undefined,
   dockNavigation: 0,
-  // Opening the 1:1 takes the center (8A); closing ends Esc's "for now" (7A).
+  // Opening Michael's chat takes the center (8A); closing ends Esc's "for now" (7A).
   setDock: (open, focus) => {
-    // The wide 1:1 opened last takes the center from a wide card (E2).
+    // Michael's wide chat opened last takes the center from a wide card (E2).
     if (open && get().dockWide && get().wideCard) set({ wideCard: null });
     set((s) => open
     ? { dockOpen: true, dockFocus: focus, centerClaim: 'dock', dockNavigation: s.dockNavigation + 1 }
@@ -1536,13 +1532,13 @@ export const useStore = create<State>((set, get) => ({
     // fixed view (open-file-tab.md, R4).
     if (view === 'file' || view === 'case-study') { set({ floorView: view }); return; }
     try { window.localStorage.setItem(LS_FLOOR_VIEW, view); } catch { /* per-Mac nicety only */ }
-    // Another view chosen over the file: the 1:1 stays at the side (decision 2).
+    // Another view chosen over the file: Michael's chat stays at the side (decision 2).
     // A wide card a file moved goes back too: another view has no card (wideCardStays, M6).
     set({ floorView: view, lastFixedView: view, dockAsideForFile: false });
   },
   // A file opened from Task detail would land behind that dialog, so the
   // dialog closes and the owner sees the file.
-  // A file shown while the 1:1 is wide takes the center, the 1:1 to the side
+  // A file shown while Michael's chat is wide takes the center, Michael's chat to the side
   // for now (open-file-from-wide-dock.md, rule 8A for files).
   openFileTab: (tab) => set((s) => ({ ...openTab(s, { ...tab, openedAt: Date.now() }), floorView: 'file', taskDetailId: null, ...fileTakesCenter(s, tab.id) })),
   selectFileTab: (id) => set((s) => (s.fileTabs.some((f) => f.id === id) ? { activeFileTab: id, floorView: 'file', ...fileTakesCenter(s, id) } : {})),

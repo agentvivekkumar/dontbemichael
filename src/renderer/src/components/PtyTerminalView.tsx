@@ -120,7 +120,7 @@ export interface PtyTerminalViewProps {
   /** Edge-to-edge mode for the sidebar tab: no outer chrome/border. */
   embedded?: boolean;
   /** Watch only: the owner's typing, pasting and dropping never reach this
-   *  terminal. A team member outside 1:1 (docs/designs/owner-talks-via-michael.md). */
+   *  terminal. Every team member's (docs/designs/remove-one-to-one.md). */
   inputLocked?: boolean;
 }
 

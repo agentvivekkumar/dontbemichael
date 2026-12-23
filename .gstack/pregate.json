@@ -4,7 +4,10 @@
   "dependencies": {
     ".github/workflows/release.yml": ["test/release-assets.test.cjs", "test/release-mac-only.test.cjs", "test/release-notes.test.cjs"],
     "test/work-style-suggest.test.cjs": [],
-    "src/main/turnCap.ts": []
+    "src/main/turnCap.ts": [],
+    "tools/patch-node-pty-fds.cjs": ["test/pty-descriptors.test.cjs"],
+    "tools/privacy-check/run.cjs": ["test/privacy-rule.test.cjs"],
+    "tools/privacy-check/questions.json": ["test/privacy-rule.test.cjs"]
   },
   "empty_lanes": ["docs/designs/*.html", "docs/demo/*.html"],
   "selection": {},

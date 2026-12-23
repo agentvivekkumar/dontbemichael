@@ -1,7 +1,7 @@
 'use strict';
 /**
- * The owner talks to team members through Michael, except in 1:1
- * (docs/designs/owner-talks-via-michael.md).
+ * The owner talks to team members only through Michael
+ * (docs/designs/remove-one-to-one.md).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -82,7 +82,7 @@ test('a team member stuck on a prompt is restarted by the app, told to carry on,
   const ask = inbox.find((m) => /Pam is stuck/.test(m.subject));
   assert.ok(ask);
   assert.match(ask.body, /restarting Pam did not clear it/);
-  assert.match(ask.body, /never ask them to, and never mention terminals, prompts, sessions or a 1:1 chat/);
+  assert.match(ask.body, /never ask them to, and never mention terminals, prompts or sessions/);
   assert.match(ask.body, /Move Pam's open work to a teammate who fits\./);
   for (const m of [...inbox, told]) {
     assert.doesNotMatch(m.body, /talk 1:1 with|answer it there|in that terminal/i);
@@ -371,7 +371,7 @@ test('isTerminalPrompt: permission and question dialogs, not idle', () => {
   assert.equal(isTerminalPrompt({ message: 'Claude is waiting for your input' }), false);
 });
 
-test("outside 1:1 the owner only watches: keys, paste, drop and IME are dropped, the app's writes are not", () => {
+test("the owner only watches a member: keys, paste, drop and IME are dropped, the app's writes are not", () => {
   const pool = read('src/renderer/src/components/terminalPool.ts');
   assert.match(pool, /if \(entry\.inputLocked\) \{[\s\S]{0,300}return false;\s*\}/, 'every key is dropped while locked (copy still works)');
   assert.match(pool, /for \(const type of \['paste', 'drop', 'compositionend', 'beforeinput'\] as const\)/);
@@ -381,32 +381,29 @@ test("outside 1:1 the owner only watches: keys, paste, drop and IME are dropped,
   assert.doesNotMatch(pool.slice(pool.indexOf('export function clearTerminalDraft'), pool.indexOf('function leaseWebglRenderer')), /inputLocked/);
 });
 
-test('team member panels lock input and swap the message box for the bar outside 1:1', () => {
-  for (const f of ['src/renderer/src/components/AgentDetailPanel.tsx']) {
-    const src = read(f);
-    assert.match(src, /inputLocked=\{!agent\.onHold\}/, f);
-    assert.match(src, /\{agent\.onHold \? <><OneOnOneLine agent=\{agent\} \/><MessageQueueComposer agent=\{agent\} \/><\/> : <OwnerViaMichaelBar agent=\{agent\} \/>\}/, f);
-  }
+test('a team member panel is watch only, with one way to reach them: Michael', () => {
+  // Value: protects=no way back to typing at a member; fails_when=the lock depends on anything, a message box or steer note returns, or 1:1 wording comes back; why_new=owner 2026-12-22; seam=none
+  const panel = read('src/renderer/src/components/AgentDetailPanel.tsx');
+  assert.match(panel, /\n\s+inputLocked\n/);
+  assert.match(panel, /<OwnerViaMichaelBar agent=\{agent\} \/>/);
+  assert.doesNotMatch(panel, /MessageQueueComposer|OneOnOne/);
   const strip = read('src/renderer/src/components/AgentControlStrip.tsx');
-  assert.match(strip, /\{inOneOnOne && <div style=\{\{ display: 'flex', gap: 6 \}\}>/, 'steer only in 1:1');
-  // 1:1 lives only in the bottom bar now, and the brakes are hidden (owner, 2026-09-25).
-  assert.doesNotMatch(strip, /AgentHoldButton/);
-  assert.ok(!fs.existsSync(path.resolve(__dirname, '../src/renderer/src/components/AgentHoldButton.tsx')));
-  assert.match(strip, /if \(!SHOW_AGENT_BRAKES && !inOneOnOne\) return null;/);
-  assert.match(strip, /\{SHOW_AGENT_BRAKES && <div/);
+  assert.match(strip, /if \(!SHOW_AGENT_BRAKES\) return null;/);
+  assert.doesNotMatch(strip, /<input|controlSteer/);
   assert.equal(loadTs('src/shared/buildFeatures.ts').SHOW_AGENT_BRAKES, false);
   const bar = read('src/renderer/src/components/OwnerViaMichaelBar.tsx');
+  assert.equal(bar.match(/<PixelButton/g).length, 1);
+  assert.match(bar, /variant="primary"[^>]*onClick=\{messageMichael\}/);
   assert.match(bar, /s\.setDraft\(godId,/);
   assert.match(bar, /s\.requestCommandCenterTab\('terminal'\);/);
-  assert.match(bar, /hiveSetAgentHold\?\.\(agentId, on\)/);
-  assert.match(bar, /onClick=\{\(\) => setHold\(false\)\}/, 'End 1:1 lives in the bottom line');
-  assert.match(bar, /function useSyncedHold\(agentId: string\)/, 'the 1:1 state is read back from the registry at launch');
+  assert.doesNotMatch(read('src/renderer/src/i18n/locales/en.json'), /1:1/);
+  assert.doesNotMatch(read('src/preload/index.ts') + read('src/main/index.ts'), /setAgentHold|control:steer/);
 });
 
 test('new strings exist in every language, Michael by godName', () => {
   for (const loc of ['en']) {
     const d = JSON.parse(read(`src/renderer/src/i18n/locales/${loc}.json`)).ownerVia;
-    for (const k of ['watching', 'aboutPrefix', 'explain', 'stuck', 'message', 'talk', 'holdFailed', 'inOneOnOne', 'inOneOnOneNote', 'endOneOnOne']) assert.ok(d?.[k], `${loc} ${k}`);
+    for (const k of ['watching', 'aboutPrefix', 'explain', 'stuck', 'message']) assert.ok(d?.[k], `${loc} ${k}`);
     assert.match(d.message, /\{\{godName\}\}/);
   }
 });
@@ -441,15 +438,57 @@ test('agent panel tabs: messages, schedules, then the technical one', () => {
   assert.deepEqual(order, ['profile', 'capabilities', 'messages', 'memory', 'terminal']);
 });
 
-// Pre-landing review, 2026-09-25: in 1:1 the owner is at that terminal.
-test('in 1:1 a prompt is not relayed to Michael and the agent may ask the owner in its terminal', async (t) => {
+test('a member an older version left in 1:1 gets no exception: its question goes to Michael and its prompt restarts it', async (t) => {
+  // Value: protects=no member asks in its own window or sits on a prompt; fails_when=hooks read the old flag; why_new=owner 2026-12-22; seam=HookServer.restartStuck
   const { hive, server } = await office(t);
-  hive.setAgentHold('pam', true);
-  await server.handle({ agent_id: 'pam', session_id: 's', hook_event_name: 'Notification', notification_type: 'permission_prompt', message: 'needs your permission to use Bash' });
-  assert.equal(hive.inbox('god').length, 0, 'the owner answers it there');
+  const home = hive.root();
+  const reg = JSON.parse(fs.readFileSync(path.join(home, 'registry.json'), 'utf8'));
+  reg.agents.pam.onHold = true;
+  fs.writeFileSync(path.join(home, 'registry.json'), JSON.stringify(reg));
+  const restarts = [];
+  server.restartStuck = (id) => { restarts.push(id); return true; };
   const res = await server.handle({ agent_id: 'pam', session_id: 's', hook_event_name: 'PreToolUse', tool_name: 'AskUserQuestion', tool_input: {} });
-  assert.notEqual(res?.hookSpecificOutput?.permissionDecision, 'deny');
-  hive.setAgentHold('pam', false);
-  const denied = await server.handle({ agent_id: 'pam', session_id: 's', hook_event_name: 'PreToolUse', tool_name: 'AskUserQuestion', tool_input: {} });
-  assert.equal(denied.hookSpecificOutput.permissionDecision, 'deny', 'outside 1:1 it still goes to Michael');
+  assert.equal(res.hookSpecificOutput.permissionDecision, 'deny');
+  await server.handle({ agent_id: 'pam', session_id: 's', hook_event_name: 'Notification', notification_type: 'permission_prompt', message: 'needs your permission to use Bash' });
+  assert.deepEqual(restarts, ['pam']);
+});
+
+test('a question left on screen restarts a member once, only inside a turn, and never Michael', async (t) => {
+  // Value: protects=an Antigravity member on a prompt gets going, one that finished is left alone; fails_when=an ended turn restarts, Michael restarts, or each beat restarts again; why_new=R4; seam=HookServer.restartStuck; no_claim=a real Antigravity prompt
+  const { server } = await office(t);
+  const restarts = [];
+  server.restartStuck = (id) => { restarts.push(id); return true; };
+  const ev = (id, hook_event_name) => server.handle({ agent_id: id, session_id: 's', hook_event_name, tool_name: 'Read', tool_input: {} });
+  server.promptOnScreen('pam');
+  await ev('pam', 'UserPromptSubmit');
+  await ev('pam', 'Stop');
+  server.promptOnScreen('pam');
+  await ev('god', 'UserPromptSubmit');
+  server.promptOnScreen('god');
+  assert.deepEqual(restarts, []);
+  await ev('pam', 'UserPromptSubmit');
+  for (let i = 0; i < 3; i++) server.promptOnScreen('pam');
+  assert.deepEqual(restarts, ['pam']);
+  await ev('pam', 'SessionStart');
+  server.promptOnScreen('pam');
+  assert.deepEqual(restarts, ['pam'], 'the new session has not begun a turn');
+});
+
+test('leftOnPrompt: still for two minutes, on an engine without its own notice, with the question at the end', () => {
+  // Value: protects=no restart of a working member; fails_when=recent output, old text, Claude Code or a stopped member counts; why_new=R4; seam=none
+  const { leftOnPrompt, PROMPT_STILL_MS } = loadTs('src/shared/terminalPrompt.ts');
+  const m = { running: true, reports: true, statusTicks: false, isMichael: false, hasOutput: true, lastOutputAt: 1000 };
+  const now = 1000 + PROMPT_STILL_MS;
+  const q = () => 'Do you want to proceed?\n❯ 1. Yes\n  2. No';
+  assert.equal(leftOnPrompt(m, now, q), true);
+  assert.equal(leftOnPrompt(m, now - 1, q), false, 'printed lately');
+  assert.equal(leftOnPrompt(m, now, () => 'Overwrite? (y/n) y\n' + 'built a page\n'.repeat(40)), false, 'answered long ago');
+  assert.equal(leftOnPrompt(m, now, () => 'All done.'), false);
+  for (const over of [{ statusTicks: true }, { isMichael: true }, { running: false }, { reports: false }, { hasOutput: false }]) assert.equal(leftOnPrompt({ ...m, ...over }, now, q), false, JSON.stringify(over));
+});
+
+test('the app acts on a member left on a question', () => {
+  // Value: protects=an Antigravity member never sits on a question nobody sees; fails_when=the beat stops looking at screens; why_new=ship coverage audit 2026-12-23; seam=source, index.ts cannot be loaded
+  const main = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'src/main/index.ts'), 'utf8');
+  assert.match(main, /if \(leftOnPrompt\(m, now, \(\) => stripAnsi\(ptyManager\.recentOutput\(m\.ptyId\)\)\)\) hookServer\.promptOnScreen\(m\.id\);/);
 });

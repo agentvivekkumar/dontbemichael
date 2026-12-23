@@ -1,6 +1,6 @@
 # Don't Be Michael: features and changes
 
-Everything the app does today, and every release that got it here (0.0.1 to 0.6.9). Part 1 is
+Everything the app does today, and every release that got it here (0.0.1 to 0.7.1). Part 1 is
 written to be lifted onto the GitHub page and the website as it is; Part 2 is the full list, release
 by release.
 
@@ -124,7 +124,8 @@ moving, and brings you only the decisions that need you.
 - Team members save files only in their own folders, and a team member whose safe setup could not
   be written does not start. When Michael stops at a permission prompt, the app restarts him, and
   you hear about it only if it happens again.
-- Only Michael sends you desktop notifications. Talk 1:1 with any team member when you want to.
+- Only Michael sends you desktop notifications. You talk only to Michael: a member's Work tab is for
+  watching, with a button that starts a message to Michael about them.
 
 ### 2. Hire the right person in four steps
 - Who, Job, Role, Finalize. Pick a character from The Office and they bring a real job: the one a
@@ -274,11 +275,11 @@ moving, and brings you only the decisions that need you.
   Company foundations; the dictionary says what the words mean.
 
 ### 6. You stay in charge
-- When a team member's Claude asks "may I run this?", the question comes to Needs you, never a
-  terminal: the card says in plain words what the command does and what could go wrong, with the
-  exact command under it. Allow once, Always allow that kind of command for that member (listed
-  on its Capabilities tab, where you can remove it), or Don't allow, with your reason if you like.
-  The member carries on with other work meanwhile, and its own messages and notes never ask.
+- Your team works without asking about commands, and stops for you only when work could be lost for
+  good: throwing away unsaved changes, deleting a folder or many files, wiping a database or erasing
+  saved history. The card on Needs you says in plain words what you would lose; the folder and the
+  exact command are under See details. Allow, or Don't allow with your reason if you like. The team
+  member carries on with other work meanwhile, and its own notes and scratch files never ask.
 - When you ask for changes to an email, a post or a quote, you see the changed version before it
   goes. The choice reads "Change it, show me again", and a yes covers only the version you saw.
   Michael rewords any choice that would send your changes without showing you again.
@@ -350,27 +351,41 @@ moving, and brings you only the decisions that need you.
   change it. Enforced by Claude Code's sandbox on a Mac. On Windows, the app checks Claude's file
   tools, but shell commands are not limited yet.
 - House rules for every agent: say where a fact came from, say when it doesn't know, never make up
-  people, customers or quotes. A looping agent is steered, then held, then stopped.
+  people, customers or quotes. A looping agent is told, then held back while
+  Michael steps in, and never ended.
+- When the team suspects someone, on email, WhatsApp, HubSpot or any other system, the card says why
+  in up to three reasons, shows their own words and links the record. Any request to change where
+  money goes gets the same card, with who to check with from your own records. Nothing of theirs
+  opens from it, and an email address on any card copies when you click it.
 - Meeting times offered in an email are the earliest free ones in the calendar the team can
   see, from two hours ahead and within your business hours. Nobody narrows the days unless you,
   the other person or a written rule does. Someone who wants it as soon as possible is offered
   the first free time, even sooner. An email that offers times has a Find earlier times link on
   its card, which sends it back for the first free times from now.
 - A team member stuck on a prompt only a person could answer is restarted by the app, never
-  handed to you for a 1:1. If the restart does not take, or it happens again within half an
+  handed to you. If the restart does not take, or it happens again within half an
   hour, Michael moves their work to a teammate and tells you once, and closing time does not wait
   on them. His card says what the member was trying to do and that the app is at fault, and its
   Try again restarts them.
 - One team member on the internet: Pete, the Research team member, is the only one who opens web
-  pages or searches, in every office. A trust layer checks every message to Pete against the kinds
-  of data you keep private and cleans Pete's answers. Pete is off until you turn them on, and sees
+  pages or searches, in every office. A trust layer checks every message to Pete for private
+  details and cleans Pete's answers. Pete is off until you turn them on, and sees
   none of your files. On a Mac nobody else's commands reach the internet.
-- Allowed: in Settings, Research and privacy, list your business's own public names and
-  links, and the privacy check keeps them as written in questions to Research. Words a question
-  says are on a page of your own website that it links (a quote, a heading, figures) count as
-  public too; pages on other sites, such as your LinkedIn profile, do not. When the check
-  keeps words back, an Ask me card lets you allow each one or keep it private, then asks again. Passwords and
-  keys never go through, whatever the list says.
+- What Pete may be asked follows one rule: words stay in only when they tie a person or a business
+  to something private. An amount, a date or an invoice number alone goes; a customer's name with
+  what they owe does not, and the question is reworded instead. Passwords, codes, private links,
+  card and bank numbers and government IDs never go, whatever you choose.
+- Settings, Research & privacy has four choices, already set for your kind of business: customers'
+  names, staff names, companies you deal with, and your own numbers and plans, plus a list of
+  anything else to keep private. Say you look after patients, legal or tax clients, borrowers or
+  children, at setup or there, and their names are locked in.
+- A privacy card comes only when a team member is stuck without the private words. It shows the
+  exact words that would go out, with the private ones marked, and why they are needed. Share once
+  covers that one question; a company you keep in by name can also be shared always. Keep private
+  sends nothing.
+- Always share, in the same place, lists your business's own public names and links, which are kept
+  as written. Words a question says are on a page of your own website that it links count as public
+  too; pages on other sites, such as your LinkedIn profile, do not.
 
 ### 7. An office you can watch
 - A pod for each department around Michael's glass office, each with a plate in front of the
@@ -496,6 +511,65 @@ moving, and brings you only the decisions that need you.
   as a picture, and a part you select pastes as clean as the whole, in light or dark mode.
 
 ## Part 2: Every change, release by release
+
+### 0.7.1 (2026-12-23)
+
+- A team member asks before a command only when work could be lost for good: unsaved or set aside
+  changes thrown away, a folder or many files deleted, a database wiped, saved history erased. The app
+  checks this itself on every computer; before, it asked only when Claude Code or a tool of the owner's
+  own happened to. Everything else inside the member's limits runs. Moving, renaming and deleting one
+  named file never ask, nor does anything in the member's own folder or a temporary folder.
+- The card's title says what would be lost and its folder. The command sits under See details. Two
+  buttons, Allow and Don't allow; Always allow and its list on Capabilities are gone. Waiting cards that
+  turn out harmless leave when the app starts, and the member is told to carry on.
+- It applies to everyone, Michael too. A yes is used by one run, and given back when
+  another check on the computer refused that run.
+- A step whose check was cut off (the computer slept) or never answered is refused and tried again
+  instead of running unchecked. The sleep case needs Claude Code 2.1.295 or later.
+- What it does not see: a script or SQL file run by name, code that deletes files, an SQL condition that
+  matches everything, and a shell alias. It is checked live on Claude Code on a Mac; team members on other
+  engines and real Windows shells are not yet proven.
+
+- 1:1 is gone: you talk only to Michael. Talk 1:1, the message box and the note to a member are removed;
+  the Work tab stays for watching, with Message Michael about them. A member never asks you in its own
+  window, and one left in 1:1 by an older version is released when the app starts.
+- A member on Antigravity left on a question only a person could answer is restarted after two minutes,
+  as members on Claude Code already are. Not yet tried on a real Antigravity question.
+
+- A card about someone the team suspects, on any system, says why (up to three reasons), shows their own
+  words and links the record. A card missing any of these goes back to Michael, who gets them from whoever
+  read the message.
+- Any request to change where money goes gets the same card, however real it looks, with who to check with
+  from the office's own records. Nothing is paid or changed before you answer.
+- On such a card only the record opens: not the person's own site or links, a page anyone can make, or a
+  file other than plain text. An email the card cites opens with its links, attachments and web pictures off,
+  and prints where each link goes. Open in Gmail still opens the original as Gmail shows it.
+- An email address on any card, or in Michael's replies, copies when clicked and never starts an email.
+- What it does not catch: a fake nobody notices, and links on a card before Michael marks it.
+
+- The privacy check on questions to Research holds back only what ties a person or business to something
+  private. Ordinary amounts, dates and public facts go as written. Settings, Research & privacy has four
+  choices set for your kind of business; passwords, card numbers and the like never go.
+- The privacy check also looks for digits told in passing beside a word for a lock, gate or code, and finds
+  a bank number whatever is written after it. A question you already kept private is not asked again, and
+  the team member is told so.
+- A privacy card comes only when a team member is stuck without the private words, and a yes covers one
+  question. Always share is offered only for a company.
+- On a slow or busy computer the check gives Claude about 50 seconds to start instead of about 27, and
+  keeps a good answer for its next try (#872, #873). A failure report now says how long Claude took to
+  show anything and what kind of screen it was stuck on, never the words on it. Not yet proven on the Windows computer that reported it.
+- On a Mac, every finished terminal is given back. Before, an office left open long enough could run out
+  and start nobody.
+- Security: an Antigravity member's mail access is no longer kept in its work folder, where a teammate
+  sharing the folder could read it. No team member, on any engine, can change the two files there that
+  list programs for Antigravity to run. Reported privately by Antoine Gaubil (Konvu).
+- GitHub: a member given a repo while it runs is restarted once idle, so it gets the tools to work on a
+  full copy of the code. Before, it kept editing one file at a time until its next start (issue 867).
+  Taking a repo away restarts it too.
+- A result too long for one answer, such as a big file from GitHub, can be read: the member gets its own
+  copy, up to 20 MB, in its temporary folder. Conversations and teammates' results stay shut.
+- On Claude's own GitHub connector, the Access tab says the member edits one file at a time, and how to
+  give it a full copy.
 
 ### 0.7.0 (2026-12-21)
 - Opus 5.6 and Sonnet 5.6 lead their groups in every model list, and a new office starts on Opus

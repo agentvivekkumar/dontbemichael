@@ -1330,7 +1330,7 @@ function CheckedDetail({ way, from, to, period, research, counts, heldCount, onC
         : r.from === 'god' ? t('pulse.checked.q.who.michael') : t('pulse.checked.q.who.member', { from: r.fromName ?? r.from });
       // A question shown as two texts was mostly rewritten (checked lists v2).
       const rewritten = r.outcome === 'clean' && !!r.sent && !showAsMarks(diffs.get(r) ?? null);
-      return t(`pulse.checked.q.head.${rewritten ? 'rewritten' : r.outcome}`, { who, research });
+      return t(`pulse.checked.q.head.${r.byOwner ? 'shared' : rewritten ? 'rewritten' : r.outcome}`, { who, research });
     }
     const research = r.fromName ?? r.from;
     const toName = ['god', 'michael', 'human'].includes(r.to) ? godNameNow() : r.toName ?? r.to;

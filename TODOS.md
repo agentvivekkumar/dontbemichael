@@ -692,7 +692,7 @@ Go with it: keep only the owner's own words (the answer, the edit, the note) in 
 **Priority:** P3
 **Depends on:** nothing.
 
-## Agents and 1:1
+## Agents
 
 ### Test Michael deciding schedule requests end to end
 
@@ -721,7 +721,7 @@ Go with it: keep only the owner's own words (the answer, the edit, the note) in 
 
 ### Block mouse and focus reports in a watch-only terminal
 
-**What:** While a team member's terminal is locked (outside 1:1), drop mouse report and focus
+**What:** A team member's terminal is always watch only. Drop mouse report and focus
 report sequences in `term.onData` (`src/renderer/src/components/terminalPool.ts`), letting the
 terminal's own query replies through.
 
@@ -730,6 +730,17 @@ tracking, a click in the watch-only terminal still reaches it. Low confidence in
 review (2026-09-25); needs a check with a mouse-aware prompt.
 
 **Priority:** P3
+
+### Bring branding/DESIGN.md up to 0.7.1
+
+**What:** Describe what 0.7.1 shows: no Talk 1:1 (3.5, 7.12, 20), four Research privacy choices
+instead of twelve rows (7.26), email addresses on cards that copy (7.8), and new entries for the
+card about a command that would lose work and the suspect card.
+
+**Why:** It is called canonical, and these sections still describe screens that are gone. Found by
+the docs check for 0.7.1 (2026-12-23).
+
+**Priority:** P2
 
 ## Business mode (deferred from plan, v0.0.1 ship)
 

@@ -150,7 +150,7 @@ test('Research\'s Work style and jobs reach it only as the trust layer passed th
     await new Promise((r) => setImmediate(r));
     assert.equal(goal('Pizza trends'), 'Pizza trends', 'retried after a minute');
     // A refusal that names no private kind stands, like any refusal.
-    next = { decision: 'deny', reason: R.REFUSAL_UNSURE };
+    next = { decision: 'deny', reason: R.refusalForHeld('person', false) };
     assert.equal(goal('Bakery trends'), 'BUILT IN');
     await new Promise((r) => setImmediate(r));
     next = { decision: 'pass', subject: 's', body: 'Bakery trends' };

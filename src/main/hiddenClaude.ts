@@ -9,11 +9,12 @@ import { projectDir, projectKey } from './transcript';
 import { lastAnsweredBy, lastAssistantText, transcriptFile } from './transcriptText';
 import { ensureKilled } from './procKill';
 import { Terminal } from '@xterm/headless';
-import { ANSWER_MARK, screenAnswer, screenThinking } from './screenAnswer';
+import { ANSWER_MARK, screenAnswer, screenThinking, waitingScreen } from './screenAnswer';
 import { tokenizeCommand } from '../shared/commandLine';
 import { claudeCommand } from '../shared/agentProvider';
 import { hiddenPromptInput, pasteSafe } from '../shared/pasteSafe';
 import { buildCmdCommandLine } from './pty';
+import { firstDrawBucket, type FIRST_DRAW, type WAITING_SCREEN } from '../shared/failureReport';
 import { exitCause, missingCommand, plainLines, type MissingCommand, type PtyLaunch } from '../shared/agentExit';
 
 /**
@@ -188,6 +189,10 @@ export function promptWait(s: { taken: boolean; bootScreen: string; waitedMs: nu
   return { verdict: 'wait' };
 }
 
+/** Two ways a session stalls, as failureReport.ts knows them. */
+const NOT_TAKEN = 'hidden session never took the prompt (signed out, or a screen is waiting)';
+const TIMED_OUT = 'hidden session timed out';
+
 /** How much of the session's output is kept for hiddenExitCause. */
 const EXIT_TAIL_CHARS = 16_384;
 
@@ -203,6 +208,16 @@ const ANSWER_POLL_MS = 250;
 /** How often Enter is pressed again while the prompt sits untaken. */
 const ENTER_AGAIN_MS = 1_500;
 
+/** The session's last output as the screen it drew, or null if it can't be. */
+async function renderedLines(tail: string): Promise<string[] | null> {
+  const t = new Terminal({ cols: COLS, rows: ROWS, scrollback: 0, allowProposedApi: true });
+  try {
+    await new Promise<void>((done) => t.write(tail, done));
+    const buf = t.buffer.active;
+    return Array.from({ length: buf.length }, (_, i) => buf.getLine(i)?.translateToString(true) ?? '');
+  } catch { return null; } finally { t.dispose(); }
+}
+
 export interface HiddenClaudeResult {
   ok: boolean;
   /** The assistant's final text response (stripped of any TUI framing). */
@@ -214,8 +229,10 @@ export interface HiddenClaudeResult {
   /** Set when the session ended before it answered. */
   exitCause?: HiddenExitCause;
   /** For a failure report (issue 836/837): how Claude was started and, for a
-   *  missing command, which one. Fixed words only. */
-  exitContext?: { launch: PtyLaunch; missing?: MissingCommand };
+   *  missing command, which one; for a question never taken or a timeout, how
+   *  long Claude took to show anything (issue 872); for one never taken on a
+   *  screen with no name, what it was (issue 873). Fixed words only. */
+  exitContext?: { launch: PtyLaunch; missing?: MissingCommand; drew?: (typeof FIRST_DRAW)[number]; screen?: (typeof WAITING_SCREEN)[number] };
 }
 
 export { pasteSafe };
@@ -437,6 +454,18 @@ export function runHiddenClaude(prompt: string, opts: HiddenClaudeOptions): Prom
     // The session's last output, for hiddenExitCause only; dropped when it ends
     // (it can hold the pasted prompt and the answer).
     let tail = '';
+    const spawnedAt = Date.now();
+    let drewMs: number | null = null;
+    // What we type is shown back by a terminal whose program has not started
+    // reading: that is not Claude drawing.
+    // The echo stops when the terminal's buffer is full, maybe inside a paste mark.
+    const bareText = (s: string): string => s.replace(/\^\[\[20[01]~|\^M/g, '').replace(/\^(?:\[(?:\[(?:2(?:0[01]?)?)?)?)?$/, '').replace(/\s+/g, '');
+    const drewSomething = (): boolean => {
+      const lines = plainLines(tail).map(bareText).filter(Boolean);
+      if (!promptSent) return lines.length > 0;
+      const own = bareText([...(opts.images ?? []), input.typed.replace(/\x1b\[20[01]~/g, '')].join('\n'));
+      return lines.some((l) => !own.includes(l));
+    };
     const finish = (r: HiddenClaudeResult) => {
       if (settled) return;
       settled = true;
@@ -445,7 +474,8 @@ export function runHiddenClaude(prompt: string, opts: HiddenClaudeOptions): Prom
       if (answeredBy) r = { ...r, answeredBy };
       if (!r.ok) {
         const missing = r.exitCause === 'command-not-found' ? missingCommand(tail) : null;
-        r = { ...r, exitContext: { launch, ...(missing ? { missing } : {}) } };
+        const stalled = r.error === NOT_TAKEN || r.error === TIMED_OUT;
+        r = { ...r, exitContext: { launch, ...(missing ? { missing } : {}), ...(stalled ? { drew: firstDrawBucket(drewMs) } : {}), ...(r.exitContext?.screen ? { screen: r.exitContext.screen } : {}) } };
       }
       tail = '';
       if (bootTimer) { clearTimeout(bootTimer); bootTimer = null; }
@@ -495,7 +525,7 @@ export function runHiddenClaude(prompt: string, opts: HiddenClaudeOptions): Prom
       // Enter there picks a way to sign in.
       const bootScreen = tail;
       const atBoot = promptWait({ taken: false, bootScreen, waitedMs: 0, promptTakenMs });
-      if (atBoot.exitCause) { finish({ ok: false, error: 'hidden session never took the prompt (signed out, or a screen is waiting)', exitCause: atBoot.exitCause }); return; }
+      if (atBoot.exitCause) { finish({ ok: false, error: NOT_TAKEN, exitCause: atBoot.exitCause }); return; }
       promptSent = true;
       if (bootTimer) { clearTimeout(bootTimer); bootTimer = null; }
       // Pictures first, one paste each, so each attaches before the prompt.
@@ -530,9 +560,10 @@ export function runHiddenClaude(prompt: string, opts: HiddenClaudeOptions): Prom
           if (wait.verdict === 'give-up') {
             // What the screen showed instead, so the report names it (issue 826).
             const cause = notTakenCause(tail);
-            finish(cause === 'other'
-              ? { ok: false, error: 'hidden session never took the prompt (signed out, or a screen is waiting)' }
-              : { ok: false, error: 'hidden session never took the prompt (signed out, or a screen is waiting)', exitCause: cause });
+            if (cause !== 'other') { finish({ ok: false, error: NOT_TAKEN, exitCause: cause }); return; }
+            // No name for it: which kind of screen it was (issue 873).
+            if (promptTimer) { clearInterval(promptTimer); promptTimer = null; }
+            void renderedLines(tail).then((lines) => finish({ ok: false, error: NOT_TAKEN, ...(lines ? { exitContext: { launch, screen: waitingScreen(lines, input.typed) } } : {}) }));
             return;
           }
           ptyProc.write('\r');
@@ -555,7 +586,7 @@ export function runHiddenClaude(prompt: string, opts: HiddenClaudeOptions): Prom
     // retrying a busy service from a slow answer (issue 803).
     globalTimer = setTimeout(() => {
       const cause = hiddenExitCause(tail);
-      finish(cause === 'other' ? { ok: false, error: 'hidden session timed out' } : { ok: false, error: 'hidden session timed out', exitCause: cause });
+      finish(cause === 'other' ? { ok: false, error: TIMED_OUT } : { ok: false, error: TIMED_OUT, exitCause: cause });
     }, timeoutMs);
 
     const onAbort = () => finish({ ok: false, error: 'cancelled' });
@@ -564,6 +595,7 @@ export function runHiddenClaude(prompt: string, opts: HiddenClaudeOptions): Prom
 
     ptyProc.onData((data) => {
       if (!settled) tail = (tail + data).slice(-EXIT_TAIL_CHARS);
+      if (drewMs === null && !settled && drewSomething()) drewMs = Date.now() - spawnedAt;
       screen?.write(data);
       if (!promptSent) {
         // Boot phase: reset quiet timer; send prompt once output goes quiet.

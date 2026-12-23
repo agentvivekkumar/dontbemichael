@@ -27,6 +27,9 @@ import { OfficeBreakCard, useOfficeBreak } from './OfficeBreakNotice';
 import { SilentEngineCards } from './SilentEngine';
 import { silentCards } from '@shared/silentEngine';
 import { FileText } from './FileChip';
+import { SuspectBlock } from './SuspectBlock';
+import { suspectLinks } from '@shared/suspect';
+import { CardLinks } from '@/markdown/cardLinks';
 import { ChoiceRows, PartLines } from './AskAnswerFields';
 import { officeBlockers, refreshNeedsYou, setupCardShown, updateNeedsYouTasks, useNeedsYou } from '@/shell/useNeedsYou';
 import { useResolvedGodName } from '@/hooks/useResolvedGodName';
@@ -689,7 +692,8 @@ export function AskMeTab() {
           // Design v2 (DESIGN.md 7.8; owner, 2026-09-30): folded cards read as a
           // list (title, who, when, the ask in a line or two); one opens to the
           // full question, a one row reply and what it holds up.
-          <WideSlot key={row.key} wide={rowWide} title={askTitle(t.title)} pin={() => setOpenId(row.key)}>
+          <CardLinks.Provider key={row.key} value={suspectLinks([open])}>
+          <WideSlot wide={rowWide} title={askTitle(t.title)} pin={() => setOpenId(row.key)}>
           <section data-askme-id={t.id} data-askme-hidden={isHidden || undefined} aria-label={dept ? `${rowLabel(row)}, ${deptName(dept)}` : rowLabel(row)}
             style={wideOn ? foldCardStyle(true, false, true) : { ...(expanded ? cardOpen : card), ...(isHidden ? { display: 'none' } : {}) }}
             className={wideOn ? 'cth-askme-card is-open cth-askme-wide' : expanded ? 'cth-askme-card is-open' : 'cth-askme-card'}
@@ -766,7 +770,9 @@ export function AskMeTab() {
               <FileText source={open.q} who={{ raisedBy: open.raisedBy, assignee: typeof t.assignee === 'string' ? t.assignee : undefined }} />
             </div>
             {/* What the card rests on is under See full context, not here (owner,
-                2026-11-10): the card keeps the decision and the file it names. */}
+                2026-11-10): the card keeps the decision and the file it names.
+                Only a suspect's card shows why and its record (2026-12-22). */}
+            <SuspectBlock entry={open} who={{ raisedBy: open.raisedBy, assignee: typeof t.assignee === 'string' ? t.assignee : undefined }} />
             {shape.kind === 'choice' && (
               <ChoiceRows
                 options={shape.options}
@@ -929,6 +935,7 @@ export function AskMeTab() {
             </div>}
           </section>
           </WideSlot>
+          </CardLinks.Provider>
         );
       })}
       {/* A report, after the questions like every Report card (DESIGN.md 7.8). */}

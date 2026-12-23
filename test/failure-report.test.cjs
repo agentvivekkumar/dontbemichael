@@ -535,3 +535,18 @@ test('a failed trust check says which way it ran and how much it read (issue 808
   assert.deepEqual(rows[0].context, { size: '2-10k', way: 'in' });
   assert.match(read('src/main/index.ts'), /context: \{ \.\.\.\(info\?\.way \? \{ way: info\.way \} : \{\}\), size: textSizeBucket\(prompt\.length\), \.\.\.hiddenFailContext\(r\) \}/, 'the trust check sends them');
 });
+
+test('a stalled background check says how long Claude took to show anything, in bands (issue 872)', () => {
+  // Value: protects=both kinds of stall report carry the band and nothing else; fails_when=a band drifts, a raw time is kept, or the validator refuses it; why_new=issue 872; seam=none
+  const F = loadTs('src/shared/failureReport.ts');
+  assert.deepEqual([0, 4999, 5000, 14_999, 15_000, 30_000, 60_000, null].map(F.firstDrawBucket),
+    ['under-5s', 'under-5s', '5-15s', '5-15s', '15-30s', '30-60s', 'over-60s', 'never']);
+  assert.deepEqual(F.hiddenFailContext({ ok: false, exitContext: { launch: 'exe', drew: 'never' } }), { launch: 'exe', drew: 'never' });
+  for (const kind of ['trust-check-failed', 'hidden-call-failed']) {
+    assert.deepEqual(F.cleanContext(kind, { drew: '15-30s' }), { drew: '15-30s' }, kind);
+    assert.deepEqual(F.cleanContext(kind, { drew: '27103' }), {}, kind);
+    // What kind of screen it was stuck on, never its words (issue 873).
+    for (const screen of F.WAITING_SCREEN) assert.deepEqual(F.cleanContext(kind, { screen }), { screen }, kind);
+    assert.deepEqual(F.cleanContext(kind, { screen: 'Choose a style' }), {}, kind);
+  }
+});

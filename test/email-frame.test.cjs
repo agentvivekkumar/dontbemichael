@@ -78,6 +78,22 @@ test('the window refuses frame navigation, keeps its sandbox, and the tab frame 
   assert.match(main, /sandbox: true/);
   assert.ok(!/nodeIntegrationInSubFrames:\s*true/.test(main), 'preload never runs in a frame');
   const tab = read('src/renderer/src/components/EmailTabView.tsx');
-  assert.match(tab, /sandbox="allow-popups"/);
+  assert.match(tab, /sandbox=\{locked \? '' : 'allow-popups'\}/);
+  assert.match(tab, /<iframe\s+key=\{locked \?/, 'a new lock loads the frame again, or its sandbox would not change');
+  assert.match(tab, /const locked = !known \|\| suspect;/, 'locked until the cards are read');
+  assert.match(tab, /const cards = useNeedsYou\(\);/, 'the live list, so an open email locks once its card is marked');
+  assert.match(tab, /if \(!href \|\| locked \|\| att/, 'no attachment opens');
+  assert.match(tab, /if \(!href \|\| locked \|\| pics\.status/, 'no web picture tells the sender it was opened');
+  assert.match(tab, /pics\.status === 'shown' && !locked \?/, 'pictures already shown leave when it locks');
   assert.ok(!/allow-scripts|allow-same-origin|allow-popups-to-escape-sandbox|allow-forms/.test(tab));
+});
+
+test("a suspect's email prints where its links go and opens no window; any other is unchanged", () => {
+  // Value: protects=the owner reads a suspect's email and can't reach their site (D3); fails_when=the lock keeps the new window target, or an ordinary email changes; why_new=new lock; seam=none; no_claim=the browser's sandbox (checked in Chrome at build)
+  const html = '<a href="https://evil.example/x">Your account</a>';
+  const locked = buildEmailFrame({ html, text: '', inline: {}, pictures: null, locked: true });
+  assert.ok(!/<base/.test(locked));
+  assert.match(locked, /a\[href\]:not\(#_\)::after\{content:" \(" attr\(href\) "\)"!important/);
+  assert.equal(buildEmailFrame({ html, text: '', inline: {}, pictures: null, locked: false }), frame(html));
+  assert.ok(!/attr\(href\)/.test(frame(html)));
 });

@@ -43,8 +43,8 @@ runs on your computer.
 > brings you only the calls that need you.
 
 > [!TIP]
-> **New in 0.7.0: questions come to you.** When a team member needs a yes to run something, you get
-> a card in plain words: Allow once, Always allow or Don't allow.
+> **New in 0.7.1: suspect cards say why.** When the team thinks someone is a scam, the card gives the
+> reasons, their own words and a link to the record, and nothing of theirs opens from it.
 
 ## Contents
 
@@ -157,8 +157,8 @@ on the task board, and brings you only what needs you. He is the only one who ha
 one team member needs another to do something, the request goes to Michael and he decides who
 does it. Team members can still ask each other questions directly. When you answer a question, the
 answer becomes his work until he routes it and closes it. Once an hour he runs a standup with the
-team. He is the only one who sends you desktop notifications. To speak with one team member
-directly, open it and choose **Talk 1:1**; Michael sends it no work until you end the 1:1.
+team. He is the only one who sends you desktop notifications. To watch a team member work, open it
+and look at its Work tab; **Message Michael** there tells him what you want from it.
 
 </td>
 <td width="50%">
@@ -338,7 +338,8 @@ later the AppImage does not start; use the `.deb` there.
 - **Only the Research team member goes online.** In every office, one team member, Pete unless
   you rename them, does the web research. Nobody else, Michael included, opens web pages, searches
   the web or reaches the internet from a command (on a Mac). Every message to them first passes a
-  trust layer that keeps out the kinds of data you mark private in Settings, Research & privacy,
+  trust layer that keeps out anything tying a person or business to something private, by your
+  choices in Settings, Research & privacy, and always passwords, card, bank and ID numbers,
   and their answers are cleaned of instructions before your team reads them. They see none of your
   files, and they are off until you turn them on. On Windows, they can still reach your office files.
   The app itself reaches the web only for these: when you start your case study, it

@@ -2,15 +2,14 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { InfoTip } from './InfoTip';
 import { groupName, hint, panelStyle } from './fieldText';
-import { MAX_PUBLIC_TERMS, PUBLIC_TERM_MAX, cleanPublicTerms } from '@shared/publicTerms';
+import { MAX_PUBLIC_TERMS, PUBLIC_TERM_MAX, cleanPublicTerms, countsAsShared } from '@shared/publicTerms';
 
 /**
- * Settings, Research & privacy, Always allowed (owner, 2026-11-20;
- * shared/publicTerms.ts): what the owner says is the business's own and
- * public, which the privacy check keeps as written. One field per entry, a
- * remove button on each. Company profile's public details are allowed too
+ * Settings, Research & privacy, Always share (owner, 2026-11-20;
+ * shared/publicTerms.ts): names and addresses the privacy check always keeps
+ * as written. Company profile's public details are shared too
  * (owner, 2026-11-26) and shown under the list, changed in Company profile.
- * Staged for the footer Save like the classes above it.
+ * Staged for the footer Save like the choices above it.
  */
 export function PublicTermsList({ value, fromProfile, onChange }: {
   value: string[] | undefined;
@@ -19,57 +18,15 @@ export function PublicTermsList({ value, fromProfile, onChange }: {
   onChange: (terms: string[]) => void;
 }) {
   const { t } = useTranslation();
-  const saved = cleanPublicTerms(value);
-  // Rows being edited, an empty one included, so a new row stays while typed in.
-  const [rows, setRows] = useState<string[]>(() => (saved.length ? saved : ['']));
-  useEffect(() => {
-    if (rows.filter((r) => r.trim()).join('\n') !== saved.join('\n')) setRows(saved.length ? saved : ['']);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [saved.join('\n')]);
-
-  const save = (next: string[]): void => { setRows(next); onChange(cleanPublicTerms(next)); };
-  const full = saved.length >= MAX_PUBLIC_TERMS;
-
   return (
     <div style={{ ...panelStyle, gap: 0 }}>
       <h3 style={{ ...groupName, marginBottom: 10, display: 'flex', alignItems: 'center', gap: 6 }}>
         {t('research.publicTitle')}
         <InfoTip label={t('research.publicTitle')} text={t('research.publicTip')} />
       </h3>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        {rows.map((term, i) => (
-          <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <input
-              value={term}
-              maxLength={PUBLIC_TERM_MAX}
-              onChange={(e) => save(rows.map((r, j) => (j === i ? e.target.value : r)))}
-              placeholder={t('research.publicPlaceholder')}
-              aria-label={t('research.publicAria', { n: i + 1 })}
-              autoComplete="off"
-              spellCheck={false}
-              className="cth-input"
-              style={{ flex: 1, minWidth: 0, height: 32, padding: '0 10px', border: 'none', fontSize: 13, background: 'var(--cth-card)' }}
-            />
-            {(rows.length > 1 || term) && (
-              <button type="button" onClick={() => save(rows.length > 1 ? rows.filter((_, j) => j !== i) : [''])}
-                aria-label={t('research.publicRemove', { term: term || i + 1 })} title={t('research.publicRemoveShort')} style={iconButton}>
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
-              </button>
-            )}
-          </div>
-        ))}
-      </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
-        {full ? (
-          <span style={hint}>{t('research.publicMax', { count: MAX_PUBLIC_TERMS })}</span>
-        ) : (
-          <>
-            <button type="button" onClick={() => setRows([...rows.filter((r) => r.trim()), ''])} style={addButton}>
-              <span aria-hidden="true">+</span> {t('research.publicAdd')}
-            </button>
-          </>
-        )}
-      </div>
+      <TermRows value={cleanPublicTerms(value)} clean={cleanPublicTerms} max={MAX_PUBLIC_TERMS} maxLength={PUBLIC_TERM_MAX}
+        title={t('research.publicTitle')} placeholder={t('research.publicPlaceholder')} onChange={onChange}
+        note={(term) => (term && !countsAsShared(term) ? t('research.publicSentence') : null)} />
       {fromProfile.length > 0 && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 10 }}>
           <span style={{ ...hint, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
@@ -82,6 +39,73 @@ export function PublicTermsList({ value, fromProfile, onChange }: {
         </div>
       )}
     </div>
+  );
+}
+
+/** A list the owner types, one field per entry with a remove button on each:
+ *  Always share, and Also keep these private. */
+export function TermRows({ value, clean, max, maxLength, title, placeholder, onChange, note }: {
+  /** The entries as saved, cleaned. */
+  value: string[];
+  clean: (rows: string[]) => string[];
+  max: number;
+  maxLength: number;
+  title: string;
+  placeholder: string;
+  onChange: (terms: string[]) => void;
+  /** A line under an entry that needs one. */
+  note?: (term: string) => string | null;
+}) {
+  const { t } = useTranslation();
+  // Rows being edited, an empty one included, so a new row stays while typed in.
+  const [rows, setRows] = useState<string[]>(() => (value.length ? value : ['']));
+  useEffect(() => {
+    if (rows.filter((r) => r.trim()).join('\n') !== value.join('\n')) setRows(value.length ? value : ['']);
+    // diff-guard-ok: rows are compared here on purpose; only a change to the saved list resets them.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value.join('\n')]);
+  const save = (next: string[]): void => { setRows(next); onChange(clean(next)); };
+  return (
+    <>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        {rows.map((term, i) => {
+          const line = note?.(term);
+          return (
+            <div key={i}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <input
+                  value={term}
+                  maxLength={maxLength}
+                  onChange={(e) => save(rows.map((r, j) => (j === i ? e.target.value : r)))}
+                  placeholder={placeholder}
+                  aria-label={`${title} ${i + 1}`}
+                  autoComplete="off"
+                  spellCheck={false}
+                  className="cth-input"
+                  style={{ flex: 1, minWidth: 0, height: 32, padding: '0 10px', border: 'none', fontSize: 13, background: 'var(--cth-card)' }}
+                />
+                {(rows.length > 1 || term) && (
+                  <button type="button" onClick={() => save(rows.length > 1 ? rows.filter((_, j) => j !== i) : [''])}
+                    aria-label={t('research.publicRemove', { term: term || i + 1 })} title={t('research.publicRemoveShort')} style={iconButton}>
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                  </button>
+                )}
+              </div>
+              {line && <div style={{ ...hint, marginTop: 3 }}>{line}</div>}
+            </div>
+          );
+        })}
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+        {value.length >= max ? (
+          <span style={hint}>{t('research.publicMax', { count: max })}</span>
+        ) : (
+          <button type="button" onClick={() => setRows([...rows.filter((r) => r.trim()), ''])} style={addButton}>
+            <span aria-hidden="true">+</span> {t('research.publicAdd')}
+          </button>
+        )}
+      </div>
+    </>
   );
 }
 

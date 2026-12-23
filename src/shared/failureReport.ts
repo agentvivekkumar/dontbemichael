@@ -167,14 +167,14 @@ const TIMED_OUT_OWNERS = new Set(['rate-limited', 'signed-out']);
 /** A failed background call's closed context for its log line (issue 837):
  *  how Claude was started and, for a missing command, which one. Spread into
  *  the log event; cleanContext keeps only the closed words. */
-export function hiddenFailContext(result: { ok: boolean; exitContext?: { launch?: string; missing?: string } }): Record<string, string> {
+export function hiddenFailContext(result: { ok: boolean; exitContext?: { launch?: string; missing?: string; drew?: string; screen?: string } }): Record<string, string> {
   if (result.ok || !result.exitContext) return {};
-  const { launch, missing } = result.exitContext;
-  return { ...(launch ? { launch } : {}), ...(missing ? { missing } : {}) };
+  const { launch, missing, drew, screen } = result.exitContext;
+  return { ...(launch ? { launch } : {}), ...(missing ? { missing } : {}), ...(drew ? { drew } : {}), ...(screen ? { screen } : {}) };
 }
 
 /** The same as log fields: `context` only when there is something to say. */
-export function hiddenFailLog(result: { ok: boolean; exitContext?: { launch?: string; missing?: string } }): { context?: Record<string, string> } {
+export function hiddenFailLog(result: { ok: boolean; exitContext?: { launch?: string; missing?: string; drew?: string; screen?: string } }): { context?: Record<string, string> } {
   const context = hiddenFailContext(result);
   return Object.keys(context).length ? { context } : {};
 }
@@ -232,6 +232,8 @@ export const LOG_KIND_CLASS: Readonly<Record<string, FailureClass>> = {
   // A member's ask the app could not hold (reported as member-ask-failed);
   // member-asked is the ordinary count of asks and answers.
   'member-ask-failed': 'repo', 'member-asked': 'none',
+  // A command too long or too odd to check against the short list; it ran.
+  'loss-unread': 'none',
   ...Object.fromEntries(HIDDEN_CALL_KINDS.map((k) => [k, 'repo'])),
   // The office break is the owner's account (credit, sign in, limit).
   'office-break': 'owner',
@@ -247,7 +249,7 @@ export const LOG_KIND_CLASS: Readonly<Record<string, FailureClass>> = {
   // next check (which-businesses-run-the-office.md); nothing to report.
   'office-count': 'none',
   'case-study-draft': 'none', 'case-study-logo': 'none', 'case-study-pdf': 'none', 'case-study-send': 'none', 'case-study-sent': 'none',
-  'agent-hold': 'none', 'app-start': 'none', 'archive': 'none', 'card-reopen': 'none', 'clear': 'none',
+  'app-start': 'none', 'archive': 'none', 'card-reopen': 'none', 'clear': 'none',
   'clear-cancelled': 'none', 'clear-handoff-asked': 'none', 'closed-by-owner': 'none', 'compact': 'none',
   // The new model card's one test shows its own outcome to the owner.
   'model-test': 'none',
@@ -262,7 +264,7 @@ export const LOG_KIND_CLASS: Readonly<Record<string, FailureClass>> = {
   'role': 'none', 'run-compare-held': 'none', 'schedule-request': 'none', 'session': 'none',
   'session-restored': 'none', 'silent-auto-restart': 'none', 'spawn': 'none', 'tasks': 'none',
   'terminal-handoff': 'none', 'trust-checked': 'none', 'trust-denied': 'none', 'trust-held': 'none',
-  'trust-layer': 'none', 'trust-retry': 'none', 'trust-dropped-allowed': 'none', 'trust-wait': 'none', 'upkeep-to-research': 'none',
+  'trust-layer': 'none', 'trust-retry': 'none', 'trust-dropped-allowed': 'none', 'trust-wait': 'none', 'trust-fell-short': 'none', 'trust-third': 'none', 'upkeep-to-research': 'none',
   'work-style-handoff-written': 'none',
   // The failure sender's own state changes.
   'failure-report-stopped': 'none', 'failure-report-waiting': 'none', 'failure-report-dropped': 'none',
@@ -500,6 +502,20 @@ export function textSizeBucket(chars: number): (typeof TEXT_SIZE)[number] {
   return !(chars >= 2_000) ? 'under-2k' : chars < 10_000 ? '2-10k' : chars < 30_000 ? '10-30k' : 'over-30k';
 }
 
+/** What was on Claude's screen when it never took its question and nothing on
+ *  it had a name (issue 873), read by screenAnswer.ts's waitingScreen: still
+ *  starting, ready with an empty box (the question was lost), the question
+ *  typed but not sent, or a screen the app does not know. Never its text. */
+export const WAITING_SCREEN = ['starting', 'empty-box', 'typed', 'unknown'] as const;
+
+/** How long a background check's Claude took to show anything, for one that
+ *  never took its question or ran out of time (issue 872: a blank screen could
+ *  not say a slow start from a stuck one). */
+export const FIRST_DRAW = ['under-5s', '5-15s', '15-30s', '30-60s', 'over-60s', 'never'] as const;
+export function firstDrawBucket(ms: number | null): (typeof FIRST_DRAW)[number] {
+  return ms === null ? 'never' : ms < 5_000 ? 'under-5s' : ms < 15_000 ? '5-15s' : ms < 30_000 ? '15-30s' : ms < 60_000 ? '30-60s' : 'over-60s';
+}
+
 /** Keys per kind, each with the only values it may hold. */
 /** Where a main process error came from, read from its first stack frame
  *  (issue 675): `node` or `electron` internals, the app's own bundle, one of
@@ -556,11 +572,11 @@ const CONTEXT: Partial<Record<FailureKind, Readonly<Record<string, (v: string) =
   'agent-stuck': { asked: oneOf(...BUILTIN_TOOLS, 'mcp', 'other', 'none') },
   // A trust check that failed: a message to Research (in) or Research's own
   // (out), and how much text it read (issue 808).
-  'trust-check-failed': { way: oneOf('in', 'out'), size: oneOf(...TEXT_SIZE), launch: oneOf(...EXIT_LAUNCH), missing: oneOf(...EXIT_MISSING) },
+  'trust-check-failed': { way: oneOf('in', 'out'), size: oneOf(...TEXT_SIZE), launch: oneOf(...EXIT_LAUNCH), missing: oneOf(...EXIT_MISSING), drew: oneOf(...FIRST_DRAW), screen: oneOf(...WAITING_SCREEN) },
   // How Claude was started and which command was missing (issue 837).
   // reply: how an unreadable answer was laid out (2026-12-17), fixed words
   // that jsonReply.ts replyShape gives.
-  'hidden-call-failed': { launch: oneOf(...EXIT_LAUNCH), missing: oneOf(...EXIT_MISSING), reply: oneOf('empty', 'no-json', 'prose-first', 'json') },
+  'hidden-call-failed': { launch: oneOf(...EXIT_LAUNCH), missing: oneOf(...EXIT_MISSING), drew: oneOf(...FIRST_DRAW), screen: oneOf(...WAITING_SCREEN), reply: oneOf('empty', 'no-json', 'prose-first', 'json') },
   'main-uncaught': crashContext,
   'main-rejection': crashContext,
   // The component the screen crashed in (componentFromStack).

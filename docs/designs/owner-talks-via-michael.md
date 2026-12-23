@@ -1,6 +1,6 @@
 # The owner talks to team members through Michael, except in 1:1
 
-Status: design reviewed (2026-09-25).
+Status: design reviewed (2026-09-25). **1:1 was removed on 2026-12-22 (remove-one-to-one.md): the member's terminal is always watch only.**
 
 ## Proposal (owner, 2026-09-25)
 

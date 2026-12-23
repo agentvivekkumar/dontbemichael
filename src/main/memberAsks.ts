@@ -1,6 +1,6 @@
 /**
- * A member's held asks and the owner's Always allow rules
- * (docs/designs/member-asks-to-run.md, owner 2026-12-21). Kept by the app in
+ * A member's held asks (docs/designs/member-asks-to-run.md, owner 2026-12-21,
+ * and plain-member-asks.md, 2026-12-22). Kept by the app in
  * its data folder, never a folder agents can write, so what runs is what the
  * owner allowed. The GitHub held store's pattern: hold, decide, run once.
  */
@@ -8,11 +8,13 @@ import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { expireHeld, pruneHeld } from '../shared/github';
 import {
-  allowedMessage, commandFolder, commandRules, commandText, declinedMessage, expiredMessage, keyText, rulesCover, saysText,
-  type MemberAsk, type MemberAskRule
+  allowedMessage, commandText, declinedMessage, expiredMessage, keyText, noNeedMessage, saysText, type MemberAsk
 } from '../shared/memberAsks';
+import { SHELL_TOOLS, type Loss, type LossReading } from '../shared/lossList';
 
 const NOTE_MAX = 2000;
+/** The plain words check is asked this often at most, per card. */
+const WORD_TRIES = 3;
 
 export interface MemberAskDeps {
   path: string;
@@ -23,16 +25,30 @@ export interface MemberAskDeps {
   /** A new card: the plain words check may fill its line. */
   filed?(ask: MemberAsk): void;
   /** The member-asked count (fixed words only). */
-  count?(agentId: string, tool: string, outcome: 'asked' | 'allowed' | 'declined' | 'expired' | 'ruled'): void;
+  count?(agentId: string, tool: string, outcome: 'asked' | 'allowed' | 'declined' | 'expired', losses?: readonly Loss[]): void;
   now?: () => number;
 }
 
-/** What the hook does with one PermissionRequest. */
-export type AskVerdict = { kind: 'allow'; why: 'once' | 'rule' } | { kind: 'held'; ask: MemberAsk; fresh: boolean };
+/** What the hook does with one call. */
+export type AskVerdict = { kind: 'allow' } | { kind: 'held'; ask: MemberAsk; fresh: boolean };
+
+export interface AskedCall {
+  agentId: string;
+  tool: string;
+  input: unknown;
+  cwd: string;
+  losses: readonly Loss[];
+  /** The call's id, when the event carries one. */
+  useId?: string;
+}
+
+/** A call the first check let through on the owner's yes, still running. */
+interface Passed { key: string; agentId: string; askId: string; decided?: number }
 
 export class MemberAskStore {
   private asks: MemberAsk[] = [];
-  private rules: MemberAskRule[] = [];
+  /** In memory only: after a restart a loss is simply held again. */
+  private readonly passed = new Map<string, Passed>();
   private loaded = false;
   constructor(private readonly deps: MemberAskDeps) {}
 
@@ -41,10 +57,9 @@ export class MemberAskStore {
   private load(): void {
     if (this.loaded) return;
     try {
-      const raw = JSON.parse(readFileSync(this.deps.path, 'utf8')) as { asks?: unknown; rules?: unknown };
+      const raw = JSON.parse(readFileSync(this.deps.path, 'utf8')) as { asks?: unknown };
       this.asks = Array.isArray(raw.asks) ? (raw.asks as MemberAsk[]).filter((a) => a && typeof a.id === 'string' && typeof a.key === 'string' && typeof a.agentId === 'string') : [];
-      this.rules = Array.isArray(raw.rules) ? (raw.rules as MemberAskRule[]).filter((r) => r && typeof r.agentId === 'string' && typeof r.words === 'string') : [];
-    } catch { this.asks = []; this.rules = []; }
+    } catch { this.asks = []; }
     this.loaded = true;
   }
 
@@ -52,7 +67,7 @@ export class MemberAskStore {
   private save(): void {
     this.asks = pruneHeld(this.asks, this.now());
     const tmp = `${this.deps.path}.${randomBytes(3).toString('hex')}.tmp`;
-    writeFileSync(tmp, JSON.stringify({ asks: this.asks, rules: this.rules }, null, 2), { mode: 0o600 });
+    writeFileSync(tmp, JSON.stringify({ asks: this.asks }, null, 2), { mode: 0o600 });
     renameSync(tmp, this.deps.path);
   }
 
@@ -82,126 +97,163 @@ export class MemberAskStore {
     return this.asks.filter((a) => a.state === 'waiting').map((a) => ({ ...a }));
   }
 
-  /** The kinds of command this member may always run (E1). */
-  rulesOf(agentId: string): string[] {
-    this.load();
-    return this.rules.filter((r) => r.agentId === agentId).map((r) => r.words);
+  private keyOf(c: AskedCall): string {
+    return createHash('sha256').update(keyText(c.agentId, c.cwd, c.tool, c.input)).digest('hex');
   }
 
   /**
-   * The hook's step for one "may I?": run an allowed once call (spent at once,
-   * as the event carries no tool_use_id), run a call the member's rules cover,
-   * or hold it on a card (the same card when that exact call already waits).
+   * One call that must have the owner's yes: run it on an unspent one (spent at
+   * once, and given back when the call never ran), or hold it on a card (the
+   * same card when that exact call already waits).
    */
-  answer(agentId: string, tool: string, input: unknown, cwd: string): AskVerdict {
+  answer(c: AskedCall): AskVerdict {
     this.load();
     this.expire();
-    const key = createHash('sha256').update(keyText(agentId, cwd, tool, input)).digest('hex');
-    const mine = this.asks.filter((a) => a.agentId === agentId && a.key === key);
+    const key = this.keyOf(c);
+    const mine = this.asks.filter((a) => a.agentId === c.agentId && a.key === key);
     const approved = mine.find((a) => a.state === 'approved');
     if (approved) {
+      const decided = approved.decided;
       approved.state = 'used';
       approved.decided = this.now();
-      this.save();
-      return { kind: 'allow', why: 'once' };
-    }
-    const i = input && typeof input === 'object' ? (input as Record<string, unknown>) : {};
-    const outside = tool === 'Bash' && i.dangerouslyDisableSandbox === true;
-    const command = commandText(tool, input);
-    if (tool === 'Bash' && !outside && rulesCover(this.rulesOf(agentId), command)) {
-      this.deps.count?.(agentId, tool, 'ruled');
-      return { kind: 'allow', why: 'rule' };
+      try { this.save(); } catch (e) { approved.state = 'approved'; approved.decided = decided; throw e; }
+      if (c.useId) this.passed.set(c.useId, { key, agentId: c.agentId, askId: approved.id, decided });
+      return { kind: 'allow' };
     }
     const waiting = mine.find((a) => a.state === 'waiting');
     if (waiting) return { kind: 'held', ask: { ...waiting }, fresh: false };
-    const rules = tool === 'Bash' && !outside ? commandRules(command) ?? undefined : undefined;
+    return { kind: 'held', ask: this.file(c, key), fresh: true };
+  }
+
+  private file(c: AskedCall, key: string): MemberAsk {
+    const { agentId, tool, input, cwd } = c;
+    const similar = this.similarTo(c);
     const ask: MemberAsk = {
       id: `ma-${this.now().toString(36)}-${randomBytes(3).toString('hex')}`,
-      agentId, tool, key, cwd, command,
+      agentId, tool, key, cwd,
+      command: commandText(tool, input),
       says: saysText(tool, input),
-      outside,
-      ...(tool === 'Bash' ? { folder: commandFolder(command) } : {}),
-      ...(rules ? { rules } : {}),
+      outside: SHELL_TOOLS.has(tool) && (input as { dangerouslyDisableSandbox?: unknown } | undefined)?.dangerouslyDisableSandbox === true,
+      ...(c.losses.length ? { losses: [...c.losses] } : {}),
+      ...(similar ? { similar: { command: similar.command, at: similar.decided ?? similar.created } } : {}),
       state: 'waiting',
       created: this.now()
     };
-    const similar = rules ? this.similarTo(agentId, cwd, rules) : undefined;
-    if (similar) ask.similar = { command: similar.command, at: similar.decided ?? similar.created };
     this.asks.push(ask);
-    this.save();
-    this.deps.count?.(agentId, tool, 'asked');
+    try { this.save(); } catch (e) { this.asks = this.asks.filter((a) => a !== ask); throw e; }
+    this.deps.count?.(agentId, tool, 'asked', c.losses);
     this.deps.changed();
-    try { this.deps.filed?.({ ...ask }); } catch { /* the card stands without plain words */ }
-    return { kind: 'held', ask: { ...ask }, fresh: true };
+    this.askWords(ask);
+    return { ...ask };
   }
 
-  /** An approved, unspent ask of this member in the same folder, with the same rule words (2a). */
-  private similarTo(agentId: string, cwd: string, rules: string[]): MemberAsk | undefined {
-    const same = (r?: string[]) => !!r && r.length === rules.length && r.every((w) => rules.includes(w));
-    return this.asks.find((a) => a.agentId === agentId && a.cwd === cwd && a.state === 'approved' && same(a.rules));
+  /** An approved, unspent ask of this member in the same folder, for the same losses (2a). */
+  private similarTo(c: AskedCall): MemberAsk | undefined {
+    const kinds = (l?: readonly Loss[]): string => (l ?? []).map((x) => x.kind).join();
+    const want = kinds(c.losses);
+    return want ? this.asks.find((a) => a.agentId === c.agentId && a.cwd === c.cwd && a.state === 'approved' && kinds(a.losses) === want) : undefined;
+  }
+
+  /** Whether the first check already let this exact call through on the owner's yes. */
+  hasPassed(c: AskedCall): boolean {
+    const key = this.keyOf(c);
+    return [...this.passed.values()].some((m) => m.key === key);
+  }
+
+  /** The call ran, whether it worked or not: the yes is used up. */
+  callEnded(useId: string | undefined): void {
+    if (useId) this.passed.delete(useId);
+  }
+
+  /** A batch is over: a call in it that never ran was refused by another check,
+   *  so the owner's yes is still good. */
+  batchEnded(useIds: readonly string[]): void {
+    for (const id of useIds) {
+      const m = this.passed.get(id);
+      if (!m) continue;
+      this.passed.delete(id);
+      const a = this.asks.find((x) => x.id === m.askId);
+      if (!a || a.state !== 'used') continue;
+      a.state = 'approved';
+      a.decided = m.decided;
+      try { this.save(); } catch (e) { console.error('[asks] give back', e); }
+    }
+  }
+
+  private askWords(a: MemberAsk): void {
+    a.tries = (a.tries ?? 0) + 1;
+    try { this.deps.filed?.({ ...a }); } catch { /* the card stands without plain words */ }
+  }
+
+  /** Cards still without their plain line try again, a few times at most (called on a timer). */
+  retryWords(): void {
+    this.load();
+    for (const a of this.asks) if (a.state === 'waiting' && !a.plain && (a.tries ?? 0) < WORD_TRIES) this.askWords(a);
+  }
+
+  /**
+   * Cards from before the short list (plain-member-asks.md, 4): one that turns
+   * out to lose nothing leaves, and its member is told to run it. One that
+   * can't be read in full stays, with its losses named.
+   */
+  recheck(read: (a: MemberAsk) => LossReading | null): void {
+    this.load();
+    const gone = new Set<string>();
+    let changed = false;
+    for (const a of this.asks) {
+      if ((a.state !== 'waiting' && a.state !== 'approved') || a.outside || a.losses) continue;
+      const r = read({ ...a });
+      if (!r) continue;
+      if (r.losses.length) { a.losses = r.losses; changed = true; continue; }
+      if (r.unread) continue;
+      try { if (a.state === 'waiting') this.deps.tell(a.agentId, noNeedMessage(a), false); } catch (e) { console.error('[asks] recheck', e); continue; }
+      gone.add(a.id);
+    }
+    if (!gone.size && !changed) return;
+    this.asks = this.asks.filter((a) => !gone.has(a.id));
+    this.save();
+    this.deps.changed();
   }
 
   /** The plain words check answered: the card shows its line. */
-  setWords(id: string, plain: string, risk: string): void {
+  setWords(id: string, plain: string): void {
     this.load();
     const a = this.asks.find((x) => x.id === id);
     if (!a || a.state !== 'waiting') return;
     a.plain = plain;
-    a.risk = risk;
     this.save();
     this.deps.changed();
   }
 
-  /**
-   * The owner's answer. "always" saves the ask's rules (shell commands inside
-   * the member's limits only, D3) and allows this call once. "deny" may carry
-   * the owner's words. Returns false when the card is gone or decided.
-   */
-  decide(id: string, decision: 'once' | 'always' | 'deny', note?: string): boolean {
+  /** The owner's answer. "deny" may carry the owner's words. Returns false
+   *  when the card is gone or decided. */
+  decide(id: string, decision: 'allow' | 'deny', note?: string): boolean {
     this.load();
     this.expire();
     const a = this.asks.find((x) => x.id === id);
     if (!a || a.state !== 'waiting') return false;
-    if (decision === 'always' && (a.outside || !a.rules?.length)) return false;
     const n = typeof note === 'string' ? note.trim().slice(0, NOTE_MAX) : '';
-    const before = { asks: this.asks.map((x) => ({ ...x })), rules: [...this.rules] };
+    const before = this.asks.map((x) => ({ ...x }));
     a.state = decision === 'deny' ? 'declined' : 'approved';
     a.decided = this.now();
     if (n) a.note = n;
-    if (decision === 'always') {
-      for (const words of a.rules!) {
-        if (!this.rules.some((r) => r.agentId === a.agentId && r.words === words)) this.rules.push({ agentId: a.agentId, words, created: this.now() });
-      }
-    }
-    // Not saved, not answered: the card stays, and no rule is live that the
-    // owner was told had failed.
-    try { this.save(); } catch (e) { this.asks = before.asks; this.rules = before.rules; throw e; }
+    // Not saved, not answered: the card stays.
+    try { this.save(); } catch (e) { this.asks = before; throw e; }
     try {
-      this.deps.tell(a.agentId, decision === 'deny' ? declinedMessage(a, n) : allowedMessage(a, decision === 'always' ? a.rules : undefined), true);
+      this.deps.tell(a.agentId, decision === 'deny' ? declinedMessage(a, n) : allowedMessage(a), true);
     } catch (e) { console.error('[asks] tell', e); }
-    this.deps.count?.(a.agentId, a.tool, decision === 'deny' ? 'declined' : 'allowed');
+    this.deps.count?.(a.agentId, a.tool, decision === 'deny' ? 'declined' : 'allowed', a.losses);
     this.deps.changed();
     return true;
   }
 
-  /** The owner removed a rule in the member's Capabilities. */
-  removeRule(agentId: string, words: string): boolean {
-    this.load();
-    const before = this.rules.length;
-    this.rules = this.rules.filter((r) => !(r.agentId === agentId && r.words === words));
-    if (this.rules.length === before) return false;
-    this.save();
-    this.deps.changed();
-    return true;
-  }
-
-  /** The member was let go or replaced: its rules, asks and cards go with it. */
+  /** The member was let go or replaced: its asks and cards go with it. */
   dropMember(agentId: string): void {
     this.load();
-    const before = this.asks.length + this.rules.length;
+    const before = this.asks.length;
     this.asks = this.asks.filter((a) => a.agentId !== agentId);
-    this.rules = this.rules.filter((r) => r.agentId !== agentId);
-    if (this.asks.length + this.rules.length === before) return;
+    for (const [k, m] of this.passed) if (m.agentId === agentId) this.passed.delete(k);
+    if (this.asks.length === before) return;
     this.save();
     this.deps.changed();
   }

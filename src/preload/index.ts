@@ -12,8 +12,8 @@ import type { CaseDraftResult, CaseInput, CaseOpen, CasePrep, CaseSaveResult, Ca
 import type { FoundationsView } from '../shared/foundations';
 import type { OntologyView } from '../shared/ontology';
 import type { ResearchConfig } from '../shared/research';
-import type { DataClassId, DataClassSetting } from '../shared/dataClasses';
-import type { ResearchKept } from '../shared/researchKept';
+import type { PrivacyChoices } from '../shared/privacyRule';
+import type { KeptAction, KeptResult, ResearchKept } from '../shared/researchKept';
 import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron';
 
 /** Which office the renderer's saved state belongs to. */
@@ -257,10 +257,13 @@ export interface HarnessConfig {
   businessTeamStarted?: boolean;
   /** Research, the one team member on the internet (shared/research.ts). */
   research?: ResearchConfig;
-  /** The owner's data classes that differ from the seeded defaults
-   *  (shared/dataClasses.ts): what the team may send to Research. */
-  dataClasses?: Partial<Record<DataClassId, DataClassSetting>>;
-  /** Always allowed (shared/publicTerms.ts): what the owner says is the
+  /** What the team may send to Research (shared/privacyRule.ts): the owner's
+   *  four choices, who they look after, and their own private list. */
+  privacy?: PrivacyChoices;
+  /** The older settings, by kind of detail: read once `privacy` is not saved
+   *  yet (privacyRule savedChoices), never written. */
+  dataClasses?: Record<string, string>;
+  /** Always share (shared/publicTerms.ts): what the owner says is the
    *  business's own and public, kept as written by the privacy check. */
   researchPublic?: string[];
   /** Team members that failed their first start, tried again (and only they)
@@ -874,10 +877,6 @@ const api = {
   /** Rename an agent's display name. Its id, hive directory, and PTY are unchanged. */
   hiveRenameAgent: (id: string, name: string): Promise<{ ok: boolean; name?: string; error?: string }> =>
     ipcRenderer.invoke('hive:renameAgent', id, name),
-  /** Put an agent on hold (the human has them 1:1) or take it off. Held agents
-   *  keep running; Michael is told to stop routing work to them. */
-  hiveSetAgentHold: (id: string, hold: boolean): Promise<{ ok: boolean; onHold?: boolean; error?: string }> =>
-    ipcRenderer.invoke('hive:setAgentHold', id, hold),
   hiveBoard: (): Promise<string> => ipcRenderer.invoke('hive:board'),
   hiveTasks: (): Promise<unknown> => ipcRenderer.invoke('hive:tasks'),
   hiveLog: (n?: number, kind?: string, since?: number): Promise<unknown[]> => ipcRenderer.invoke('hive:log', n ?? 200, kind, since),
@@ -952,17 +951,10 @@ const api = {
   connectorsSeen: (): Promise<{ ok: boolean }> => ipcRenderer.invoke('connectors:seen'),
   /** Research, the one team member on the internet (shared/research.ts). */
   researchStatus: (): Promise<{ on: boolean; live: boolean; waiting: number; notice: boolean }> => ipcRenderer.invoke('research:status'),
-  /** What the privacy check kept back from team members' questions (shared/researchKept.ts). */
+  /** The questions the privacy check held for the owner's yes (shared/researchKept.ts). */
   researchKept: (): Promise<ResearchKept[]> => ipcRenderer.invoke('research:kept'),
-  /** Add words to the business's Always allowed list (the owner's click on Ask me). */
-  researchAllow: (term: string): Promise<{ ok: boolean; full?: boolean }> => ipcRenderer.invoke('research:allow', term),
-  /** Takes one piece back off the Always allowed list (the owner's Keep private on an allowed piece). */
-  researchDisallow: (term: string): Promise<{ ok: boolean }> => ipcRenderer.invoke('research:disallow', term),
-  /** Keep one kept back piece private on its card, or take that back. */
-  researchKeptPrivate: (id: string, part: string, on: boolean): Promise<{ ok: boolean }> => ipcRenderer.invoke('research:keptPrivate', id, part, on),
-  /** Done on the card: ask again through the check, or send nothing; the card goes either way.
-   *  'later' (Done for now) asks again and leaves the card for what is undecided. */
-  researchKeptDecide: (id: string, action: 'again' | 'keep' | 'later'): Promise<{ ok: boolean }> => ipcRenderer.invoke('research:keptDecide', id, action),
+  /** The owner's answer: share this one question, share it and always the company's name, or keep it private. */
+  researchKeptDecide: (id: string, action: KeptAction): Promise<KeptResult> => ipcRenderer.invoke('research:keptDecide', id, action),
   researchPrepare: (): Promise<{ ok: true; cwd: string } | { ok: false }> => ipcRenderer.invoke('research:prepare'),
   researchOff: (): Promise<{ ok: boolean; returned: number }> => ipcRenderer.invoke('research:off'),
   researchNoticeSeen: (): Promise<{ ok: boolean }> => ipcRenderer.invoke('research:noticeSeen'),
@@ -1253,9 +1245,6 @@ const api = {
   /** Clear pause + halt so the agent can run again. */
   controlResume: (agentId: string): Promise<AgentControlSnapshot | null> =>
     ipcRenderer.invoke('control:resume', agentId),
-  /** Queue a steer note — injected as context on the agent's next hook (#7C.2). */
-  controlSteer: (agentId: string, text: string): Promise<AgentControlSnapshot | null> =>
-    ipcRenderer.invoke('control:steer', agentId, text),
   /** Request a graceful stop at the next hook boundary (#7C.3). */
   controlHalt: (agentId: string): Promise<AgentControlSnapshot | null> =>
     ipcRenderer.invoke('control:halt', agentId),
@@ -1474,9 +1463,7 @@ const api = {
   listGitHubHeld: (): Promise<HeldWrite[]> => ipcRenderer.invoke('githubHeld:list'),
   // A member's "may I run this?" (docs/designs/member-asks-to-run.md).
   listMemberAsks: (): Promise<MemberAsk[]> => ipcRenderer.invoke('memberAsks:list'),
-  decideMemberAsk: (id: string, decision: 'once' | 'always' | 'deny', note?: string): Promise<{ ok: boolean }> => ipcRenderer.invoke('memberAsks:decide', id, decision, note),
-  memberAskRules: (agentId: string): Promise<string[]> => ipcRenderer.invoke('memberAsks:rules', agentId),
-  removeMemberAskRule: (agentId: string, words: string): Promise<{ ok: boolean }> => ipcRenderer.invoke('memberAsks:removeRule', agentId, words),
+  decideMemberAsk: (id: string, decision: 'allow' | 'deny', note?: string): Promise<{ ok: boolean }> => ipcRenderer.invoke('memberAsks:decide', id, decision, note),
   onMemberAsksUpdated: (cb: () => void): (() => void) => {
     const listener = (): void => cb();
     ipcRenderer.on('memberAsks:updated', listener);

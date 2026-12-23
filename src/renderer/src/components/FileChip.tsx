@@ -9,12 +9,14 @@
  *
  * Replaces the rows under the question (docs/designs/ask-me-open-file.md, D2).
  */
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { askFileNames, fileTitle, folderTitle, isFolderSpan, kindOf, withNamedFiles, type AskFileCheck } from '@shared/askFiles';
 import { MarkdownPreview, type MarkdownVariant } from '@/markdown/MarkdownPreview';
+import { suspectFileOpens } from '@shared/suspect';
 import { chipPaths } from '@/markdown/chipPaths';
+import { CardLinks } from '@/markdown/cardLinks';
 import { folderTeam, type FolderMember } from '@/markdown/remarkFolderChips';
 import { useStore } from '@/store/store';
 import { Icon } from './Icon';
@@ -102,6 +104,10 @@ export function FileChip({ path, label, check, who, onGone }: {
   const kind = kindOf(path);
   const icon = folder ? 'folder' : kind === 'excel' || kind === 'csv' ? 'sheet' : kind === 'image' ? 'image' : 'file';
   const missing = check?.verdict === 'missing';
+  // On a suspect's card a file may be what they sent: only text the office
+  // shows in its own tab opens (docs/designs/suspected-scam-cards.md, E4).
+  const suspectCard = useContext(CardLinks) !== null;
+  const shut = suspectCard && !folder && !!check && !missing && !(check.tab && suspectFileOpens(check.path));
   const reveal = !!check && !check.tab && check.verdict === 'reveal';
   const chip: CSSProperties = {
     display: 'inline-flex', alignItems: 'center', gap: 6, verticalAlign: 'middle', maxWidth: '100%',
@@ -183,6 +189,13 @@ export function FileChip({ path, label, check, who, onGone }: {
     if ((e.shiftKey && e.key === 'F10') || e.key === 'ContextMenu') showMenu(e);
   };
 
+  if (shut) {
+    return (
+      <span title={`⁨${path}⁩`} style={{ ...chip, background: 'var(--cth-neutral-soft)', color: 'var(--cth-ink-2)' }}>
+        <Icon name={icon} size={0.875} />{nameEl}
+      </span>
+    );
+  }
   if (missing) {
     return (
       <span title={`⁨${path}⁩`} style={{ ...chip, background: 'transparent', boxShadow: 'inset 0 0 0 1px var(--cth-line)', color: 'var(--cth-ink-3)' }}>

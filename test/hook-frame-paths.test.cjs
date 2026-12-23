@@ -72,6 +72,19 @@ test('a big save keeps its path, padded or not, and the app still refuses anothe
   assert.equal(huge.permissionDecisionReason, HOOK_PATH_UNCHECKED);
 });
 
+test('a shell command the app never answers does not run, and one too big to send whole does', unix, async (t) => {
+  // Value: protects=a busy or closed app never lets a loss through unchecked (P6), and a long harmless script still works; fails_when=silence lets the command run, or a big command is refused; why_new=P6 and E5; seam=none; no_claim=none beyond protects
+  const { shim, home } = await office(t);
+  const gone = { HIVE_SOCK: path.join(home, 'gone.sock') };
+  for (const tool_name of ['Bash', 'PowerShell']) {
+    const r = await shim({ tool_name, tool_input: { command: 'ls' } }, gone);
+    assert.equal(r.permissionDecision, 'deny', tool_name);
+    assert.match(r.permissionDecisionReason, /Run it again/);
+  }
+  assert.equal((await shim({ tool_name: 'Read', tool_input: { file_path: '/a' } }, gone)).permissionDecision, undefined);
+  assert.equal((await shim({ tool_name: 'Bash', tool_input: { command: `echo ${'x'.repeat(300_000)}` } })).permissionDecision, undefined);
+});
+
 test('a finished batch too big for one frame goes out with only its call ids, and the panel gets every one', unix, async (t) => {
   // Value: protects=the panel hears every batch end, refused calls included; fails_when=the hook program sends the batch's inputs and outputs, so a few big reads pass the frame limit and the app drops it; why_new=maintainer review of #401; seam=a plain socket in place of the app's
   const home = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'md-batch-')));

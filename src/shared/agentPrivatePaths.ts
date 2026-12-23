@@ -19,6 +19,12 @@ export function mdMailMcpPath(harnessHome: string, agentId: string): string {
   return join(agentMcpDir(harnessHome, agentId), 'md-mail.mcp.json');
 }
 
+/** The broker address and token an Antigravity member's mail server reads
+ *  (GHSA-79h5-wcf9-rg9p): never in its folder, which a teammate may share. */
+export function agyMailBrokerPath(harnessHome: string, agentId: string): string {
+  return join(agentMcpDir(harnessHome, agentId), 'agy-mail-broker.json');
+}
+
 /** Legacy hive path that sibling agents (and Michael) could read. */
 export function legacyMdMailMcpPath(hiveRoot: string, agentId: string): string {
   return join(hiveRoot, 'agents', agentId, 'md-mail.mcp.json');
