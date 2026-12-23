@@ -345,6 +345,36 @@ test('sent only when two answers say so; a third settles a disagreement', async 
   }
 });
 
+test('an answer that could not decide alone counts on the next try, for the same message and settings only (issue 872)', async () => {
+  // Value: protects=on a slow computer a held question needs only its missing answer, and still two that agree; fails_when=a good answer is thrown away, one PASS alone sends, or it counts for other words or other settings; why_new=issue 872, each question starts Claude twice; seam=fake runner
+  const P = json({ decision: 'PASS' }); const D = json({ decision: 'DENY' });
+  const q = { subject: 'x', body: 'Find Jane Porter' };
+  const tries = async (answers, second = q, change) => {
+    let n = 0; let now = policy();
+    const l = T.makeTrustLayer({ retryAfterMs: 1, policy: () => now, run: async (p) => (p.includes('A privacy check held it back') ? json({ secret: false, who: 'person', parts: ['Jane Porter'] }) : answers[n++] ?? 'maybe') });
+    const first = await l.inbound(q);
+    assert.equal(first.decision, 'deny'); assert.notEqual(first.by, 'model');
+    const after = n;
+    if (change) now = change(now);
+    const v = await l.inbound(second);
+    return [v.decision, n - after];
+  };
+  assert.deepEqual(await tries([P, 'maybe', 'maybe', P]), ['pass', 1], 'one more answer settles it');
+  assert.deepEqual(await tries([P, D, 'maybe', P]), ['pass', 1], 'a disagreement waits for its third');
+  assert.deepEqual(await tries([P, D, 'maybe', D]), ['deny', 1]);
+  assert.deepEqual(await tries([P, 'maybe', 'maybe', D, D]), ['deny', 2], 'the kept PASS never outvotes two');
+  assert.deepEqual(await tries([P, 'maybe', 'maybe', 'maybe', 'maybe']), ['deny', 2], 'one PASS alone never sends');
+  assert.deepEqual(await tries([P, 'maybe', 'maybe', P], { subject: 'x', body: 'Find Jane Porter now' }), ['deny', 3], 'other words start over');
+  assert.deepEqual(await tries([P, 'maybe', 'maybe', P], q, (p) => ({ ...p, team: [...(p.team ?? []), 'Pam'] })), ['deny', 3], 'other settings start over');
+});
+
+test('a slow start gets most of the check\'s time, and never more than all of it (issue 872)', () => {
+  // Value: protects=a busy computer whose Claude needs 40 seconds to start still gets its check; fails_when=the check goes back to giving up at 27 s, or waits past its own time limit; why_new=issue 872; seam=source text for the wiring; no_claim=how long Windows takes
+  const boot = 7000; // hiddenClaude's bootCapMs
+  assert.ok(boot + T.TRUST_START_MS >= 50_000 && boot + T.TRUST_START_MS < T.TRUST_TIMEOUT_MS);
+  assert.match(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'src/main/index.ts'), 'utf8'), /timeoutMs: TRUST_TIMEOUT_MS,\s*promptTakenMs: TRUST_START_MS,/);
+});
+
 test('health tied to a person never gets a yes, nor does a held message nobody could describe', async () => {
   // Value: protects=Settings' "Never sent: health details about a person" is true for a shop too; fails_when=held rides along with health true or missing; why_new=found while viewing the page 2026-12-22; seam=fake runner
   const facts = { secret: false, who: 'staff', parts: ['Mirela Kovac'], shows: 'A staff member is pregnant.' };

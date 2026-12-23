@@ -21,6 +21,9 @@ test.after(() => fs.rmSync(home, { recursive: true, force: true }));
 
 const { runHiddenClaude } = loadTs('src/main/hiddenClaude.ts');
 const { projectDir } = loadTs('src/main/transcript.ts');
+const { FIRST_DRAW } = loadTs('src/shared/failureReport.ts');
+/** Every band for a session that did show something. */
+const DREW = FIRST_DRAW.filter((b) => b !== 'never');
 
 // The fake: "signin" shows a login screen and ignores input, noting any it
 // gets in FAKE_INPUT. "unknown" does the same on a screen the app does not
@@ -34,7 +37,10 @@ const path = require('path');
 const id = process.argv[process.argv.indexOf('--session-id') + 1];
 const line = (type, text) => JSON.stringify({ type, message: { content: [{ type: 'text', text }] } }) + '\\n';
 let enters = 0;
-if (process.env.FAKE_MODE === 'signin' || process.env.FAKE_MODE === 'unknown') {
+if (process.env.FAKE_MODE === 'mute') {
+  process.stdin.setRawMode(true);
+  process.stdin.on('data', () => {});
+} else if (process.env.FAKE_MODE === 'signin' || process.env.FAKE_MODE === 'unknown') {
   process.stdout.write(process.env.FAKE_MODE === 'signin' ? 'Select login method:\\r\\n' : 'Something new to choose\\r\\n');
   process.stdin.on('data', (d) => { if (process.env.FAKE_INPUT) fs.appendFileSync(process.env.FAKE_INPUT, d); });
 } else {
@@ -109,7 +115,8 @@ test('a session that starts on the sign-in screen is given up on before anything
     model: 'haiku', cwd, command: bin, noTools: true, promptTakenMs: 20_000, timeoutMs: 60_000,
     env: { FAKE_MODE: 'signin', FAKE_INPUT: input }
   });
-  assert.deepEqual(r, { ok: false, error: 'hidden session never took the prompt (signed out, or a screen is waiting)', exitCause: 'signed-out', exitContext: { launch: 'direct' } });
+  assert.deepEqual(r, { ok: false, error: 'hidden session never took the prompt (signed out, or a screen is waiting)', exitCause: 'signed-out', exitContext: { launch: 'direct', drew: r.exitContext.drew } });
+  assert.ok(DREW.includes(r.exitContext.drew), r.exitContext.drew);
   assert.ok(Date.now() - t0 < 8_000, `gave up after ${Date.now() - t0} ms, not at promptTakenMs`);
   assert.equal(fs.existsSync(input), false, 'nothing was typed into the sign in screen');
 });
@@ -121,9 +128,20 @@ test('a screen the app does not know is still given up on at promptTakenMs', { s
     model: 'haiku', cwd, command: bin, noTools: true, promptTakenMs: 3000, timeoutMs: 60_000,
     env: { FAKE_MODE: 'unknown' }
   });
-  assert.deepEqual(r, { ok: false, error: 'hidden session never took the prompt (signed out, or a screen is waiting)', exitContext: { launch: 'direct' } });
+  assert.deepEqual(r, { ok: false, error: 'hidden session never took the prompt (signed out, or a screen is waiting)', exitContext: { launch: 'direct', drew: r.exitContext.drew } });
+  assert.ok(DREW.includes(r.exitContext.drew), r.exitContext.drew);
   const took = Date.now() - t0;
   assert.ok(took >= 3000 && took < 15_000, `gave up after ${took} ms`);
+});
+
+test('a session that never showed anything says so in its report (issue 872)', { skip: !POSIX }, async () => {
+  // Value: protects=the next blank screen report tells a slow start from a stuck one; fails_when=the first drawing is not timed, or a blank session gets a time; why_new=issue 872, a Windows check gave up on a blank screen with nothing to say which; seam=fake claude in a real PTY; no_claim=what real Claude draws on Windows
+  const { bin, cwd } = fakeClaude();
+  const r = await runHiddenClaude('Is this a distinct job?', {
+    model: 'haiku', cwd, command: bin, noTools: true, bootCapMs: 4000, promptTakenMs: 1000, timeoutMs: 60_000,
+    env: { FAKE_MODE: 'mute' }
+  });
+  assert.deepEqual(r, { ok: false, error: 'hidden session never took the prompt (signed out, or a screen is waiting)', exitCause: 'blank', exitContext: { launch: 'direct', drew: 'never' } });
 });
 
 test('promptWait gives up at once only on a sign-in screen, and on slowness only at promptTakenMs', () => {
@@ -149,7 +167,8 @@ test('a check that times out says what its screen showed (issue 803)', { skip: !
     model: 'haiku', cwd, command: bin, noTools: true, promptTakenMs: 3000, timeoutMs: 4000,
     env: { FAKE_MODE: 'overloaded', FAKE_PROJECT_DIR: projectDir(cwd) }
   });
-  assert.deepEqual(r, { ok: false, error: 'hidden session timed out', exitCause: 'overloaded', exitContext: { launch: 'direct' } });
+  assert.deepEqual(r, { ok: false, error: 'hidden session timed out', exitCause: 'overloaded', exitContext: { launch: 'direct', drew: r.exitContext.drew } });
+  assert.ok(DREW.includes(r.exitContext.drew), r.exitContext.drew);
 });
 
 test('while Claude thinks, its seconds are read off the screen (issue 804)', { skip: !POSIX }, async () => {

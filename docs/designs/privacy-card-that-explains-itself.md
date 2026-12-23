@@ -253,6 +253,8 @@ what the owner chose.
   was, the words, what they show, whether it is a real secret, and whether it is about someone's health.
 - The check is asked twice at once, and a third time when the two disagree. It goes only when two say so. On one answer,
   3 of 128 private questions went out and 1 of 132 harmless ones was stopped, nearly all on questions it usually gets right.
+- On a slow computer (issue 872) Claude gets about 50 of a check's 60 seconds to start, and an answer that could not decide
+  alone is kept in memory for the next try of the same message under the same settings. Still two that agree.
 - "We lost the PIN" was stopped for the word alone. The instruction now says what a real secret is, with one example each way.
 - Health tied to a person never gets a yes in any business, nor does a held message nobody could describe.
 - Tried and dropped: letting a stop go when the check could name no words for it. It would have let out 76 of 125.

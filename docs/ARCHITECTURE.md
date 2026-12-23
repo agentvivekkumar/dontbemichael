@@ -353,7 +353,8 @@ src/
     privacyRule.ts           what may go to Research: the owner's four choices, the groups whose names are locked,
                              where each starts per business and country, and the instruction the check reads
                              (measure any change to it with tools/privacy-check/run.cjs). The check is asked twice
-                             at once, a third time when the two disagree
+                             at once, a third time when the two disagree; an answer that could not decide
+                             alone counts on the next try (trustLayer.ts)
     dataClasses.ts           what has an exact shape: what never goes out (fixedHit) and the hints for the check
     publicTerms.ts / researchKept.ts   Always share, the owner's list of names and links kept as written, and a
                              question the owner may share once, always or keep private (ResearchKeptCards). The app

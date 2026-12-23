@@ -19,7 +19,7 @@
  * again in what is about to go; anything unreadable, slow or failing is denied. No electron and no PTY here: the model runner is passed
  * in (index.ts wires the hidden Claude runner), so tests drive it with a fake.
  */
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { fixedHit, patternHits, type FixedKind } from '../shared/dataClasses';
 import { MAX_ALLOWED_TERMS, cleanPublicTerms, countsAsShared, droppedPublic, namesOwnPage, ownSites, withoutPublicTerms } from '../shared/publicTerms';
 import { HELD_WHO, alsoHit, heldPrompt, inboundPrompt, mayAskOwner, policyKey as keyOf, settledWho, type HeldWho, type PrivacyPolicy } from '../shared/privacyRule';
@@ -29,6 +29,14 @@ import { refusalForFixed, refusalForHeld, REFUSAL_CHECK_FAILED, REFUSAL_TOO_LONG
 /** The model the layer runs on, a quick one, and how long one check may take. */
 export const TRUST_MODEL = 'claude-haiku-4-5';
 export const TRUST_TIMEOUT_MS = 60_000;
+/** How long a check's Claude may take to start, after its question is typed
+ *  (at most 7 s in): about 50 of the 60 seconds. On a busy Windows computer
+ *  Claude had drawn nothing after 27 s, and giving up only started another as
+ *  slow (issue 872). A sign in screen still ends it at once. */
+export const TRUST_START_MS = 43_000;
+/** How long an answer that could not decide alone is kept for the next try of
+ *  the same message: as long as the hive goes on trying (TRUST_WAIT_MS). */
+export const TRUST_KEEP_ANSWER_MS = 30 * 60_000;
 /** The most text one check reads. Longer input is denied: it is a pasted
  *  document, not a question, and a model this size cannot judge it whole. */
 export const TRUST_MAX_CHARS = 60_000;
@@ -357,6 +365,19 @@ export function makeTrustLayer(deps: TrustLayerDeps): TrustLayer {
     return { decision: 'deny', reason: refusalForFixed(kind), by, kinds: [kind] };
   };
 
+  // Answers from a try that ended undecided, by message and settings, so on a
+  // slow computer the next try asks only for what is missing (issue 872). The
+  // rule stays the same: sent only when two say so.
+  type Answer = { text: string | null; error?: string; v: ReturnType<typeof parseInbound>; lost: string[] };
+  const undecided = new Map<string, { at: number; said: Answer[] }>();
+  const takeUndecided = (key: string): { at: number; said: Answer[] } => {
+    const now = Date.now();
+    for (const [k, u] of undecided) if (now - u.at > TRUST_KEEP_ANSWER_MS) undecided.delete(k);
+    const u = undecided.get(key);
+    undecided.delete(key);
+    return u ?? { at: now, said: [] };
+  };
+
   const inbound = async (msg: { subject?: unknown; body?: unknown }): Promise<InboundVerdict> => {
     const subject = asText(msg.subject);
     const body = asText(msg.body);
@@ -376,7 +397,7 @@ export function makeTrustLayer(deps: TrustLayerDeps): TrustLayer {
     // A rewrite that loses one of the business's own sites or addresses broke
     // the owner's list; a name it generalized may be the point of the rewrite.
     const sites = policy.shared.filter((t) => /[@/]|\.\p{L}{2,}$/u.test(t));
-    const judge = async () => {
+    const judge = async (): Promise<Answer> => {
       // Taken early only once it reads as a verdict (issue 863).
       const r = await ask(inboundPrompt(policy, subject, body, randomBytes(8).toString('hex'), { found, ownPage }), 'in', (text) => parseInbound(text) !== null);
       const verdict = r.text ? parseInbound(r.text) : null;
@@ -387,7 +408,9 @@ export function makeTrustLayer(deps: TrustLayerDeps): TrustLayer {
     // no answer. A single answer let 3 in 128 private questions out and stopped
     // 1 harmless one in 132, nearly always on a question it gets right most of
     // the time (measured 2026-12-22). Sent only when two say so.
-    const said = await Promise.all([judge(), judge()]);
+    const key = createHash('sha256').update(JSON.stringify([subject, body, policy])).digest('hex');
+    const kept = takeUndecided(key);
+    const said = [...kept.said, ...await Promise.all(Array.from({ length: 2 - kept.said.length }, judge))];
     const passes = (): number => said.filter((x) => x.v?.decision === 'pass').length;
     const holds = (): number => said.filter((x) => x.v && x.v.decision !== 'pass').length;
     const answered = passes() + holds();
@@ -406,6 +429,8 @@ export function makeTrustLayer(deps: TrustLayerDeps): TrustLayer {
     }
     const { text, error, v } = first;
     if (!v) {
+      const answers = said.filter((x) => x.v);
+      if (answers.length) undecided.set(key, { at: kept.at, said: answers });
       const by = text ? 'unreadable' : 'no-answer';
       log({ kind: 'trust-layer', way: 'in', decision: 'deny', by });
       return { decision: 'deny', reason: REFUSAL_CHECK_FAILED, by, ...(!text && error ? { error } : {}) };

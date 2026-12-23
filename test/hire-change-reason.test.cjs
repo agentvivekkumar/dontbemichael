@@ -46,8 +46,8 @@ test('a job change that fails says why, from the hidden run\'s own reasons', () 
   // Value: protects=each cause maps to its own line, and a request with no name is said as such and logged; fails_when=a reason collapses back to failed or the runner's wording drifts; why_new=every cause read "Try again in a moment"; seam=none; no_claim=a live signed-out Claude (hand check)
   const runner = read('src/main/hiddenClaude.ts');
   const quoted = (re) => { const m = re.exec(runner); assert.ok(m, String(re)); return m[1]; };
-  const notStarted = quoted(/error: '(hidden session never took the prompt[^']*)'/);
-  const slow = quoted(/error: '(hidden session timed out)'/);
+  const notStarted = quoted(/const NOT_TAKEN = '(hidden session never took the prompt[^']*)'/);
+  const slow = quoted(/const TIMED_OUT = '(hidden session timed out)'/);
   assert.equal(W.reviseFailure({ ok: false, error: notStarted }), 'not-started');
   assert.equal(W.reviseFailure({ ok: false, error: slow }), 'slow');
   assert.equal(W.reviseFailure({ ok: true, text: 'not json' }), 'unreadable');

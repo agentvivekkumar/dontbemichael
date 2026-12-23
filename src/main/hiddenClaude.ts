@@ -14,6 +14,7 @@ import { tokenizeCommand } from '../shared/commandLine';
 import { claudeCommand } from '../shared/agentProvider';
 import { hiddenPromptInput, pasteSafe } from '../shared/pasteSafe';
 import { buildCmdCommandLine } from './pty';
+import { firstDrawBucket, type FIRST_DRAW } from '../shared/failureReport';
 import { exitCause, missingCommand, plainLines, type MissingCommand, type PtyLaunch } from '../shared/agentExit';
 
 /**
@@ -188,6 +189,10 @@ export function promptWait(s: { taken: boolean; bootScreen: string; waitedMs: nu
   return { verdict: 'wait' };
 }
 
+/** Two ways a session stalls, as failureReport.ts knows them. */
+const NOT_TAKEN = 'hidden session never took the prompt (signed out, or a screen is waiting)';
+const TIMED_OUT = 'hidden session timed out';
+
 /** How much of the session's output is kept for hiddenExitCause. */
 const EXIT_TAIL_CHARS = 16_384;
 
@@ -214,8 +219,9 @@ export interface HiddenClaudeResult {
   /** Set when the session ended before it answered. */
   exitCause?: HiddenExitCause;
   /** For a failure report (issue 836/837): how Claude was started and, for a
-   *  missing command, which one. Fixed words only. */
-  exitContext?: { launch: PtyLaunch; missing?: MissingCommand };
+   *  missing command, which one; for a question never taken or a timeout, how
+   *  long Claude took to show anything (issue 872). Fixed words only. */
+  exitContext?: { launch: PtyLaunch; missing?: MissingCommand; drew?: (typeof FIRST_DRAW)[number] };
 }
 
 export { pasteSafe };
@@ -437,6 +443,8 @@ export function runHiddenClaude(prompt: string, opts: HiddenClaudeOptions): Prom
     // The session's last output, for hiddenExitCause only; dropped when it ends
     // (it can hold the pasted prompt and the answer).
     let tail = '';
+    const spawnedAt = Date.now();
+    let drewMs: number | null = null;
     const finish = (r: HiddenClaudeResult) => {
       if (settled) return;
       settled = true;
@@ -445,7 +453,8 @@ export function runHiddenClaude(prompt: string, opts: HiddenClaudeOptions): Prom
       if (answeredBy) r = { ...r, answeredBy };
       if (!r.ok) {
         const missing = r.exitCause === 'command-not-found' ? missingCommand(tail) : null;
-        r = { ...r, exitContext: { launch, ...(missing ? { missing } : {}) } };
+        const stalled = r.error === NOT_TAKEN || r.error === TIMED_OUT;
+        r = { ...r, exitContext: { launch, ...(missing ? { missing } : {}), ...(stalled ? { drew: firstDrawBucket(drewMs) } : {}) } };
       }
       tail = '';
       if (bootTimer) { clearTimeout(bootTimer); bootTimer = null; }
@@ -495,7 +504,7 @@ export function runHiddenClaude(prompt: string, opts: HiddenClaudeOptions): Prom
       // Enter there picks a way to sign in.
       const bootScreen = tail;
       const atBoot = promptWait({ taken: false, bootScreen, waitedMs: 0, promptTakenMs });
-      if (atBoot.exitCause) { finish({ ok: false, error: 'hidden session never took the prompt (signed out, or a screen is waiting)', exitCause: atBoot.exitCause }); return; }
+      if (atBoot.exitCause) { finish({ ok: false, error: NOT_TAKEN, exitCause: atBoot.exitCause }); return; }
       promptSent = true;
       if (bootTimer) { clearTimeout(bootTimer); bootTimer = null; }
       // Pictures first, one paste each, so each attaches before the prompt.
@@ -531,8 +540,8 @@ export function runHiddenClaude(prompt: string, opts: HiddenClaudeOptions): Prom
             // What the screen showed instead, so the report names it (issue 826).
             const cause = notTakenCause(tail);
             finish(cause === 'other'
-              ? { ok: false, error: 'hidden session never took the prompt (signed out, or a screen is waiting)' }
-              : { ok: false, error: 'hidden session never took the prompt (signed out, or a screen is waiting)', exitCause: cause });
+              ? { ok: false, error: NOT_TAKEN }
+              : { ok: false, error: NOT_TAKEN, exitCause: cause });
             return;
           }
           ptyProc.write('\r');
@@ -555,7 +564,7 @@ export function runHiddenClaude(prompt: string, opts: HiddenClaudeOptions): Prom
     // retrying a busy service from a slow answer (issue 803).
     globalTimer = setTimeout(() => {
       const cause = hiddenExitCause(tail);
-      finish(cause === 'other' ? { ok: false, error: 'hidden session timed out' } : { ok: false, error: 'hidden session timed out', exitCause: cause });
+      finish(cause === 'other' ? { ok: false, error: TIMED_OUT } : { ok: false, error: TIMED_OUT, exitCause: cause });
     }, timeoutMs);
 
     const onAbort = () => finish({ ok: false, error: 'cancelled' });
@@ -564,6 +573,7 @@ export function runHiddenClaude(prompt: string, opts: HiddenClaudeOptions): Prom
 
     ptyProc.onData((data) => {
       if (!settled) tail = (tail + data).slice(-EXIT_TAIL_CHARS);
+      if (drewMs === null && !settled && plainLines(tail).length) drewMs = Date.now() - spawnedAt;
       screen?.write(data);
       if (!promptSent) {
         // Boot phase: reset quiet timer; send prompt once output goes quiet.

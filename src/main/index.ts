@@ -36,7 +36,7 @@ import {
 } from './engineSetup';
 import { runHiddenClaude, setHiddenClaudeAuthEnv } from './hiddenClaude';
 import { sweepIsolatedLeftovers } from './isolatedSweep';
-import { makeTrustLayer, TRUST_MODEL, TRUST_TIMEOUT_MS } from './trustLayer';
+import { makeTrustLayer, TRUST_MODEL, TRUST_START_MS, TRUST_TIMEOUT_MS } from './trustLayer';
 import { privacyPolicy, type PrivacyPolicy } from '../shared/privacyRule';
 import { alwaysTerm, nameIsKept } from '../shared/researchKept';
 import { agentAccessSummary } from '../shared/agentAccess';
@@ -1956,6 +1956,7 @@ const trustLayer = makeTrustLayer({
       settingsJson: JSON.stringify({ disableAllHooks: true }),
       thinking: false,
       timeoutMs: TRUST_TIMEOUT_MS,
+      promptTakenMs: TRUST_START_MS,
       dropTranscript: true
     });
     // Why a check got no answer, beside the layer's own deny line, so the next

@@ -542,6 +542,17 @@ moving, and brings you only the decisions that need you.
 - An email address on any card, or in Michael's replies, copies when clicked and never starts an email.
 - What it does not catch: a fake nobody notices, and links on a card before Michael marks it.
 
+- The privacy check on questions to Research holds back only what ties a person or business to something
+  private. Ordinary amounts, dates and public facts go as written. Settings, Research & privacy has four
+  choices set for your kind of business; passwords, card numbers and the like never go.
+- A privacy card comes only when a team member is stuck without the private words, and a yes covers one
+  question. Always share is offered only for a company.
+- On a slow or busy computer the check gives Claude about 50 seconds to start instead of about 27, and
+  keeps a good answer for its next try (#872). A failure report now says how long Claude took to show
+  anything. Not yet proven on the Windows computer that reported it.
+- On a Mac, every finished terminal is given back. Before, an office left open long enough could run out
+  and start nobody.
+
 ### 0.7.0 (2026-12-21)
 - Opus 5.6 and Sonnet 5.6 lead their groups in every model list, and a new office starts on Opus
   5.6. On a Claude Code older than 2.1.354 a member starts on the newest model that version runs.
