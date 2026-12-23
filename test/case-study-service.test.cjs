@@ -85,6 +85,19 @@ test('facts: Michael first, members turned off left out, scheduled jobs and each
   assert.equal(f.businessType, 'Restaurant & Food');
 });
 
+test('facts: the picked industry is the type of business, and a page without the name leaves the typed words out', () => {
+  // Value: protects=an owner who hides the name is not told apart by their own words; fails_when=the words are the type once an industry is picked, or reach a nameless draft; why_new=industry pick 2026-12-23; seam=deps; no_claim=what the model writes
+  const facts = (companyProfile, showName, businessType) => {
+    const f = deps({ config: () => ({ businessName: 'Harbor Tax', businessType, companyProfile }), typeName: () => undefined }).svc.facts({ ...input, showName });
+    return [f.businessType, f.industry];
+  };
+  const words = 'Tax filing for Harbor Street shops';
+  assert.deepEqual(facts({ industryGroup: 'accounting-tax', industry: words }, true), ['Accounting and tax', words]);
+  assert.deepEqual(facts({ industryGroup: 'accounting-tax', industry: words }, false), ['Accounting and tax', undefined]);
+  assert.deepEqual(facts({ industryGroup: 'other', industry: words }, false), [undefined, undefined]);
+  assert.deepEqual(facts({ industry: words }, false), [words, words], 'nothing picked: as before');
+});
+
 test('no measured work: no draft call, and Save and Send refuse (D19)', async () => {
   const empty = snapshot({ outcomes: [{ kind: 'email', total: 0 }, { kind: 'sent', total: 0 }, { kind: 'task', total: 0 }, { kind: 'check', total: 0 }] });
   const { svc, calls } = deps({ figures: () => ({ snapshot: empty, days: [] }) });

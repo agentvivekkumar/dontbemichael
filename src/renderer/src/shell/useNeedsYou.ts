@@ -75,6 +75,9 @@ export interface NeedsYouFeed {
   /** Members who could move to a newer model: Michael's card (NewModelCard),
    *  until the owner upgrades or puts it off; null until read. */
   newModels: NewModelsView | null;
+  /** An office set up before setup asked for its industry: Michael's one time
+   *  card (IndustryCard), one in `count`; null when it isn't due. */
+  industryAsk: { businessType?: string } | null;
   /** A case study prepared in the background waits for the owner to open it:
    *  Michael's card on Ask me (CaseStudyCard), until opened or put off. */
   caseStudyWaiting: boolean;
@@ -116,7 +119,7 @@ const CLI_LATER_KEY = 'cth.cliUpdateLaterFor';
 function readCliLater(): string | null {
   try { return window.localStorage.getItem(CLI_LATER_KEY); } catch { return null; }
 }
-let feed: NeedsYouFeed = { status: 'unknown', tasks: [], requests: [], researchKept: [], ownerRequests: [], offers: [], proposals: [], githubHeld: [], memberAsks: [], calendarHeld: [], engineSetup: null, stop: null, silent: [], update: null, updateLater: null, cliUpdate: null, cliUpdateLater: readCliLater(), newModels: null, caseStudyWaiting: false, caseStudyOpen: false, updateRestarting: false, count: 0, reports: 0, researchNotice: false, knowledgeNotice: false, setupNotice: false, degraded: [], foundations: null, ontology: null };
+let feed: NeedsYouFeed = { status: 'unknown', tasks: [], requests: [], researchKept: [], ownerRequests: [], offers: [], proposals: [], githubHeld: [], memberAsks: [], calendarHeld: [], engineSetup: null, stop: null, silent: [], update: null, updateLater: null, cliUpdate: null, cliUpdateLater: readCliLater(), newModels: null, industryAsk: null, caseStudyWaiting: false, caseStudyOpen: false, updateRestarting: false, count: 0, reports: 0, researchNotice: false, knowledgeNotice: false, setupNotice: false, degraded: [], foundations: null, ontology: null };
 // The offers need the team and the packs, which this module does not import;
 // the app hands it the reader at start (App.tsx).
 let offersSource: (() => Promise<WorkStyleOffer[]>) | null = null;
@@ -186,7 +189,7 @@ let taskReads = 0;
 let requestReads = 0;
 let ownerReads = 0;
 
-function publish(next: Partial<Pick<NeedsYouFeed, 'status' | 'tasks' | 'requests' | 'researchKept' | 'ownerRequests' | 'offers' | 'proposals' | 'githubHeld' | 'memberAsks' | 'calendarHeld' | 'engineSetup' | 'stop' | 'silent' | 'researchNotice' | 'knowledgeNotice' | 'setupNotice' | 'degraded' | 'foundations' | 'ontology' | 'update' | 'updateLater' | 'cliUpdate' | 'cliUpdateLater' | 'newModels' | 'caseStudyWaiting' | 'caseStudyOpen' | 'updateRestarting'>>): void {
+function publish(next: Partial<Pick<NeedsYouFeed, 'status' | 'tasks' | 'requests' | 'researchKept' | 'ownerRequests' | 'offers' | 'proposals' | 'githubHeld' | 'memberAsks' | 'calendarHeld' | 'engineSetup' | 'stop' | 'silent' | 'researchNotice' | 'knowledgeNotice' | 'setupNotice' | 'degraded' | 'foundations' | 'ontology' | 'update' | 'updateLater' | 'cliUpdate' | 'cliUpdateLater' | 'newModels' | 'industryAsk' | 'caseStudyWaiting' | 'caseStudyOpen' | 'updateRestarting'>>): void {
   // A poll that brings nothing new changes nothing, so nobody re-renders.
   const changed = (Object.keys(next) as Array<keyof typeof next>).some((k) => JSON.stringify(next[k]) !== JSON.stringify(feed[k]));
   if (!changed) return;
@@ -209,6 +212,7 @@ function publish(next: Partial<Pick<NeedsYouFeed, 'status' | 'tasks' | 'requests
   if (updateCardShown(merged.update, merged.updateLater) && !merged.updateRestarting) feed = { ...feed, count: feed.count + 1 };
   if (cliUpdateToastVisible(merged.cliUpdate, merged.cliUpdateLater)) feed = { ...feed, count: feed.count + 1 };
   if (newModelsShown(merged.newModels)) feed = { ...feed, count: feed.count + 1 };
+  if (merged.industryAsk) feed = { ...feed, count: feed.count + 1 };
   if (merged.caseStudyWaiting && !merged.caseStudyOpen) feed = { ...feed, count: feed.count + 1 };
   for (const l of [...listeners]) l();
   reportToMain();
@@ -441,6 +445,11 @@ export function putOffUpdate(version: string): void {
 /** The case study screen opened or closed: the card steps aside while it is open. */
 export function setCaseStudyScreenOpen(open: boolean): void {
   publish({ caseStudyOpen: open });
+}
+
+/** Whether the industry card is due (App.tsx, from the saved config). */
+export function setIndustryAsk(industryAsk: NeedsYouFeed['industryAsk']): void {
+  publish({ industryAsk });
 }
 
 /** A restart from the update card started, or was called off. */

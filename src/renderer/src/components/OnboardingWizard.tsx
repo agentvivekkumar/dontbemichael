@@ -4,6 +4,7 @@ import { CompanyProfileFields, localCurrency, localTimeZone } from './CompanyPro
 import { CareQuestion } from './CareQuestion';
 import { cleanPrivacyChoices, type CareGroup, type PrivacyChoices } from '@shared/privacyRule';
 import { cityLine, cleanCompanyProfile, missingProfileFields, prefillLegalName, type CompanyProfile, type RequiredProfileField } from '@shared/companyProfile';
+import { asksIndustry, teamFor } from '@shared/industries';
 import { useEffect, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { OnboardingStudio } from '@/scene/studio/OnboardingStudio';
@@ -142,7 +143,9 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
   // scolding before they've typed anything. After that the message is live,
   // shrinking as each field is filled in.
   const [triedBusiness, setTriedBusiness] = useState(false);
-  const profileGaps = missingProfileFields(cleanCompanyProfile(profile), businessType === OTHER_BUSINESS);
+  // Nothing about the industry is asked before a tile is picked.
+  const industryAsks = businessType ? asksIndustry(businessType === OTHER_BUSINESS ? undefined : businessType) : 'nothing';
+  const profileGaps = missingProfileFields(cleanCompanyProfile(profile), industryAsks);
   const businessGaps = [
     ...missingBusinessFields({ name: businessName, location: businessCity || '-', type: businessType }),
     ...profileGaps
@@ -156,6 +159,7 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
     street: t('companyProfile.missing.street'),
     city: t('companyProfile.missing.city'),
     country: t('companyProfile.missing.country'),
+    industryGroup: t('companyProfile.missing.industryGroup'),
     industry: t('companyProfile.missing.industry')
   };
 
@@ -163,6 +167,9 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
   // back yet; `problems` names any pack that could not be read. A pack that fails
   // to load is reported beside the grid, never allowed to empty it.
   const [packs, setPacks] = useState<OfficePack[] | undefined>();
+  // "Something else", but a team we ship is made for the picked industry: offered, never switched by itself.
+  const fitting = businessType === OTHER_BUSINESS && profile.industryGroup
+    ? packs?.find((p) => p.businessType === teamFor(profile.industryGroup)) : undefined;
   const [packProblems, setPackProblems] = useState(0);
   useEffect(() => {
     let cancelled = false;
@@ -784,13 +791,15 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
                 )}
 
                 {/* The rest of the essentials: every agent works from these
-                    (companyProfile.ts). The industry line appears only when no
-                    business type fits. */}
+                    (companyProfile.ts). The industry lines depend on the tile
+                    (industries.ts). */}
                 <CompanyProfileFields
                   value={profile}
                   onChange={setProfile}
                   parts={['essentials']}
-                  needsIndustry={businessType === OTHER_BUSINESS}
+                  asks={industryAsks}
+                  businessType={businessType}
+                  teamOffer={fitting && { name: fitting.displayName, onUse: () => { setBusinessType(fitting.businessType); setError(undefined); } }}
                   missing={triedBusiness ? profileGaps : []}
                 />
 

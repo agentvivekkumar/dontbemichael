@@ -890,6 +890,16 @@ the person chip's tooltip and spoken label ("Oscar, Finance"; on a foundations c
   the ticks are off and the line reads "Checking Opus 5.6…"; a refusal or a test that could not
   run is one `coral-text` line on the same card. One card, one in the Needs you number. A member
   that could not restart brings it back with that line alone. No toast, no chip.
+- **Industry card** (IndustryCard, owner 2026-12-23; `docs/designs/standard-industry-names.md`): for
+  an office set up before setup asked, Michael's card on Needs you, framed like the new model card:
+  "Which industry are you in?", Michael's chip, the industry list (a `cth-input` select, "Pick one"
+  until something is picked), one `ink-3` line, Not now (secondary) and Save (primary, off until a
+  pick). One in the Needs you number, once: a pick or Not now ends it. A save that failed is one
+  `coral-text` line on the same card. No toast, no chip.
+- **Industry in the company profile** (setup step 1 and Settings): the same list under Something
+  else, SaaS/Consulting and Pro Services, then "What you do", required under Something else only.
+  In setup a pick we have a team for adds one line under the list with a secondary button, "Use Pro
+  Services"; nothing switches by itself.
 - **Folding beyond questions** (owner, 2026-11-05): mail approval, schedule change and Work
   style update cards fold like questions and share the one open card rule; the first card
   on the board is open until the owner picks another, and focus inside a card keeps it open.

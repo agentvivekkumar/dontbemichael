@@ -445,7 +445,8 @@ moving, and brings you only the decisions that need you.
 
 ### 8. Built for small business owners
 - Setup by kind of business: restaurant and food, retail, professional services, home services,
-  SaaS and consulting, or anything else. Each comes with a suggested team.
+  SaaS and consulting, or anything else. Each comes with a suggested team. When the kind is broad or
+  none fits, you pick your industry from a list of 27, and setup offers the team made for it.
 - Setup and the company profile save typing: address suggestions from OpenStreetMap as you type
   the street, with a line under it while it looks up, or when nothing matches or the lookup is
   not available, so you know when to type the rest; business hours set day by day, languages served and currency picked from a list,
@@ -501,8 +502,8 @@ moving, and brings you only the decisions that need you.
   because of a bug. Each report is fixed fields only, with no names, messages or files, and
   anything you can fix yourself is never sent. Setting DO_NOT_TRACK stops it.
 - Which businesses run the office: the app is 100% free, so to see interest and impact it tells us
-  your business name, website, city, state, country and kind of business (and the industry you typed
-  when none fitted), once a week while the office runs, kept in our PostHog account and never sold.
+  your business name, website, city, state, country, kind of business, industry and what you do if
+  you typed it, once a week while the office runs, kept in our PostHog account and never sold.
   The business may be listed by name, place, website and logo on dontbemichael.com. Every office is counted; the info icon by Business name in setup and Settings says so.
   Email hello@dontbemichael.com to be removed.
 - Copy on every file that opens in a tab: an email draft or a blog post pastes with its headings,
@@ -511,6 +512,18 @@ moving, and brings you only the decisions that need you.
   as a picture, and a part you select pastes as clean as the whole, in light or dark mode.
 
 ## Part 2: Every change, release by release
+
+### Next release (not released yet)
+- Industry is now a list of 27 plain names. Setup and Settings ask for it when you pick Something else,
+  SaaS/Consulting or Pro Services; Something else also asks what you do, in your own words.
+- Under Something else, an industry we have a team for offers that team, one click away. Nothing
+  switches by itself.
+- An office already set up is asked once, by Michael's card on Needs you. A pick or Not now ends it,
+  and Settings, Company profile keeps the field.
+- Your team reads the industry you picked, and what you do on its own line. Michael's instructions, the
+  privacy check on questions to Research and the case study use the pick too. A case study without
+  your business name leaves your own words out.
+- The weekly business count adds the industry, one of the list's names, beside your own words.
 
 ### 0.7.1 (2026-12-23)
 

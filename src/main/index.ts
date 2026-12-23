@@ -232,6 +232,7 @@ import { FOLDER_READ_TOOLS, FOLDER_WRITE_TOOLS, folderPolicy, AGENT_TMP_DIR, age
 import { sandboxNetwork } from '../shared/webAccess';
 import { businessNameMismatch, isOfficeId, legacyBusinessFolder, touchesOffice } from '../shared/officeRecord';
 import { cleanCompanyProfile, companyProfileContext } from '../shared/companyProfile';
+import { officeIndustry } from '../shared/industries';
 import { scheduledRunBody } from '../shared/scheduleMessage';
 import { OFFICE_OPEN_SUBJECT, officeClosedInLog, officeOpenBody } from '../shared/officeOpen';
 import { CARRY_ON_NOTES } from '../shared/upkeep';
@@ -730,8 +731,8 @@ const memory = new MemoryManager(
   () => knowledge.meaningMirror()
 );
 /** The company profile as every agent reads it (src/shared/companyProfile.ts).
- *  The industry is the owner's own words when no business type fit, else the
- *  business type's name. Read fresh on each hook, so an edit in Settings
+ *  The industry is the owner's pick, else their own words, else the business
+ *  type's name (shared/industries.ts). Read fresh on each hook, so an edit in Settings
  *  reaches running agents on their next message. */
 const packInfoCache = new Map<string, { displayName?: string; briefing?: string }>();
 /** The office's business pack: its display name and Michael's briefing. Packs
@@ -749,7 +750,7 @@ function businessPackInfo(businessType: string | undefined): { displayName?: str
 function companyProfileForAgents(): string | null {
   const cfg = readConfig();
   const industry = businessPackInfo(cfg.businessType).displayName;
-  return companyProfileContext({ name: cfg.businessName, industry }, cleanCompanyProfile(cfg.companyProfile));
+  return companyProfileContext({ name: cfg.businessName, type: cfg.businessType, industry }, cleanCompanyProfile(cfg.companyProfile));
 }
 
 /** MemPalace, for agents to search company knowledge by meaning: only when it's
@@ -4470,11 +4471,12 @@ async function spawnAgentCore(opts: AgentSpawnOptions, owner: Electron.WebConten
           business: (() => {
             const cfg = readConfig();
             const pack = businessPackInfo(cfg.businessType);
-            const profile = cleanCompanyProfile(cfg.companyProfile);
+            const industry = officeIndustry(cfg.businessType, pack.displayName, cleanCompanyProfile(cfg.companyProfile));
             return {
               name: cfg.businessName,
               city: cfg.businessCity,
-              typeName: pack.displayName ?? profile.industry,
+              typeName: pack.displayName ?? (industry.picked ? undefined : industry.words),
+              industry: industry.picked ? industry.label : undefined,
               briefing: pack.briefing
             };
           })(),

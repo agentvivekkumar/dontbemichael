@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { cleanCompanyProfile, missingProfileFields, type CompanyProfile } from '@shared/companyProfile';
+import { asksIndustry } from '@shared/industries';
 import { CompanyProfileFields } from './CompanyProfileFields';
 import { hint } from './fieldText';
 
@@ -16,15 +17,16 @@ export interface CompanyProfileDraft {
  * Settings owns the draft and saves it with the rest of the form, so changing
  * sections cannot discard the owner's edits.
  */
-export function CompanyProfileSettings({ value, needsIndustry, onChange, onOpenKnowledge }: {
+export function CompanyProfileSettings({ value, businessType, onChange, onOpenKnowledge }: {
   value: CompanyProfileDraft;
-  needsIndustry: boolean;
+  businessType: string | undefined;
   onChange: (next: CompanyProfileDraft) => void;
   onOpenKnowledge: () => void;
 }) {
   const { t } = useTranslation();
   const { name, profile } = value;
-  const gaps = missingProfileFields(cleanCompanyProfile(profile), needsIndustry);
+  const asks = asksIndustry(businessType);
+  const gaps = missingProfileFields(cleanCompanyProfile(profile), asks);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -36,7 +38,8 @@ export function CompanyProfileSettings({ value, needsIndustry, onChange, onOpenK
         value={profile}
         onChange={(next) => onChange({ ...value, profile: next })}
         parts={['essentials', 'details', 'hint']}
-        needsIndustry={needsIndustry}
+        asks={asks}
+        businessType={businessType}
         missing={gaps}
         onOpenKnowledge={onOpenKnowledge}
       />

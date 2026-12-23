@@ -37,10 +37,12 @@ test('junk is dropped, choices are checked, and whitespace is not an answer', ()
   assert.deepEqual(cp.cleanCompanyProfile(null), {});
 });
 
-test('setup needs the CEO and the headquarters street, city and country; the industry only for "something else"', () => {
-  assert.deepEqual(cp.missingProfileFields({}, false), ['ceo', 'street', 'city', 'country']);
-  assert.deepEqual(cp.missingProfileFields({}, true), ['ceo', 'street', 'city', 'country', 'industry']);
-  assert.deepEqual(cp.missingProfileFields(cp.cleanCompanyProfile(full), false), []);
+test('setup needs the CEO and the headquarters street, city and country; the industry lines only where they are asked', () => {
+  const four = ['ceo', 'street', 'city', 'country'];
+  assert.deepEqual(cp.missingProfileFields({}, 'nothing'), four);
+  assert.deepEqual(cp.missingProfileFields({}, 'pick'), [...four, 'industryGroup']);
+  assert.deepEqual(cp.missingProfileFields({}, 'pick and words'), [...four, 'industryGroup', 'industry']);
+  assert.deepEqual(cp.missingProfileFields(cp.cleanCompanyProfile(full), 'nothing'), []);
   assert.equal(cp.cityLine(full.address), 'Mountain View, CA', 'the city line older code reads');
 });
 
@@ -63,7 +65,7 @@ test('the profile reaches every agent through the hook, once per session and aga
   const hooks = read('src/main/hooks.ts');
   assert.match(hooks, /this\.deliveredProfileByAgent\.set\(agentId, \{ sessionId, text \}\);/);
   assert.match(hooks, /if \(fresh \|\| delivered\.text !== text\) \{/);
-  assert.match(read('src/main/index.ts'), /return companyProfileContext\(\{ name: cfg\.businessName, industry \}, cleanCompanyProfile\(cfg\.companyProfile\)\);/);
+  assert.match(read('src/main/index.ts'), /return companyProfileContext\(\{ name: cfg\.businessName, type: cfg\.businessType, industry \}, cleanCompanyProfile\(cfg\.companyProfile\)\);/);
 });
 
 test('setup asks for it in two steps, and Settings has a page with a pointer to Memory & Knowledge', () => {
@@ -86,7 +88,10 @@ test('setup asks for it in two steps, and Settings has a page with a pointer to 
 
 test('the office record keeps the profile, so setting up again doesn\'t ask twice', () => {
   const rec = loadTs('src/shared/officeRecord.ts');
-  const r = rec.officeRecordFromConfig({ onboardingComplete: true, harnessHome: '/h', businessName: 'X', companyProfile: full, businessTeam: [] });
+  const r = rec.officeRecordFromConfig({ onboardingComplete: true, harnessHome: '/h', businessName: 'X', companyProfile: { ...full, industryGroup: 'legal', industryAsked: true }, businessTeam: [] });
+  // Not now travels with the office too, so another computer never asks again.
+  const back = rec.parseOfficeRecord(JSON.parse(JSON.stringify(r))).companyProfile;
+  assert.deepEqual([back.industryGroup, back.industryAsked], ['legal', true]);
   assert.equal(r.companyProfile.ceo, 'Ana Rivera');
   assert.ok(rec.OFFICE_FIELDS.includes('companyProfile'));
   assert.equal(rec.parseOfficeRecord({ version: 1, team: [], companyProfile: { ceo: 'A' } }).companyProfile.ceo, 'A');

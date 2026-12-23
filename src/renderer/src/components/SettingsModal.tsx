@@ -879,7 +879,7 @@ export function SettingsModal({ config, onClose, initialSection, place }: Settin
                   {activeSection === 'Company profile' && (
                     <CompanyProfileSettings
                       value={companyDraft}
-                      needsIndustry={!config.businessType}
+                      businessType={config.businessType}
                       onChange={editCompanyProfile}
                       onOpenKnowledge={() => setActiveSection('Memory & Knowledge')}
                     />

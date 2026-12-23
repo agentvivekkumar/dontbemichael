@@ -91,3 +91,12 @@ test('Michael\'s prompt never teaches a numbered list of choices; asks use optio
   assert.doesNotMatch(own, /^[ \t]*(?:\d+[.)]|[-*•])[ \t]+(?:Give it to|Add a team member|Hand it to|You do it yourself|Drop it)/m);
   assert.doesNotMatch(own, /numbered (?:list|options)|"1\." number|bullet or/);
 });
+
+test('Michael names the picked industry when no team pack fits, and says nothing for Other', () => {
+  // Value: protects=his first line reads as a sentence whatever the owner typed; fails_when=the owner's sentence lands inside it, a pack office changes, or Other leaves a stray phrase; why_new=industry pick 2026-12-23; seam=none; no_claim=none beyond protects
+  const { michaelInstructions } = loadTs('src/main/hive.ts');
+  const first = (b) => /You are Michael[^.]*\./.exec(michaelInstructions('Michael', { name: 'Sunrise', ...b }, {}))[0];
+  assert.equal(first({ industry: 'Marketing and design' }), 'You are Michael, the office manager for Sunrise, in the Marketing and design industry.');
+  assert.equal(first({ typeName: 'Pro Services', industry: 'Insurance' }), 'You are Michael, the office manager for Sunrise, a pro services business.');
+  assert.equal(first({}), 'You are Michael, the office manager for Sunrise.');
+});

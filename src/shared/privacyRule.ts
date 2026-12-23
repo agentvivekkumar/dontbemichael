@@ -18,7 +18,8 @@
  *
  * Pure: no fs, no electron, so the check, Settings and the tests share it.
  */
-import type { CompanyProfile } from './companyProfile';
+import { cleanCompanyProfile, type CompanyProfile } from './companyProfile';
+import { officeIndustry } from './industries';
 
 export const PRIVACY_CHOICES = ['customers', 'staff', 'companies', 'own'] as const;
 export type PrivacyChoiceId = (typeof PRIVACY_CHOICES)[number];
@@ -167,9 +168,12 @@ const CARE_ABOUT: Record<CareGroup, string> = {
   patients: 'patients', legal: 'legal clients', tax: 'tax or accounting clients', borrowers: 'borrowers', children: 'children or students'
 };
 
-export function privacyPolicy(cfg: { privacy?: unknown; dataClasses?: unknown; businessName?: string; industry?: string; companyProfile?: CompanyProfile }, shared: string[], team: string[]): PrivacyPolicy {
+export function privacyPolicy(cfg: { privacy?: unknown; dataClasses?: unknown; businessName?: string; businessType?: string; industry?: string; companyProfile?: CompanyProfile }, shared: string[], team: string[]): PrivacyPolicy {
   const rules = privacyRules(savedChoices(cfg.privacy, cfg.dataClasses), cfg.companyProfile);
-  const trade = phrase(cfg.companyProfile?.industry ?? cfg.industry, 60);
+  // The owner's words say most, but a long sentence is not one the check takes:
+  // then the picked industry, then the business type's name.
+  const industry = officeIndustry(cfg.businessType, cfg.industry, cleanCompanyProfile(cfg.companyProfile));
+  const trade = [industry.words, industry.label, cfg.industry].map((v) => phrase(v, 60)).find(Boolean);
   const country = phrase(cfg.companyProfile?.address?.country, 40);
   const about = ['a small business', trade ? ` (${trade})` : '', country ? ` in ${country}` : '',
     rules.care.length ? ` that looks after ${rules.care.map((g) => CARE_ABOUT[g]).join(' and ')}` : ''].join('');

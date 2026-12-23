@@ -12,6 +12,8 @@
  * delivers the profile to agents.
  */
 
+import { industryId, officeIndustry, type IndustryAsk, type IndustryId } from './industries';
+
 export interface CompanyAddress {
   street?: string;
   city?: string;
@@ -25,8 +27,14 @@ export interface CompanyProfile {
   ceo?: string;
   address?: CompanyAddress;
   website?: string;
-  /** The industry in the owner's words, asked only when no business type fits. */
+  /** What the business does in the owner's words ("What you do"), asked only
+   *  when no business type fits. */
   industry?: string;
+  /** The standard industry the owner picked (industries.ts). */
+  industryGroup?: IndustryId;
+  /** The owner put the industry card on Needs you off. Kept here because the
+   *  profile travels whole with the office, to another computer too. */
+  industryAsked?: true;
   legalName?: string;
   entityType?: EntityType;
   phone?: string;
@@ -112,6 +120,8 @@ export function cleanCompanyProfile(raw: unknown): CompanyProfile {
     address: Object.values(address).some(Boolean) ? stripUndefined(address) : undefined,
     website: clean(o.website),
     industry: clean(o.industry),
+    industryGroup: industryId(o.industryGroup),
+    industryAsked: o.industryAsked === true ? true : undefined,
     legalName: clean(o.legalName),
     entityType: (ENTITY_TYPES as readonly string[]).includes(o.entityType as string) ? o.entityType as EntityType : undefined,
     phone: clean(o.phone),
@@ -132,20 +142,21 @@ function stripUndefined<T extends object>(o: T): T {
 }
 
 /** The fields setup can't continue without (owner, 2026-09-25). */
-export type RequiredProfileField = 'ceo' | 'street' | 'city' | 'country' | 'industry';
+export type RequiredProfileField = 'ceo' | 'street' | 'city' | 'country' | 'industryGroup' | 'industry';
 
 /**
  * What the profile still needs. The business name and type are checked by
- * businessProfile.ts; the industry line is needed only when no business type
- * fits ("Something else").
+ * businessProfile.ts; which of the industry lines are needed depends on the
+ * type (asksIndustry).
  */
-export function missingProfileFields(p: CompanyProfile, needsIndustry: boolean): RequiredProfileField[] {
+export function missingProfileFields(p: CompanyProfile, asks: IndustryAsk): RequiredProfileField[] {
   const missing: RequiredProfileField[] = [];
   if (!p.ceo) missing.push('ceo');
   if (!p.address?.street) missing.push('street');
   if (!p.address?.city) missing.push('city');
   if (!p.address?.country) missing.push('country');
-  if (needsIndustry && !p.industry) missing.push('industry');
+  if (asks !== 'nothing' && !p.industryGroup) missing.push('industryGroup');
+  if (asks === 'pick and words' && !p.industry) missing.push('industry');
   return missing;
 }
 
@@ -169,7 +180,7 @@ export function addressLine(a: CompanyAddress | undefined): string | undefined {
  * that isn't a short fact. Null when there is nothing to say.
  */
 export function companyProfileContext(
-  business: { name?: string; industry?: string },
+  business: { name?: string; type?: string; industry?: string },
   p: CompanyProfile
 ): string | null {
   const lines: string[] = [];
@@ -177,7 +188,9 @@ export function companyProfileContext(
   add('Business name', business.name);
   if (p.legalName && p.legalName !== business.name) add('Legal name', p.legalName);
   if (p.entityType) add('Business type', ENTITY_WORDS[p.entityType]);
-  add('Industry', p.industry ?? business.industry);
+  const industry = officeIndustry(business.type, business.industry, p);
+  add('Industry', industry.label);
+  if (industry.picked) add('What it does', industry.words);
   add('CEO', p.ceo);
   add('Headquarters', addressLine(p.address));
   add('Website', p.website);

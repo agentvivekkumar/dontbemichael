@@ -36,8 +36,9 @@ import { TopBar, NeedsYouStrip } from '@/shell/TopBar';
 import { setDialogsSuspended } from '@/shell/useDialog';
 import { useRestoreTeam } from '@/hooks/useRestoreTeam';
 import { NeedsYouBoard, RestoreTeamBanner } from '@/shell/NeedsYouBoard';
-import { refreshNewModels, setCaseStudyScreenOpen, setNewModelsSource, setWorkStyleOffersSource, useNeedsYou } from '@/shell/useNeedsYou';
+import { refreshNewModels, setCaseStudyScreenOpen, setIndustryAsk, setNewModelsSource, setWorkStyleOffersSource, useNeedsYou } from '@/shell/useNeedsYou';
 import { readNewModels } from '@/shell/newModels';
+import { industryCardDue } from '@shared/industries';
 import { MODEL_CATALOG_EVENT } from '@/store/config';
 import { readWorkStyleOffers } from '@/shell/workStyleOffers';
 import { columnAfterGoneHome } from '@/shell/closingFloor';
@@ -304,6 +305,8 @@ export function App() {
     window.addEventListener(MODEL_CATALOG_EVENT, again);
     return () => window.removeEventListener(MODEL_CATALOG_EVENT, again);
   }, []);
+  // Michael's industry card, for an office set up before setup asked.
+  useEffect(() => { setIndustryAsk(config && industryCardDue(config) ? { businessType: config.businessType } : null); }, [config]);
   // A click on the not reporting desktop notice shows Needs you (issue #326, SD10).
   useEffect(() => window.cth.onSilentOpen?.(() => useStore.getState().openNeedsYou()), []);
   const locked = columnLocked(feed.status, feed.count);

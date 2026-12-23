@@ -351,7 +351,7 @@ later the AppImage does not start; use the `.deb` there.
   publish it and take it down if you ask. See [`TELEMETRY.md`](./TELEMETRY.md#case-studies-you-send-us).
 - **Which businesses run the office.** Don't Be Michael is 100% free. To justify the investment we
   need to see interest and impact, so once a week the app tells us your business name, website,
-  city, state, country and kind of business, and the industry you typed if none fitted. We keep it
+  city, state, country, kind of business, industry and what you do if you typed it. We keep it
   in our PostHog account and never sell it. We may list your business by name, place, website and logo
   on dontbemichael.com. To have your business removed, from the site and from our records, email
   hello@dontbemichael.com. See [`TELEMETRY.md`](./TELEMETRY.md#which-businesses-run-the-office).

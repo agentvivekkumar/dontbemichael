@@ -24,6 +24,7 @@ import {
 import { dayKey, type DayRange, type PulseSnapshot } from '../shared/teamPerformance';
 import { splitAgentRole } from '../shared/agentRole';
 import type { CompanyProfile } from '../shared/companyProfile';
+import { officeIndustry } from '../shared/industries';
 import { MailError } from './mail';
 import type { LogoResult } from './siteLogo';
 
@@ -148,15 +149,17 @@ export class CaseStudyService {
       return { id: a.id, name: a.name, role, ...(roleDescription ? { roleDescription } : {}), jobs: mine.map((j) => j.label), schedules: mine, tools: this.d.tools(a.id), figure, isMichael: !!a.isGod };
     });
     const kept = input.showName ? this.d.readLogo() : null;
+    const industry = officeIndustry(cfg.businessType, this.d.typeName(cfg.businessType), p);
     const ran = s.running ?? { ms: 0, awayMs: 0 };
     return {
       paper: this.d.paper(),
       showName: input.showName,
       businessName: cfg.businessName,
       website: p.website,
-      businessType: p.industry || this.d.typeName(cfg.businessType),
+      businessType: industry.label,
       city: cfg.businessCity || p.address?.city,
-      industry: p.industry,
+      // Their own words can say who they are, so a page without the name leaves them out.
+      industry: industry.picked && !input.showName ? undefined : industry.words,
       serviceArea: p.serviceArea,
       hours: p.hours,
       languages: p.languages,
