@@ -1,5 +1,5 @@
-- **Michael asks before anyone moves to a newer model, like Opus 5.6.**
-- A team member's questions come to Needs you.
-- A good reply is never refused for its own questions.
-- Don't send can say why.
-- Fewer settings, and fixes for issues 863, 866, 869 and 870.
+- **A suspect card says why, and nothing of theirs opens from it.**
+- You talk only to Michael. Talk 1:1 is gone.
+- A command asks you only when work could be lost for good.
+- Research privacy fits your kind of business, with far fewer cards.
+- Fixes for GitHub work, slow computers, long running Mac offices and Antigravity mail.
