@@ -1,7 +1,8 @@
 # Gmail through the Gmail API (`gmail.modify`)
 
-Status: planned 2026-12-21, owner chose the move. Step 0, the probe, was run and
-answered on 2026-12-23 (below); nothing else is built. Replaces decision GS-3 of
+Status: owner chose the move on 2026-12-21. Step 0, the probe, was answered on 2026-12-23
+(below). Steps 1 to 5 were built the same day, behind `GMAIL_SIGNIN`, which stays off in releases.
+Left: step 6 on a real Gmail account, then Google's steps. Replaces decision GS-3 of
 [gmail-signin.md](gmail-signin.md) (IMAP and SMTP with `https://mail.google.com/`). Everything else
 decided there stands: one Google project, the mailbox linked to the Google account (GS-5), several
 Gmail accounts per business each given to its own members (GS-R1), the `GMAIL_SIGNIN` flag (GS-6),
@@ -38,7 +39,7 @@ member tools, approvals, email tab
      createImap / createSmtp
         |                |
   app password       Google token
-  ImapFlow,          GmailApiClient, GmailApiSender   (new, src/main/gmailApi.ts)
+  ImapFlow,          GmailApiClient   (new, src/main/gmailApi.ts)
   nodemailer         fetch to gmail.googleapis.com, no new dependency
 ```
 
@@ -59,7 +60,7 @@ How each call maps:
 | draft | `drafts.create` |
 | send | `drafts.create`, then `drafts.send` (point 3) |
 | `References` search | the parent's thread, kept to messages that name it |
-| our own Message-ID | `X-DBM-Send`, a random value in our own header (point 3) |
+| our own Message-ID | `X-Dbm-Send`, a random value in our own header (point 3) |
 
 ### Things that need care
 
@@ -71,19 +72,23 @@ How each call maps:
    `resources/md-mail-mcp.cjs`. Plain numbers stay valid for the other providers. A numeric
    id from before a switch is refused with "search again", never guessed.
 2. **Order.** `messages.list` gives the newest date first, across pages (probed; Google does not write
-   it down). The client still sorts each page by `internalDate`.
+   it down). A list gives ids only, so the client keeps Google's order.
 3. **Send once.** Gmail replaces our Message-ID on every kind of send, and in drafts, and keeps no
    trace of it. So looking in Sent for our own id, as today, can't work. What does work:
-   - Every send makes a draft first. The draft's id, its thread and a random `X-DBM-Send` value go in
+   - Every send makes a draft first. The draft's id, its thread and a random `X-Dbm-Send` value go in
      the send journal before `drafts.send` is called.
    - A draft can be sent only once: a second `drafts.send`, even at the same moment, is refused with
      404 and one email goes out. So a lost answer is retried with the same draft, never a new one.
-   - On a 404, the draft's thread is read for a SENT message with our `X-DBM-Send`. Found: it was
+   - On a 404, the draft's thread is read for a SENT message with our `X-Dbm-Send`. Found: it was
      sent. Not found (someone deleted the draft): "may have gone out", as today.
    - An app stopped mid send looks in the thread the same way. It does not send by itself.
    - A lost answer to `drafts.create` leaves at most a spare draft, never a second email. The next
-     try looks for it by `X-DBM-Send` among the drafts and uses it.
+     try looks for it by `X-Dbm-Send` among the drafts and uses it.
    - After a send the real Message-ID is read back and recorded, so replies and the email tab find it.
+   - A draft that is still there after a failed send is taken back before the member hears "Not sent",
+     so the same email in other words can't become a second one. Only a delete that Gmail confirms,
+     with nothing in Sent, counts as not sent. If the draft can be neither found in Sent nor taken
+     back, the member hears that it may have gone out.
    - Customers' mail programs can see the header, so its value says nothing: random letters only.
 4. **Search text is not commands.** Quotes do NOT stop Gmail's operators: `"subject:x"`, `"a OR b"`
    and `"{a b}"` all ran as commands in the probe. So a member's words are put in small letters,
@@ -103,7 +108,9 @@ How each call maps:
    the app password is deleted, the switch reads each recorded message's `X-GM-MSGID` over IMAP
    (Google documents it as the same id in decimal) and rewrites the rows. When the old password no
    longer works, inbox mail that is read and no newer than the last handled row is recorded instead.
-   If the record cannot be written, the switch is refused and the old login stays.
+   If the record cannot be written, the switch is refused and the old login stays. The old rows stay
+   beside the new ones until the first search, so a switch that is not saved loses nothing. Going back to an
+   app password carries the record back the same way.
 9. **Errors.** 401: forget the token, one fresh try, then the account needs you. 403 `domainPolicy`:
    "Your Google Workspace admin has turned off Gmail for apps." 403 API not enabled: a build problem,
    not the owner's; logged, and never "sign in again". 429, 5xx and no network: passing.
@@ -140,7 +147,8 @@ allow on their Access tab."
    | Mark read, archive, junk | Work; the message id stays the same |
 
    Not probed: the Message-ID as the customer receives it (needs a second account), and attachments
-   over 300 KB. Both are checked in step 6.
+   over 300 KB. A message over 3 MB is made a draft by upload, a call the probe did not make. Nor was
+   deleting a draft while Gmail is still sending it. All are checked in step 6.
 1. **Ids.** Widen the id type and fix the places in point 1. No Gmail code yet; all current mail tests
    pass unchanged.
 2. **Read side.** `GmailApiClient`: connect, folders, search, fetch, parts, limits, errors.

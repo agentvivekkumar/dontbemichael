@@ -102,3 +102,18 @@ test('closed, it is not ready and mark throws, so nothing is left unrecorded', (
   assert.equal(store.ready(), false);
   assert.throws(() => store.mark('office', '7', [1], undefined), /not open/);
 });
+
+test('a change of sign in: Gmail ids are kept as text beside numbers, and the rows are swapped in one step', (t) => {
+  // Value: protects=the record a Gmail mailbox carries over (gmail-api.md, point 8); fails_when=SQLite or the store turns a Gmail id into a number, or one mailbox's swap touches another; why_new=ids were numbers only
+  const { store } = setup(t);
+  store.mark('office', '7', [41], 'Finance');
+  store.mark('other', '7', [3], undefined);
+  assert.deepEqual(store.rows('office'), [{ uidValidity: '7', uid: 41, label: 'Finance', at: 1000 }]);
+  store.replace('office', [{ uidValidity: 'gmail', uid: 'g1234567890123456', label: 'Finance', at: 1000 }]);
+  store.mark('office', 'gmail', ['g18c5f3e5'], undefined);
+  const read = store.handled('office', 'gmail');
+  assert.deepEqual([[...read.uids].sort(), read.restarted], [['g1234567890123456', 'g18c5f3e5'], false]);
+  store.prune('office', 'gmail', new Set(['g18c5f3e5']));
+  assert.deepEqual([...store.handled('office', 'gmail').uids], ['g18c5f3e5']);
+  assert.deepEqual([...store.handled('other', '7').uids], [3]);
+});

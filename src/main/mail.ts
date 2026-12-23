@@ -12,6 +12,9 @@
  * instead of sending twice, and a send that times out is looked up in Sent before
  * it is reported (send once).
  *
+ * A Gmail mailbox signed in with Google is read and sent through the Gmail API
+ * instead (gmailApi.ts, docs/designs/gmail-api.md), behind the same interface.
+ *
  * The IMAP and SMTP factories are injected so tests can use a fake client or
  * local test servers (eng review E4).
  */
@@ -23,7 +26,8 @@ import nodemailer from 'nodemailer';
 import MailComposer from 'nodemailer/lib/mail-composer';
 import { simpleParser } from 'mailparser';
 import { writeFileAtomic } from './atomicFile';
-import type { HandledMail } from './mailHandled';
+import type { HandledMail, HandledRow } from './mailHandled';
+import { GMAIL_VALIDITY, GmailApiClient, GmailApiError, SEND_TAG_HEADER, uidFromImapId } from './gmailApi';
 import { SECRETS_FILE_UNREADABLE } from '../shared/secretStore';
 import {
   MAIL_TOOL_OPS,
@@ -99,17 +103,20 @@ const TEXT_PART_MAX_BYTES = 1_000_000;
 /** How much of a saved file's text is screened. */
 const ATTACHMENT_SCREEN_CHARS = 2_000_000;
 const IDLE_CLOSE_MS = 5 * 60_000;
-/** Gmail ends an IMAP session signed in with a Google token when the token
- *  expires (about an hour; docs/designs/gmail-signin.md, eng A1). A signed in
- *  mailbox opens with a token good for at least this long, and retires its
- *  connection this long before the token ends, between calls (each call is
- *  bounded by CALL_TIMEOUT_MS, so none straddles the cut). */
+/** A Google access token ends after about an hour (docs/designs/gmail-signin.md,
+ *  eng A1). A signed in mailbox opens with a token good for at least this
+ *  long, and retires its client this long before the token ends, between calls
+ *  (each call is bounded by CALL_TIMEOUT_MS, so none straddles the cut). */
 const TOKEN_MIN_VALID_MS = 10 * 60_000;
 const TOKEN_RETIRE_EARLY_MS = 2 * 60_000;
 const SEND_MEMORY_MS = 10 * 60_000;
 /** How long a send the app stopped in the middle of stays refused. Longer than
  *  the repeat window: whether it went out is unknown, and such sends are rare. */
 const PENDING_MEMORY_MS = 24 * 60 * 60_000;
+/** A repeat of a send that stopped midway and cannot be found. */
+const MAY_HAVE_GONE = 'This email may already have gone out: sending it was interrupted, and it is not in Sent yet. Do not send it again; tell Michael, so the owner can check with the recipient.';
+/** A send whose answer never came, and which is not in Sent. */
+const DROPPED_MID_SEND = 'This email may already have gone out: the connection dropped before the mail server answered, and it is not in Sent yet. Do not send it again; tell Michael, so the owner can check Sent.';
 /** The most mail one send may forward or attach from, in all. */
 const REFERENCE_MAX_BYTES = 25 * 1024 * 1024;
 /** The last email finder's bounds (docs/designs/reply-card-last-email.md, M1):
@@ -160,6 +167,13 @@ export function neverReachedServer(e: unknown): boolean {
   return typeof err?.message === 'string' && /^(Connection timeout|Greeting never received)\b/.test(err.message);
 }
 
+/** A message in one folder: IMAP's number, or a Gmail API id ("g18c5f3"). */
+export type MailUid = number | string;
+
+/** Newest first. IMAP numbers messages as they arrive; the Gmail client
+ *  already gives the newest first, and its ids have no order. */
+const newestFirst = (uids: MailUid[] | false): MailUid[] => [...(uids || [])].sort((a, b) => (typeof a === 'number' && typeof b === 'number' ? b - a : 0));
+
 /** The slice of ImapFlow this module uses (so tests can inject a fake). */
 export interface ImapLike {
   usable?: boolean;
@@ -169,12 +183,14 @@ export interface ImapLike {
   list(): Promise<Array<{ path: string; specialUse?: string; flags?: Set<string>; delimiter?: string }>>;
   /** `readOnly` opens the folder with EXAMINE, so nothing in it can change. */
   getMailboxLock(path: string, opts?: { readOnly?: boolean }): Promise<{ release(): void }>;
-  search(query: Record<string, unknown>, opts?: { uid?: boolean }): Promise<number[] | false>;
+  search(query: Record<string, unknown>, opts?: { uid?: boolean }): Promise<MailUid[] | false>;
+  /** The last search stopped before it had found everything (Gmail API). */
+  capped?: boolean;
   fetchOne(uid: string | number, query: Record<string, unknown>, opts?: { uid?: boolean }): Promise<any>;
-  fetch(range: string | number[], query: Record<string, unknown>, opts?: { uid?: boolean }): AsyncIterable<any>;
+  fetch(range: string | MailUid[], query: Record<string, unknown>, opts?: { uid?: boolean }): AsyncIterable<any>;
   append(path: string, content: Buffer | string, flags?: string[]): Promise<unknown>;
-  messageFlagsAdd?(range: string | number[], flags: string[], opts?: { uid?: boolean; useLabels?: boolean }): Promise<unknown>;
-  messageMove?(range: string | number[], destination: string, opts?: { uid?: boolean }): Promise<unknown>;
+  messageFlagsAdd?(range: string | MailUid[], flags: string[], opts?: { uid?: boolean; useLabels?: boolean }): Promise<unknown>;
+  messageMove?(range: string | MailUid[], destination: string, opts?: { uid?: boolean }): Promise<unknown>;
   mailboxCreate?(path: string): Promise<unknown>;
   /** The open folder (ImapFlow): its UIDVALIDITY names the uids a handled
    *  record keeps (keep-mail-in-inbox.md). */
@@ -269,7 +285,8 @@ function attachmentNodes(root: BodyNode): BodyNode[] {
  * numbers each folder separately, so an id carries its folder: a plain number
  * is the inbox (every id from before this), "sent:12", "archive:12", and
  * "label:Finance:12". A bare number is never read in another folder, where it
- * would open a different message.
+ * would open a different message. A mailbox signed in with Google has Gmail's
+ * own ids in place of the number ("g18c5f3", "archive:g18c5f3").
  */
 export type FolderKey = 'inbox' | 'sent' | 'archive' | { label: string };
 
@@ -290,16 +307,25 @@ export function messageIdFor(key: FolderKey, uid: number | string): string {
   return typeof key === 'string' ? `${key}:${uid}` : `label:${key.label}:${uid}`;
 }
 
-/** The folder and IMAP uid an id names. Anything else is refused, never guessed. */
+/** A Gmail API id, as the ids of a mailbox signed in with Google end. */
+const GMAIL_ID = /^g[0-9a-f]{1,16}$/;
+
+/** The folder and uid an id names. Anything else is refused, never guessed. */
 export function parseMessageId(id: string): { key: FolderKey; uid: string } {
   const s = String(id).trim();
-  if (/^\d+$/.test(s)) return { key: 'inbox', uid: s };
-  const m = /^(sent|archive):(\d+)$/.exec(s) ?? /^label:(.+):(\d+)$/.exec(s);
+  if (/^\d+$/.test(s) || GMAIL_ID.test(s)) return { key: 'inbox', uid: s };
+  const m = /^(sent|archive):(\d+|g[0-9a-f]{1,16})$/.exec(s) ?? /^label:(.+):(\d+|g[0-9a-f]{1,16})$/.exec(s);
   if (!m) throw new MailError('bad-request', `"${s}" is not a message id from search.`);
   return { key: m[1] === 'sent' || m[1] === 'archive' ? m[1] : { label: m[1] }, uid: m[2] };
 }
 
-const uidOf = (id: string): number => Number(id.slice(id.lastIndexOf(':') + 1));
+/** An inbox id an agent gave, as its uid; null when it is not one. */
+function inboxUid(v: unknown): MailUid | null {
+  const s = typeof v === 'string' ? v.trim() : v;
+  if (typeof s === 'string' && GMAIL_ID.test(s)) return s;
+  const n = Number(s);
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
 
 /** The most messages one archive, mark_read or mark_junk call moves. */
 const ORGANIZE_MAX = 50;
@@ -363,8 +389,8 @@ export interface OrganizedMove {
   messages: Array<{ id: string; from: string; subject: string }>;
 }
 
-/** How a connection logs in: an app password, or a signed in mailbox's Google
- *  access token (XOAUTH2, docs/designs/gmail-signin.md). */
+/** How a mailbox logs in: an app password over IMAP and SMTP, or a signed in
+ *  mailbox's Google access token through the Gmail API. */
 export type MailSecret = string | { accessToken: string };
 
 export interface MailDeps {
@@ -378,8 +404,10 @@ export interface MailDeps {
   forgetAccessToken?(mailboxId: string): void;
   /** MB-7: record connected / needs-attention on the mailbox. */
   markStatus(mailboxId: string, status: 'connected' | 'needs-attention', reason?: string): void;
-  createImap?(server: MailServer, user: string, pass: MailSecret): ImapLike;
-  createSmtp?(server: MailServer, user: string, pass: MailSecret): SmtpLike;
+  createImap?(server: MailServer, user: string, pass: string): ImapLike;
+  createSmtp?(server: MailServer, user: string, pass: string): SmtpLike;
+  /** The Gmail API's network and its waits between tries. Injected by tests. */
+  gmail?: { fetchImpl?: typeof fetch; wait?: (ms: number) => Promise<void> };
   /** MX lookup for the Microsoft 365 check (issue 39). Injected so tests run offline. */
   resolveMx?(domain: string): Promise<Array<{ exchange: string }>>;
   log?(line: string): void;
@@ -403,8 +431,12 @@ function uidValidityOf(c: ImapLike): string {
 
 /** Why a mailbox that keeps mail cannot record handled mail right now. */
 const HANDLED_UNAVAILABLE = 'This mailbox keeps mail in the inbox, and the app cannot record which mail is dealt with right now, so nothing was changed. Try again in a few minutes.';
+/** Why a Gmail mailbox cannot change how it signs in right now. */
+export const HANDLED_NOT_CARRIED = 'Nothing was changed. The team already dealt with mail that is still in this inbox, and the app could not carry that record over, so it would come back as new. Try again in a few minutes.';
 /** Why an inbox search of a mailbox that keeps (or kept) mail cannot run now. */
 const HANDLED_UNREADABLE = 'The app cannot read its record of the mail the team already dealt with right now, so this inbox search could show answered mail as new. Nothing was searched; try again in a few minutes.';
+/** Why a search's total is not the exact one. */
+const SEARCH_CAPPED = 'At least this many: the search stopped at the newest 10,000. Narrow it with from, subject, text or since.';
 /** Why an inbox search leaves mail out after Keep mail in the inbox went off. */
 const HANDLED_AFTER_OFF = 'The team dealt with these while this mailbox kept mail in the inbox; the owner has since turned that off. They are still in the inbox and already answered, so they are left out. Add include_handled to see them.';
 
@@ -415,53 +447,68 @@ const HANDLED_AFTER_OFF = 'The team dealt with these while this mailbox kept mai
 
 /** ImapFlow's options for a server. It refuses doSTARTTLS next to secure, so
  *  it is set only for a STARTTLS server. */
-export function imapOptions(server: MailServer, user: string, pass: MailSecret) {
+export function imapOptions(server: MailServer, user: string, pass: string) {
   return {
     host: server.host, port: server.port, secure: server.secure, ...(server.secure ? {} : { doSTARTTLS: true }),
-    // imapflow signs in with XOAUTH2 when given an access token.
-    auth: typeof pass === 'string' ? { user, pass } : { user, accessToken: pass.accessToken },
+    auth: { user, pass },
     logger: false as const, connectionTimeout: 15_000, greetingTimeout: 15_000, socketTimeout: 60_000
   };
 }
 
 /** nodemailer's options for a server. */
-export function smtpOptions(server: MailServer, user: string, pass: MailSecret) {
+export function smtpOptions(server: MailServer, user: string, pass: string) {
   return {
     host: server.host, port: server.port, secure: server.secure, requireTLS: !server.secure,
-    auth: typeof pass === 'string' ? { user, pass } : { type: 'OAuth2' as const, user, accessToken: pass.accessToken },
+    auth: { user, pass },
     connectionTimeout: 15_000, greetingTimeout: 15_000, socketTimeout: 45_000
   };
 }
 
-function defaultImap(server: MailServer, user: string, pass: MailSecret): ImapLike {
+function defaultImap(server: MailServer, user: string, pass: string): ImapLike {
   return new ImapFlow(imapOptions(server, user, pass)) as unknown as ImapLike;
 }
 
-function defaultSmtp(server: MailServer, user: string, pass: MailSecret): SmtpLike {
+function defaultSmtp(server: MailServer, user: string, pass: string): SmtpLike {
   return nodemailer.createTransport(smtpOptions(server, user, pass)) as unknown as SmtpLike;
 }
 
 /** Words for a signed in mailbox Google stopped accepting. */
 export const GOOGLE_MAIL_REFUSED = 'Google no longer accepts this sign in. Sign in again.';
-/** Gmail with IMAP turned off for the account (a Workspace admin's setting). */
+/** Gmail with IMAP turned off for the account (a Workspace admin's setting):
+ *  an app password mailbox needs IMAP; one signed in with Google does not. */
 export const IMAP_OFF_REASON = 'IMAP is off for this Google account. In Google Workspace the admin turns it on in the Google Admin console, under Apps, Gmail, End User Access.';
+/** Google Workspace with Gmail closed to apps by the admin. */
+export const GMAIL_ADMIN_OFF = 'Your Google Workspace admin has turned off Gmail for apps.';
 
-/** Plain-language classification of an IMAP or SMTP failure. `auth` is how
- *  the mailbox logs in: a signed in mailbox is never told about app passwords. */
-export function classifyMailError(e: unknown, auth?: MailboxRecord['auth']): MailError {
+/** What a Gmail API failure means for the mailbox. Only `auth` and
+ *  `provider-blocked` mark it as needing the owner. */
+function gmailError(e: GmailApiError): MailError {
+  switch (e.kind) {
+    case 'auth': return new MailError('auth', GOOGLE_MAIL_REFUSED);
+    case 'scope': return new MailError('auth', GMAIL_NOT_GIVEN);
+    case 'admin-off': return new MailError('provider-blocked', GMAIL_ADMIN_OFF);
+    case 'no-mailbox': return new MailError('provider-blocked', 'This Google account has no Gmail mailbox.');
+    // The app's own Google project, so signing in again would change nothing.
+    case 'api-off': return new MailError('unsupported', 'This version of the app cannot reach Gmail. Signing in again does not help; update the app from dontbemichael.com.');
+    case 'limited': return new MailError('network', 'Gmail asked the app to slow down. Try again in a few minutes.');
+    case 'network': return new MailError('network', "Couldn't reach Gmail. Check your connection and try again.");
+    case 'closed': return new MailError('network', 'The mailbox connection was closed. Try again.');
+    case 'timeout': return new MailError('timeout', 'Gmail took too long to answer.');
+    case 'not-found': return new MailError('not-found', 'That is no longer in the mailbox. Search again.');
+    default: return new MailError('unknown', `Gmail returned an error: ${e.message}`);
+  }
+}
+
+/** Plain-language classification of a mail failure. */
+export function classifyMailError(e: unknown): MailError {
   if (e instanceof MailError) return e;
+  if (e instanceof GmailApiError) return gmailError(e);
   const err = e as { code?: string; authenticationFailed?: boolean; responseText?: string; response?: string; message?: string };
   const text = `${err?.responseText ?? ''} ${err?.response ?? ''} ${err?.message ?? ''}`;
-  // Gmail with IMAP off for the account says so at login, either way of signing in.
+  // Gmail with IMAP off for the account says so at login.
   if (/not enabled for IMAP/i.test(text)) return new MailError('provider-blocked', IMAP_OFF_REASON);
-  // Gmail closes a token signed session when the token ends (eng A1, O5):
-  // the next call opens a new one, so it is passing, not a refusal.
-  if (/session expired/i.test(text)) return new MailError('network', "The mail server closed the connection. Try again; the app opens a new one.");
-  if (auth === 'google') {
-    if (err?.authenticationFailed || err?.code === 'EAUTH' || /AUTHENTICATIONFAILED|invalid credentials|authentication failed|(?:^|\s)535[\s-]|application-specific password|web login required/i.test(text)) {
-      return new MailError('auth', GOOGLE_MAIL_REFUSED);
-    }
-  }
+  // A server that ends an old session: the next call opens a new one.
+  if (/session expired/i.test(text)) return new MailError('network', 'The mail server closed the connection. Try again; the app opens a new one.');
   // Google says this when the normal password is used with 2 Step Verification
   // on: it wants an app password, it is not refusing one (eng review of the
   // Google step cards, 2026-10-26). Worded for the dialog and the card alike.
@@ -572,6 +619,15 @@ interface OpenBox {
   timer?: ReturnType<typeof setTimeout>;
 }
 
+/** A send whose answer has not come back. */
+interface PendingSend {
+  at: number;
+  messageId: string;
+  /** Sent through the Gmail API: our header's value, and the draft once it is
+   *  made. Without a draft nothing can have gone out. */
+  gmail?: { tag: string; draftId?: string; threadId?: string };
+}
+
 export class MailService {
   private readonly boxes = new Map<string, OpenBox>();
   /** Last status written per mailbox, so a working call does not rewrite
@@ -581,14 +637,14 @@ export class MailService {
   /** Sends handed to the server whose answer has not come back, saved before
    *  the server sees them. Outside a running send, one is left over from a run
    *  that stopped mid-send: it may have gone out, so it is not sent again. */
-  private readonly pending = new Map<string, { at: number; messageId: string }>();
+  private readonly pending = new Map<string, PendingSend>();
   /** Sends in progress by the same key, so an identical send that overlaps
    *  waits for the first and gets its result instead of sending again. */
   private readonly inFlight = new Map<string, Promise<{ sent: boolean; messageId: string }>>();
   /** Recent searches' ids, newest first, so a later page doesn't search the
    *  whole folder again. Page one always searches. */
-  private readonly searches = new Map<string, { mailbox: string; at: number; uids: number[] }>();
-  private readonly createImap: NonNullable<MailDeps['createImap']>;
+  private readonly searches = new Map<string, { mailbox: string; at: number; uids: MailUid[]; capped: boolean }>();
+  private readonly createImap: (server: MailServer, user: string, pass: MailSecret) => ImapLike;
   private readonly createSmtp: NonNullable<MailDeps['createSmtp']>;
   private readonly resolveMx: NonNullable<MailDeps['resolveMx']>;
 
@@ -599,14 +655,19 @@ export class MailService {
     // signed in), and an emitter with no listener throws, which ends the app
     // process on an unhandled rejection (seen on the Windows runner, 0.3.5 ship).
     // A failure that matters still rejects the command that was waiting on it.
-    this.createImap = (...a) => {
-      const client = createImap(...a);
+    this.createImap = (server, user, pass) => {
+      if (typeof pass !== 'string') return this.gmailClient(user, pass);
+      const client = createImap(server, user, pass);
       client.on?.('error', () => { /* reported through the command that failed */ });
       return client;
     };
     this.createSmtp = deps.createSmtp ?? defaultSmtp;
     this.resolveMx = deps.resolveMx ?? resolveMx;
     this.loadJournal();
+  }
+
+  private gmailClient(address: string, secret: { accessToken: string }): GmailApiClient {
+    return new GmailApiClient(address, secret.accessToken, this.deps.gmail);
   }
 
   /** Reload the recent sends a previous run recorded, dropping any too old to count. */
@@ -617,10 +678,10 @@ export class MailService {
       const raw = JSON.parse(readFileSync(this.deps.journalPath, 'utf8'));
       if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
         const now = Date.now();
-        for (const [k, v] of Object.entries(raw as Record<string, { at?: number; messageId?: string; pending?: boolean }>)) {
+        for (const [k, v] of Object.entries(raw as Record<string, { at?: number; messageId?: string; pending?: boolean; gmail?: PendingSend['gmail'] }>)) {
           if (v && typeof v.at === 'number' && typeof v.messageId === 'string') {
             if (v.pending === true) {
-              if (now - v.at <= PENDING_MEMORY_MS) this.pending.set(k, { at: v.at, messageId: v.messageId });
+              if (now - v.at <= PENDING_MEMORY_MS) this.pending.set(k, { at: v.at, messageId: v.messageId, ...(typeof v.gmail?.tag === 'string' ? { gmail: v.gmail } : {}) });
             } else if (now - v.at <= SEND_MEMORY_MS) {
               this.sent.set(k, { at: v.at, result: { messageId: v.messageId } });
             }
@@ -634,12 +695,12 @@ export class MailService {
   private saveJournal(): boolean {
     if (!this.deps.journalPath) return true;
     try {
-      const data: Record<string, { at: number; messageId: string; pending?: true }> = {};
+      const data: Record<string, PendingSend & { pending?: true }> = {};
       for (const [k, v] of this.sent) {
         data[k] = { at: v.at, messageId: v.result.messageId };
       }
       for (const [k, v] of this.pending) {
-        data[k] = { at: v.at, messageId: v.messageId, pending: true };
+        data[k] = { ...v, pending: true };
       }
       writeFileAtomic(this.deps.journalPath, JSON.stringify(data, null, 2), 0o600);
       return true;
@@ -658,6 +719,20 @@ export class MailService {
     return rec;
   }
 
+  /** The folder and uid an id names in this mailbox. An id from before its
+   *  login changed (an IMAP number, or a Gmail id) names nothing now, and is
+   *  never guessed at. */
+  private locate(id: string, messageId: string): { key: FolderKey; uid: string } {
+    const at = parseMessageId(messageId);
+    this.checkUid(id, at.uid, messageId);
+    return at;
+  }
+  private checkUid(id: string, uid: MailUid, messageId = String(uid)): void {
+    if (GMAIL_ID.test(String(uid)) !== (this.record(id).auth === 'google')) {
+      throw new MailError('not-found', `"${messageId}" is from before this mailbox's sign in changed. Search again for its current id.`);
+    }
+  }
+
   private password(id: string): string {
     const pass = this.deps.getPassword(id);
     if (!pass) throw new MailError('auth', 'This mailbox has no saved password. Fix it in Settings.');
@@ -671,12 +746,6 @@ export class MailService {
     if (!this.deps.getAccessToken) throw new MailError('auth', 'This build cannot use a mailbox signed in with Google. Update the app from dontbemichael.com.');
     const t = await this.deps.getAccessToken(rec.id, minValidMs);
     return { secret: { accessToken: t.token }, retireAt: t.expiresAt - TOKEN_RETIRE_EARLY_MS };
-  }
-
-  /** classifyMailError with the mailbox's own words. */
-  private classify(id: string, e: unknown): MailError {
-    const auth = (this.deps.getConfig().mailboxes ?? []).find((m) => m.id === id)?.auth;
-    return classifyMailError(e, auth);
   }
 
   /** A signed in mailbox the mail server refused: forget the token it used,
@@ -718,6 +787,10 @@ export class MailService {
       ({ secret: pass, retireAt } = await this.secret(rec));
       // Another call may have opened the mailbox while the token came.
       if (this.boxes.has(id)) return this.imap(id);
+      // Or the owner changed how it signs in: this token is then for the old
+      // login, whose message ids the handled record no longer has.
+      const latest = this.record(id);
+      if (latest.auth !== rec.auth || latest.googleAccountId !== rec.googleAccountId) return this.imap(id);
     } else pass = this.password(id);
     const client = this.createImap(rec.imap, rec.address, pass);
     // A replaced socket can finish closing after its successor connects.
@@ -780,6 +853,10 @@ export class MailService {
     const box = this.boxes.get(id);
     if (box?.ready) box.cancelled = true;
     this.drop(id);
+    this.forgetSearches(id);
+  }
+  private forgetSearches(id: string): void {
+    for (const [k, v] of this.searches) if (v.mailbox === id) this.searches.delete(k);
   }
 
   /** Run `fn` with the folder locked; one reconnect after a dropped socket
@@ -799,10 +876,12 @@ export class MailService {
           return out;
         } finally { lock.release(); }
       } catch (e) {
-        const err = this.classify(id, e);
+        const err = classifyMailError(e);
         // A signed in mailbox refused with a token that looked good: one more
         // try with a new token before the mailbox is marked (CEO Section 2).
-        if (err.kind === 'auth' && attempt === 0 && !started && !(err instanceof GoogleAccountMailError) && this.forgetToken(id)) { if (client) this.drop(id, client); continue; }
+        // The Gmail API checks the token on every call, and a refused call did
+        // nothing, so it counts there after the start too.
+        if (err.kind === 'auth' && attempt === 0 && (!started || e instanceof GmailApiError) && !(err instanceof GoogleAccountMailError) && this.forgetToken(id)) { if (client) this.drop(id, client); continue; }
         // Acquisition failures clean up their own pending socket in imap.
         // An older operation must not drop a replacement another caller owns.
         // An append the server may already have kept is not sent again: only
@@ -893,12 +972,14 @@ export class MailService {
       if (!Object.keys(query).length) query.all = true;
       // Never the owner's unsent drafts: Gmail's All Mail (the archive) holds them too.
       query.draft = false;
-      let newest = await this.searchIds(c, id, key, query, page);
+      const found = await this.searchIds(c, id, key, query, page);
+      let newest = found.uids;
       let handledCount = 0;
       const record = this.deps.handled;
       if (hideHandled && record?.ready()) {
+        this.requireCurrent(id, c);
         const validity = uidValidityOf(c);
-        let handled = new Set<number>();
+        let handled = new Set<MailUid>();
         try {
           const read = record.handled(id, validity);
           handled = read.uids;
@@ -913,8 +994,10 @@ export class MailService {
         // only: a failure leaves the rows and the search stands.
         if (handled.size && page === 0) {
           try {
-            const inbox = query.all === true ? newest : [...((await c.search({ all: true }, { uid: true })) || [])];
-            record.prune(id, validity, new Set(inbox));
+            const all = query.all === true ? found : { uids: (await c.search({ all: true, draft: false }, { uid: true })) || [], capped: c.capped === true };
+            this.requireCurrent(id, c);
+            // A list that stopped early does not show what left the inbox.
+            if (!all.capped) record.prune(id, validity, new Set(all.uids));
           } catch (e) {
             this.deps.log?.(`[mail] handled record not pruned on ${id}: ${String((e as Error)?.message ?? e).slice(0, 120)}`);
           }
@@ -939,7 +1022,8 @@ export class MailService {
           });
         }
       }
-      messages.sort((a, b) => uidOf(b.id) - uidOf(a.id));
+      const place = new Map(slice.map((u, i) => [messageIdFor(key, u), i]));
+      messages.sort((a, b) => (place.get(a.id) ?? 0) - (place.get(b.id) ?? 0));
       // An empty inbox is not "no such mail": inbox zero archives everything
       // with an outcome, and the owner's replies live in Sent. Say so in the
       // answer itself (owner, 2026-10-04: Pam searched only the inbox after the
@@ -955,12 +1039,19 @@ export class MailService {
         // Switched off since: say why mail is left out (ship review, 2026-11-28).
         ...(!keeps && handledCount > 0 ? { handled_note: HANDLED_AFTER_OFF } : {})
       } : {};
-      return { folder: folderName(key), messages, total: newest.length, page, more: newest.length > (page + 1) * limit, ...kept, ...hint };
+      return { folder: folderName(key), messages, total: newest.length, page, more: newest.length > (page + 1) * limit, ...(found.capped ? { total_note: SEARCH_CAPPED } : {}), ...kept, ...hint };
     }, 'Searching the mailbox');
   }
 
   /** The handled mail record, for a removed mailbox's rows. */
   handledRecord(): HandledMail | undefined { return this.deps.handled; }
+
+  /** Throws when the mailbox was closed or changed its login while this call
+   *  ran: the handled record is then for other message ids, and reading or
+   *  writing it with these would lose rows. The call is tried again. */
+  private requireCurrent(id: string, c: ImapLike): void {
+    if (this.boxes.get(id)?.client !== c) throw new MailError('network', 'The mailbox connection was closed. Try again.');
+  }
 
   /** Whether the owner chose Keep mail in the inbox for this mailbox. */
   private keepsMail(id: string): boolean {
@@ -974,17 +1065,18 @@ export class MailService {
 
   /** The ids a query matches, newest first. A later page reuses what its
    *  first page found, for up to SEARCH_KEEP_MS. */
-  private async searchIds(c: ImapLike, id: string, key: FolderKey, query: Record<string, unknown>, page: number): Promise<number[]> {
+  private async searchIds(c: ImapLike, id: string, key: FolderKey, query: Record<string, unknown>, page: number): Promise<{ uids: MailUid[]; capped: boolean }> {
     const now = Date.now();
     for (const [k, v] of this.searches) if (now - v.at > SEARCH_KEEP_MS) this.searches.delete(k);
     const cacheKey = JSON.stringify([id, key, query]);
     const kept = this.searches.get(cacheKey);
-    if (page > 0 && kept) return kept.uids;
-    const uids = [...((await c.search(query, { uid: true })) || [])].sort((a, b) => b - a);
+    if (page > 0 && kept) return kept;
+    const uids = newestFirst(await c.search(query, { uid: true }));
+    const capped = c.capped === true;
     this.searches.delete(cacheKey);
-    this.searches.set(cacheKey, { mailbox: id, at: now, uids });
+    this.searches.set(cacheKey, { mailbox: id, at: now, uids, capped });
     if (this.searches.size > SEARCHES_KEPT) this.searches.delete(this.searches.keys().next().value!);
-    return uids;
+    return { uids, capped };
   }
 
   /**
@@ -997,31 +1089,32 @@ export class MailService {
    * sender and subject, read just before the move, for the owner's list of
    * organized mail; `folder` is where archived mail went (null: All Mail).
    */
-  async organize(id: string, action: 'archive' | 'mark_read' | 'mark_junk', uids: number[], label?: string) {
+  async organize(id: string, action: 'archive' | 'mark_read' | 'mark_junk', uids: MailUid[], label?: string) {
     if (!uids.length) throw new MailError('bad-request', `${action} needs the message ids from search.`);
+    for (const u of uids) this.checkUid(id, u);
     // Keep mail in the inbox (keep-mail-in-inbox.md): archive labels, marks
     // read and records the mail as handled, and nothing moves. Junk still goes.
     const keep = action === 'archive' && this.keepsMail(id);
     if (keep && !this.deps.handled?.ready()) throw new MailError('unsupported', HANDLED_UNAVAILABLE);
     // Moved or marked mail changes what a search finds: search again.
-    for (const [k, v] of this.searches) if (v.mailbox === id) this.searches.delete(k);
+    this.forgetSearches(id);
     return this.inFolder(id, MailService.inbox, async (c) => {
       if (!c.messageFlagsAdd || !c.messageMove) throw new MailError('unsupported', 'This mailbox cannot move messages.');
       // Only the asked-for ids are searched, not the whole inbox.
-      const present = new Set(((await c.search({ uid: uids.join(',') }, { uid: true })) || []).map(Number));
-      const found = uids.filter((u) => present.has(u));
-      const missing = uids.filter((u) => !present.has(u));
+      const present = new Set(((await c.search({ uid: uids.join(',') }, { uid: true })) || []).map(String));
+      const found = uids.filter((u) => present.has(String(u)));
+      const missing = uids.filter((u) => !present.has(String(u)));
       if (!found.length) throw new MailError('not-found', 'None of those messages are in the inbox any more.');
       // Who sent each one and what it said, before it leaves the inbox. A
       // mailbox that cannot say still has its mail moved; the list then shows
       // the move without the words.
-      const words = new Map<number, { from: string; subject: string }>();
+      const words = new Map<string, { from: string; subject: string }>();
       try {
         for await (const m of c.fetch(found, { uid: true, envelope: true }, { uid: true })) {
-          words.set(Number(m.uid), { from: addrText(m.envelope?.from), subject: m.envelope?.subject ?? '' });
+          words.set(String(m.uid), { from: addrText(m.envelope?.from), subject: m.envelope?.subject ?? '' });
         }
       } catch { /* the move stands without the words */ }
-      const about = found.map((u) => ({ id: String(u), from: words.get(u)?.from ?? '', subject: words.get(u)?.subject ?? '' }));
+      const about = found.map((u) => ({ id: String(u), from: words.get(String(u))?.from ?? '', subject: words.get(String(u))?.subject ?? '' }));
       if (action === 'mark_read') {
         await c.messageFlagsAdd(found, ['\\Seen'], { uid: true });
         return { done: found.map(String), missing: missing.map(String), about, folder: null, kept: false };
@@ -1037,6 +1130,7 @@ export class MailService {
         // The record first: mail labelled but not recorded would come back on
         // every inbox search. A label that fails after it leaves the mail
         // handled and unlabelled, which the agent hears as an error.
+        this.requireCurrent(id, c);
         try { this.deps.handled!.mark(id, uidValidityOf(c), found, label); }
         catch { throw new MailError('unsupported', HANDLED_UNAVAILABLE); }
         // Gmail keeps the label beside Inbox; other servers have no labels,
@@ -1091,7 +1185,7 @@ export class MailService {
 
   /** The threading headers of the message a reply answers, without its body. */
   private async replyHeaders(id: string, ref: MailRef): Promise<{ messageId?: string; references?: string | string[] }> {
-    const { key, uid } = parseMessageId(ref.id);
+    const { key, uid } = this.locate(id, ref.id);
     return this.inFolder(id, MailService.folderOf(key), async (c) => {
       const m = await c.fetchOne(uid, { uid: true, headers: ['message-id', 'references'] }, { uid: true }).catch(() => null) as { headers?: Buffer | string } | false | null;
       if (m && m.headers) {
@@ -1124,7 +1218,7 @@ export class MailService {
       let found: Buffer | null;
       try {
         found = await this.inFolder(id, MailService.folderOf(key), async (c) => {
-          const hits = [...((await c.search({ header: { 'message-id': messageId } }, { uid: true })) || [])].sort((a, b) => b - a);
+          const hits = newestFirst(await c.search({ header: { 'message-id': messageId } }, { uid: true }));
           for (const uid of hits.slice(0, 5)) {
             const m = await c.fetchOne(String(uid), { uid: true, headers: ['message-id'] }, { uid: true }).catch(() => null) as { headers?: Buffer | string } | false | null;
             const own = m && m.headers ? (await simpleParser(Buffer.isBuffer(m.headers) ? m.headers : Buffer.from(String(m.headers)))).messageId : undefined;
@@ -1168,7 +1262,7 @@ export class MailService {
     try {
       let parent: Parsed | null = null;
       if (start.ref) {
-        const { key, uid } = parseMessageId(start.ref.id);
+        const { key, uid } = this.locate(id, start.ref.id);
         parent = await this.inFolder(id, MailService.folderOf(key), async (c) => parse(await this.source(c, uid, key, REFERENCE_MAX_BYTES)), 'Reading the message a reply answers');
       } else if (start.messageId) {
         const buf = await this.byMessageId(id, start.messageId);
@@ -1191,7 +1285,7 @@ export class MailService {
       // Later messages in the inbox that answer this one (the sender wrote again).
       const later = await this.inFolder(id, MailService.folderOf('inbox'), async (c) => {
         if (!parent!.messageId) return [] as Parsed[];
-        const hits = [...((await c.search({ header: { references: parent!.messageId } }, { uid: true })) || [])].sort((a, b) => a - b);
+        const hits = newestFirst(await c.search({ header: { references: parent!.messageId } }, { uid: true })).reverse();
         if (hits.length > REPLY_CHECK_MAX.messages) throw new MailError('bad-request', 'too-many');
         const out: Parsed[] = [];
         for (const uid of hits) {
@@ -1266,7 +1360,7 @@ export class MailService {
       for (const key of ['inbox', 'archive'] as const) {
         try {
           const hit = await this.inFolder(id, MailService.folderOf(key), async (c) => {
-            const uids = [...((await c.search({ ...query, draft: false }, { uid: true })) || [])].sort((a, b) => b - a).slice(0, LAST_EMAIL_MAX_HITS);
+            const uids = newestFirst(await c.search({ ...query, draft: false }, { uid: true })).slice(0, LAST_EMAIL_MAX_HITS);
             let top: Seen | null = null;
             for (const uid of uids) {
               const m = await c.fetchOne(String(uid), { uid: true, headers: ['message-id', 'from', 'date', 'subject', 'references'] }, { uid: true }).catch(() => null) as { headers?: Buffer | string } | false | null;
@@ -1287,7 +1381,7 @@ export class MailService {
     try {
       let first: Seen | null = null;
       if (start.ref) {
-        const { key, uid } = parseMessageId(start.ref.id);
+        const { key, uid } = this.locate(id, start.ref.id);
         reads++;
         first = await this.inFolder(id, MailService.folderOf(key), async (c) => head(await this.source(c, uid, key, REFERENCE_MAX_BYTES)), 'Finding the last email', false, left());
       } else if (start.messageId) {
@@ -1350,7 +1444,7 @@ export class MailService {
   }
 
   async read(id: string, messageId: string) {
-    const { key, uid } = parseMessageId(messageId);
+    const { key, uid } = this.locate(id, messageId);
     return this.inFolder(id, MailService.folderOf(key), async (c) => {
       if (!c.download) return this.readWhole(c, uid, key, messageId);
       // The structure first. A small message is read whole, as before; a big
@@ -1387,7 +1481,7 @@ export class MailService {
    *  The size is checked before anything downloads, and again on what arrives,
    *  since a sender's declared size proves nothing. */
   async attachment(id: string, messageId: string, position: number): Promise<{ name: string; bytes: Buffer; from?: string; messageId?: string }> {
-    const { key, uid } = parseMessageId(messageId);
+    const { key, uid } = this.locate(id, messageId);
     return this.inFolder(id, MailService.folderOf(key), async (c) => {
       const m = await c.fetchOne(uid, { uid: true, flags: true, bodyStructure: true, envelope: true }, { uid: true });
       MailService.checkReadable(m, uid, key);
@@ -1555,12 +1649,12 @@ export class MailService {
   /** Connect to the owner's mailbox, find the message, and run `fn` on it in a
    *  read only folder; cancel and errors as the email tab's read. */
   private async withOriginalMessage<T>(key: string, mailboxId: string, messageId: string, label: string,
-    fn: (client: ImapLike, uid: number, address: string) => Promise<T>, timeoutMs = CALL_TIMEOUT_MS): Promise<T> {
+    fn: (client: ImapLike, uid: MailUid, address: string) => Promise<T>, timeoutMs = CALL_TIMEOUT_MS): Promise<T> {
     let rec: MailboxRecord;
     try { rec = this.record(mailboxId); } catch { throw new MailError('not-found', 'mailbox'); }
     let client: ImapLike;
     try { client = this.createImap(rec.imap, rec.address, (await this.secret(rec, CALL_TIMEOUT_MS + timeoutMs)).secret); } catch (e) {
-      const err = classifyMailError(e, rec.auth);
+      const err = classifyMailError(e);
       this.note(mailboxId, err);
       throw err;
     }
@@ -1579,7 +1673,7 @@ export class MailService {
       })()]), timeoutMs, label);
     } catch (e) {
       if (e instanceof MailError && e.kind === 'not-found') throw e;
-      const err = classifyMailError(e, rec.auth);
+      const err = classifyMailError(e);
       this.note(mailboxId, err);
       throw err;
     } finally {
@@ -1592,12 +1686,11 @@ export class MailService {
    *  which covers every label. Elsewhere: the inbox, the archive, Sent, then
    *  every other folder the team may read; never spam, trash or drafts. The
    *  newest copy wins. */
-  private async findOriginal(c: ImapLike, list: Array<{ path: string; specialUse?: string; flags?: Set<string>; delimiter?: string }>, messageId: string): Promise<{ path: string; uid: number } | null> {
-    const look = async (path: string, query: Record<string, unknown>): Promise<number | null> => {
+  private async findOriginal(c: ImapLike, list: Array<{ path: string; specialUse?: string; flags?: Set<string>; delimiter?: string }>, messageId: string): Promise<{ path: string; uid: MailUid } | null> {
+    const look = async (path: string, query: Record<string, unknown>): Promise<MailUid | null> => {
       const lock = await c.getMailboxLock(path, { readOnly: true });
       try {
-        const uids = (await c.search(query, { uid: true })) || [];
-        return uids.length ? Math.max(...uids.map(Number)) : null;
+        return newestFirst(await c.search(query, { uid: true }))[0] ?? null;
       } finally { lock.release(); }
     };
     const all = isGmail(list) ? list.find((f) => f.specialUse === '\\All') : undefined;
@@ -1627,7 +1720,7 @@ export class MailService {
 
   /** One email for the tab. Up to the 25 MB cap it is parsed whole; past it,
    *  headers and text only (the part by part read). */
-  private async originalOf(c: ImapLike, uid: number, address: string): Promise<OriginalEmail> {
+  private async originalOf(c: ImapLike, uid: MailUid, address: string): Promise<OriginalEmail> {
     const id = String(uid);
     const head = await c.fetchOne(id, { uid: true, size: true, envelope: true, bodyStructure: true }, { uid: true });
     if (!head) throw new MailError('not-found', 'message');
@@ -1692,9 +1785,9 @@ export class MailService {
     // of them together): a huge one is refused in plain words, never freezing the app.
     let total = 0;
     const fetch = async (ref: MailRef) => {
-      const { key, uid } = parseMessageId(ref.id);
       let buf: Buffer;
       try {
+        const { key, uid } = this.locate(id, ref.id);
         buf = await this.inFolder(id, MailService.folderOf(key), (c) => this.source(c, uid, key, REFERENCE_MAX_BYTES), 'Fetching the referenced message');
       } catch (e) {
         // An approved forward whose email was archived after it was proposed:
@@ -1741,8 +1834,13 @@ export class MailService {
     const rec = this.record(id);
     const msg = await this.compose(id, rec.address, input, MailService.newMessageId(rec.address));
     const raw = await MailService.build(msg);
-    await this.inFolder(id, MailService.drafts, async (c, path) => { await c.append(path, raw, ['\\Draft', '\\Seen']); }, 'Saving the draft', true, sendTimeoutFor(input));
-    return { saved: true, messageId: String(msg.messageId) };
+    const given = await this.inFolder(id, MailService.drafts, async (c, path) => {
+      if (!(c instanceof GmailApiClient)) { await c.append(path, raw, ['\\Draft', '\\Seen']); return undefined; }
+      // Gmail gives the draft a Message-ID of its own.
+      const d = await c.createDraft(raw, sendTimeoutFor(input));
+      return d.id ? c.messageIdOf(d.id).catch(() => undefined) : undefined;
+    }, 'Saving the draft', true, sendTimeoutFor(input));
+    return { saved: true, messageId: given ?? String(msg.messageId) };
   }
 
   /** `beforeSmtp` runs once the message is built, just before it goes to the
@@ -1772,8 +1870,13 @@ export class MailService {
     if (running) return { ...(await running), repeated: true };
     // Not running, yet saved as handed to the server: the app stopped in the
     // middle of this send, so it is looked for in Sent instead of sent again.
-    const left = this.pending.get(key);
-    const attempt = left ? this.settleInterrupted(key, id, left) : this.sendOnce(key, now, id, input, beforeSmtp);
+    let left = this.pending.get(key);
+    // Recorded for the Gmail API but never made a draft: nothing went out, so
+    // a mailbox now back on an app password sends it as new.
+    if (left?.gmail && !left.gmail.draftId && this.record(id).auth !== 'google') left = undefined;
+    const attempt = this.record(id).auth === 'google' || left?.gmail
+      ? this.sendGmail(key, now, id, input, left, beforeSmtp)
+      : left ? this.settleInterrupted(key, id, left) : this.sendOnce(key, now, id, input, beforeSmtp);
     this.inFlight.set(key, attempt);
     try { return await attempt; } finally { this.inFlight.delete(key); }
   }
@@ -1784,8 +1887,7 @@ export class MailService {
    *  approval, office log), so this caller records it once. If it is not in
    *  Sent, it may still have gone out (only Gmail files sent mail itself; for
    *  the rest the app adds the copy after the server answers), so it is refused. */
-  private async settleInterrupted(key: string, id: string, left: { at: number; messageId: string }): Promise<{ sent: boolean; messageId: string }> {
-    const mayHaveGone = 'This email may already have gone out: sending it was interrupted, and it is not in Sent yet. Do not send it again; tell Michael, so the owner can check with the recipient.';
+  private async settleInterrupted(key: string, id: string, left: PendingSend): Promise<{ sent: boolean; messageId: string }> {
     let found: boolean;
     try { found = await this.inSent(id, left.messageId); } catch (e) {
       const err = classifyMailError(e);
@@ -1793,9 +1895,9 @@ export class MailService {
       if (err.kind === 'network' || err.kind === 'timeout') {
         throw new MailError(err.kind, `Not sent now. Sending this email was interrupted before, and Sent could not be checked for it: ${err.message} Try again in a moment.`);
       }
-      throw new MailError('refused', mayHaveGone, false, true);
+      throw new MailError('refused', MAY_HAVE_GONE, false, true);
     }
-    if (!found) throw new MailError('refused', mayHaveGone, false, true);
+    if (!found) throw new MailError('refused', MAY_HAVE_GONE, false, true);
     // The repeat window starts now: the stop may have been long before.
     this.recordSent(key, Date.now(), left.messageId);
     return { sent: true, messageId: left.messageId };
@@ -1808,8 +1910,8 @@ export class MailService {
     const stop = beforeSmtp?.();
     if (stop) throw new MailError('refused', `Not sent. ${stop}`);
     let smtp: SmtpLike;
-    try { smtp = this.createSmtp(rec.smtp, rec.address, (await this.secret(rec, sendTimeoutFor(input) + CALL_TIMEOUT_MS)).secret); } catch (e) {
-      const err = classifyMailError(e, rec.auth);
+    try { smtp = this.createSmtp(rec.smtp, rec.address, this.password(id)); } catch (e) {
+      const err = classifyMailError(e);
       this.note(id, err);
       throw new MailError(err.kind, `Not sent. ${err.message}`);
     }
@@ -1821,9 +1923,7 @@ export class MailService {
       if (!this.saveJournal()) throw new MailError('unknown', 'The app could not record this send before sending it. Try again in a moment.');
       await withTimeout(smtp.sendMail(msg), sendTimeoutFor(input), 'Sending');
     } catch (e) {
-      const err = classifyMailError(e, rec.auth);
-      // A refused token is not kept for the next send.
-      if (err.kind === 'auth') this.forgetToken(id);
+      const err = classifyMailError(e);
       if (err.kind === 'timeout' || err.kind === 'network') {
         // The server may have accepted it before the line dropped: look in Sent.
         const found = await this.inSent(id, messageId).catch(() => false);
@@ -1834,7 +1934,7 @@ export class MailService {
         const code = (e as { code?: unknown } | null)?.code;
         if ((err.kind === 'timeout' || (typeof code === 'string' && MID_SEND_DROP.has(code))) && !neverReachedServer(e)) {
           this.note(id, err);
-          throw new MailError(err.kind, 'This email may already have gone out: the connection dropped before the mail server answered, and it is not in Sent yet. Do not send it again; tell Michael, so the owner can check Sent.', true);
+          throw new MailError(err.kind, DROPPED_MID_SEND, true);
         }
       }
       // Reported as not sent, so a retry may send it.
@@ -1856,6 +1956,146 @@ export class MailService {
     return { sent: true, messageId };
   }
 
+  /** The mailbox's own Gmail client for one send, so no other call can close
+   *  it midway. A refused token gets one try with a new one. */
+  private async gmailForSend(rec: MailboxRecord, limitMs: number): Promise<GmailApiClient> {
+    for (let attempt = 0; ; attempt++) {
+      const { secret } = await this.secret(rec, 2 * limitMs + CALL_TIMEOUT_MS);
+      if (typeof secret === 'string') throw new MailError('refused', 'This mailbox changed its sign in. Try again.');
+      const client = this.gmailClient(rec.address, secret);
+      try {
+        await withTimeout(client.connect(), CALL_TIMEOUT_MS, 'Connecting to Gmail');
+        return client;
+      } catch (e) {
+        client.close();
+        if (!(attempt === 0 && e instanceof GmailApiError && e.kind === 'auth' && this.forgetToken(rec.id))) throw e;
+      }
+    }
+  }
+
+  /**
+   * One email through the Gmail API (docs/designs/gmail-api.md, point 3):
+   *
+   *   record the header's value -> make the draft -> record the draft -> send it
+   *
+   * Gmail replaces our Message-ID, so a send whose answer was lost is found by
+   * our own header, in the conversation its draft was in. Gmail sends one draft
+   * once, so sending the same draft again can never make a second email, and a
+   * draft that was taken back never goes out. `left` is what an earlier
+   * try of this same email recorded.
+   */
+  private async sendGmail(key: string, now: number, id: string, input: ComposeInput, left: PendingSend | undefined, beforeSmtp?: () => string | null): Promise<{ sent: boolean; messageId: string }> {
+    const rec = this.record(id);
+    // Handed to SMTP by an earlier login, or the other way round: whether it
+    // went out can no longer be looked up.
+    if (left && (!left.gmail || rec.auth !== 'google')) throw new MailError('refused', MAY_HAVE_GONE, false, true);
+    const entry: PendingSend = { at: left?.at ?? now, messageId: left?.messageId ?? MailService.newMessageId(rec.address), gmail: { tag: left?.gmail?.tag ?? randomBytes(16).toString('hex'), ...left?.gmail } };
+    const gmail = entry.gmail!;
+    const started = Date.now();
+    const limitMs = sendTimeoutFor(input);
+    const notSent = (e: unknown): MailError => {
+      const err = classifyMailError(e);
+      this.note(id, err);
+      const Kind = err instanceof GoogleAccountMailError ? GoogleAccountMailError : MailError;
+      return new Kind(err.kind, `Not sent. ${err.message}`);
+    };
+    const save = (): void => {
+      this.pending.set(key, entry);
+      if (!this.saveJournal()) throw new MailError('unknown', 'The app could not record this send before sending it. Try again in a moment.');
+    };
+    let raw: Buffer | undefined;
+    if (!gmail.draftId) {
+      const msg = await this.compose(id, rec.address, input, entry.messageId);
+      raw = await MailService.build({ ...msg, headers: { [SEND_TAG_HEADER]: gmail.tag } });
+      const stop = beforeSmtp?.();
+      if (stop) throw new MailError('refused', `Not sent. ${stop}`);
+    }
+    let client: GmailApiClient;
+    try { client = await this.gmailForSend(rec, limitMs); } catch (e) { throw notSent(e); }
+    const forget = (): void => { this.pending.delete(key); this.saveJournal(); };
+    const inSent = async (): Promise<{ sent: string | undefined } | null> => {
+      const m = gmail.threadId ? await client.sentByTag(gmail.threadId, gmail.tag) : null;
+      return m && { sent: m.messageId };
+    };
+    const done = (messageId: string | undefined): { sent: boolean; messageId: string } => {
+      this.note(id);
+      // The repeat window starts now: an earlier try may have been long before.
+      const given = messageId ?? entry.messageId;
+      this.recordSent(key, Date.now(), given);
+      return { sent: true, messageId: given };
+    };
+    /** What became of the draft: sent, still there, or nobody can say. */
+    const outcome = async (): Promise<{ sent: string | undefined } | 'there' | 'unknown'> => withTimeout((async () =>
+      await inSent() ?? (await client.hasDraft(gmail.draftId!) ? 'there' as const : 'unknown' as const)
+    )(), CALL_TIMEOUT_MS, 'Checking Sent');
+    /** Takes the draft back, so it can't go out any more. Only a draft Gmail
+     *  really deleted proves that: one already gone may have been sent, and a
+     *  send still running at Gmail may have finished just before. */
+    const takeBack = async (): Promise<{ sent: string | undefined } | 'back' | 'unknown'> => withTimeout((async () => {
+      const deleted = await client.deleteDraft(gmail.draftId!);
+      return await inSent() ?? (deleted ? 'back' as const : 'unknown' as const);
+    })(), CALL_TIMEOUT_MS, 'Removing the draft');
+    try {
+      if (left && gmail.draftId) {
+        let was: Awaited<ReturnType<typeof outcome>>;
+        try { was = await outcome(); } catch (e) {
+          const err = classifyMailError(e);
+          throw new MailError(err.kind, `Not sent now. Sending this email was interrupted before, and Sent could not be checked for it: ${err.message} Try again in a moment.`);
+        }
+        if (was === 'unknown') throw new MailError('refused', MAY_HAVE_GONE, false, true);
+        if (was !== 'there') return done(was.sent);
+      } else {
+        try {
+          // Saved before Gmail sees anything, so a draft whose answer is lost
+          // is found and used by the next try.
+          save();
+          const draft = (left ? await withTimeout(client.draftByTag(gmail.tag), CALL_TIMEOUT_MS, 'Looking for the draft') : null)
+            ?? await withTimeout(client.createDraft(raw!, limitMs), limitMs, 'Sending');
+          gmail.draftId = draft.draftId;
+          if (draft.threadId) gmail.threadId = draft.threadId;
+          save();
+        } catch (e) {
+          // A lost answer may have left a draft: keep its record for the next try.
+          const lost = !gmail.draftId && ['network', 'timeout'].includes(classifyMailError(e).kind);
+          // One that can't be taken back stays recorded, so another try uses it.
+          if (!lost && (!gmail.draftId || await takeBack().catch(() => null))) forget();
+          throw notSent(e);
+        }
+      }
+      const stop = beforeSmtp?.();
+      if (stop) {
+        const was = await takeBack().catch(() => null);
+        if (was && typeof was === 'object') return done(was.sent);
+        if (was === 'unknown' && left) throw new MailError('refused', MAY_HAVE_GONE, false, true);
+        if (was) forget();
+        throw new MailError('refused', `Not sent. ${stop}`);
+      }
+      try {
+        // The email is at Gmail already, so its size no longer counts; what a
+        // big one took so far does, or md-mail stops waiting first.
+        const out = await client.sendDraft(gmail.draftId!, Math.max(10_000, Math.min(SEND_TIMEOUT_MS, SEND_TIMEOUT_MAX_MS - (Date.now() - started))));
+        return done(await withTimeout(client.messageIdOf(out.id), CALL_TIMEOUT_MS, 'Reading the sent email').catch(() => undefined));
+      } catch (e) {
+        // Whether Gmail may have sent it all the same. No such draft: it was
+        // sent already, or the owner deleted it.
+        const mayHaveGone = !(e instanceof GmailApiError) || e.mayHaveActed || e.kind === 'not-found';
+        let was: Awaited<ReturnType<typeof outcome>> | 'back' | null = await outcome().catch(() => null);
+        // Still a draft. It is taken back before anyone hears "Not sent": they
+        // may write the email again in other words, and both would go out.
+        if (was === 'there') was = await takeBack().catch(() => null);
+        if (was && typeof was === 'object') return done(was.sent);
+        if (was === 'back' || !mayHaveGone) {
+          // A refused draft that can't be taken back stays recorded for the next try.
+          if (was) forget();
+          throw notSent(e);
+        }
+        const err = classifyMailError(e);
+        this.note(id, err);
+        throw new MailError(err.kind === 'not-found' ? 'refused' : err.kind, DROPPED_MID_SEND, true);
+      }
+    } finally { client.close(); }
+  }
+
   private async inSent(id: string, messageId: string): Promise<boolean> {
     return this.inFolder(id, MailService.sentBox, async (c) => {
       const hits = await c.search({ header: { 'message-id': messageId } }, { uid: true });
@@ -1875,8 +2115,6 @@ export class MailService {
     } catch { return false; }
   }
 
-  /** Settings "Test and save": log in to IMAP and SMTP with the given password
-   *  before anything is stored. */
   /** Every connected mailbox, for the owner's case study send
    *  (docs/designs/case-study.md): one that can't send yet stays listed with
    *  its reason, never hidden (the connector rule). */
@@ -1892,6 +2130,85 @@ export class MailService {
     });
   }
 
+  /**
+   * A Gmail mailbox changes how it logs in, and its messages get other ids
+   * (docs/designs/gmail-api.md, point 8): works out the record of mail already
+   * dealt with under the new ids, so none of it comes back as new work.
+   * Null when there is nothing to carry. `commit` adds it just before the
+   * config change; false when it can't be written or mail was filed meanwhile.
+   * The old login's rows stay beside it, so a config that is never saved loses
+   * nothing; the first inbox search drops the ones that no longer count.
+   *
+   * IMAP tells each message's Gmail id (X-GM-MSGID), so the inbox read over
+   * IMAP gives both. `password` is the app password of whichever login is the
+   * old or the new one. When the old one no longer works, the inbox's read
+   * mail up to the last one dealt with is recorded instead.
+   */
+  async carryHandled(rec: MailboxRecord, to: { password: string } | { accessToken: string }): Promise<{ commit(): boolean } | null> {
+    const store = this.deps.handled;
+    if (!store) return null;
+    if (!store.ready()) {
+      if (this.keptEver(rec.id)) throw new MailError('unsupported', HANDLED_NOT_CARRIED);
+      return null;
+    }
+    let before: HandledRow[];
+    try { before = store.rows(rec.id); } catch { throw new MailError('unsupported', HANDLED_NOT_CARRIED); }
+    if (!before.length) return null;
+    const toGmail = 'accessToken' in to;
+    const password = toGmail ? this.deps.getPassword(rec.id) : to.password;
+    let after: HandledRow[];
+    try {
+      if (!password) throw new MailError('auth', 'no saved password');
+      after = await this.carriedOverImap(rec, password, before, toGmail);
+    } catch (e) {
+      const { kind } = classifyMailError(e);
+      if (!toGmail || (kind !== 'auth' && kind !== 'provider-blocked')) throw new MailError('network', HANDLED_NOT_CARRIED);
+      const at = Math.max(...before.map((r) => r.at));
+      const client = this.gmailClient(rec.address, to);
+      try {
+        const uids = await withTimeout(client.readBy(at), ATTACHMENT_TIMEOUT_MS, 'Reading the inbox');
+        after = uids.map((uid) => ({ uidValidity: GMAIL_VALIDITY, uid, label: null, at }));
+      } catch { throw new MailError('network', HANDLED_NOT_CARRIED); } finally { client.close(); }
+    }
+    return {
+      commit: () => {
+        // Calls still running on the old login stop here (requireCurrent).
+        this.close(rec.id);
+        try {
+          if (JSON.stringify(store.rows(rec.id)) !== JSON.stringify(before)) return false;
+          store.replace(rec.id, [...before, ...after]);
+          return true;
+        } catch { return false; }
+      }
+    };
+  }
+
+  /** The handled rows under the other login's ids, from the inbox as IMAP
+   *  lists it. Mail no longer in the inbox needs no row. */
+  private async carriedOverImap(rec: MailboxRecord, password: string, before: HandledRow[], toGmail: boolean): Promise<HandledRow[]> {
+    const client = this.createImap(rec.imap, rec.address, password);
+    try {
+      return await withTimeout((async () => {
+        await client.connect();
+        const lock = await client.getMailboxLock('INBOX', { readOnly: true });
+        try {
+          const validity = uidValidityOf(client);
+          const old = new Map(before.filter((r) => r.uidValidity === (toGmail ? validity : GMAIL_VALIDITY)).map((r) => [String(r.uid), r]));
+          const out: HandledRow[] = [];
+          for await (const m of client.fetch('1:*', { uid: true }, { uid: true })) {
+            const gmail = uidFromImapId(m.emailId);
+            if (!gmail) throw new MailError('unsupported', 'the server gave no Gmail id');
+            const row = old.get(toGmail ? String(m.uid) : gmail);
+            if (row) out.push({ ...row, uidValidity: toGmail ? GMAIL_VALIDITY : validity, uid: toGmail ? gmail : Number(m.uid) });
+          }
+          return out;
+        } finally { lock.release(); }
+      })(), ATTACHMENT_TIMEOUT_MS, 'Reading the inbox');
+    } finally { client.logout().catch(() => { try { client.close?.(); } catch { /* already gone */ } }); }
+  }
+
+  /** Settings "Test and save": log in to IMAP and SMTP with the given password,
+   *  or to the Gmail API with a Google token, before anything is stored. */
   async test(rec: Pick<MailboxRecord, 'address' | 'imap' | 'smtp'>, password: MailSecret): Promise<{ ok: true } | { ok: false; kind: MailErrorKind; reason: string }> {
     if (isMicrosoftAddress(rec.address)) {
       return { ok: false, kind: 'unsupported', reason: 'Outlook and Microsoft 365 mailboxes stopped accepting app passwords, so they cannot be connected yet.' };
@@ -1903,21 +2220,22 @@ export class MailService {
     if (await this.domainUsesMicrosoft365(rec.address)) {
       return { ok: false, kind: 'unsupported', reason: 'Outlook and Microsoft 365 mailboxes stopped accepting app passwords, so they cannot be connected yet.' };
     }
-    const auth: MailboxRecord['auth'] = typeof password === 'string' ? 'password' : 'google';
     const client = this.createImap(rec.imap, rec.address, password);
     try {
       await withTimeout(client.connect(), CALL_TIMEOUT_MS, 'Connecting to the mailbox');
       await client.logout().catch(() => undefined);
     } catch (e) {
-      const err = classifyMailError(e, auth);
+      const err = classifyMailError(e);
       client.close?.();
       return { ok: false, kind: err.kind, reason: err.message };
     }
+    // The Gmail API reads and sends with the one permission just checked.
+    if (typeof password !== 'string') return { ok: true };
     const smtp = this.createSmtp(rec.smtp, rec.address, password);
     try {
       if (smtp.verify) await withTimeout(smtp.verify(), CALL_TIMEOUT_MS, 'Checking outgoing mail');
     } catch (e) {
-      const err = classifyMailError(e, auth);
+      const err = classifyMailError(e);
       return { ok: false, kind: err.kind, reason: `Incoming mail works, but sending does not. ${err.message}` };
     } finally { smtp.close?.(); }
     return { ok: true };
@@ -2604,7 +2922,7 @@ async function runMailRequest(
           : `${op} works on inbox messages only; "${outside}" is already out of the inbox.`;
         return { status: 400, body: { error: why } };
       }
-      const uids = [...new Set(raw.map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0))];
+      const uids = [...new Set(raw.map(inboxUid).filter((u): u is MailUid => u !== null))];
       if (!uids.length) return { status: 400, body: { error: `${op} needs "ids": the message ids from search.` } };
       if (uids.length > ORGANIZE_MAX) return { status: 400, body: { error: `At most ${ORGANIZE_MAX} messages per call.` } };
       const label = op === 'archive' ? str(body.label, 60)?.trim().replace(/[\r\n]/g, ' ') : undefined;
@@ -2813,16 +3131,33 @@ export async function saveMailbox(svc: MailService, admin: MailAdminDeps, preset
   const tested = await svc.test({ address, imap, smtp }, password);
   if (!tested.ok) return { ok: false, kind: tested.kind, reason: tested.reason };
 
+  // Back from Sign in with Google: mail already dealt with stays dealt with.
+  let carried: Awaited<ReturnType<MailService['carryHandled']>> = null;
+  if (fixing?.auth === 'google') {
+    try { carried = await svc.carryHandled({ ...fixing, imap }, { password }); } catch (e) {
+      const err = classifyMailError(e);
+      return { ok: false, kind: err.kind, reason: err.message };
+    }
+  }
+
   const id = fixing ? fixing.id : mailboxIdFor(address, existing.map((m) => m.id));
   const stored = admin.setSecret(secretRefForMailbox(id), password);
   if (!stored.ok) {
     console.error('[mail] password not stored:', id, stored.error);
     return { ok: false, kind: 'unknown', reason: storeFailedReason(admin, stored.error) };
   }
+  if (carried && !carried.commit()) {
+    admin.deleteSecret(secretRefForMailbox(id));
+    return { ok: false, kind: 'unknown', reason: HANDLED_NOT_CARRIED };
+  }
   const now = Date.now();
   const prior = existing.find((m) => m.id === id);
   const record: MailboxRecord = { id, address, provider: input.provider, imap, smtp, status: 'connected', ...(prior?.keepInInbox ? { keepInInbox: true } : {}), ...(prior?.keptMailBefore ? { keptMailBefore: true } : {}), createdAt: prior?.createdAt ?? now, updatedAt: now };
-  admin.saveConfig({ mailboxes: prior ? existing.map((m) => (m.id === id ? record : m)) : [...existing, record] });
+  try { admin.saveConfig({ mailboxes: prior ? existing.map((m) => (m.id === id ? record : m)) : [...existing, record] }); } catch (e) {
+    // Still signed in with Google, so the app password is not kept.
+    if (prior?.auth === 'google') admin.deleteSecret(secretRefForMailbox(id));
+    throw e;
+  }
   svc.close(id); // a fixed password must not reuse the old connection
   return { ok: true, record };
 }
@@ -2842,8 +3177,9 @@ export const GMAIL_NOT_GIVEN = 'Google did not give access to your email. Sign i
 /**
  * A Gmail mailbox through Sign in with Google (docs/designs/gmail-signin.md,
  * eng A2). In this order, so nothing is kept for a sign in that can't read
- * mail: Gmail was granted, the account is the mailbox's address, IMAP and
- * SMTP log in with the new token; only then the Google account is saved (its
+ * mail: Gmail was granted, the account is the mailbox's address, the Gmail
+ * API answers the new token, and mail already dealt with can be carried over
+ * (carryHandled); only then the Google account is saved (its
  * refresh token, with Gmail on), then the mailbox, linked to it. Fixing or
  * switching a mailbox keeps its id; a switched mailbox's app password is
  * deleted only after everything else saved.
@@ -2880,7 +3216,16 @@ export async function saveGmailSignIn(
   if (admin.canStoreSecrets && !admin.canStoreSecrets()) return { ok: false, kind: 'unsupported', reason: cannotStoreReason() };
   const tested = await svc.test({ address, imap: preset.imap, smtp: preset.smtp }, { accessToken: got.accessToken });
   if (!tested.ok) return { ok: false, kind: tested.kind, reason: tested.reason };
+  let carried: Awaited<ReturnType<MailService['carryHandled']>> = null;
+  if (fixing && fixing.auth !== 'google') {
+    try { carried = await svc.carryHandled(fixing, { accessToken: got.accessToken }); } catch (e) {
+      const err = classifyMailError(e);
+      return { ok: false, kind: err.kind, reason: err.message };
+    }
+  }
 
+  // Before the account is kept: a switch refused here leaves nothing behind.
+  if (carried && !carried.commit()) return { ok: false, kind: 'unknown', reason: HANDLED_NOT_CARRIED };
   const saved = google.saveAccount(got.email, got.refreshToken, got.scope);
   if (!saved.ok) return { ok: false, kind: 'unknown', reason: saved.reason };
   try { google.prime?.(saved.account.id, got.accessToken, got.expiresIn); } catch { /* a refresh will do */ }

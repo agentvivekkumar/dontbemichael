@@ -8,8 +8,19 @@
  * Rows are keyed by the inbox's UIDVALIDITY and the message's uid: a message
  * keeps its uid while it stays in the inbox. A server that rebuilt the inbox
  * (a new UIDVALIDITY) starts a fresh record, and the older rows are dropped.
+ * A Gmail mailbox signed in with Google keeps Gmail's own message ids under
+ * the one validity "gmail" (docs/designs/gmail-api.md); a change of login
+ * adds the rows under the new ids (MailService.carryHandled).
  */
 import type Database from 'better-sqlite3';
+import type { MailUid } from './mail';
+
+/** One handled message, as kept. */
+export interface HandledRow { uidValidity: string; uid: MailUid; label: string | null; at: number }
+
+/** A number for an IMAP uid, text for a Gmail id ("g18c5f3"): SQLite keeps
+ *  both as they came, since that text is no number. */
+const uidIn = (v: unknown): MailUid => (typeof v === 'string' ? v : Number(v));
 
 /** What MailService needs from the record. Every call names one mailbox. */
 export interface HandledMail {
@@ -17,11 +28,16 @@ export interface HandledMail {
   ready(): boolean;
   /** The handled uids in this inbox. Rows under another UIDVALIDITY are
    *  dropped first; true in `restarted` when there were some. */
-  handled(mailbox: string, uidValidity: string): { uids: Set<number>; restarted: boolean };
+  handled(mailbox: string, uidValidity: string): { uids: Set<MailUid>; restarted: boolean };
   /** Record messages as handled. Throws when the store cannot write. */
-  mark(mailbox: string, uidValidity: string, uids: number[], label: string | undefined): void;
+  mark(mailbox: string, uidValidity: string, uids: MailUid[], label: string | undefined): void;
   /** Drop rows for messages no longer in the inbox (the owner moved them). */
-  prune(mailbox: string, uidValidity: string, inInbox: ReadonlySet<number>): void;
+  prune(mailbox: string, uidValidity: string, inInbox: ReadonlySet<MailUid>): void;
+  /** Every row of a mailbox. */
+  rows(mailbox: string): HandledRow[];
+  /** Puts these rows in place of all the mailbox had, when its login changes
+   *  and its messages get other ids. Throws when the store cannot write. */
+  replace(mailbox: string, rows: HandledRow[]): void;
   /** Every row of a mailbox, when it is removed in Settings. */
   forget(mailbox: string): void;
 }
@@ -44,26 +60,41 @@ export class MailHandledStore implements HandledMail {
     return { db, office };
   }
 
-  handled(mailbox: string, uidValidity: string): { uids: Set<number>; restarted: boolean } {
+  handled(mailbox: string, uidValidity: string): { uids: Set<MailUid>; restarted: boolean } {
     const { db, office } = this.open();
     const gone = db.prepare('DELETE FROM mail_handled WHERE office = ? AND mailbox = ? AND uid_validity <> ?').run(office, mailbox, uidValidity);
-    const rows = db.prepare('SELECT uid FROM mail_handled WHERE office = ? AND mailbox = ? AND uid_validity = ?').all(office, mailbox, uidValidity) as Array<{ uid: number }>;
-    return { uids: new Set(rows.map((r) => Number(r.uid))), restarted: gone.changes > 0 };
+    const rows = db.prepare('SELECT uid FROM mail_handled WHERE office = ? AND mailbox = ? AND uid_validity = ?').all(office, mailbox, uidValidity) as Array<{ uid: unknown }>;
+    return { uids: new Set(rows.map((r) => uidIn(r.uid))), restarted: gone.changes > 0 };
   }
 
-  mark(mailbox: string, uidValidity: string, uids: number[], label: string | undefined): void {
+  mark(mailbox: string, uidValidity: string, uids: MailUid[], label: string | undefined): void {
     const { db, office } = this.open();
     const at = this.now();
     const ins = db.prepare('INSERT OR REPLACE INTO mail_handled (office, mailbox, uid_validity, uid, label, at) VALUES (?, ?, ?, ?, ?, ?)');
     db.transaction(() => { for (const uid of uids) ins.run(office, mailbox, uidValidity, uid, label ?? null, at); })();
   }
 
-  prune(mailbox: string, uidValidity: string, inInbox: ReadonlySet<number>): void {
+  prune(mailbox: string, uidValidity: string, inInbox: ReadonlySet<MailUid>): void {
     const { db, office } = this.open();
-    const rows = db.prepare('SELECT uid FROM mail_handled WHERE office = ? AND mailbox = ? AND uid_validity = ?').all(office, mailbox, uidValidity) as Array<{ uid: number }>;
+    const rows = db.prepare('SELECT uid FROM mail_handled WHERE office = ? AND mailbox = ? AND uid_validity = ?').all(office, mailbox, uidValidity) as Array<{ uid: unknown }>;
     const del = db.prepare('DELETE FROM mail_handled WHERE office = ? AND mailbox = ? AND uid_validity = ? AND uid = ?');
-    const stale = rows.map((r) => Number(r.uid)).filter((u) => !inInbox.has(u));
+    const stale = rows.map((r) => uidIn(r.uid)).filter((u) => !inInbox.has(u));
     if (stale.length) db.transaction(() => { for (const uid of stale) del.run(office, mailbox, uidValidity, uid); })();
+  }
+
+  rows(mailbox: string): HandledRow[] {
+    const { db, office } = this.open();
+    const rows = db.prepare('SELECT uid_validity, uid, label, at FROM mail_handled WHERE office = ? AND mailbox = ?').all(office, mailbox) as Array<{ uid_validity: string; uid: unknown; label: string | null; at: number }>;
+    return rows.map((r) => ({ uidValidity: r.uid_validity, uid: uidIn(r.uid), label: r.label, at: r.at }));
+  }
+
+  replace(mailbox: string, rows: HandledRow[]): void {
+    const { db, office } = this.open();
+    const ins = db.prepare('INSERT OR REPLACE INTO mail_handled (office, mailbox, uid_validity, uid, label, at) VALUES (?, ?, ?, ?, ?, ?)');
+    db.transaction(() => {
+      db.prepare('DELETE FROM mail_handled WHERE office = ? AND mailbox = ?').run(office, mailbox);
+      for (const r of rows) ins.run(office, mailbox, r.uidValidity, r.uid, r.label, r.at);
+    })();
   }
 
   forget(mailbox: string): void {

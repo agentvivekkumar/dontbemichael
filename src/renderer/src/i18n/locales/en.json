@@ -1813,7 +1813,7 @@
     "cancel": "Cancel",
     "save": "Test and save",
     "testing": "Testing {{address}}. One sec.",
-    "signInTip": "Google asks to read, send and delete mail. Members only do what you allow on their Access tab.",
+    "signInTip": "Google asks to read, write and send mail. Members only do what you allow on their Access tab.",
     "signInTipLabel": "What Google asks for",
     "usePasswordInstead": "Use an app password instead",
     "useGoogleInstead": "Sign in with Google instead",

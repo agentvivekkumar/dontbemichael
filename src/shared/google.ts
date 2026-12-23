@@ -32,10 +32,11 @@ export const GOOGLE_SCOPES: Record<GoogleService, string> = {
 export const GOOGLE_IDENTITY_SCOPES = ['openid', 'email'] as const;
 
 /** Gmail through Sign in with Google (docs/designs/gmail-signin.md): the one
- *  restricted scope, read and sent over IMAP and SMTP (GS-3). It is not a
- *  GoogleService: no member is given Gmail here; mail grants stay per mailbox
+ *  restricted scope, read and sent through the Gmail API. It reads, files and
+ *  sends, and cannot delete mail for good (docs/designs/gmail-api.md, GA-1). It
+ *  is not a GoogleService: no member is given Gmail here; mail grants stay per mailbox
  *  (GS-5, GS-R1), so googleAccess never reaches mail. */
-export const GMAIL_SCOPE = 'https://mail.google.com/';
+export const GMAIL_SCOPE = 'https://www.googleapis.com/auth/gmail.modify';
 
 /** Whether a granted scope string carries Gmail. */
 export function hasMailScope(scope: string | undefined): boolean {
