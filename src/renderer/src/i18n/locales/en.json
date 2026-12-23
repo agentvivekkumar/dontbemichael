@@ -2020,6 +2020,7 @@
     "noDetailsYet": "No details yet",
     "noOwner": "Nobody yet",
     "mailboxBroken": "Password stopped working",
+    "googleMailboxBroken": "Google sign in stopped",
     "whatsappBroken": "WhatsApp stopped working",
     "channelsBroken": "Both stopped working",
     "channelTag": "{{channels}}, {{name}}",

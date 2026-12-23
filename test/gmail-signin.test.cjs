@@ -423,4 +423,16 @@ test('signing in again for Calendar or Drive keeps a linked mailbox\'s Gmail, an
   // A signed in mailbox's Ask me card says Sign in again, never an app password.
   assert.match(main, /const next = signedIn \? 'choose Sign in again' : 'choose Fix to enter a new app password';/);
   assert.equal((main.match(/raiseMailboxCard\(id, rec\.address, (?:reason|rec\.statusReason), rec\.auth === 'google'\)/g) ?? []).length, 2, 'both callers say how the mailbox signs in');
+  assert.match(main, /reason \?\? \(signedIn \? 'Google refused the sign in' : 'the mail server refused the password'\)/, 'a Google mailbox with no reason given is never said to have a password');
+});
+
+test('the floor sign of a mailbox signed in with Google never mentions a password', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const stage = fs.readFileSync(path.resolve(__dirname, '..', 'src/renderer/src/scene/studio/StudioStage.tsx'), 'utf8');
+  const studio = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'src/renderer/src/i18n/locales/en.json'), 'utf8')).studio;
+  assert.match(stage, /broken: status\.needs, reason: status\.reason, signedIn: m\.auth === 'google'/);
+  assert.match(stage, /down\[0\]\?\.signedIn \? t\('studio\.googleMailboxBroken'\) : t\('studio\.mailboxBroken'\)/);
+  assert.equal(studio.googleMailboxBroken, 'Google sign in stopped');
+  assert.equal(studio.mailboxBroken, 'Password stopped working', 'an app password mailbox keeps its words');
 });

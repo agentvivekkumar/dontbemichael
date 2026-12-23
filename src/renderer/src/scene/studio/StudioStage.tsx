@@ -193,7 +193,7 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
       const status = mailboxNeedsAttention(config, m);
       return {
         id: m.id, kind: 'mail', label: `${m.address.split('@')[0]}@`, title: m.address, owner, ownerId: owner?.id,
-        broken: status.needs, reason: status.reason
+        broken: status.needs, reason: status.reason, signedIn: m.auth === 'google'
       };
     }),
     ...(wa ? [{
@@ -1027,6 +1027,8 @@ interface ChannelPost {
   ownerId?: string;
   broken: boolean;
   reason?: string;
+  /** A mailbox signed in with Google: it has no password to stop working. */
+  signedIn?: boolean;
 }
 
 const iconStyle: CSSProperties = { flex: 'none', display: 'block' };
@@ -1047,7 +1049,7 @@ function ChannelTag({ style, posts, acc }: {
   const owner = posts[0].owner?.name ?? t('studio.noOwner');
   const down = posts.filter((p) => p.broken);
   const broken = down.length > 0;
-  const words = down.length > 1 ? t('studio.channelsBroken') : down[0]?.kind === 'chat' ? t('studio.whatsappBroken') : t('studio.mailboxBroken');
+  const words = down.length > 1 ? t('studio.channelsBroken') : down[0]?.kind === 'chat' ? t('studio.whatsappBroken') : down[0]?.signedIn ? t('studio.googleMailboxBroken') : t('studio.mailboxBroken');
   const group = down.length === 1 ? (down[0].kind === 'chat' ? 'whatsapp' : 'mailboxes') : undefined;
   const openFix = () => window.dispatchEvent(new CustomEvent('cth:open-settings', { detail: { section: 'Connections', group } }));
   const list = new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(posts.map((p) => p.title));
