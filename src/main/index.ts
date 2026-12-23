@@ -37,7 +37,8 @@ import {
 import { runHiddenClaude, setHiddenClaudeAuthEnv } from './hiddenClaude';
 import { sweepIsolatedLeftovers } from './isolatedSweep';
 import { makeTrustLayer, TRUST_MODEL, TRUST_TIMEOUT_MS } from './trustLayer';
-import { dataClassSettings } from '../shared/dataClasses';
+import { privacyPolicy, type PrivacyPolicy } from '../shared/privacyRule';
+import { alwaysTerm, nameIsKept } from '../shared/researchKept';
 import { agentAccessSummary } from '../shared/agentAccess';
 import { decodeCaseLogo, drawCaseSvg } from './caseLogoImage';
 import { RESEARCH_DESK_DIR, RESEARCH_ID, RESEARCH_NAME, RESEARCH_WORK_STYLE } from '../shared/research';
@@ -1921,6 +1922,19 @@ function sweepOldCheckTranscripts(): void {
   }
 }
 
+/** What the privacy check goes by, read at each check: the owner's choices and
+ *  their Always share list with the company profile's public side, and every AI
+ *  team member's name, which passes as written (owner, 2026-10-16). */
+function privacyPolicyNow(): PrivacyPolicy {
+  const cfg = readConfig();
+  const reg = hive.registry();
+  return privacyPolicy(
+    { ...cfg, industry: businessPackInfo(cfg.businessType).displayName },
+    publicTermsNow(),
+    [...Object.values(reg.agents ?? {}).map((a) => a?.name), resolveGodName(reg.agents?.[reg.godId ?? 'god']?.name), hive.researchName()].filter((n): n is string => !!n)
+  );
+}
+
 const trustLayer = makeTrustLayer({
   run: async (prompt, info) => {
     sweepOldCheckTranscripts();
@@ -1959,16 +1973,7 @@ const trustLayer = makeTrustLayer({
     // Why it failed rides on the deny, for Pulse's held list (owner, 2026-10-16).
     return r.ok && r.text ? r.text : r.ok ? null : { error: r.error ?? 'unknown' };
   },
-  settings: () => dataClassSettings(readConfig().dataClasses),
-  // The owner's Always allowed list (Settings, Research & privacy).
-  // The owner's list and Company profile's public details (shared/publicTerms.ts).
-  publicTerms: () => publicTermsNow(),
-  // Every AI team member's name, Michael's and Research's included, passes as
-  // written; real people's names stay private (owner, 2026-10-16).
-  teamNames: () => {
-    const reg = hive.registry();
-    return [...Object.values(reg.agents ?? {}).map((a) => a?.name), resolveGodName(reg.agents?.[reg.godId ?? 'god']?.name), hive.researchName()];
-  },
+  policy: () => privacyPolicyNow(),
   log: (event) => {
     try { hive.appendLog(event); } catch { /* best-effort */ }
     // Pulse's Kept safe: the decision only, never the text it judged.
@@ -6227,33 +6232,31 @@ ipcMain.handle('connectors:setGrant', (_evt, agentId: unknown, key: unknown, gra
 });
 /** Research (shared/research.ts, issue #230): is it on, and how many asks
  *  wait for it (turning it off sends them back, design review D7). */
-// What the privacy check kept back from team members' questions (Ask me),
-// and the owner's answers to it (owner, 2026-11-20). Always allow adds the
-// words to the business's Always allowed list, Keep private takes them off it:
-// only these, and Settings, write it.
-ipcMain.handle('research:kept', () => hive.researchKept());
+// The questions the privacy check held that the owner's yes would help (Needs
+// you), and the owner's answer (shared/researchKept.ts). Always share adds a
+// company's name to the business's list: only this, and Settings, write it.
+ipcMain.handle('research:kept', () => {
+  const { rules } = privacyPolicyNow();
+  return hive.researchKept().map((k) => { const always = alwaysTerm(k, rules); return { ...k, nameKept: nameIsKept(k.who, rules), ...(always ? { always } : {}) }; });
+});
 function publicTermsNow(): string[] {
   const cfg = readConfig();
   return allowedPublicTerms(cfg.researchPublic, publicProfile(cfg.companyProfile, cfg.businessName));
 }
-ipcMain.handle('research:allow', (_evt, term: unknown) => {
-  const t = cleanPublicTerm(term);
-  if (!t) return { ok: false };
+ipcMain.handle('research:keptDecide', (_evt, id: unknown, action: unknown) => {
+  if (typeof id !== 'string' || (action !== 'share' && action !== 'always' && action !== 'keep')) return { ok: false, why: 'missing' };
+  if (action !== 'always') return hive.decideKept(id, action);
+  const k = hive.researchKept().find((x) => x.id === id);
+  const term = k ? cleanPublicTerm(alwaysTerm(k, privacyPolicyNow().rules)) : null;
+  if (!term) return { ok: false, why: 'missing' };
   const now = cleanPublicTerms(readConfig().researchPublic);
-  if (now.length >= MAX_PUBLIC_TERMS && !now.some((x) => x.toLowerCase() === t.toLowerCase())) return { ok: false, full: true };
-  writeConfig({ researchPublic: cleanPublicTerms([...now, t]) });
-  return { ok: true };
+  const known = now.some((x) => x.toLowerCase() === term.toLowerCase());
+  if (now.length >= MAX_PUBLIC_TERMS && !known) return { ok: false, why: 'full' };
+  // The list only changes with a question that really went.
+  const r = hive.decideKept(id, 'share');
+  if (r.ok && !known) writeConfig({ researchPublic: cleanPublicTerms([...now, term]) });
+  return r;
 });
-ipcMain.handle('research:disallow', (_evt, term: unknown) => {
-  const t = cleanPublicTerm(term);
-  if (!t) return { ok: false };
-  writeConfig({ researchPublic: cleanPublicTerms(readConfig().researchPublic).filter((x) => x.toLowerCase() !== t.toLowerCase()) });
-  return { ok: true };
-});
-ipcMain.handle('research:keptPrivate', (_evt, id: unknown, part: unknown, on: unknown) =>
-  typeof id === 'string' && typeof part === 'string' ? { ok: hive.setKeptPrivate(id, part, on === true) } : { ok: false });
-ipcMain.handle('research:keptDecide', (_evt, id: unknown, action: unknown) =>
-  typeof id === 'string' && (action === 'again' || action === 'keep' || action === 'later') ? { ok: hive.decideKept(id, action, publicTermsNow()) } : { ok: false });
 ipcMain.handle('research:status', () => {
   const cfg = readConfig();
   return { on: !!cfg.research?.on, live: hive.researchOn(), waiting: hive.researchOn() ? hive.researchWaiting() : 0, notice: !!cfg.research?.notice };

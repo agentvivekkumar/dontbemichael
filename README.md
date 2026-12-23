@@ -337,7 +337,8 @@ later the AppImage does not start; use the `.deb` there.
 - **Only the Research team member goes online.** In every office, one team member, Pete unless
   you rename them, does the web research. Nobody else, Michael included, opens web pages, searches
   the web or reaches the internet from a command (on a Mac). Every message to them first passes a
-  trust layer that keeps out the kinds of data you mark private in Settings, Research & privacy,
+  trust layer that keeps out anything tying a person or business to something private, by your
+  choices in Settings, Research & privacy, and always passwords, card, bank and ID numbers,
   and their answers are cleaned of instructions before your team reads them. They see none of your
   files, and they are off until you turn them on. On Windows, they can still reach your office files.
   The app itself reaches the web only for these: when you start your case study, it

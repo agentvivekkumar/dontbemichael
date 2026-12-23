@@ -1,5 +1,5 @@
 import { ResearchPrivacySettings } from './ResearchPrivacySettings';
-import { cleanDataClassOverrides } from '../../../shared/dataClasses';
+import { savedChoices } from '../../../shared/privacyRule';
 import type { PlaceGroup } from '@shared/settingsPlaces';
 import { ClaudeConnectorsSettings } from './ClaudeConnectorsSettings';
 import { AppConnections } from './AppConnections';
@@ -1014,8 +1014,9 @@ export function SettingsModal({ config, onClose, initialSection, place }: Settin
                   {activeSection === 'Research & privacy' && (
                     <ResearchPrivacySettings
                       config={config}
-                      classes={pending.dataClasses ?? config.dataClasses}
-                      onClassesChange={(next) => stage({ dataClasses: cleanDataClassOverrides(next) ?? {} } as Partial<HarnessConfig>)}
+                      choices={savedChoices(pending.privacy ?? config.privacy, config.dataClasses)}
+                      profile={pending.companyProfile ?? config.companyProfile}
+                      onChoicesChange={(next) => stage({ privacy: next } as Partial<HarnessConfig>)}
                       publicTerms={pending.researchPublic ?? config.researchPublic}
                       onPublicTermsChange={(next) => stage({ researchPublic: next } as Partial<HarnessConfig>)}
                     />

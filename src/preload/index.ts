@@ -12,8 +12,8 @@ import type { CaseDraftResult, CaseInput, CaseOpen, CasePrep, CaseSaveResult, Ca
 import type { FoundationsView } from '../shared/foundations';
 import type { OntologyView } from '../shared/ontology';
 import type { ResearchConfig } from '../shared/research';
-import type { DataClassId, DataClassSetting } from '../shared/dataClasses';
-import type { ResearchKept } from '../shared/researchKept';
+import type { PrivacyChoices } from '../shared/privacyRule';
+import type { KeptAction, KeptResult, ResearchKept } from '../shared/researchKept';
 import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron';
 
 /** Which office the renderer's saved state belongs to. */
@@ -257,10 +257,13 @@ export interface HarnessConfig {
   businessTeamStarted?: boolean;
   /** Research, the one team member on the internet (shared/research.ts). */
   research?: ResearchConfig;
-  /** The owner's data classes that differ from the seeded defaults
-   *  (shared/dataClasses.ts): what the team may send to Research. */
-  dataClasses?: Partial<Record<DataClassId, DataClassSetting>>;
-  /** Always allowed (shared/publicTerms.ts): what the owner says is the
+  /** What the team may send to Research (shared/privacyRule.ts): the owner's
+   *  four choices, who they look after, and their own private list. */
+  privacy?: PrivacyChoices;
+  /** The older settings, by kind of detail: read once `privacy` is not saved
+   *  yet (privacyRule savedChoices), never written. */
+  dataClasses?: Record<string, string>;
+  /** Always share (shared/publicTerms.ts): what the owner says is the
    *  business's own and public, kept as written by the privacy check. */
   researchPublic?: string[];
   /** Team members that failed their first start, tried again (and only they)
@@ -948,17 +951,10 @@ const api = {
   connectorsSeen: (): Promise<{ ok: boolean }> => ipcRenderer.invoke('connectors:seen'),
   /** Research, the one team member on the internet (shared/research.ts). */
   researchStatus: (): Promise<{ on: boolean; live: boolean; waiting: number; notice: boolean }> => ipcRenderer.invoke('research:status'),
-  /** What the privacy check kept back from team members' questions (shared/researchKept.ts). */
+  /** The questions the privacy check held for the owner's yes (shared/researchKept.ts). */
   researchKept: (): Promise<ResearchKept[]> => ipcRenderer.invoke('research:kept'),
-  /** Add words to the business's Always allowed list (the owner's click on Ask me). */
-  researchAllow: (term: string): Promise<{ ok: boolean; full?: boolean }> => ipcRenderer.invoke('research:allow', term),
-  /** Takes one piece back off the Always allowed list (the owner's Keep private on an allowed piece). */
-  researchDisallow: (term: string): Promise<{ ok: boolean }> => ipcRenderer.invoke('research:disallow', term),
-  /** Keep one kept back piece private on its card, or take that back. */
-  researchKeptPrivate: (id: string, part: string, on: boolean): Promise<{ ok: boolean }> => ipcRenderer.invoke('research:keptPrivate', id, part, on),
-  /** Done on the card: ask again through the check, or send nothing; the card goes either way.
-   *  'later' (Done for now) asks again and leaves the card for what is undecided. */
-  researchKeptDecide: (id: string, action: 'again' | 'keep' | 'later'): Promise<{ ok: boolean }> => ipcRenderer.invoke('research:keptDecide', id, action),
+  /** The owner's answer: share this one question, share it and always the company's name, or keep it private. */
+  researchKeptDecide: (id: string, action: KeptAction): Promise<KeptResult> => ipcRenderer.invoke('research:keptDecide', id, action),
   researchPrepare: (): Promise<{ ok: true; cwd: string } | { ok: false }> => ipcRenderer.invoke('research:prepare'),
   researchOff: (): Promise<{ ok: boolean; returned: number }> => ipcRenderer.invoke('research:off'),
   researchNoticeSeen: (): Promise<{ ok: boolean }> => ipcRenderer.invoke('research:noticeSeen'),

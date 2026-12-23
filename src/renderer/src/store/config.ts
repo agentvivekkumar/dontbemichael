@@ -1,7 +1,7 @@
 // Mirrors src/main/config.ts. Kept as a renderer-side type-only module
 // so we don't have to reach into the preload package to type-check.
 import type { ResearchConfig } from '@shared/research';
-import type { DataClassId, DataClassSetting } from '@shared/dataClasses';
+import type { PrivacyChoices } from '@shared/privacyRule';
 import type { ClaudeConnectorsState } from '@shared/claudeConnectors';
 import type { IntegrationRecord } from '@shared/integrations';
 import type { MailboxRecord, AgentCapabilities } from '@shared/mailboxes';
@@ -78,10 +78,13 @@ export interface HarnessConfig {
   businessTeamStarted?: boolean;
   /** Research, the one team member on the internet (shared/research.ts). */
   research?: ResearchConfig;
-  /** The owner's data classes that differ from the seeded defaults
-   *  (shared/dataClasses.ts): what the team may send to Research. */
-  dataClasses?: Partial<Record<DataClassId, DataClassSetting>>;
-  /** Always allowed (shared/publicTerms.ts): what the owner says is the
+  /** What the team may send to Research (shared/privacyRule.ts): the owner's
+   *  four choices, who they look after, and their own private list. */
+  privacy?: PrivacyChoices;
+  /** The older settings, by kind of detail: read once `privacy` is not saved
+   *  yet (privacyRule savedChoices), never written. */
+  dataClasses?: Record<string, string>;
+  /** Always share (shared/publicTerms.ts): what the owner says is the
    *  business's own and public, kept as written by the privacy check. */
   researchPublic?: string[];
   /** Team members that failed their first start, tried again (and only they)

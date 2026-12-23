@@ -33,6 +33,8 @@ export interface CheckedRow {
   sent?: CheckedText;
   /** in: the kinds of detail taken out (clean) or needed (stop). */
   kinds?: string[];
+  /** in: held by the check, then sent as written on the owner's yes. */
+  byOwner?: boolean;
   /** out: flagged to Michael. */
   flagged?: boolean;
   /** A text was longer than CHECKED_TEXT_MAX and was cut. */
@@ -78,6 +80,7 @@ export function parseChecked(line: string): CheckedRow | null {
       to: r.to, toName: typeof r.toName === 'string' ? r.toName : null, outcome: r.outcome, wrote: r.wrote,
       ...(isText(r.sent) ? { sent: r.sent } : {}),
       ...(Array.isArray(r.kinds) ? { kinds: r.kinds.filter((k): k is string => typeof k === 'string') } : {}),
+      ...(r.byOwner === true ? { byOwner: true } : {}),
       ...(r.flagged === true ? { flagged: true } : {}),
       ...(r.cut === true ? { cut: true } : {}),
       ...(r.found === true ? { found: true } : {})

@@ -1,6 +1,8 @@
 import { useResearchName } from '@/shell/research';
 import { DEFAULT_HOME, businessHomeCandidates, numberedHomes } from '@shared/officeHome';
 import { CompanyProfileFields, localCurrency, localTimeZone } from './CompanyProfileFields';
+import { CareQuestion } from './CareQuestion';
+import { cleanPrivacyChoices, type CareGroup, type PrivacyChoices } from '@shared/privacyRule';
 import { cityLine, cleanCompanyProfile, missingProfileFields, prefillLegalName, type CompanyProfile, type RequiredProfileField } from '@shared/companyProfile';
 import { useEffect, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
@@ -92,7 +94,7 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
   const godName = useResolvedGodName();
   // A draft left by Back to office goes on where it stopped (D19).
   const draft = add?.draft ?? null;
-  const draftSettings = (draft?.settings ?? {}) as { businessType?: string; businessName?: string; companyProfile?: CompanyProfile };
+  const draftSettings = (draft?.settings ?? {}) as { businessType?: string; businessName?: string; companyProfile?: CompanyProfile; privacy?: PrivacyChoices };
   const [step, setStep] = useState<Step>(preview?.step ?? (draft && DRAFT_STEPS.includes(draft.step as Step) ? draft.step as Step : 'business'));
   // Add a business: this business's own Claude login, or the open one's (D4, E6).
   const [claudeLogin, setClaudeLogin] = useState<'shared' | 'own'>('shared');
@@ -110,6 +112,7 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
   // 1, everything else optional on step 2. Time zone and currency start from
   // the Mac's own settings.
   const [profile, setProfile] = useState<CompanyProfile>(() => ({ timeZone: localTimeZone(), currency: localCurrency(), ...(draftSettings.companyProfile ?? {}) }));
+  const [care, setCare] = useState<CareGroup[] | undefined>(() => cleanPrivacyChoices(draftSettings.privacy).care);
   // Step 2's legal name starts as the step 1 business name, and follows a
   // rename on step 1 until the owner types a legal name of their own.
   const legalNameFilled = useRef<string | undefined>(undefined);
@@ -446,7 +449,7 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
       if (where) {
         const id = await window.cth.saveBusinessDraft({
           id: draftId, home: where, step,
-          settings: { businessType: businessType === OTHER_BUSINESS ? undefined : businessType, businessName: businessName.trim() || undefined, businessCity: businessCity.trim() || undefined, companyProfile: cleanCompanyProfile(profile) }
+          settings: { businessType: businessType === OTHER_BUSINESS ? undefined : businessType, businessName: businessName.trim() || undefined, businessCity: businessCity.trim() || undefined, companyProfile: cleanCompanyProfile(profile), privacy: care ? { care } : undefined }
         }).catch(() => null);
         if (id) setDraftId(id);
       }
@@ -515,6 +518,9 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
         businessName: businessName.trim() || undefined,
         businessCity: businessCity.trim() || undefined,
         companyProfile: cleanCompanyProfile(profile),
+        // Who the business looks after sets what the team may ask the internet
+        // (shared/privacyRule.ts). Unanswered, customers' names stay in.
+        privacy: care ? { care } : undefined,
         harnessHome, // the same trimmed value we just mkdir'd, not the raw field
         // Where the office works (Decision 44). The running office starts each
         // agent inside its folder; the folders also become the hire dialog's
@@ -808,6 +814,7 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
                   {t('onboarding.details.intro', { godName })}
                 </div>
                 <CompanyProfileFields value={profile} onChange={setProfile} parts={['details', 'hint']} />
+                <CareQuestion value={care} onChange={setCare} />
               </>
             )}
 

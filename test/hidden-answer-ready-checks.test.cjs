@@ -73,7 +73,7 @@ test('the JSON checks wait past a sentence written first, and an unreadable answ
 test('the trust check waits for a verdict, each way', () => {
   // Value: protects=a lead in never reaches the trust layer as its answer (it would deny a clean message); fails_when=the readiness is dropped between the layer and the runner; why_new=issue 863 (same runner); seam=source pins (the layer's run is main's runHiddenClaude); no_claim=a real denied message
   const layer = read('src/main/trustLayer.ts');
-  assert.match(layer, /'in', \(text\) => parseInbound\(text, settings, original\) !== null\)/);
+  assert.match(layer, /'in', \(text\) => parseInbound\(text\) !== null\)/);
   assert.match(layer, /'out', \(answer\) => parseOutbound\(answer\) !== null\)/);
   assert.match(layer, /deps\.run\(prompt, \{ way, \.\.\.\(ready \? \{ ready \} : \{\}\) \}\)/);
   const main = read('src/main/index.ts');

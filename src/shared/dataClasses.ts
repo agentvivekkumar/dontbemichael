@@ -1,97 +1,24 @@
 /**
- * The data privacy layer (issue #230, docs/designs/research-agent-privacy.md):
- * the kinds of data the owner lets the team send to Research, the one team
- * member who uses the internet. Each class is Allowed or Private; the seeded
- * defaults allow the common safe kinds and keep the sensitive ones in.
- * Passwords and keys are always private.
+ * The fixed patterns for private data that has a shape (an email, a card
+ * number, a key). Two readers, two lists:
  *
- * Pure: no fs, no electron, so the guard, the Settings page and the tests share
- * it. The order is fixed and never re-sorted (design review D4).
+ * - `patternHits`: everything that looks like private data, for the GitHub and
+ *   local git checks, and as a hint to the privacy check ("a phone number is
+ *   in it").
+ * - `fixedHit`: what never goes to the internet, whatever the owner chose
+ *   (docs/designs/privacy-card-that-explains-itself.md). Nobody can say yes to
+ *   one, so each shape here is exact: a tracking, order or phone number must
+ *   never read as a card or an account.
+ *
+ * Who a fact is about, and whether it is private, is not a shape: that is the
+ * privacy check's own judgment (shared/privacyRule.ts).
+ *
+ * Pure: no fs, no electron.
  */
 
-export type DataClassId =
-  | 'places'
-  | 'industry'
-  | 'dates'
-  | 'general'
-  | 'names'
-  | 'contact'
-  | 'companies'
-  | 'money'
-  | 'accounts'
-  | 'health'
-  | 'quoted'
-  | 'secrets';
-
-export type DataClassSetting = 'allowed' | 'private';
-
-export interface DataClass {
-  id: DataClassId;
-  /** The class as the guard's prompt names it. */
-  label: string;
-  /** What it covers, for the guard's prompt (the UI has its own words). */
-  examples: string;
-  /** How the class reads in a refusal: "it contains {phrase}". */
-  phrase: string;
-  defaultSetting: DataClassSetting;
-  /** Always private; the owner cannot allow it. */
-  locked?: boolean;
-}
-
-export const DATA_CLASSES: readonly DataClass[] = [
-  { id: 'places', label: 'Places', examples: 'countries, regions, cities, time zones', phrase: 'a place', defaultSetting: 'allowed' },
-  { id: 'industry', label: 'Industry and market topics', examples: 'product types, trends, regulations, standards', phrase: 'a market topic', defaultSetting: 'allowed' },
-  { id: 'dates', label: 'Dates and general timing', examples: 'next quarter, holidays, deadlines in general', phrase: 'a date', defaultSetting: 'allowed' },
-  { id: 'general', label: 'General questions', examples: 'how to, definitions, reference facts', phrase: 'a general question', defaultSetting: 'allowed' },
-  { id: 'names', label: "People's names", examples: 'customers, staff, contacts', phrase: "a person's name", defaultSetting: 'private' },
-  { id: 'contact', label: 'Contact details', examples: 'emails, phone numbers, street addresses', phrase: 'contact details', defaultSetting: 'private' },
-  { id: 'companies', label: 'Company and brand names', examples: 'customers, suppliers, competitors, any named business', phrase: 'a company or brand name', defaultSetting: 'private' },
-  { id: 'money', label: 'Money', examples: 'the business\'s prices, invoices, revenue, bank and card details', phrase: 'money details', defaultSetting: 'private' },
-  { id: 'accounts', label: 'Account numbers and IDs', examples: 'customer IDs, order numbers, government IDs', phrase: 'an account number or ID', defaultSetting: 'private' },
-  { id: 'health', label: 'Health and personal life', examples: 'medical, family, personal circumstances', phrase: 'health or personal details', defaultSetting: 'private' },
-  { id: 'quoted', label: 'Text from your files and email', examples: 'quoted passages from documents or messages', phrase: 'text from the owner\'s files or email', defaultSetting: 'private' },
-  { id: 'secrets', label: 'Passwords and keys', examples: 'logins, API keys, tokens', phrase: 'a password or key', defaultSetting: 'private', locked: true }
-];
-
-const BY_ID = new Map(DATA_CLASSES.map((c) => [c.id, c]));
-
-export function isDataClassId(v: unknown): v is DataClassId {
-  return typeof v === 'string' && BY_ID.has(v as DataClassId);
-}
-
-export type DataClassSettings = Record<DataClassId, DataClassSetting>;
-
-/** The owner's choices over the seeded defaults. Unknown keys and values are
- *  ignored; a locked class is private whatever is stored. */
-export function dataClassSettings(overrides: unknown): DataClassSettings {
-  const out = {} as DataClassSettings;
-  const o = overrides && typeof overrides === 'object' ? (overrides as Record<string, unknown>) : {};
-  for (const c of DATA_CLASSES) {
-    const v = o[c.id];
-    out[c.id] = c.locked ? 'private' : v === 'allowed' || v === 'private' ? v : c.defaultSetting;
-  }
-  return out;
-}
-
-/** What the owner saves: only the classes that differ from their default,
- *  so a later change to a default reaches offices that never touched it. */
-export function cleanDataClassOverrides(value: unknown): Partial<Record<DataClassId, DataClassSetting>> | null {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  const s = dataClassSettings(value);
-  const out: Partial<Record<DataClassId, DataClassSetting>> = {};
-  for (const c of DATA_CLASSES) if (!c.locked && s[c.id] !== c.defaultSetting) out[c.id] = s[c.id];
-  return out;
-}
-
-export function allowedCount(s: DataClassSettings): { allowed: number; private: number } {
-  let allowed = 0;
-  for (const c of DATA_CLASSES) if (s[c.id] === 'allowed') allowed++;
-  return { allowed, private: DATA_CLASSES.length - allowed };
-}
-
-export function classPhrase(id: DataClassId): string {
-  return BY_ID.get(id)?.phrase ?? 'private details';
-}
+/** The kinds the patterns name. The privacy history still holds older ones
+ *  (names, companies, quoted and so on), shown by their labels. */
+export type DataClassId = 'contact' | 'money' | 'accounts' | 'secrets';
 
 export interface PatternHit { classId: DataClassId }
 
@@ -189,6 +116,11 @@ function asciiDigit(ch: string): string {
   return String((cp - first) % 10);
 }
 
+/** The text as the patterns read it. */
+const readable = (text: unknown): string => (typeof text === 'string'
+  ? text.normalize('NFKC').replace(/\p{Default_Ignorable_Code_Point}/gu, '').replace(OTHER_DIGIT, asciiDigit).replace(OTHER_HYPHEN, '-')
+  : '');
+
 /**
  * The private data fixed patterns can see, each tied to its class so a
  * refusal names it. Patterns catch only what has a shape (an email, a card
@@ -200,9 +132,7 @@ export function patternHits(text: string): PatternHit[] {
   // review: an sk- key with a zero width space, a joiner or a Hangul filler
   // inside passed as plain text), and nor must digits in another script or
   // a hyphen that is not '-'.
-  const t = typeof text === 'string'
-    ? text.normalize('NFKC').replace(/\p{Default_Ignorable_Code_Point}/gu, '').replace(OTHER_DIGIT, asciiDigit).replace(OTHER_HYPHEN, '-')
-    : '';
+  const t = readable(text);
   if (SECRETS.some((re) => re.test(t))) hits.push({ classId: 'secrets' });
   if (EMAIL.test(t)) hits.push({ classId: 'contact' });
   for (const m of t.matchAll(DIGIT_RUN)) {
@@ -236,7 +166,150 @@ export function patternHits(text: string): PatternHit[] {
   return hits;
 }
 
-/** The first pattern hit on a class the owner keeps private, or null. */
-export function privatePatternHit(text: string, settings: DataClassSettings): PatternHit | null {
-  return patternHits(text).find((h) => settings[h.classId] === 'private') ?? null;
+
+/** What never goes out, by kind. */
+export const FIXED_KINDS = ['secrets', 'code', 'link', 'card', 'bank', 'id'] as const;
+export type FixedKind = (typeof FIXED_KINDS)[number];
+
+/** How each kind reads in a refusal: "it holds {phrase}". */
+export const FIXED_PHRASE: Record<FixedKind, string> = {
+  secrets: 'a password or key',
+  code: 'an access code',
+  link: 'a private link',
+  card: 'a card number',
+  bank: 'a bank account number',
+  id: 'a government ID number'
+};
+
+/** Where one fixed thing sits in the text as the patterns read it. */
+interface FixedSpan { kind: FixedKind; start: number; end: number }
+
+/** A real card number: its length and opening digits as the card brands issue
+ *  them, and Luhn. Luhn alone passes one tracking number in ten. */
+function brandCard(digits: string): boolean {
+  if (!luhn(digits)) return false;
+  switch (digits.length) {
+    case 13: return /^4/.test(digits);
+    case 14: return /^3[068]/.test(digits);
+    case 15: return /^3[47]/.test(digits);
+    case 16: return /^(?:4|5[1-5]|2[2-7]|35|6011|6[25]|64[4-9])/.test(digits);
+    case 19: return /^(?:4|6)/.test(digits);
+    default: return false;
+  }
+}
+
+/** A real IBAN: the check digits hold (ISO 13616, mod 97). The shape alone
+ *  also fits a postal tracking number such as RR123456789DE. */
+function realIban(raw: string): boolean {
+  const v = raw.replace(/\s/g, '');
+  if (v.length < 15 || v.length > 34) return false;
+  let rem = 0;
+  for (const c of v.slice(4) + v.slice(0, 4)) {
+    const n = c >= 'A' ? String(c.charCodeAt(0) - 55) : c;
+    for (const d of n) rem = (rem * 10 + Number(d)) % 97;
+  }
+  return rem === 1;
+}
+
+const mixed = (v: string): boolean => /\d/.test(v) && /[A-Za-z]/.test(v);
+
+// A key by its make: a short prefix, then a long run with capitals and digits.
+const PREFIXED_KEY = /\b[a-z]{2,8}_(?=[A-Za-z0-9]{0,40}\d)(?=[A-Za-z0-9]{0,40}[A-Z])[A-Za-z0-9]{16,}/g;
+// A key in a request header: "X-Auth: ...", "Authorization: Bearer ...".
+const HEADER_KEY = /\b(?:x-[a-z-]{0,20}(?:auth|key|token)[a-z-]{0,20}|authorization|api-key)\s{0,3}:\s{0,3}(?:(?:bearer|basic|token)\s{1,3})?([^\s"']{8,})/gi;
+const BEARER = /\bbearer\s{1,3}([A-Za-z0-9._~+/=-]{16,})/gi;
+// "the wifi password is Maple92", "passphrase: ...": a value with a digit or a sign in it.
+const PASSWORD_IS = /\b(?:pass ?word|passwd|passphrase|pass ?code|wi-?fi key|contraseña|passwort|kennwort|mot de passe)\s{0,3}(?:is|was|:|=|es|ist|est|lautet)\s{0,3}["'“‘]?([^\s"'”’]{4,})/gi;
+// "I sign in as frontdesk with ...": letters, digits and a sign in one word.
+const SIGN_IN_WITH = /\b(?:sign(?:ing|ed)?|log(?:ging|ged)?)[ -]?in\b[^\n.]{0,60}?\b(?:with|using|and)\s{1,3}["'“‘]?((?=[^\s]{0,40}\d)(?=[^\s]{0,40}[A-Za-z])(?=[^\s]{0,40}[!#$%^&*])[^\s"'”’]{6,40})/gi;
+// "PIN 4471", "the alarm code is 4471". "PIN code 560001" is an Indian postcode.
+const CODE_IS = /\b(?:pin(?! ?code)|(?:door|gate|alarm|access|entry|keypad|lock|safe|garage|building|security|login|sign-?in|verification|one[ -]time) (?:pin|code)|passcode|cvv|cvc|otp|türcode|código de acceso|code d'accès)\s{0,3}(?:is|was|to|of|:|=|#|es|ist|est)?\s{0,3}["'“‘]?#?(\d{3,8})(?![\d.,]*\d)\b/gi;
+// Links that carry their own way in: a token in the query, or an invite, reset or sign link.
+const URL_RE = /https?:\/\/[^\s<>"'”’)\]]{4,2000}/gi;
+const TOKEN_PARAM = /[?&#;](?:access(?:_?token|_?key)?|auth(?:_?token|key|_?key)?|token|id_token|sig|signature|x-amz-signature|x-goog-signature|key|api_?key|secret|password|pwd|session(?:_?id)?|invite(?:_?code)?|reset(?:_?token)?|ticket|otp|sv|sharekey|resourcekey|rlkey)=([^&#;\s]{6,})/gi;
+const TOKEN_PATH = /\/(?:reset(?:-?password)?|invite|invitation|invites|join|magic-?link|sign|signing|verify|confirm|unsubscribe|share|shared|s|pay|i)\/(?:[A-Za-z]{1,12}\/)?([A-Za-z0-9_-]{16,})(?:[/?#]|$)/g;
+// A bank number needs a bank word right before it: a long number alone may be an order or a parcel.
+const BANK_NUMBER = /\b(?:account(?: number| no\.?| nr\.?)?|acct\.?|routing(?: number)?|sort code|wire(?:d)?|bank transfer|iban|konto(?:nummer)?|cuenta(?: bancaria)?|compte(?: bancaire)?)\s{0,3}(?:is|was|to|in|into|:|=|#|an|a|es|ist|est)?\s{0,3}#?(\d(?:[ -]?\d){6,16})(?![ -]?\d)/gi;
+const PASSPORT = /\b(?:passport|driver'?s licen[cs]e|driving licen[cs]e|reisepass|pasaporte|passeport)\s{0,3}(?:number|no\.?|nr\.?|#|número|numéro|nummer)?\s{0,3}(?:is|:|=|#)?\s{0,3}((?=[A-Z0-9]{0,11}\d{3})[A-Z0-9]{6,12})\b/g;
+const SSN_BARE = /\b(?:ssn|social security(?: number| no\.?)?|national insurance(?: number| no\.?)?|aadhaar|sozialversicherungsnummer)\s{0,3}(?:is|:|=|#)?\s{0,3}((?=[A-Z0-9 ]{0,16}\d)[A-Z0-9](?:[A-Z0-9 ]?[A-Z0-9]){7,13})\b/gi;
+
+function fixedSpans(t: string): FixedSpan[] {
+  const out: FixedSpan[] = [];
+  const add = (kind: FixedKind, start: number, value: string): void => { out.push({ kind, start, end: start + value.length }); };
+  const group = (kind: FixedKind, re: RegExp, ok: (v: string) => boolean = () => true): void => {
+    for (const m of t.matchAll(re)) {
+      const v = m[1] ?? m[0];
+      if (ok(v)) add(kind, m.index! + m[0].lastIndexOf(v), v);
+    }
+  };
+  for (const re of SECRETS) group('secrets', new RegExp(re.source, re.flags.includes('g') ? re.flags : `${re.flags}g`));
+  group('secrets', PREFIXED_KEY);
+  group('secrets', HEADER_KEY, (v) => /\d/.test(v));
+  group('secrets', BEARER, mixed);
+  group('secrets', PASSWORD_IS, (v) => /[\d!@#$%^&*_]/.test(v.slice(0, -1)));
+  group('secrets', SIGN_IN_WITH);
+  group('code', CODE_IS);
+  for (const u of t.matchAll(URL_RE)) {
+    const url = u[0];
+    const has = [...url.matchAll(TOKEN_PARAM)].some((m) => /\d/.test(m[1]) && m[1].length >= 8 && mixed(m[1]))
+      || [...url.matchAll(TOKEN_PATH)].some((m) => mixed(m[1]) && !/-[a-z]+-/.test(m[1]));
+    if (has) add('link', u.index!, url);
+  }
+  for (const m of t.matchAll(DIGIT_RUN)) {
+    for (const c of cardSpans(m[0])) add('card', m.index! + c.start, m[0].slice(c.start, c.end));
+  }
+  group('bank', new RegExp(IBAN.source, 'g'), realIban);
+  group('bank', BANK_NUMBER);
+  group('id', new RegExp(US_SSN.source, 'g'));
+  group('id', PASSPORT);
+  group('id', SSN_BARE, (v) => (v.match(/\d/g) ?? []).length >= 6);
+  return out;
+}
+
+/** The cards in a run of digit groups, as hasCard reads one, by position. */
+function cardSpans(run: string): Array<{ start: number; end: number }> {
+  const groups = [...run.matchAll(/\d+/g)].map((m) => ({ text: m[0], start: m.index!, end: m.index! + m[0].length }));
+  const out: Array<{ start: number; end: number }> = [];
+  for (let i = 0; i < groups.length; i++) {
+    if (brandCard(groups[i].text)) { out.push(groups[i]); continue; }
+    if (groups[i].text.length !== 4) continue;
+    let digits = groups[i].text;
+    for (let j = i + 1; j < groups.length && digits.length < 19; j++) {
+      digits += groups[j].text;
+      if (brandCard(digits)) { out.push({ start: groups[i].start, end: groups[j].end }); break; }
+      if (groups[j].text.length < 4 || groups[j].text.length > 6) break;
+    }
+  }
+  return out;
+}
+
+/** The first thing in the text that never goes out, or null. */
+export function fixedHit(text: unknown): FixedKind | null {
+  const spans = fixedSpans(readable(text));
+  return FIXED_KINDS.find((k) => spans.some((s) => s.kind === k)) ?? null;
+}
+
+/** What stands where a never sent value was, in anything the app keeps. */
+export const BLANKED = '[removed]';
+
+/** The text with every never sent value taken out, for what the app writes to
+ *  disk or quotes in a note. Text without one comes back exactly as given. */
+export function blankFixed(text: string): string {
+  const t = readable(text);
+  const spans = fixedSpans(t).sort((a, b) => a.start - b.start);
+  if (!spans.length) return text;
+  let out = '';
+  let at = 0;
+  for (const s of spans) {
+    if (s.end <= at) continue;
+    out += (s.start > at ? t.slice(at, s.start) : '') + (s.start >= at ? BLANKED : '');
+    at = s.end;
+  }
+  return out + t.slice(at);
+}
+
+/** The text with these exact words taken out: a secret only the privacy check
+ *  recognised (a lock combination), by the words it named. */
+export function blankWords(text: string, words: readonly string[]): string {
+  return words.filter((w) => w.length > 1).reduce((t, w) => t.split(w).join(BLANKED), text);
 }

@@ -363,15 +363,24 @@ moving, and brings you only the decisions that need you.
   on them. His card says what the member was trying to do and that the app is at fault, and its
   Try again restarts them.
 - One team member on the internet: Pete, the Research team member, is the only one who opens web
-  pages or searches, in every office. A trust layer checks every message to Pete against the kinds
-  of data you keep private and cleans Pete's answers. Pete is off until you turn them on, and sees
+  pages or searches, in every office. A trust layer checks every message to Pete for private
+  details and cleans Pete's answers. Pete is off until you turn them on, and sees
   none of your files. On a Mac nobody else's commands reach the internet.
-- Allowed: in Settings, Research and privacy, list your business's own public names and
-  links, and the privacy check keeps them as written in questions to Research. Words a question
-  says are on a page of your own website that it links (a quote, a heading, figures) count as
-  public too; pages on other sites, such as your LinkedIn profile, do not. When the check
-  keeps words back, an Ask me card lets you allow each one or keep it private, then asks again. Passwords and
-  keys never go through, whatever the list says.
+- What Pete may be asked follows one rule: words stay in only when they tie a person or a business
+  to something private. An amount, a date or an invoice number alone goes; a customer's name with
+  what they owe does not, and the question is reworded instead. Passwords, codes, private links,
+  card and bank numbers and government IDs never go, whatever you choose.
+- Settings, Research & privacy has four choices, already set for your kind of business: customers'
+  names, staff names, companies you deal with, and your own numbers and plans, plus a list of
+  anything else to keep private. Say you look after patients, legal or tax clients, borrowers or
+  children, at setup or there, and their names are locked in.
+- A privacy card comes only when a team member is stuck without the private words. It shows the
+  exact words that would go out, with the private ones marked, and why they are needed. Share once
+  covers that one question; a company you keep in by name can also be shared always. Keep private
+  sends nothing.
+- Always share, in the same place, lists your business's own public names and links, which are kept
+  as written. Words a question says are on a page of your own website that it links count as public
+  too; pages on other sites, such as your LinkedIn profile, do not.
 
 ### 7. An office you can watch
 - A pod for each department around Michael's glass office, each with a plate in front of the

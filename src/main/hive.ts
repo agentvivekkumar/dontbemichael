@@ -1,4 +1,5 @@
-import { MAX_KEPT_OPEN, type ResearchKept } from '../shared/researchKept';
+import { FALLS_SHORT_MAX, MAX_KEPT_OPEN, type KeptResult, type ResearchKept } from '../shared/researchKept';
+import { blankFixed, blankWords } from '../shared/dataClasses';
 /**
  * The Hive — the on-disk multi-agent coordination layer.
  *
@@ -28,9 +29,8 @@ import {
   addressedToResearch, ANSWER_UNCHECKED, ANSWER_UNCHECKED_SUBJECT, hasAttachments, looksLikeInjection, NOT_SENT_SUBJECT,
   PRIVACY_CHECK_SENDER, REFUSAL_CHECK_FAILED, REFUSAL_FILES, REFUSAL_NOT_DELIVERED, REFUSAL_NOT_RUNNING, REFUSAL_OFF, REFUSAL_TOO_LONG, RESEARCH_HOUSE_RULE, RESEARCH_ID, RESEARCH_REPLY_LABEL,
   RESEARCH_UNCHECKED_TOOL, NOT_SENT_SUBJECT_OUT, RESEARCH_ONLY_ASKERS, RESEARCH_NAME, RESEARCH_ROLE, isReservedName,
-  SENT_AS_SUBJECT, sentAsBody, nameKey, researchText, cleanResearchName, RESEARCH_ONLY_SKILLS
+  ASK_AGAIN, ASK_AGAIN_SUBJECT, OWNER_KEPT, OWNER_KEPT_SUBJECT, OWNER_SHARED, OWNER_SHARED_SUBJECT, SENT_AS_SUBJECT, sentAsBody, nameKey, researchText, cleanResearchName, RESEARCH_ONLY_SKILLS
 } from '../shared/research';
-import { coversPart, publicKey } from '../shared/publicTerms';
 import { FOUNDATION_CAP, LIST_CAP, foundationAsk } from '../shared/foundations';
 /** A card ask as foundationAsk reads it (the ledger's asks carry kind and foundation). */
 type FoundationAskShape = { kind?: unknown; foundation?: unknown };
@@ -58,7 +58,7 @@ import { homedir, tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { randomBytes, createHash, createHmac } from 'node:crypto';
 import { readMessageFile, readMessageFileOrWhy, researchDeliveredId, type MessageSkip } from './messageFile';
-import { asText, type InboundVerdict, type OutboundVerdict, type TrustLayer } from './trustLayer';
+import { asText, type Held, type InboundVerdict, type OutboundVerdict, type TrustLayer } from './trustLayer';
 import { CHECKED_ARCHIVE_DIR, CHECKED_FILE, keepText, splitForArchive, type CheckedOutcome, type CheckedRow } from '../shared/checkedRecord';
 import { openNoFollow } from './noFollow';
 import { ORGANIZED_ARCHIVE_DIR, ORGANIZED_FILE, organizedText, parseOrganized, type OrganizeAction, type OrganizedRow } from '../shared/organizedRecord';
@@ -695,6 +695,20 @@ const OWNER_SAID_FILE = 'owner-said.jsonl';
 /** What the privacy check kept back from team members' questions, for Ask me
  *  (shared/researchKept.ts), with each question's own words to ask again. */
 const RESEARCH_KEPT_FILE = 'research-kept.json';
+/** Questions that went reworded, beside the note that told the member, so its
+ *  reply can put the question to the owner (fellShort). */
+const RESEARCH_REWORDED_FILE = 'research-reworded.json';
+const REWORDED_KEEP = 200;
+/** A held question as the app keeps it: the card, with how to send it. */
+type KeptRow = Omit<ResearchKept, 'always' | 'gone'> & { act: string; conversation?: string; closed?: boolean };
+type RewordedRow = Omit<KeptRow, 'at' | 'fromName'> & { note: string };
+/** Every text in a stored row with what never goes out taken out. */
+function blankedDeep(v: unknown): unknown {
+  if (typeof v === 'string') return blankFixed(v);
+  if (Array.isArray(v)) return v.map(blankedDeep);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, blankedDeep(x)]));
+  return v;
+}
 /** How much of its end ownerSaid reads: a cited owner message is recent, and
  *  a line is under 200 bytes. */
 const OWNER_SAID_SPAN = 1024 * 1024;
@@ -2844,135 +2858,197 @@ export class HiveManager {
     this.routeMessage(this.normalize({ to: from, act: 'inform', subject: 'File not delivered', body: `Your message to ${msg.to} went, but its file did not: ${out.error}`, in_reply_to: msg.id, conversation: msg.conversation }, 'system'));
   }
 
-  private tellSender(to: string, aboutId: string | null, conversation: unknown, subject: string, body: string, named = false): void {
+  private tellSender(to: string, aboutId: string | null, conversation: unknown, subject: string, body: string, named = false): string {
     // App text names the Research agent by its current name (owner, ship 2 D17); a
     // body that quotes someone's words comes already named.
     const n = this.researchName();
-    this.routeMessage(this.normalize({
+    const note = this.normalize({
       to, act: 'inform', subject: researchText(subject, n), body: named ? body : researchText(body, n),
       in_reply_to: aboutId && isSafeMessageId(aboutId) ? aboutId : null,
       ...(safeConversation(conversation) ? { conversation } : {})
-    }, PRIVACY_CHECK_SENDER));
+    }, PRIVACY_CHECK_SENDER);
+    this.routeMessage(note);
+    return note.id;
   }
 
-  /** The kept back questions waiting on Ask me, newest first. */
+  /** The held questions waiting on Needs you, newest first. */
   researchKept(): ResearchKept[] {
+    const reg = this.registry();
     return this.readKept().filter((k) => !k.closed)
-      .map(({ again: _again, closed: _closed, ...k }) => ({ ...k, private: k.private ?? [], sent: k.sent ?? [] }))
+      .map(({ act: _act, conversation: _conversation, closed: _closed, ...k }) => ({ ...k, ...(reg.agents[k.from] ? {} : { gone: true }) }))
       .sort((a, b) => b.at - a.at);
   }
 
-  /** The owner's choice on one kept back piece: keep it private, or take that
-   *  back (it is then undecided, or allowed when it is on the owner's list). */
-  setKeptPrivate(id: string, part: string, on: boolean): boolean {
+  /**
+   * The owner's answer to one held question. A yes covers this one question:
+   * the app itself sends the words the card showed, from its own copy, and the
+   * answer comes to the one who asked as usual. Nothing goes through a member's
+   * outbox, so no agent can write, change or repeat a yes. It is marked used
+   * before it is sent: two presses, or a crash in between, never send it twice.
+   * What never goes out, and the groups the business looks after, are looked at
+   * again as the settings stand now. 'keep' sends nothing and is remembered, so
+   * the same question does not ask the owner again.
+   */
+  decideKept(id: string, action: 'share' | 'keep'): KeptResult {
     const all = this.readKept();
     const k = all.find((x) => x.id === id && !x.closed);
-    const mine = k?.parts.find((p) => p.toLowerCase() === String(part).toLowerCase());
-    if (!k || !mine) return false;
-    const rest = (k.private ?? []).filter((p) => p.toLowerCase() !== mine.toLowerCase());
-    k.private = on ? [...rest, mine] : rest;
-    this.writeKept(all);
+    if (!k) return { ok: false, why: 'missing' };
+    const here = !!this.registry().agents[k.from];
+    if (action === 'keep') {
+      this.writeKept(here ? all.map((x) => (x.id === id ? { ...x, closed: true } : x)) : all.filter((x) => x.id !== id));
+      if (here) this.tellSender(k.from, k.id, k.conversation, OWNER_KEPT_SUBJECT, OWNER_KEPT);
+      return { ok: true };
+    }
+    if (!here) return { ok: false, why: 'gone' };
+    if (!this.trustLayer?.mayShare?.(`${k.subject}\n${k.body}`, k.who)) return { ok: false, why: 'locked' };
+    if (!this.researchOn()) return { ok: false, why: 'off' };
+    if (!this.writeKept(all.filter((x) => x.id !== id))) return { ok: false, why: 'failed' };
+    const before = this.lastRouted;
+    try {
+      this.deliverToResearch(k.from, this.normalize({ to: RESEARCH_ID, act: k.act as MessageAct, subject: k.subject, body: k.body, ...(k.conversation ? { conversation: k.conversation } : {}) }, k.from), k.subject, k.body);
+    } catch (e) {
+      console.error('[research] sending what the owner allowed', e);
+      // In Research's inbox already, with a later step failed: sent.
+      if (this.lastRouted === before || !this.lastRouted?.delivered.includes(RESEARCH_ID)) {
+        this.writeKept(all);
+        return { ok: false, why: 'failed' };
+      }
+    }
+    try {
+      this.recordChecked('in', k.from, RESEARCH_ID, 'pass', { subject: k.subject, body: k.body }, undefined, { byOwner: true });
+      this.tellSender(k.from, k.id, k.conversation, OWNER_SHARED_SUBJECT, OWNER_SHARED);
+    } catch (e) { console.error('[research] after sending what the owner allowed', e); }
+    return { ok: true };
+  }
+
+  private readKept(): KeptRow[] { return this.readPrivateList<KeptRow>(RESEARCH_KEPT_FILE).filter((x) => x && typeof x.id === 'string' && typeof x.body === 'string' && typeof x.who === 'string' && Array.isArray(x.parts)); }
+
+  private writeKept(all: KeptRow[]): boolean {
+    // The newest cards stay. Answered ones, kept so they do not ask again,
+    // have their own cap.
+    const byTime = [...all].sort((a, b) => a.at - b.at);
+    return this.writePrivateList(RESEARCH_KEPT_FILE, [...byTime.filter((k) => k.closed).slice(-MAX_KEPT_OPEN), ...byTime.filter((k) => !k.closed).slice(-MAX_KEPT_OPEN)]);
+  }
+
+  private readPrivateList<T>(name: string): T[] {
+    const home = this.getHome();
+    if (!home) return [];
+    try {
+      const v = JSON.parse(readFileSync(join(privateRoot(home), name), 'utf8')) as unknown;
+      return Array.isArray(v) ? v as T[] : [];
+    } catch { return []; }
+  }
+  private writePrivateList(name: string, rows: unknown[]): boolean {
+    const home = this.getHome();
+    if (!home) return false;
+    try {
+      mkdirSync(privateRoot(home), { recursive: true });
+      this.atomicWriteJson(join(privateRoot(home), name), rows);
+      return true;
+    } catch (e) { console.error(`[research] saving ${name}`, e); return false; }
+  }
+
+  /** A card for one held question. The same question from the same member never
+   *  makes a second one, answered or not. */
+  private recordKept(q: Omit<KeptRow, 'at' | 'fromName'>): void {
+    if (!q.body.trim() && !q.subject.trim()) return;
+    const all = this.readKept();
+    const same = all.find((x) => x.from === q.from && x.subject === q.subject && x.body === q.body);
+    if (same?.closed) return;
+    const fromName = this.registry().agents[q.from]?.name?.trim() || null;
+    this.writeKept(same
+      ? all.map((x) => (x === same ? { ...x, at: Date.now(), why: q.why ?? x.why } : x))
+      : [...all, { ...q, at: Date.now(), fromName }]);
+  }
+
+  /** What a held question looks like on its card and in the app's own copy. */
+  private keptRow(from: string, msg: HiveMessage, words: { subject?: unknown; body?: unknown }, held: Held): Omit<KeptRow, 'at' | 'fromName'> {
+    return {
+      id: isSafeMessageId(msg.id) ? msg.id : `kept-${Date.now()}`, from, subject: asText(words.subject), body: asText(words.body),
+      who: held.who, parts: held.parts, shows: held.shows, why: null, act: msg.act === 'inform' ? 'inform' : 'query',
+      ...(safeConversation(msg.conversation) ? { conversation: msg.conversation as string } : {})
+    };
+  }
+
+  /** The member is shown what Research was asked instead of its words. When the
+   *  owner may be asked for a yes, its reply to that note says the answer fell
+   *  short (fellShort), so the question is kept beside the note. */
+  private tellReworded(senderId: string, msg: HiveMessage, words: { subject?: unknown; body?: unknown }, v: Extract<InboundVerdict, { decision: 'clean' }>): void {
+    const held = v.held;
+    const note = this.tellSender(senderId, msg.id, msg.conversation, SENT_AS_SUBJECT, sentAsBody(v.subject, v.body, this.researchName(), !!held), true);
+    if (!held) return;
+    this.writePrivateList(RESEARCH_REWORDED_FILE, [...this.readPrivateList<RewordedRow>(RESEARCH_REWORDED_FILE), { note, ...this.keptRow(senderId, msg, words, held) }].slice(-REWORDED_KEEP));
+  }
+
+  /** A member's reply to the note that showed it a reworded question: the
+   *  answer was not enough, with one line why. It becomes the owner's card,
+   *  once per question. Any other reply to the check is dropped as before. */
+  private fellShort(msg: HiveMessage): boolean {
+    const why = tidy(blankFixed(asText(msg.body)), FALLS_SHORT_MAX);
+    if (!msg.in_reply_to || !/\p{L}/u.test(why)) return false;
+    const rows = this.readPrivateList<RewordedRow>(RESEARCH_REWORDED_FILE);
+    const row = rows.find((x) => x?.from === msg.from && (x.note === msg.in_reply_to || x.id === msg.in_reply_to));
+    if (!row) return false;
+    const { note: _note, ...q } = row;
+    this.recordKept({ ...q, why });
+    this.writePrivateList(RESEARCH_REWORDED_FILE, rows.filter((x) => x !== row));
+    this.appendLog({ kind: 'trust-fell-short', from: msg.from, id: msg.id });
     return true;
   }
 
   /**
-   * The owner is done with a kept back card (owner, 2026-11-21: one Done, no
-   * card level Keep private). 'again' sends the question once more from the
-   * one who asked, through the check with the owner's list as it is now (what
-   * they just allowed stays in); 'keep' sends nothing. Either way the card
-   * goes. What the owner kept private is remembered with the question, so the
-   * same question kept back for the same words does not ask them again.
-   * 'later' is Done for now with something allowed: the question goes again
-   * so the work is not held up, and the card stays for the pieces still
-   * undecided. `allowed` is what of the card is allowed at this send; the card
-   * keeps it, so the same allowance is not sent twice.
+   * Once per office, at the first start with the new rule (owner, 2026-12-22):
+   * the older cards close, since most named words nobody needed, and the member
+   * behind a question that was never sent is told once to ask again. What never
+   * goes out is taken out of the history already on disk. Marked done only
+   * after both, so a stop in between runs it again.
    */
-  decideKept(id: string, action: 'again' | 'keep' | 'later', allowed: readonly string[] = []): boolean {
-    const all = this.readKept();
-    const k = all.find((x) => x.id === id && !x.closed);
-    if (!k) return false;
-    if (action !== 'keep') {
-      const root = this.root();
-      if (!root || !this.registry().agents[k.from]) return false;
-      const outbox = join(root, 'agents', k.from, 'outbox');
-      try {
-        mkdirSync(outbox, { recursive: true });
-        this.atomicWriteJson(join(outbox, `${Date.now()}-asked-again.json`), { to: RESEARCH_ID, act: k.again.act, subject: k.again.subject, body: k.again.body, ...(k.again.conversation ? { conversation: k.again.conversation } : {}) });
-      } catch (e) {
-        console.error('[research] asking again', e);
-        return false;
-      }
-    }
-    if (action === 'later') k.sent = k.parts.filter((p) => allowed.some((a) => coversPart(a, p)));
-    else if (k.private?.length) k.closed = true;
-    this.writeKept(action === 'later' || k.closed ? all : all.filter((x) => x.id !== id));
-    return true;
-  }
-
-  private readKept(): Array<Omit<ResearchKept, 'private' | 'sent'> & { private?: string[]; sent?: string[]; closed?: boolean; again: { act: string; subject: string; body: string; conversation?: string } }> {
-    const home = this.getHome();
-    if (!home) return [];
-    try {
-      const v = JSON.parse(readFileSync(join(privateRoot(home), RESEARCH_KEPT_FILE), 'utf8')) as unknown;
-      return Array.isArray(v) ? v.filter((x) => x && typeof x.id === 'string' && Array.isArray(x.parts) && x.again && typeof x.again.body === 'string') : [];
-    } catch { return []; }
-  }
-
-  private writeKept(all: ReturnType<HiveManager['readKept']>): void {
+  private startPrivacyRule(): void {
+    if (this.privacyRuleStarted) return;
     const home = this.getHome();
     if (!home) return;
-    try {
-      mkdirSync(privateRoot(home), { recursive: true });
-      // The newest cards stay: a question asked again counts from its last try.
-      // Answered ones (kept for what the owner kept private) have their own cap.
-      const byTime = [...all].sort((a, b) => a.at - b.at);
-      this.atomicWriteJson(join(privateRoot(home), RESEARCH_KEPT_FILE), [...byTime.filter((k) => k.closed).slice(-MAX_KEPT_OPEN), ...byTime.filter((k) => !k.closed).slice(-MAX_KEPT_OPEN)]);
-    } catch (e) { console.error('[research] saving what was kept back', e); }
-  }
-
-  /** A team member's question went to Research without some of its words, or
-   *  not at all: the owner is offered each one on Ask me (owner, 2026-11-20).
-   *  One card per question; the same question again adds to its card. */
-  private recordKept(senderId: string, msg: HiveMessage, partial: Partial<HiveMessage>, parts: string[], denied: boolean): void {
-    const subject = typeof partial.subject === 'string' ? partial.subject : '';
-    const body = typeof partial.body === 'string' ? partial.body : '';
-    if (!body.trim() && !subject.trim()) return;
-    const all = this.readKept();
-    const same = all.find((x) => x.from === senderId && x.again.subject === subject && x.again.body === body);
-    const has = (list: readonly string[], p: string): boolean => list.some((q) => q.toLowerCase() === p.toLowerCase());
-    if (same?.closed) {
-      // Answered already: only words the owner has not kept private bring the
-      // card back, beside the ones they did.
-      // A variant of a site kept private (https://www.acme.com for acme.com)
-      // is that site: it does not ask again (shared/publicTerms.ts).
-      const news = parts.filter((p) => !has(same.private ?? [], p) && !(same.private ?? []).some((q) => coversPart(publicKey(q), p)));
-      if (!news.length) return;
-      same.parts = [...news, ...(same.private ?? [])].slice(0, 5);
-      same.private = (same.private ?? []).filter((p) => has(same.parts, p));
-      same.denied = denied;
-      same.closed = false;
-      same.at = Date.now();
-    } else if (same) {
-      same.parts = [...same.parts, ...parts.filter((p) => !has(same.parts, p))].slice(0, 5);
-      same.denied = same.denied && denied;
-      same.at = Date.now();
-    } else {
-      const reg = this.registry();
-      all.push({
-        id: typeof msg.id === 'string' ? msg.id : `kept-${Date.now()}`,
-        at: Date.now(), from: senderId, fromName: reg.agents[senderId]?.name?.trim() || null,
-        subject, parts, denied,
-        again: { act: typeof msg.act === 'string' ? msg.act : 'query', subject, body, ...(safeConversation(msg.conversation) ? { conversation: msg.conversation as string } : {}) }
-      });
+    const dir = privateRoot(home);
+    const marker = join(dir, 'privacy-rule.json');
+    if (existsSync(marker)) { this.privacyRuleStarted = true; return; }
+    const reg = this.registry();
+    if (!reg.agents[reg.godId ?? 'god']) return;
+    type OldRow = { id?: unknown; from?: unknown; denied?: unknown; closed?: unknown; again?: { conversation?: unknown } };
+    let old = this.readPrivateList<OldRow>(RESEARCH_KEPT_FILE).filter((x) => x && x.again);
+    while (old.length) {
+      // Out of the file before it is told, so nobody is told twice.
+      const [first, ...rest] = old;
+      if (!this.writePrivateList(RESEARCH_KEPT_FILE, [...rest, ...this.readKept()])) return;
+      old = rest;
+      if (first.denied === true && first.closed !== true && typeof first.from === 'string' && reg.agents[first.from]) {
+        this.tellSender(first.from, typeof first.id === 'string' ? first.id : null, first.again?.conversation, ASK_AGAIN_SUBJECT, ASK_AGAIN);
+      }
     }
-    this.writeKept(all);
+    const archive = join(dir, CHECKED_ARCHIVE_DIR);
+    const files = [CHECKED_FILE, HELD_FILE].map((f) => join(dir, f));
+    try { files.push(...readdirSync(archive).filter((f) => f.endsWith('.jsonl')).map((f) => join(archive, f))); } catch { /* no archive yet */ }
+    for (const file of files) {
+      let text: string;
+      try { text = readFileSync(file, 'utf8'); } catch { continue; }
+      const next = text.split('\n').map((line) => {
+        if (!line) return line;
+        try { return JSON.stringify(blankedDeep(JSON.parse(line))); } catch { return line; }
+      }).join('\n');
+      if (next === text) continue;
+      const tmp = `${file}.tmp`;
+      writeFileSync(tmp, next, 'utf8');
+      renameSync(tmp, file);
+    }
+    mkdirSync(dir, { recursive: true });
+    this.atomicWriteJson(marker, { at: new Date().toISOString() });
+    this.privacyRuleStarted = true;
   }
+  private privacyRuleStarted = false;
 
   /** Michael hears of every message the privacy check kept from Research:
    *  who sent it, its subject and why, and what to do about it, so he can tell
    *  the owner what was stopped and where it is set (owner, 2026-10-14). His
    *  own messages come back to him as their sender already. */
-  private tellMichaelNotSent(from: string, subject: unknown, reason: string): void {
+  private tellMichaelNotSent(from: string, subject: unknown, reason: string, carded = false): void {
     const reg = this.registry();
     const godId = reg.godId ?? 'god';
     if (from === godId) return;
@@ -2984,13 +3060,14 @@ export class HiveManager {
       ? 'This is an app problem. If it keeps happening, tell the owner.'
       : reason === REFUSAL_OFF
         ? `The owner turns ${n} on in Settings, Research & privacy.`
+        : carded ? 'The owner has a card for it in Needs you, so do not ask them about it.'
         : 'If this holds up work the owner should know about, tell them what was stopped and why: what stays private is set in Settings, Research & privacy.';
     this.deliver(this.normalize({
       to: godId, act: 'inform', subject: researchText(NOT_SENT_SUBJECT, n),
       // The subject is the sender's words: every kind of quote mark and line
       // break is dropped so it can't close the quote and add text in the app's
       // voice. The reason's own "Not sent..." opening is not repeated.
-      body: `${what} for ${n} ("${tidy(subject, HELD_SUBJECT_MAX)}") was not sent: ${researchText(reason, n).replace(/^Not sent( to [^:]+)?: /, '')} ${next}`
+      body: `${what} for ${n} ("${tidy(blankFixed(asText(subject)), HELD_SUBJECT_MAX)}") was not sent: ${researchText(reason, n).replace(/^Not sent( to [^:]+)?: /, '')} ${next}`
     }, PRIVACY_CHECK_SENDER), godId);
   }
 
@@ -3022,7 +3099,7 @@ export class HiveManager {
     const nameOf = (id: string): string | null => (id === 'human' || id === 'system' ? null : id === RESEARCH_ID ? this.researchName() : reg.agents[id]?.name?.trim() || null);
     const row: HeldRow = {
       at: Date.now(), way, from, fromName: nameOf(from), to, toName: nameOf(to),
-      subject: tidy(asText(subject), HELD_SUBJECT_MAX), opening: tidy(asText(body), HELD_OPENING_MAX),
+      subject: tidy(blankFixed(asText(subject)), HELD_SUBJECT_MAX), opening: tidy(blankFixed(asText(body)), HELD_OPENING_MAX),
       why, ...(error ? { error: tidy(error, 200) } : {}), told
     };
     const file = join(privateRoot(home), HELD_FILE);
@@ -3047,13 +3124,16 @@ export class HiveManager {
    *  Once a day rows past 62 days move to the archive, which the app never
    *  deletes (eng D2; only a reset does, D3). A hold is recordHeld's. */
   recordChecked(way: 'in' | 'out', from: string, to: string, outcome: CheckedOutcome, wrote: { subject?: unknown; body?: unknown },
-    sent?: { subject?: unknown; body?: unknown }, extra: { kinds?: readonly string[]; flagged?: boolean } = {}): void {
+    sent?: { subject?: unknown; body?: unknown }, extra: { kinds?: readonly string[]; flagged?: boolean; byOwner?: boolean; secret?: readonly string[] } = {}): void {
     this.appendLog({ kind: 'trust-checked', way, decision: outcome, ...(way === 'out' ? { flagged: extra.flagged === true } : {}) });
     const home = this.getHome();
     if (!home) return;
     const reg = this.registry();
     const nameOf = (id: string): string | null => (id === 'human' || id === 'system' ? null : id === RESEARCH_ID ? this.researchName() : reg.agents[id]?.name?.trim() || null);
-    const keep = (t: { subject?: unknown; body?: unknown }) => { const s = keepText(asText(t.subject)); const b = keepText(asText(t.body)); return { text: { subject: s.text, body: b.text }, cut: s.cut || b.cut }; };
+    // What never goes out is not kept here either, by its shape or, when only
+    // the check saw it (a lock combination), by the words it named.
+    const clean = (x: unknown): string => blankWords(blankFixed(asText(x)), extra.secret ?? []);
+    const keep = (t: { subject?: unknown; body?: unknown }) => { const s = keepText(clean(t.subject)); const b = keepText(clean(t.body)); return { text: { subject: s.text, body: b.text }, cut: s.cut || b.cut }; };
     const w = keep(wrote);
     const g = sent ? keep(sent) : null;
     const changed = !!g && (g.text.subject !== w.text.subject || g.text.body !== w.text.body);
@@ -3062,6 +3142,7 @@ export class HiveManager {
       ...(changed && g ? { sent: g.text } : {}),
       ...(extra.kinds?.length ? { kinds: [...extra.kinds] } : {}),
       ...(extra.flagged ? { flagged: true } : {}),
+      ...(extra.byOwner ? { byOwner: true } : {}),
       ...(w.cut || (changed && g?.cut) ? { cut: true } : {})
     };
     const file = join(privateRoot(home), CHECKED_FILE);
@@ -3168,10 +3249,10 @@ export class HiveManager {
    *  until the trust layer answers; then the clean copy goes to Research and the
    *  sender hears what was asked, or the sender alone hears why not. */
   private researchInboundGate(senderId: string, msg: HiveMessage, partial: Partial<HiveMessage>, raw: string, on: boolean): 'hold' | 'denied' | 'sent' {
-    const deny = (reason: string, held?: { why: HeldWhy; error?: string }): 'denied' => {
+    const deny = (reason: string, held?: { why: HeldWhy; error?: string }, carded = false, secret: readonly string[] = []): 'denied' => {
       this.appendLog({ kind: 'trust-denied', from: senderId, id: msg.id });
       this.tellSender(senderId, msg.id, msg.conversation, NOT_SENT_SUBJECT, reason);
-      this.tellMichaelNotSent(senderId, partial.subject, reason);
+      this.tellMichaelNotSent(senderId, blankWords(asText(partial.subject), secret), reason, carded);
       if (held) this.recordHeld('in', senderId, RESEARCH_ID, partial.subject, partial.body, held.why, held.error, senderId === (this.registry().godId ?? 'god') ? 'sender' : 'sender+michael');
       return 'denied';
     };
@@ -3201,15 +3282,14 @@ export class HiveManager {
     if (v === 'hold') return 'hold';
     if (v.decision === 'deny') {
       const why = heldWhy(v, REFUSAL_CHECK_FAILED, REFUSAL_TOO_LONG);
-      if (!why) this.recordChecked('in', senderId, RESEARCH_ID, 'stop', partial, undefined, { kinds: 'kinds' in v ? v.kinds : undefined });
-      if (!why && v.parts?.length) this.recordKept(senderId, msg, partial, v.parts, true);
-      return deny(v.reason, why ? { why, error: v.error } : undefined);
+      if (!why) this.recordChecked('in', senderId, RESEARCH_ID, 'stop', partial, undefined, { kinds: 'kinds' in v ? v.kinds : undefined, secret: 'secret' in v ? v.secret : undefined });
+      const held = 'held' in v ? v.held : undefined;
+      if (!why && held) this.recordKept(this.keptRow(senderId, msg, partial, held));
+      return deny(v.reason, why ? { why, error: v.error } : undefined, !!held, 'secret' in v ? v.secret : undefined);
     }
-    const kept = 'parts' in v && Array.isArray(v.parts) ? v.parts : [];
-    if (v.decision === 'clean' && kept.length) this.recordKept(senderId, msg, partial, kept, false);
     this.deliverToResearch(senderId, msg, v.subject, v.body);
-    this.recordChecked('in', senderId, RESEARCH_ID, v.decision, partial, v, { kinds: 'removed' in v ? v.removed : undefined });
-    if (v.decision === 'clean') this.tellSender(senderId, msg.id, msg.conversation, SENT_AS_SUBJECT, sentAsBody(v.subject, v.body, this.researchName()), true);
+    this.recordChecked('in', senderId, RESEARCH_ID, v.decision, partial, v, { kinds: 'removed' in v ? v.removed : undefined, secret: 'secret' in v ? v.secret : undefined });
+    if (v.decision === 'clean' && 'removed' in v) this.tellReworded(senderId, msg, partial, v);
     return 'sent';
   }
 
@@ -3224,17 +3304,17 @@ export class HiveManager {
     // every refusal, the owner's and the app's too, so nothing sent to
     // Research vanishes and he can tell the owner what was stopped (owner,
     // D8.2 and 2026-10-14).
-    const tell = (reason: string): void => {
+    const tell = (reason: string, carded = false, secret: readonly string[] = []): void => {
       if (fromAgent) this.tellSender(msg.from, msg.id, msg.conversation, NOT_SENT_SUBJECT, reason);
       else if (msg.from !== 'human' && msg.from !== 'system') return;
-      this.tellMichaelNotSent(msg.from, msg.subject, reason);
+      this.tellMichaelNotSent(msg.from, blankWords(asText(msg.subject), secret), reason, carded);
     };
     // Who heard of a hold: the sender (a teammate) and Michael, or Michael alone.
     const told: HeldTold = fromAgent ? (msg.from === (this.registry().godId ?? 'god') ? 'sender' : 'sender+michael') : 'michael';
     // Upkeep is never research, so it is left out of what the owner reviews.
     const held = (why: HeldWhy, error?: string): void => { if (!upkeep) this.recordHeld('in', msg.from, RESEARCH_ID, msg.subject, msg.body, why, error, told); };
-    const checked = (outcome: CheckedOutcome, sent?: { subject?: unknown; body?: unknown }, kinds?: readonly string[]): void => {
-      if (!upkeep) this.recordChecked('in', msg.from, RESEARCH_ID, outcome, msg, sent, { kinds });
+    const checked = (outcome: CheckedOutcome, sent?: { subject?: unknown; body?: unknown }, kinds?: readonly string[], secret?: readonly string[]): void => {
+      if (!upkeep) this.recordChecked('in', msg.from, RESEARCH_ID, outcome, msg, sent, { kinds, secret });
     };
     if (!this.researchOn() || !this.trustLayer) {
       this.appendLog({ kind: 'trust-denied', from: msg.from, id: msg.id, reason: this.trustLayer ? 'research-off' : 'no-layer' });
@@ -3247,9 +3327,9 @@ export class HiveManager {
     // between is told to Michael, and a teammate sender too, at the next
     // start, not lost (Codex review; ship review D3.3).
     this.researchPending(msg, true, false, fromAgent);
-    const refuse = (reason: string, why?: string): void => {
+    const refuse = (reason: string, why?: string, carded = false, secret?: readonly string[]): void => {
       this.appendLog({ kind: 'trust-denied', from: msg.from, id: msg.id, ...(why ? { reason: why } : {}) });
-      tell(reason);
+      tell(reason, carded, secret);
     };
     const layer = this.trustLayer;
     const policy = this.policyOf(layer);
@@ -3277,8 +3357,12 @@ export class HiveManager {
         if (v.decision === 'deny') {
           const why = heldWhy(v, REFUSAL_CHECK_FAILED, REFUSAL_TOO_LONG);
           if (why) held(why, v.error);
-          else checked('stop', undefined, v.kinds);
-          refuse(v.reason);
+          else checked('stop', undefined, v.kinds, v.secret);
+          // The owner's and the app's own notes make no card: there is no
+          // member to bring the answer to.
+          const card = !why && fromAgent && !!v.held;
+          if (card && v.held) this.recordKept(this.keptRow(msg.from, msg, msg, v.held));
+          refuse(v.reason, undefined, card, v.secret);
           return 'done';
         }
         // Research may have been turned off while the check ran.
@@ -3299,8 +3383,8 @@ export class HiveManager {
         // quit in between never tells the sender to send it again.
         this.researchPending(msg, false);
         try {
-          checked(v.decision, v, v.decision === 'clean' ? v.removed : undefined);
-          if (v.decision === 'clean' && fromAgent) this.tellSender(msg.from, msg.id, msg.conversation, SENT_AS_SUBJECT, sentAsBody(v.subject, v.body, this.researchName()), true);
+          checked(v.decision, v, v.decision === 'clean' ? v.removed : undefined, v.decision === 'clean' ? v.secret : undefined);
+          if (v.decision === 'clean' && fromAgent) this.tellReworded(msg.from, msg, msg, v);
           this.commit('hive: trust layer delivered to research');
         } catch (e) { console.error('[research] after delivering a checked message', e); }
         return 'done';
@@ -3360,7 +3444,7 @@ export class HiveManager {
     rows = rows.filter((r) => r && r.id !== msg.id);
     if (add) {
       rows.push({
-        id: msg.id, from: msg.from, subject: String(msg.subject ?? '').slice(0, 80),
+        id: msg.id, from: msg.from, subject: blankFixed(String(msg.subject ?? '')).slice(0, 80),
         ...(teammate ? { teammate: true } : {}), ...(checked ? { checked: true } : {}),
         ...(safeConversation(msg.conversation) ? { conversation: msg.conversation } : {})
       });
@@ -3409,7 +3493,7 @@ export class HiveManager {
       const agent = r.from !== RESEARCH_ID && !!reg.agents[r.from];
       const n = this.researchName();
       // A teammate's subject is its own words: tidied, as in every note quoting it.
-      const lostNote = `for ${n} ("${tidy(r.subject, HELD_SUBJECT_MAX)}") was not sent: the app closed while it was being ${r.checked === true ? 'delivered' : 'checked'}. Send it again if it still matters.`;
+      const lostNote = `for ${n} ("${tidy(blankFixed(asText(r.subject)), HELD_SUBJECT_MAX)}") was not sent: the app closed while it was being ${r.checked === true ? 'delivered' : 'checked'}. Send it again if it still matters.`;
       // A teammate hears of its own message, once, as it would of a refusal.
       // Marked only once it went out, so a note that failed is tried again.
       const toSender = agent && r.from !== godId && !this.researchLostTold.has(`${r.id}:sender`);
@@ -3830,6 +3914,7 @@ export class HiveManager {
     // The scheduler, the heartbeat and the mail and WhatsApp apps send; they don't read. A
     // reply to one is dropped quietly instead of bouncing back to Michael as
     // undeliverable (an approval's "send it now" would otherwise bounce).
+    if (msg.to === PRIVACY_CHECK_SENDER && this.fellShort(msg)) return;
     if (msg.to === 'scheduler' || msg.to === 'heartbeat' || msg.to === 'mail' || msg.to === 'foundations' || msg.to === PRIVACY_CHECK_SENDER || msg.to === 'ontology' || msg.to === 'integrations' || msg.to === 'whatsapp' || msg.to === 'mail-hold' || msg.to === 'restart') {
       this.appendLog({ kind: 'drop', reason: 'reply-to-system-sender', from: msg.from, to: msg.to, id: msg.id });
       return;
@@ -4150,6 +4235,7 @@ export class HiveManager {
     const agentsDir = join(root, 'agents');
     if (!existsSync(agentsDir)) return 0;
     const researchOn = this.researchOn();
+    try { this.startPrivacyRule(); } catch (e) { console.error('[research] starting the privacy rule', e); }
     try { this.tellLostResearchPending(); } catch { /* next start */ }
     // Checked messages for Research whose delivery failed get another try.
     for (const [id, retry] of [...this.researchUndelivered]) {

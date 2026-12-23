@@ -350,11 +350,14 @@ src/
                              heldByBreak (Claude agents only)
     research.ts              the Research team member: its id, default name (Pete; the owner may rename it, and
                              researchText shows the current one), house rule 9, refusal reasons and the reply label
-    publicTerms.ts / researchKept.ts   Always allowed, the owner's list of the business's own public names and
-                             links the privacy check keeps as written (passwords and keys never pass), and what the
-                             check kept back from a question, offered on Ask me (ResearchKeptCards)
-    dataClasses.ts           the kinds of data the owner keeps private (Settings, Research & privacy) and the fixed
-                             patterns the trust layer marks them with
+    privacyRule.ts           what may go to Research: the owner's four choices, the groups whose names are locked,
+                             where each starts per business and country, and the instruction the check reads
+                             (measure any change to it with tools/privacy-check/run.cjs). The check is asked twice
+                             at once, a third time when the two disagree
+    dataClasses.ts           what has an exact shape: what never goes out (fixedHit) and the hints for the check
+    publicTerms.ts / researchKept.ts   Always share, the owner's list of names and links kept as written, and a
+                             question the owner may share once, always or keep private (ResearchKeptCards). The app
+                             sends its own stored copy (HiveManager.decideKept), never an agent's
     webAccess.ts             who may use web pages and search (the Research agent alone, in every office), and the empty
                              shell network list everyone else's sandbox gets, Michael included
     teamPerformance.ts       Pulse's measures (docs/designs/team-performance.md); teamAdvice.ts its ways to save,
@@ -444,7 +447,8 @@ src/
     AddAgentModal,           the hire wizard (Who, Job, Role, Finalize); EditAgentModal edits the plain work style
                              and holds the Danger zone's Delete (shell/deleteTeamMember.ts); store/leaveGuard.ts
                              asks before any way out of Edit loses unsaved changes
-    ResearchPrivacySettings, Settings > Research & privacy: Pete's on and off row and what the team may send him;
+    ResearchPrivacySettings, Settings > Research & privacy: Pete's on and off row, who the business looks after
+                             (CareQuestion, also in setup) and what the team may send him;
                              shell/research.ts starts and stops it, in every office, and gives its current name
     ErrorBoundary,           a crash in the window shows a recovery screen with Reload, not a blank window
     ProfileTab,              the first tab on every agent: job, folder (Open folder), full instructions

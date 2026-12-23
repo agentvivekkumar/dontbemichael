@@ -71,7 +71,7 @@ test('a question sent as written keeps one text; a stop keeps what it needed; a 
   const { hive, home } = await office(t, layerWith({ inbound: (m) => next(m) }));
   send(hive, 'pam', { to: 'research', act: 'query', subject: 'Overtime', body: 'Texas overtime rules' }, 'a.json');
   await route(hive);
-  next = () => ({ decision: 'deny', reason: R.refusalForClass('names'), by: 'model', kinds: ['names'] });
+  next = () => ({ decision: 'deny', reason: R.refusalForHeld('person', false), by: 'model', kinds: ['names'] });
   send(hive, 'pam', { to: 'research', act: 'query', subject: 'Who', body: 'Reviews of Rosa Diaz' }, 'b.json');
   await route(hive);
   const before = HiveManager.TRUST_WAIT_MS;

@@ -198,7 +198,7 @@ test('the trust layer\'s checks keep no transcript of Research\'s text, and Rese
   // Value: protects=Research's raw text never stays in Claude Code's projects folder after a check, and no live shell of Research's can steer the tidy; fails_when=the trust layer drops dropTranscript or shares the standing check's folder, or Research's prune runs on a timer; why_new=red team, third ship pass 2; seam=source pins (index.ts needs Electron, runHiddenClaude a real CLI)
   const src = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   const idx = src('src/main/index.ts');
-  const layer = idx.slice(idx.indexOf('const trustLayer = makeTrustLayer({'), idx.indexOf('settings: () => dataClassSettings'));
+  const layer = idx.slice(idx.indexOf('const trustLayer = makeTrustLayer({'), idx.indexOf('policy: () => privacyPolicyNow()'));
   assert.match(layer, /officeDataPath\(TRUST_CHECK_DIR\)/);
   assert.match(layer, /dropTranscript: true/);
   assert.match(idx, /if \(isResearch\) pruneOldFiles\(dir, 7 \* 24 \* 60 \* 60_000\);\n\s+else setTimeout/);
