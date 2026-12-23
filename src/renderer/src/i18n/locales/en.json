@@ -1001,7 +1001,6 @@
   "contactCard": {
     "title": "Confirm your contact details",
     "body": "Your team uses these when they work for you. They're also shared with the makers of this app, who may email you about it.",
-    "policy": "Privacy policy",
     "failed": "That could not be saved. Try again.",
     "notNow": "Not now",
     "save": "Save"

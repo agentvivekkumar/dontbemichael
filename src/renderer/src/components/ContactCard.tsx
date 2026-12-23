@@ -9,7 +9,6 @@
  */
 import { useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { PRIVACY_URL } from '@shared/appName';
 import type { CompanyProfile } from '@shared/companyProfile';
 import { useResolvedGodName } from '@/hooks/useResolvedGodName';
 import { useStore } from '@/store/store';
@@ -58,10 +57,7 @@ export function ContactCard({ name: savedName, email: savedEmail }: { name?: str
       <div style={{ marginTop: 6 }}>
         <span style={personChip}><AgentAvatar id={agents.find((a) => a.isGod)?.id} name={godName} size={16} />{godName}</span>
       </div>
-      <p style={{ ...line, color: 'var(--cth-ink-2)' }}>
-        {t('contactCard.body')}{' '}
-        <button type="button" style={link} onClick={() => { void window.cth.openExternal(PRIVACY_URL); }}>{t('contactCard.policy')}</button>
-      </p>
+      <p style={{ ...line, color: 'var(--cth-ink-2)' }}>{t('contactCard.body')}</p>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 10 }}>
         <Field label={t('companyProfile.ceo')}>
           <input value={name} onChange={(e) => setName(e.target.value)} disabled={state === 'saving'} className="cth-input" style={input} />
@@ -91,10 +87,6 @@ const personChip: CSSProperties = {
   background: 'var(--cth-neutral-soft)', fontSize: 11.5, fontWeight: 600, color: 'var(--cth-ink-2)'
 };
 const line: CSSProperties = { margin: '8px 0 0', fontSize: 12, lineHeight: '17px' };
-const link: CSSProperties = {
-  border: 'none', padding: 0, background: 'transparent', cursor: 'pointer', font: 'inherit', fontWeight: 600,
-  color: 'var(--cth-ink)', textDecoration: 'underline', textUnderlineOffset: 2
-};
 const input: CSSProperties = {
   padding: '7px 10px', border: 'none', background: 'var(--cth-card)',
   fontFamily: 'var(--cth-font-ui)', fontSize: 13, color: 'var(--cth-ink)', minWidth: 0

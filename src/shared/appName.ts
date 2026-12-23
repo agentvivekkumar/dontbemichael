@@ -41,6 +41,3 @@ export const APP_URL_SCHEME = 'dontbemichael';
 
 /** The developer's address: case studies, and removal from the business count. */
 export const CONTACT_EMAIL = 'hello@dontbemichael.com';
-
-/** The site's privacy policy, opened in the browser. */
-export const PRIVACY_URL = 'https://dontbemichael.com/privacy';
