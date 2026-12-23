@@ -283,6 +283,8 @@ export function CapabilitiesTab({ agent }: { agent: Agent }) {
   // Never filtered (owner, 2026-10-03): one that can't work yet shows why.
   const integrationRows = [...integrationList].sort((a, b) => a.label.localeCompare(b.label));
   const levelOf = (id: string): IntegrationLevel | undefined => integrationLevel(config, agent.id, id);
+  // Only GitHub with a token gives a working copy (issue 867).
+  const hasTokenGitHub = (config.integrations ?? []).some((r) => r.kind === 'mcp' && r.enabled && isGitHubConnectorUrl(r.baseUrl) && !!levelOf(r.id));
   const integrationsHeld = integrationRows.filter((r) => levelOf(r.id)).length;
   // The tools attach only on Claude's engine for now (TODOS, issue #109).
   const onClaude = (agent.provider ?? 'claude') === 'claude';
@@ -492,7 +494,7 @@ export function CapabilitiesTab({ agent }: { agent: Agent }) {
                     <Toggle on={on} label={t('capabilities.canUseConnector', { name, connector: c.key })} onClick={() => { if (qbo) toggleBooks(); else void setGrant(c.key, !on); }} />
                     {on && isGitHubKey(config, c.key) && (
                       <div style={{ flexBasis: '100%', paddingInlineStart: 12 }}>
-                        <GitHubRepoRows agentId={agent.id} name={name} cap={cleanGitHubCapability(config.agentCapabilities?.[agent.id]?.github)} />
+                        <GitHubRepoRows agentId={agent.id} name={name} cap={cleanGitHubCapability(config.agentCapabilities?.[agent.id]?.github)} workingCopy={hasTokenGitHub} />
                       </div>
                     )}
                     {qbo && on && (
@@ -689,7 +691,7 @@ export function RadioRows({ label, value, options, onChange, inline = false }: {
  * Read only. Each repo has a word badge, the three way choice and a remove
  * button; an owner/repo field adds one. The hook reads them on every call.
  */
-function GitHubRepoRows({ agentId, name, cap, integrationId }: { agentId: string; name: string; cap: GitHubCapability; integrationId?: string }) {
+function GitHubRepoRows({ agentId, name, cap, integrationId, workingCopy }: { agentId: string; name: string; cap: GitHubCapability; integrationId?: string; workingCopy?: boolean }) {
   const { t } = useTranslation();
   const [typed, setTyped] = useState('');
   // With a GitHub token integration, the repos come from the token's own list
@@ -764,6 +766,12 @@ function GitHubRepoRows({ agentId, name, cap, integrationId }: { agentId: string
           {t('github.noGit', { name })}
           <InfoTip label={t('github.noGitLabel')} text={t('github.noGitTip')} />
           <MiniButton onClick={() => checkGit(true)}>{t('github.checkAgain')}</MiniButton>
+        </div>
+      )}
+      {hasRepos && !integrationId && !workingCopy && (
+        <div style={{ ...hint, display: 'flex', alignItems: 'center', gap: 6 }}>
+          {t('github.noCopy', { name })}
+          <InfoTip label={t('github.noCopyLabel')} text={t('github.noCopyTip')} />
         </div>
       )}
       {cap.repos.map((r) => {

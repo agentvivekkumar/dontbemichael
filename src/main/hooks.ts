@@ -22,6 +22,7 @@ import type { HarnessConfig } from './config';
 import type { ControlRegistry } from './control';
 import type { CircuitBreaker } from './breaker';
 import { claudeProjectsRoot, inClaudeProjects, projectDir } from './transcript';
+import { copySavedResult, ownSavedResult, savedResultIn, savedResultNote } from './savedResults';
 import { privateRoot } from '../shared/agentPrivatePaths';
 import { HOOK_PATH_UNCHECKED, HOOK_SENDER_UNCHECKED, MAX_HOOK_FRAME_BYTES, TERMINAL_PROMPT_TYPES, batchToolUseIds, isTerminalPrompt, validateHookEvent } from '../shared/hookEvents';
 export { TERMINAL_PROMPT_TYPES, isTerminalPrompt };
@@ -1000,6 +1001,11 @@ export class HookServer {
     // after the agent started, and Michael's own files, which a settings rule
     // can't hide without hiding the folders inside his.
     const toolName = p.tool_name ?? '';
+    // A member's own oversized result: it gets a copy it may open (issue 867).
+    if (event === 'PreToolUse' && agentId && agentId !== RESEARCH_ID) {
+      const copy = this.savedResultCopy(agentId, toolName, p.tool_input, p.cwd);
+      if (copy) return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: savedResultNote(copy) } };
+    }
     if (event === 'PreToolUse' && agentId && (FOLDER_READ_TOOLS.has(toolName) || FOLDER_WRITE_TOOLS.has(toolName))) {
       // A call the hook program cut down to fit keeps its path; one that
       // arrives without it can't be judged, so it doesn't run (ship review).
@@ -1714,6 +1720,21 @@ export class HookServer {
   /** Whether this member runs on Antigravity (#782); false when unknown. */
   private onAntigravity(agentId: string): boolean {
     try { return this.hive.registry?.()?.agents[agentId]?.provider === 'antigravity'; } catch { return false; }
+  }
+
+  /** Where the app put a copy of the member's own saved result that this step
+   *  asks for, or null when it asks for anything else (savedResults.ts). */
+  private savedResultCopy(agentId: string, tool: string, input: unknown, cwd: string | undefined): string | null {
+    try {
+      const asked = SHELL_TOOLS.has(tool) ? savedResultIn((input as { command?: unknown } | undefined)?.command)
+        : FOLDER_READ_TOOLS.has(tool) ? folderToolTarget(tool, input, cwd) : null;
+      const home = this.getConfig().harnessHome;
+      const own = this.hive.registry().agents[agentId]?.cwd;
+      if (!asked || !home || !own) return null;
+      const folder = expandTilde(own);
+      const file = ownSavedResult(asked, [folder, realPathOf(folder) ?? folder], (id) => this.hive.ownsSession(agentId, id));
+      return file ? copySavedResult(file, join(expandTilde(home), AGENT_TMP_DIR, agentTmpName(agentId))) : null;
+    } catch { return null; }
   }
 
   /** An Antigravity member's step on its own `.agents` folder: a file tool

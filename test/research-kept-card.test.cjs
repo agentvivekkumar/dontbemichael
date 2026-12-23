@@ -182,7 +182,9 @@ test('what never goes out is not kept in the history or told to Michael either',
   send(hive, 'ryan', { to: 'research', act: 'query', subject: 'The alarm code is 4471', body: 'why does it beep?' }, 'a.json');
   send(hive, 'ryan', { to: 'research', act: 'query', subject: 'Safe', body: 'I turn 7, then 22 and it stays shut' }, 'b.json');
   await route(hive);
-  const kept = fs.readFileSync(path.join(dir, 'checked.jsonl'), 'utf8');
+  // Without the time: its digits can spell the code by chance.
+  const kept = fs.readFileSync(path.join(dir, 'checked.jsonl'), 'utf8').replace(/"at":\d+/g, '');
+  assert.match(kept, /\[removed\]/);
   assert.doesNotMatch(kept, /4471|7, then 22/);
   assert.equal(inbox(hive, 'god').some((m) => /4471/.test(m.body)), false);
 });

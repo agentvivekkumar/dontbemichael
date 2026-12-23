@@ -1776,9 +1776,8 @@ const localGit = new LocalGit({
   log: (line) => console.log(line)
 });
 /** Whether this member gets the local git tools: the flag, a GitHub connection, repo rows. */
-function wantsLocalGit(agentId: string): boolean {
+function wantsLocalGit(agentId: string, cfg: HarnessConfig = readConfig()): boolean {
   if (!SHOW_LOCAL_GIT) return false;
-  const cfg = readConfig();
   return cleanGitHubCapability(cfg.agentCapabilities?.[agentId]?.github).repos.length > 0
     && (cfg.integrations ?? []).some((r) => r.kind === 'mcp' && r.enabled && isGitHubConnectorUrl(r.baseUrl) && !!cfg.agentCapabilities?.[agentId]?.integrations?.[r.id]);
 }
@@ -6187,7 +6186,10 @@ function connectorStart(cfg: HarnessConfig, agentId: string): { plan: SpawnConne
   const signedIn = usableConnectors(cfg, agentId, books).map((c) => `${c.key}:${c.status}`).sort().join(',');
   // MCP connections with a token load at start too, so a change needs a restart.
   const mcp = mcpIntegrationsFor(cfg, agentId, integrations.listRecordsRedacted()).join(',');
-  return { plan, sig: `${plan.strip ? 'strip' : [...plan.deny].sort().join('|')}#${signedIn}#${mcp}` };
+  // The local git tools and the repos its shell may read are set at start, and
+  // the owner picks repos after turning GitHub on (issue 867).
+  const git = wantsLocalGit(agentId, cfg) ? cleanGitHubCapability(cfg.agentCapabilities?.[agentId]?.github).repos.map((r) => r.repo).sort().join(',') : '';
+  return { plan, sig: `${plan.strip ? 'strip' : [...plan.deny].sort().join('|')}#${signedIn}#${mcp}#${git}` };
 }
 onConfigWritten((cfg) => {
   for (const rec of connectorPlans.values()) {

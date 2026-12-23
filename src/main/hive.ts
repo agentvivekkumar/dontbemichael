@@ -2020,6 +2020,11 @@ export class HiveManager {
     } catch { /* best-effort: a hook handler never throws */ }
   }
 
+  /** Whether this conversation is this member's, by the app's private record. */
+  ownsSession(agentId: string, sessionId: string): boolean {
+    return this.privateSessionOwner.get(sessionId) === agentId;
+  }
+
   /** The private session record's text, or '' (memory reset). */
   privateSessionsText(): string {
     const home = this.getHome();

@@ -555,6 +555,13 @@ moving, and brings you only the decisions that need you.
 - Security: an Antigravity member's mail access is no longer kept in its work folder, where a teammate
   sharing the folder could read it. No team member, on any engine, can change the two files there that
   list programs for Antigravity to run. Reported privately by Antoine Gaubil (Konvu).
+- GitHub: a member given a repo while it runs is restarted once idle, so it gets the tools to work on a
+  full copy of the code. Before, it kept editing one file at a time until its next start (issue 867).
+  Taking a repo away restarts it too.
+- A result too long for one answer, such as a big file from GitHub, can be read: the member gets its own
+  copy, up to 20 MB, in its temporary folder. Conversations and teammates' results stay shut.
+- On Claude's own GitHub connector, the Access tab says the member edits one file at a time, and how to
+  give it a full copy.
 
 ### 0.7.0 (2026-12-21)
 - Opus 5.6 and Sonnet 5.6 lead their groups in every model list, and a new office starts on Opus
