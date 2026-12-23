@@ -776,7 +776,7 @@
     },
     "errSaveSetup": "Couldn't save your setup. Try again.",
     "details": {
-      "intro": "All optional. {{godName}} and the team use these for signatures, scheduling and prices. You can fill them in later in Settings, Company profile."
+      "intro": "Only the public email is required. {{godName}} and the team use these for signatures, scheduling and prices. You can change them later in Settings, Company profile."
     },
     "stepTitle": {
       "resume": "Welcome back",
@@ -1570,7 +1570,8 @@
       "city": "Add the city.",
       "country": "Add the country.",
       "industryGroup": "Pick your industry.",
-      "industry": "Say what you do."
+      "industry": "Say what you do.",
+      "email": "Add a public email, like info@example.com."
     },
     "required": "required"
   },

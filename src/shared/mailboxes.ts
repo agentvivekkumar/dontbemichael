@@ -221,9 +221,14 @@ export function appPasswordSteps(provider: string, address: string): (string | n
   return pages.map((url) => url && url.replace('.zoho.com/', `.zoho.${region}/`));
 }
 
+/** Whether words have the shape of an email address. */
+export function isEmailAddress(s: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim());
+}
+
 export function googleStepUrl(base: string, address: string): string {
   const a = address.trim();
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a) ? `${base}?authuser=${encodeURIComponent(a)}` : base;
+  return isEmailAddress(a) ? `${base}?authuser=${encodeURIComponent(a)}` : base;
 }
 
 /** A Google mailbox named by its address: Gmail for gmail.com and
@@ -249,7 +254,7 @@ export function providerForAddress(address: string): MailProvider | null {
  *  mailbox. Else empty. */
 export function suggestedMailboxAddress(profileEmail: string | undefined, mailboxes: Array<Pick<MailboxRecord, 'address'>>): string {
   const a = (profileEmail ?? '').trim();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a)) return '';
+  if (!isEmailAddress(a)) return '';
   return mailboxes.some((m) => m.address.trim().toLowerCase() === a.toLowerCase()) ? '' : a;
 }
 

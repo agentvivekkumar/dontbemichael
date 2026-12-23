@@ -12,6 +12,7 @@
  * delivers the profile to agents.
  */
 
+import { isEmailAddress } from './mailboxes';
 import { industryId, officeIndustry, type IndustryAsk, type IndustryId } from './industries';
 
 export interface CompanyAddress {
@@ -147,8 +148,8 @@ function stripUndefined<T extends object>(o: T): T {
   return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
 }
 
-/** The fields setup can't continue without (owner, 2026-09-25). */
-export type RequiredProfileField = 'ceo' | 'street' | 'city' | 'country' | 'industryGroup' | 'industry';
+/** The fields setup can't continue without (owner, 2026-09-25; the email 2026-12-23). */
+export type RequiredProfileField = 'ceo' | 'street' | 'city' | 'country' | 'industryGroup' | 'industry' | 'email';
 
 /**
  * What the profile still needs. The business name and type are checked by
@@ -164,6 +165,12 @@ export function missingProfileFields(p: CompanyProfile, asks: IndustryAsk): Requ
   if (asks !== 'nothing' && !p.industryGroup) missing.push('industryGroup');
   if (asks === 'pick and words' && !p.industry) missing.push('industry');
   return missing;
+}
+
+/** What setup's Details step still needs: a public email with the shape of an
+ *  address. Setup only: an office already set up is never marked for it. */
+export function missingDetailFields(p: CompanyProfile): RequiredProfileField[] {
+  return isEmailAddress(p.email ?? '') ? [] : ['email'];
 }
 
 /** "Mountain View, CA": the city line older parts of the app still read (businessCity). */

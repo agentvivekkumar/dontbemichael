@@ -30,8 +30,9 @@ export function stepBefore(steps: readonly SetupStep[], s: SetupStep | 'home'): 
 
 /** Where a business left before the end of its setup goes on. Its team picks
  *  and folders are not kept, so anything past Details goes on at Team, which
- *  shows them again: straight on Ready it could not finish. */
-export function draftStep(saved: string | undefined): SetupStep {
+ *  shows them again: straight on Ready it could not finish. One left before
+ *  Details asked for the public email goes back there for it. */
+export function draftStep(saved: string | undefined, detailsDone: boolean): SetupStep {
   if (!saved || saved === 'business' || saved === 'resume') return 'business';
-  return saved === 'details' ? 'details' : 'team';
+  return saved === 'details' || !detailsDone ? 'details' : 'team';
 }

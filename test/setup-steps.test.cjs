@@ -38,9 +38,10 @@ test('Next and Back walk the same list both ways, and the folder step belongs to
 
 test('a business left before the end goes on where its team can be seen', () => {
   // Value: protects=an unfinished setup can be finished, with the team the owner picks; fails_when=one reopens past Team (its picks and folders are not kept, so it bounced back or took the suggested team), on a step that is gone, or starts over; why_new=found clicking through at build, 2026-12-23; seam=draftStep; no_claim=none beyond protects
-  for (const s of ['team', 'home', 'orchestrator', 'permissions', 'ready']) assert.equal(draftStep(s), 'team');
-  assert.equal(draftStep('details'), 'details');
-  for (const s of ['business', 'resume', '', undefined]) assert.equal(draftStep(s), 'business');
+  for (const s of ['team', 'home', 'orchestrator', 'permissions', 'ready']) assert.equal(draftStep(s, true), 'team');
+  for (const s of ['details', 'team', 'home', 'ready']) assert.equal(draftStep(s, false), 'details', 'left before Details asked for the public email');
+  assert.equal(draftStep('details', true), 'details');
+  for (const s of ['business', 'resume', '', undefined]) for (const d of [true, false]) assert.equal(draftStep(s, d), 'business');
 });
 
 test('once the app is set up, setup shows and saves no app wide setting', () => {

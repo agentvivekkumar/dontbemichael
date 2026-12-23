@@ -531,7 +531,8 @@ moving, and brings you only the decisions that need you.
   the card says so ("Not on this reply"). "Their asks" lists only what this reply is about: asks we answered
   in an earlier message are left out.
 - The weekly count also sends the owner's name and the public email in the company profile, so we can
-  contact owners about the app. Setup and Settings say so by both fields. An office already set up is asked
+  contact owners about the app. Setup and Settings say so by both fields.
+  Setup now needs the public email, for a first business and an added one; Settings does not. An office already set up is asked
   once, by Michael's card on Needs you, and sends neither unless its owner presses Save.
 - Picking a suggested address keeps the street number and suite you typed. A picked street with no number
   asks for it, and setup goes on without one.

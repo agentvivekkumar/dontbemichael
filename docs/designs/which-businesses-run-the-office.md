@@ -29,6 +29,9 @@ the same name. Every place that lists what is sent says so.
   card on Needs you. Save sends both, Not now sends neither for good. `companyProfile.ownerContact` holds the
   answer; unset sends neither. Setup sets it to `yes`, as it says so by both fields; an office continued from its
   record skipped those fields and is asked.
+- **Required in setup** (owner, later the same day): Details does not go on without a public email that has the shape
+  of an address, for a first business and an added one. A business left half set up goes back to Details for it.
+  Settings, the Needs you card and an office continued from its record do not require it.
 - **Used for:** contact about the app (help, how it is going, important news). No newsletters or offers.
 
 Sent as `owner_name` and `owner_email`, on the office's one PostHog entry (`$set`) and not on each weekly event, so

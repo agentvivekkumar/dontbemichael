@@ -2,8 +2,8 @@
 
 /**
  * The company profile (owner, 2026-09-25): key facts with short, definite
- * answers, asked in setup (essentials required on step 1, details optional on
- * step 2), editable in Settings, and delivered to every agent, Michael
+ * answers, asked in setup (essentials required on step 1; on step 2 only the
+ * public email is, owner 2026-12-23), editable in Settings, and delivered to every agent, Michael
  * included. No open text: longer material goes in company knowledge.
  */
 
@@ -44,6 +44,27 @@ test('setup needs the CEO and the headquarters street, city and country; the ind
   assert.deepEqual(cp.missingProfileFields({}, 'pick and words'), [...four, 'industryGroup', 'industry']);
   assert.deepEqual(cp.missingProfileFields(cp.cleanCompanyProfile(full), 'nothing'), []);
   assert.equal(cp.cityLine(full.address), 'Mountain View, CA', 'the city line older code reads');
+});
+
+test('setup also needs a public email that is an address; Settings never asks for it', () => {
+  // Value: protects=owner 2026-12-23 (public email mandatory in setup) without ringing it in offices already set up; fails_when=setup goes on with none or with words that are no address, or Settings marks it missing; why_new=it was optional; seam=missingDetailFields, missingProfileFields; no_claim=that the address receives mail
+  for (const email of [undefined, '', '  ', 'x', 'info@example', 'info example.com']) assert.deepEqual(cp.missingDetailFields(cp.cleanCompanyProfile({ email })), ['email'], String(email));
+  assert.deepEqual(cp.missingDetailFields(cp.cleanCompanyProfile({ email: ' info@example.com ' })), []);
+  assert.ok(!cp.missingProfileFields({}, 'pick and words').includes('email'));
+});
+
+test('the setup field says required and rings when missing; the Settings one does neither', () => {
+  // Value: protects=an owner stopped on Details is told why; fails_when=Next stops without a mark, or Settings shows one; why_new=first required field on Details; seam=server render, source of the wizard; no_claim=the drawn screen (looked at in build)
+  const { createElement } = require('react');
+  const { renderToStaticMarkup } = require('react-dom/server');
+  loadTs('src/renderer/src/i18n/index.ts');
+  const { CompanyProfileFields } = loadTs('src/renderer/src/components/CompanyProfileFields.tsx');
+  const html = (props) => renderToStaticMarkup(createElement(CompanyProfileFields, { value: {}, onChange() {}, parts: ['details'], ...props }));
+  assert.match(html({ emailRequired: true, missing: ['email'] }), /Public email <span[^>]*>required<\/span>[\s\S]*?<input[^>]*aria-required="true"[^>]*aria-invalid="true"/);
+  assert.doesNotMatch(html({}), />required<|aria-required="true"|aria-invalid="true"/);
+  const wizard = read('src/renderer/src/components/OnboardingWizard.tsx');
+  assert.match(wizard, /if \(step === 'details' && detailGaps\.length > 0\) \{\s*setTriedDetails\(true\);[\s\S]{0,400}scrollIntoView\(\{ block: 'center' \}\);\s*return;/);
+  assert.doesNotMatch(read('src/renderer/src/components/CompanyProfileSettings.tsx'), /emailRequired|missingDetailFields/);
 });
 
 test('agents get the filled in facts, one per line, and a pointer to company knowledge', () => {

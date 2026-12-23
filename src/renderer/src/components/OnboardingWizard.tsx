@@ -3,7 +3,7 @@ import { DEFAULT_HOME, businessHomeCandidates, numberedHomes } from '@shared/off
 import { CompanyProfileFields, localCurrency, localTimeZone } from './CompanyProfileFields';
 import { CareQuestion } from './CareQuestion';
 import { cleanPrivacyChoices, type CareGroup, type PrivacyChoices } from '@shared/privacyRule';
-import { cityLine, cleanCompanyProfile, missingProfileFields, prefillLegalName, type CompanyProfile, type RequiredProfileField } from '@shared/companyProfile';
+import { cityLine, cleanCompanyProfile, missingDetailFields, missingProfileFields, prefillLegalName, type CompanyProfile, type RequiredProfileField } from '@shared/companyProfile';
 import { asksIndustry, teamFor } from '@shared/industries';
 import { useEffect, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
@@ -97,7 +97,7 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
   // A draft left by Back to office goes on where it stopped (D19).
   const draft = add?.draft ?? null;
   const draftSettings = (draft?.settings ?? {}) as { businessType?: string; businessName?: string; companyProfile?: CompanyProfile; privacy?: PrivacyChoices };
-  const [step, setStep] = useState<Step>(preview?.step ?? (draft ? draftStep(draft.step) : 'business'));
+  const [step, setStep] = useState<Step>(preview?.step ?? (draft ? draftStep(draft.step, missingDetailFields(cleanCompanyProfile(draftSettings.companyProfile)).length === 0) : 'business'));
   // Add a business: this business's own Claude login, or the open one's (D4, E6).
   const [claudeLogin, setClaudeLogin] = useState<'shared' | 'own'>('shared');
   const [draftId, setDraftId] = useState<string | undefined>(draft?.id);
@@ -111,7 +111,7 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
   const [businessType, setBusinessType] = useState<string | undefined>(preview?.businessType ?? draftSettings.businessType);
   const [businessName, setBusinessName] = useState(preview?.businessName ?? draftSettings.businessName ?? '');
   // The company profile (src/shared/companyProfile.ts): the essentials on step
-  // 1, everything else optional on step 2. Time zone and currency start from
+  // 1; on step 2 only the public email is required. Time zone and currency start from
   // the Mac's own settings.
   const [profile, setProfile] = useState<CompanyProfile>(() => ({ timeZone: localTimeZone(), currency: localCurrency(), ...(draftSettings.companyProfile ?? {}) }));
   const [care, setCare] = useState<CareGroup[] | undefined>(() => cleanPrivacyChoices(draftSettings.privacy).care);
@@ -152,6 +152,9 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
     ...profileGaps
   ];
   const gapShown = (field: BusinessField) => triedBusiness && businessGaps.includes(field);
+  // The same on step 2, for the public email.
+  const [triedDetails, setTriedDetails] = useState(false);
+  const detailGaps = missingDetailFields(cleanCompanyProfile(profile));
   const gapMessage: Record<BusinessField | RequiredProfileField, string> = {
     name: t('onboarding.business.errName'),
     location: t('onboarding.business.errLocation'),
@@ -161,8 +164,20 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
     city: t('companyProfile.missing.city'),
     country: t('companyProfile.missing.country'),
     industryGroup: t('companyProfile.missing.industryGroup'),
-    industry: t('companyProfile.missing.industry')
+    industry: t('companyProfile.missing.industry'),
+    email: t('companyProfile.missing.email')
   };
+  const gapNote = (gaps: (BusinessField | RequiredProfileField)[]) => gaps.length > 0 && (
+    <div role="alert" style={{
+      borderRadius: 'var(--cth-r-md)',
+      padding: '6px 10px',
+      background: 'var(--cth-coral-light)',
+      boxShadow: 'inset 0 0 0 1px var(--cth-coral)',
+      fontSize: 14, color: 'var(--cth-ink-900)'
+    }}>
+      {gaps.map((g) => gapMessage[g]).join(' ')}
+    </div>
+  );
 
   // The bundled Office Packs, each already merged with core. `undefined` = not
   // back yet; `problems` names any pack that could not be read. A pack that fails
@@ -841,17 +856,7 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
                   missing={triedBusiness ? profileGaps : []}
                 />
 
-                {triedBusiness && businessGaps.length > 0 && (
-                  <div role="alert" style={{
-                    borderRadius: 'var(--cth-r-md)',
-                    padding: '6px 10px',
-                    background: 'var(--cth-coral-light)',
-                    boxShadow: 'inset 0 0 0 1px var(--cth-coral)',
-                    fontSize: 14, color: 'var(--cth-ink-900)'
-                  }}>
-                    {businessGaps.map((g) => gapMessage[g]).join(' ')}
-                  </div>
-                )}
+                {triedBusiness && gapNote(businessGaps)}
               </>
             )}
 
@@ -860,7 +865,9 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
                 <div style={{ fontSize: 14, color: 'var(--cth-ink-700)', lineHeight: '19px' }}>
                   {t('onboarding.details.intro', { godName })}
                 </div>
-                <CompanyProfileFields value={profile} onChange={setProfile} parts={['details', 'hint']} contact />
+                {triedDetails && gapNote(detailGaps)}
+                <CompanyProfileFields value={profile} onChange={setProfile} parts={['details', 'hint']} contact emailRequired
+                  missing={triedDetails ? detailGaps : []} />
                 <CareQuestion value={care} onChange={setCare} />
               </>
             )}
@@ -1332,6 +1339,15 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
                       // TOLD what's missing, rather than facing a grey button.
                       if (step === 'business' && businessGaps.length > 0) {
                         setTriedBusiness(true);
+                        return;
+                      }
+                      if (step === 'details' && detailGaps.length > 0) {
+                        setTriedDetails(true);
+                        // A long step: from further down, neither the message nor
+                        // the field is in view.
+                        const field = document.querySelector<HTMLElement>('[data-profile-email]');
+                        field?.focus({ preventScroll: true });
+                        field?.scrollIntoView({ block: 'center' });
                         return;
                       }
                       if (step === 'team' && !plan.ok) {
