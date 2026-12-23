@@ -46,6 +46,8 @@ test('a business left before the end goes on where its team can be seen', () => 
 test('once the app is set up, setup shows and saves no app wide setting', () => {
   // Value: protects=the engine, models and switches the owner already chose; fails_when=setup saves them for another business, or shows starting values as if they were the owner's; why_new=clicking Next moved every business to Opus (2026-12-23); seam=source of the wizard; no_claim=the drawn screens (clicked through at build)
   assert.match(wizard, /const \[appSetUp, setAppSetUp\] = useState\(!!add\);/);
+  assert.match(wizard, /setStep\(stepAfter\(steps, step\)\);/, 'Next walks that list');
+  assert.match(wizard, /'resume' : stepBefore\(steps, step\)\)/, 'and so does Back');
   assert.match(wizard, /businesses\.some\(\(b\) => b\.state === 'closed' \|\| b\.state === 'missing'\)/, 'a reset beside another business counts; the open row is the one being set up');
   assert.match(wizard, /\.\.\.\(appSetUp \? \{\} : \{ godProvider, godModel, \.\.\.teamDefaultsFromMichael\(config, godProvider, godModel\) \}\)/);
   assert.doesNotMatch(wizard, /install: patch/);
@@ -59,6 +61,11 @@ test('Ready opens the office on another engine, with nothing about Claude to wai
   assert.match(wizard, /const waitsForClaude = onClaude && !\(add && claudeLogin === 'own'\);/);
   assert.match(wizard, /onClick=\{finish\} disabled=\{busy \|\| \(waitsForClaude && !engineReady\)\}/);
   assert.match(wizard, /\{step === 'ready' && !onClaude && \(/);
+  assert.match(wizard, /if \(others \|\| onboardingEngineChoices\(\)/, 'an engine kept from an older version (Codex, Gemini) counts beside other businesses too');
+  assert.match(wizard, /setGodModel\(c\.godModel \?\? providerPreset\(engine\)\.recommendedOrchestratorModel\)/, 'no saved model shows the one Michael runs on');
+  // Not installed: Ready has no "check again", so Open the office looks again itself.
+  assert.match(wizard, /if \(blocked && appSetUp\) blocked = engineBlocksOnboarding\(classifyEngineAvailability\(await probeEngines\(\), godProvider\)\);/);
+  assert.match(wizard, /appSetUp \? 'onboarding\.errEngineNotInstalledReady' : 'onboarding\.errEngineNotInstalled'/);
   const en = JSON.parse(read('src/renderer/src/i18n/locales/en.json')).onboarding;
   assert.equal(en.readyOtherEngine, '{{godName}} runs on {{engine}}, as in your other businesses.');
 });

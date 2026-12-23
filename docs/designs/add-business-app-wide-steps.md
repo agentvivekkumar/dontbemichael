@@ -58,7 +58,7 @@ Michael starts from this setting in every business (`useHive.ts:691-693`), so it
 | M3 | Setup reads the engine, model, keep awake, notifications and the login item once, at the start | Ready must know the real engine; and a reset of the only business shows real values instead of made up ones. A fresh install reads its defaults, the same values as now. A failed read keeps today's starting values, and with `appSetUp` nothing of them is saved |
 | M4 | Ready is always the last step with `appSetUp`. The last step comes from the step list, never from the engine. On another engine it shows one line and an enabled Open the office: no Claude check to wait for, no Set up later, no Claude account choice | Without it, setup on Codex would have no last step to finish on |
 | M5 | A setup left past Details goes on at Team (changed at build: a draft keeps no team picks or folders, so reopened on Ready it went back to Team when finished). Continue on the "office already here" screen goes to Ready too, and Back returns there | Two of those steps no longer exist in that flow, and the owner sees the team before it is made |
-| M6 | An engine that cannot start is refused on Ready, in place, with today's words | Today it sends the owner to Manager, which is gone there |
+| M6 | An engine that cannot start is refused on Ready, in place, and pressing Open the office looks for it again (Ready has no "check again") | Today it sends the owner to Manager, which is gone there |
 | M7 | A new `app:getLoginItem` reads the computer's setting each time Settings opens; false on Linux | The owner can change it in System Settings, outside the app |
 
 Words: `onboarding.readyOtherEngine` "{{godName}} runs on {{engine}}, as in your other businesses." Settings reuses

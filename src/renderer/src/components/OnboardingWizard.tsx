@@ -303,10 +303,10 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
   // is blocked, because a broken probe must not lock a new user out.
   const [engines, setEngines] = useState<ToolStatus[] | undefined>();
   const [probing, setProbing] = useState(false);
-  const probeEngines = async () => {
+  const probeEngines = async (): Promise<ToolStatus[] | undefined> => {
     setProbing(true);
-    try { setEngines(await window.cth.toolsStatus()); }
-    catch { /* leave undefined: unknown, never blocking */ }
+    try { const found = await window.cth.toolsStatus(); setEngines(found); return found; }
+    catch { return undefined; /* unknown, never blocking */ }
     finally { setProbing(false); }
   };
   useEffect(() => { void probeEngines(); }, []);
@@ -339,19 +339,23 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
   useEffect(() => {
     if (preview) return;
     let alive = true;
-    void window.cth.getConfig().then((c) => {
+    // The open row is the business being set up here, so it never counts.
+    const otherBusiness = add ? Promise.resolve(true) : window.cth.listBusinesses()
+      .then(({ businesses }) => businesses.some((b) => b.state === 'closed' || b.state === 'missing'), () => false);
+    void Promise.all([window.cth.getConfig(), otherBusiness]).then(([c, others]) => {
       if (!alive) return;
+      setAppSetUp(others);
       setNotifications(c.notifications !== false);
       setStrongKeepalive(c.strongKeepalive === true);
       const engine = c.godProvider ?? 'claude';
-      // The Manager step can show only an engine this build offers.
-      if (add || onboardingEngineChoices().eligible.some((p) => p.id === engine)) { setGodProvider(engine); setGodModel(c.godModel); }
+      // The Manager step can show only an engine this build offers; beside
+      // other businesses there is no such step, and Ready names the real one.
+      if (others || onboardingEngineChoices().eligible.some((p) => p.id === engine)) {
+        setGodProvider(engine);
+        setGodModel(c.godModel ?? providerPreset(engine).recommendedOrchestratorModel);
+      }
     }).catch(() => {});
     void window.cth.getLoginItem().then((login) => { if (alive) setOpenAtLogin(login); }).catch(() => {});
-    // The open row is the business being set up here, so it never counts.
-    if (!add) void window.cth.listBusinesses().then(({ businesses }) => {
-      if (alive && businesses.some((b) => b.state === 'closed' || b.state === 'missing')) setAppSetUp(true);
-    }).catch(() => {});
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -515,8 +519,11 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
     // The orchestrator step already refuses to advance on this, but a late probe
     // result can change the answer after the user has moved on. Never write a
     // godProvider that is known to be unable to boot.
-    if (engineBlocked) {
-      setError(t('onboarding.errEngineNotInstalled', { label: providerPreset(godProvider).label }));
+    let blocked = engineBlocked;
+    // Ready has no "check again": pressing the button is the check.
+    if (blocked && appSetUp) blocked = engineBlocksOnboarding(classifyEngineAvailability(await probeEngines(), godProvider));
+    if (blocked) {
+      setError(t(appSetUp ? 'onboarding.errEngineNotInstalledReady' : 'onboarding.errEngineNotInstalled', { label: providerPreset(godProvider).label }));
       setBusy(false); if (!appSetUp) setStep('orchestrator'); return;
     }
     // Every await below can reject (IPC down, disk error). Without a catch the
@@ -1406,7 +1413,6 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
   );
 }
 
-// The folder step is left out: it shows only when the suggested folder can't be used.
 /** The labelled steps (six with Claude, whose Ready step sets it up; five
  *  otherwise): done ones checked, the current one in ink. */
 function StepIndicator({ steps, current }: { steps: readonly Step[]; current: number }) {

@@ -727,6 +727,7 @@
     "errPickHome": "Pick a harness home folder first.",
     "errCreateHome": "Couldn't create the folder for your office. Pick another place and try again.",
     "errEngineNotInstalled": "{{label}} is not installed. Install it, then press \"check again\".",
+    "errEngineNotInstalledReady": "{{label}} is not installed. Install it, then press Open the office again.",
     "business": {
       "headline": "Hi, I'm {{godName}}.",
       "body": "I run your office. Tell me about your business and I'll suggest a starter team. You pick who joins.",
