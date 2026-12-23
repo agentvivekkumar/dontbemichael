@@ -5343,13 +5343,12 @@ ipcMain.handle('office:relocate', (_evt, id: unknown, path: unknown) =>
   typeof id === 'string' && typeof path === 'string' && path ? relocateBusiness(id, resolve(expandTilde(path))) : { ok: false, error: 'notFound' });
 // Add a business over the open one (DT3): its answers go to its own entry.
 ipcMain.handle('office:addBusiness', (_evt, p: unknown) => {
-  const v = (p ?? {}) as { id?: unknown; home?: unknown; settings?: unknown; install?: unknown };
+  const v = (p ?? {}) as { id?: unknown; home?: unknown; settings?: unknown };
   if (typeof v.home !== 'string' || !v.home.trim() || !v.settings || typeof v.settings !== 'object') return { ok: false, error: 'invalid' };
   return addBusiness({
     id: typeof v.id === 'string' ? v.id : undefined,
     home: resolve(expandTilde(v.home.trim())),
-    settings: v.settings as Record<string, unknown>,
-    install: v.install && typeof v.install === 'object' ? v.install as Record<string, unknown> : undefined
+    settings: v.settings as Record<string, unknown>
   });
 });
 ipcMain.handle('office:saveDraft', (_evt, p: unknown) => {
@@ -8156,6 +8155,8 @@ ipcMain.handle('app:setLoginItem', (_evt, enabled: unknown) => {
   app.setLoginItemSettings({ openAtLogin: enabled === true });
   return app.getLoginItemSettings().openAtLogin;
 });
+/** The computer's own setting: the owner can change it outside the app. */
+ipcMain.handle('app:getLoginItem', () => process.platform !== 'linux' && app.getLoginItemSettings().openAtLogin);
 
 // ─── IPC: app info ───────────────────────────────────────────────────────────
 // `packaged`: only installed builds check for updates (updater.ts), so

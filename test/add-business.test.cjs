@@ -41,12 +41,15 @@ function scene(t) {
 }
 
 test('the new business gets its own entry; the open one keeps running on its own', (t) => {
+  // Value: protects=the engine, models and switches of every other business (owner D1, 2026-12-23); fails_when=Add a business writes any app wide setting, even when handed one; why_new=clicking Next through it moved every business to Claude and Opus; seam=addBusiness on a real settings file; no_claim=the packaged app
   const s = scene(t);
+  const app = { godProvider: 'claude', godModel: 'claude-sonnet-5-6', defaultModel: 'claude-haiku-5-5', defaultCommand: 'claude', notifications: false };
+  fs.writeFileSync(path.join(s.userData, 'config.json'), JSON.stringify({ ...s.stored(), ...app }));
   const realty = path.join(s.userData, 'HarnessAgents 2');
   const res = s.settings.addBusiness({
     home: realty,
     settings: { businessName: 'Northgate Realty', businessType: 'services', claudeLogin: 'own', strongKeepalive: false, onboardingComplete: false },
-    install: { strongKeepalive: false, harnessHome: realty, businessName: 'never at the top' }
+    install: { strongKeepalive: false, notifications: true, godProvider: 'codex', godModel: 'claude-opus-5-6', defaultModel: 'claude-opus-5-6', harnessHome: realty, businessName: 'never at the top' }
   });
   assert.equal(res.ok, true);
   const cfg = s.stored();
@@ -56,7 +59,8 @@ test('the new business gets its own entry; the open one keeps running on its own
   assert.equal(mine.settings.onboardingComplete, true, 'its setup is done');
   assert.equal(mine.settings.claudeLogin, 'own', 'the Ready step\'s choice');
   assert.equal('strongKeepalive' in mine.settings, false, 'install settings never go in a business');
-  assert.equal(cfg.strongKeepalive, false, 'they are install settings');
+  assert.equal(cfg.strongKeepalive, true, 'nor anywhere else: the owner\'s stay');
+  for (const [k, v] of Object.entries(app)) assert.equal(cfg[k], v, `${k} stays as it was`);
   assert.equal(cfg.harnessHome, s.bakery, 'the open office is still open: the switch comes after');
   assert.equal(cfg.businessName, undefined, 'nothing at the top');
   assert.deepEqual(cfg.offices[s.bakeryId].settings, s.bakerySettings, 'the open business untouched');
@@ -110,8 +114,8 @@ test('the wizard over the floor: the open office runs until Open the office, the
   // A free folder from the start; named after the business once it has a name.
   assert.match(wiz, /if \(add\) \{\s*void firstFreeHome\(\)\.then/);
   // The Ready step: the account choice, and no sign in wait for a different account.
-  assert.match(wiz, /\{step === 'ready' && add && \(\n\s*<ClaudeAccountChoice/);
-  assert.match(wiz, /\{step === 'ready' && !\(add && claudeLogin === 'own'\) && <GetMichaelReady/);
+  assert.match(wiz, /\{step === 'ready' && add && onClaude && \(\n\s*<ClaudeAccountChoice/);
+  assert.match(wiz, /\{step === 'ready' && waitsForClaude && <GetMichaelReady/);
   assert.match(wiz, /role="radiogroup"/);
 
   const app = read('src/renderer/src/App.tsx');

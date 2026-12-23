@@ -526,6 +526,11 @@ moving, and brings you only the decisions that need you.
 - The weekly business count adds the industry, one of the list's names, beside your own words.
 - Picking a suggested address keeps the street number and suite you typed. A picked street with no number
   asks for it, and setup goes on without one.
+- Adding a business asks only about that business: no Manager or Reliability step. Before, clicking
+  Next through them moved Michael and the team's model to Opus in every business. The same goes for
+  starting one business over while you have others.
+- A business whose setup you left early goes on at the Team step, so it can be finished.
+- Setup shows your real switches and engine, and Settings, General has Open at login.
 
 ### 0.7.1 (2026-12-23)
 

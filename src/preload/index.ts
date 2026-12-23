@@ -752,7 +752,7 @@ const api = {
     ipcRenderer.invoke('office:relocate', id, path),
   /** Add a business (DT3): file the wizard's answers under the new business's
    *  own entry, never the open one's; the renderer then switches to it. */
-  addBusiness: (p: { id?: string; home: string; settings: Record<string, unknown>; install?: Record<string, unknown> }): Promise<{ ok: boolean; id?: string; error?: string }> =>
+  addBusiness: (p: { id?: string; home: string; settings: Record<string, unknown> }): Promise<{ ok: boolean; id?: string; error?: string }> =>
     ipcRenderer.invoke('office:addBusiness', p),
   /** Back to office from Add a business: keep what was typed as Setup not finished. */
   saveBusinessDraft: (p: { id?: string; home: string; step: string; settings: Record<string, unknown> }): Promise<string | null> =>
@@ -1562,6 +1562,8 @@ const api = {
   /** Toggle macOS "Open at Login". Resolves to the resulting state (no prompt). */
   setLoginItem: (enabled: boolean): Promise<boolean> =>
     ipcRenderer.invoke('app:setLoginItem', enabled),
+  /** Whether the computer opens the app at login now. False on Linux. */
+  getLoginItem: (): Promise<boolean> => ipcRenderer.invoke('app:getLoginItem'),
 
   // ─── Agent lifecycle (archival) ─────────────────────────────────────────────
   /** Archive/unarchive a hive agent in the registry. Closing a terminal tab

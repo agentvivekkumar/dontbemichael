@@ -72,7 +72,7 @@ test('setup asks for it in two steps, and Settings has a page with a pointer to 
   const wizard = read('src/renderer/src/components/OnboardingWizard.tsx');
   assert.match(wizard, /parts=\{\['essentials'\]\}/);
   assert.match(wizard, /parts=\{\['details', 'hint'\]\}/);
-  assert.match(wizard, /return s === 'business' \? 'details'\n    : s === 'details' \? 'team'/);
+  assert.deepEqual(loadTs('src/shared/setupSteps.ts').setupSteps(false, true).slice(0, 3), ['business', 'details', 'team']);
   assert.match(wizard, /companyProfile: cleanCompanyProfile\(profile\),/);
   const settings = read('src/renderer/src/components/SettingsModal.tsx');
   assert.match(settings, /const VISIBLE_SECTIONS: Section\[\] = \['General', 'Company profile',/);

@@ -798,6 +798,7 @@
       "permissions": "Reliability",
       "ready": "Ready"
     },
+    "readyOtherEngine": "{{godName}} runs on {{engine}}, as in your other businesses.",
     "stepOf": "Step {{n}} of {{total}}",
     "stepsLabel": "Setup steps",
     "studio": {
