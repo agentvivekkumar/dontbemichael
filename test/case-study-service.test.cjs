@@ -98,6 +98,23 @@ test('facts: the picked industry is the type of business, and a page without the
   assert.deepEqual(facts({ industry: words }, false), [words, words], 'nothing picked: as before');
 });
 
+test('a page without the name reads as a sentence whatever was picked', () => {
+  // Value: protects=the built in headline, subtitle and closing; fails_when=a city or an industry gets an article of its own ("an austin", "a marketing and design in Austin"); why_new=code review 2026-12-23; seam=deps; no_claim=the drafted words
+  const { builtInHeadline, builtInSubtitle } = loadTs('src/shared/caseStudy.ts');
+  const says = (companyProfile, { city = 'Austin, TX', type } = {}) => {
+    const f = deps({ config: () => ({ businessName: 'Harbor', businessCity: city, businessType: type && 'saas-consulting', companyProfile }), typeName: () => type }).svc.facts({ ...input, showName: false });
+    assert.ok(builtInHeadline(f, 'email').before.includes(` at ${builtInSubtitle(f).charAt(0).toLowerCase()}`));
+    return builtInSubtitle(f).replace(" runs its office with Don't Be Michael.", '');
+  };
+  assert.equal(says({ industryGroup: 'other', industry: 'Kites' }), 'A small business in Austin, TX');
+  assert.equal(says({ industryGroup: 'other' }, { city: '' }), 'A small business');
+  assert.equal(says({ industryGroup: 'marketing-design' }), 'A marketing and design business in Austin, TX');
+  assert.equal(says({ industryGroup: 'accounting-tax' }), 'An accounting and tax business in Austin, TX');
+  assert.equal(says({ industryGroup: 'software-it' }), 'A software and IT business in Austin, TX');
+  assert.equal(says({ industryGroup: 'other' }, { type: 'SaaS/Consulting' }), 'A SaaS/consulting business in Austin, TX');
+  assert.equal(says({ industry: 'Dental clinic' }), 'A dental clinic in Austin, TX', 'nothing picked: as before');
+});
+
 test('no measured work: no draft call, and Save and Send refuse (D19)', async () => {
   const empty = snapshot({ outcomes: [{ kind: 'email', total: 0 }, { kind: 'sent', total: 0 }, { kind: 'task', total: 0 }, { kind: 'check', total: 0 }] });
   const { svc, calls } = deps({ figures: () => ({ snapshot: empty, days: [] }) });

@@ -157,6 +157,7 @@ export class CaseStudyService {
       businessName: cfg.businessName,
       website: p.website,
       businessType: industry.label,
+      typeIsIndustry: industry.picked,
       city: cfg.businessCity || p.address?.city,
       // Their own words can say who they are, so a page without the name leaves them out.
       industry: industry.picked && !input.showName ? undefined : industry.words,

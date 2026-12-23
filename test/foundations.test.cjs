@@ -740,7 +740,8 @@ test('Needs you, the pod chip and Pulse leave out a foundation ask answered anot
   assert.equal(merged.address.city, 'Dallas');
   assert.equal(merged.address.postalCode, '78702');
   // A card answer reaches office.json too, as a Settings save does (an adopted office restores the profile from it).
-  assert.match(read('src/main/index.ts'), /setProfile: \(patch\) => \{ const next = writeConfig\(\{ companyProfile: [^\n]*\}\); syncOfficeRecord\(next\); \}/);
+  assert.match(read('src/main/index.ts'), /setProfile: patchCompanyProfile,/);
+  assert.match(read('src/main/index.ts'), /function patchCompanyProfile\([^\n]*\n  syncOfficeRecord\(writeConfig\(\{ companyProfile: \{ \.\.\.cleanCompanyProfile\(readConfig\(\)\.companyProfile\), \.\.\.patch \} \}\)\);/);
 });
 
 // ---- A file added on a foundation card (docs/designs/foundation-card-upload.md) ----

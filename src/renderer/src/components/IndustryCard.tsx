@@ -16,12 +16,10 @@ import { AgentAvatar } from './AgentAvatar';
 import { IndustrySelect } from './IndustrySelect';
 import { PixelButton } from './PixelButton';
 
-/** Saved on top of the latest profile, so nothing written since is undone.
- *  False when it could not be saved. */
+/** False when it could not be saved. */
 export async function answerIndustry(answer: Pick<CompanyProfile, 'industryGroup' | 'industryAsked'>): Promise<boolean> {
   try {
-    const latest = (await window.cth.getConfig()).companyProfile;
-    await window.cth.updateConfig({ companyProfile: { ...latest, ...answer } });
+    await window.cth.answerIndustry(answer);
     return true;
   } catch (e) {
     console.error('[industry card] The answer was not saved:', e);

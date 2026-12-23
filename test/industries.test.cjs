@@ -85,17 +85,28 @@ test('the card is due once: set up, asked tile, nothing picked, never put off', 
   for (const type of ['retail-shop', 'restaurant-food', 'home-services', 'community']) assert.equal(due(type, {}), false, type);
 });
 
-test('an answer is saved on top of the latest profile, and a failed save says so', async (t) => {
-  // Value: protects=nothing the owner saved meanwhile is undone; fails_when=the card writes a profile of its own or a failure looks saved; why_new=new card; seam=window.cth; no_claim=the button states on screen
+test('the card hands over only the answer, and a failed save says so', async (t) => {
+  // Value: protects=a fact recorded while the card saves is never undone; fails_when=the card writes the whole profile back, or a failure looks saved; why_new=code review 2026-12-23; seam=window.cth; no_claim=the button states on screen
   t.mock.method(console, 'error', () => {});
-  const saved = [];
-  globalThis.window = { cth: { getConfig: async () => ({ companyProfile: { ceo: 'Ana Rivera', industry: 'Kites' } }), updateConfig: async (p) => { saved.push(p); } } };
+  const sent = [];
+  globalThis.window = { cth: { answerIndustry: async (a) => { sent.push(a); } } };
   t.after(() => { delete globalThis.window; });
   assert.equal(await answerIndustry({ industryGroup: 'other' }), true);
   assert.equal(await answerIndustry({ industryAsked: true }), true);
-  assert.deepEqual(saved, [{ companyProfile: { ceo: 'Ana Rivera', industry: 'Kites', industryGroup: 'other' } }, { companyProfile: { ceo: 'Ana Rivera', industry: 'Kites', industryAsked: true } }]);
-  globalThis.window.cth.updateConfig = async () => { throw new Error('disk'); };
+  assert.deepEqual(sent, [{ industryGroup: 'other' }, { industryAsked: true }]);
+  globalThis.window.cth.answerIndustry = async () => { throw new Error('disk'); };
   assert.equal(await answerIndustry({ industryAsked: true }), false);
+});
+
+test('the main process takes only an answer from the card, and merges it in one step', () => {
+  // Value: protects=the saved profile from a stray field or a write in between; fails_when=another field passes, an id off the list is saved, or the handler waits between reading and writing; why_new=code review 2026-12-23; seam=source of the handler; no_claim=none beyond protects
+  assert.deepEqual(cp.industryAnswer({ industryGroup: 'legal', ceo: 'X' }), { industryGroup: 'legal' });
+  assert.deepEqual(cp.industryAnswer({ industryAsked: true, hours: 'X' }), { industryAsked: true });
+  for (const bad of [undefined, null, 'legal', {}, { industryGroup: 'gone' }, { industryAsked: 'yes' }]) assert.equal(cp.industryAnswer(bad), null);
+  const main = fs.readFileSync(path.join(root, 'src/main/index.ts'), 'utf8');
+  const h = main.slice(main.indexOf("ipcMain.handle('company:answerIndustry'"), main.indexOf("ipcMain.handle('config:ensureHome'"));
+  assert.match(h, /patchCompanyProfile\(/);
+  assert.doesNotMatch(h, /await/);
 });
 
 const html = (el) => renderToStaticMarkup(el).replace(/&#x27;/g, "'").replace(/&amp;/g, '&');

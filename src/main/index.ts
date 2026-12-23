@@ -231,7 +231,7 @@ import { addBusiness, adoptOpenOffice, businessDraft, businessNameAt, currentOff
 import { FOLDER_READ_TOOLS, FOLDER_WRITE_TOOLS, folderPolicy, AGENT_TMP_DIR, agentTmpName, researchFolderPolicy, withAgentTmpWall, withGitMirrorWall, withMemberWall, RESEARCH_TMP_DIR, shellTempWalls, withResearchWall, type AgentFolderPolicy, type FolderLayout } from '../shared/folderAccess';
 import { sandboxNetwork } from '../shared/webAccess';
 import { businessNameMismatch, isOfficeId, legacyBusinessFolder, touchesOffice } from '../shared/officeRecord';
-import { cleanCompanyProfile, companyProfileContext } from '../shared/companyProfile';
+import { cleanCompanyProfile, companyProfileContext, industryAnswer, type CompanyProfile } from '../shared/companyProfile';
 import { officeIndustry } from '../shared/industries';
 import { scheduledRunBody } from '../shared/scheduleMessage';
 import { OFFICE_OPEN_SUBJECT, officeClosedInLog, officeOpenBody } from '../shared/officeOpen';
@@ -1025,6 +1025,11 @@ function foundationsNameOf(id: string, reg = hive.registry()): string {
   if (id === 'owner') return 'the owner';
   return id === reg.godId || id === 'god' ? resolveGodName(reg.agents?.[reg.godId ?? 'god']?.name) : (reg.agents?.[id]?.name ?? id);
 }
+/** Some facts of the company profile, on top of the latest saved one in one step.
+ *  office.json too, as a Settings save does: an adopted office restores the profile from it. */
+function patchCompanyProfile(patch: Partial<CompanyProfile>): void {
+  syncOfficeRecord(writeConfig({ companyProfile: { ...cleanCompanyProfile(readConfig().companyProfile), ...patch } }));
+}
 /** Company foundations' one writer (main/foundations.ts). */
 const foundations = new Foundations({
   home: () => { const h = readConfig().harnessHome; return h ? expandTilde(h) : null; },
@@ -1037,8 +1042,7 @@ const foundations = new Foundations({
   nameOf: (id) => foundationsNameOf(id),
   godId: () => hive.registry().godId ?? null,
   profile: () => cleanCompanyProfile(readConfig().companyProfile),
-  // office.json too, as a Settings save does: an adopted office restores the profile from it.
-  setProfile: (patch) => { const next = writeConfig({ companyProfile: { ...cleanCompanyProfile(readConfig().companyProfile), ...patch } }); syncOfficeRecord(next); },
+  setProfile: patchCompanyProfile,
   ownerSaid: (id, recipient) => hive.ownerSaid(id, recipient),
   inOffice: (path, agentId) => {
     try { if (!statSync(path).isFile()) return false; } catch { return false; }
@@ -5083,6 +5087,12 @@ ipcMain.handle('config:update', (_evt, patch: Partial<HarnessConfig>) => {
     try { bootstrapHiveServices(); } catch (e) { console.error('[hive] bootstrap after onboarding:', e); failures.reportFailure('hive-setup', e); }
   }
   return next;
+});
+/** The industry card on Needs you: merged here, so a fact recorded meanwhile stays. */
+ipcMain.handle('company:answerIndustry', (_evt, answer: unknown) => {
+  const patch = industryAnswer(answer);
+  if (!patch) throw new Error('Not an industry answer.');
+  patchCompanyProfile(patch);
 });
 ipcMain.handle('config:ensureHome', (_evt, path: unknown) => {
   if (typeof path !== 'string' || path.length === 0) return { ok: false, error: 'invalid path' };

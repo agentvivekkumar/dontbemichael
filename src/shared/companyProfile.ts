@@ -237,3 +237,10 @@ function mergeEdits(opened: unknown, edited: unknown, latest: unknown): Record<s
   }
   return out;
 }
+
+/** What the industry card on Needs you may save: one pick, or Not now. Null
+ *  when it is neither. */
+export function industryAnswer(answer: unknown): Pick<CompanyProfile, 'industryGroup' | 'industryAsked'> | null {
+  const { industryGroup, industryAsked } = cleanCompanyProfile(answer);
+  return industryGroup ? { industryGroup } : industryAsked ? { industryAsked } : null;
+}
