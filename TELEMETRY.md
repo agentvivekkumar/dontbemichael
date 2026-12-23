@@ -1,10 +1,11 @@
 # Telemetry
 
 **Don't Be Michael is 100% free.** To justify the investment we need to see interest and impact, so
-the app tells us which businesses run the office: your business name, website, city, state, country
-and kind of business, the industry you typed if none fitted, and once a week that your office is
+the app tells us which businesses run the office: your business name, website, city, state, country,
+kind of business, industry and what you do if you typed it, and once a week that your office is
 running (below). We keep it in our PostHog account and never sell it. We may list your business by
-name, place, website and logo on dontbemichael.com. Beyond that
+name, place, website and logo on dontbemichael.com. The owner's name and public email come with it, so
+we can contact you about the app; an office set up before we said so sends them only if its owner agrees. Beyond that
 the app does not report how you use it: no launch counts, no feature counts, no message counts, and
 no install id.
 
@@ -31,15 +32,18 @@ is no switch, and `DO_NOT_TRACK` does not stop it.
 | `city`, `region` | The city and state in your company profile, else the line you typed in setup | Plain text |
 | `country` | Your company profile | May be empty |
 | `kind` | The kind of business you picked in setup | One of a fixed list, `other` or `unknown` |
-| `industry` | The industry you typed in your company profile; setup asks for it when no kind fits | Plain text, at most 80 characters; empty when you typed none |
+| `industry_group` | The industry you picked in setup, Settings or Needs you; for a restaurant, a shop or home services, the one your kind of business says | One of a fixed list (`src/shared/industries.ts`), such as `accounting-tax`; empty when none is picked |
+| `industry` | What you do, in your own words, from your company profile; setup asks for it when no kind fits | Plain text, at most 80 characters; empty when you typed none |
+| `owner_name` | CEO or owner in your company profile | Plain text, at most 120 characters. Sent for an office set up since setup says so; an older office is asked once on Needs you, and sends it only after Save |
+| `owner_email` | Public email in your company profile | The same; at most 200 characters, empty when you typed none. Never the address of your Claude or Google sign in, or of a mailbox you connected |
 | `week` | The week of the send, such as `2026-W51` | |
 | office id | A hash of your office's own random number | So a renamed business stays one entry; the number itself never leaves |
 
-Nothing else: no person's name or email, no IP address (the app sends none and our PostHog project
+Nothing else: no other person's name or email, no IP address (the app sends none and our PostHog project
 discards it), no location worked out from your connection, no app version and no usage.
 
 **When.** A few minutes after the app opens and every six hours after, a record is sent when this
-week has none yet or when the name, website, place, kind or industry changed. An office with no
+week has none yet or when the name, website, place, kind, industry, what you do, or the owner's name or public email changed. An office with no
 business name sends nothing. A failed send waits for the next check; you see nothing about it in the
 app.
 
@@ -50,6 +54,9 @@ what it sent.
 
 **Where it shows.** We may list your business by name, place, website and logo on dontbemichael.com
 (the home page's customers and map). We never sell the record, and nothing else from it is published.
+
+**What the owner's name and email are for.** We may email you about the app: to help, to ask how it is
+going, or with important news. No newsletters or offers. We never sell them or show them on our site.
 
 **To be removed.** Email hello@dontbemichael.com and we delete your business from the list and take
 it off the site. While

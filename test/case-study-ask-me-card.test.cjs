@@ -73,7 +73,7 @@ test('the card is on Ask me from Michael, and no toast says it any more', () => 
   const ask = read('src/renderer/src/components/AskMeTab.tsx');
   assert.match(ask, /<UpdateCard update=\{update\} later=\{updateLater\} \/>\s*<CaseStudyCard waiting=\{caseStudyWaiting\} \/>/);
   assert.match(ask, /const boardEmpty = !engineCard && !updateWaiting && !caseShown &&/);
-  assert.match(ask, /\{boardEmpty && !onBreak/);
+  assert.match(ask, /const showAllClear = !firstLook && boardEmpty && !onBreak/);
   const card = read('src/renderer/src/components/pulse/CaseStudyCard.tsx');
   assert.match(card, /<AgentAvatar id=\{godId\} name=\{godName\} size=\{16\} \/>\{godName\}/, 'sent by Michael');
   assert.match(card, /window\.cth\.caseStudySeen/, 'Later tells main');

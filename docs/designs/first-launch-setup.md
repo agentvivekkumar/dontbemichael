@@ -4,7 +4,8 @@ Status: CEO reviewed 2026-12-06 (HOLD SCOPE), eng reviewed 2026-12-06, design re
 Decisions R1 to R12 settled by the owner (the Design review section below amends R2's landing place
 and R4's step order). The owner facing name of the right column is "Needs you"; "Ask me" in older
 text means the same panel. Built 2026-12-07 on mit/office-startup-ux-0ac86f (T1 to T9, ET1 to ET7,
-DT1 to DT8); T10, the Demo user check, is the owner's.
+DT1 to DT8); T10, the Demo user check, is the owner's. Amended 2026-12-23 by
+new-office-first-look.md: Needs you opens with the tour, and the empty office card shows with no team.
 
 ## Request (owner, 2026-12-06)
 

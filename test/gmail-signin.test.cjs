@@ -12,8 +12,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
-const { EventEmitter } = require('node:events');
 const loadTs = require('./load-ts.cjs');
+const { fakeGmail } = require('./fake-gmail.cjs');
 
 const shared = loadTs('src/shared/google.ts');
 const boxes = loadTs('src/shared/mailboxes.ts');
@@ -28,33 +28,21 @@ const gmailBox = (id, address, accountId, extra = {}) => ({
   auth: 'google', googleAccountId: accountId, status: 'connected', createdAt: 1, updatedAt: 1, ...extra
 });
 
-/** An IMAP and SMTP pair that records how each login was made. */
+/** A Gmail where any token opens the account named in it ("at:sales@example.com:1"),
+ *  and "at-1" opens sales@example.com. `logins` are the tokens that logged in. */
 function fakeServers(opts = {}) {
+  const gmail = fakeGmail();
   const logins = [];
-  const sends = [];
-  const createImap = (_server, user, pass) => {
-    logins.push({ kind: 'imap', user, pass });
-    return Object.assign(new EventEmitter(), {
-      usable: true,
-      async connect() {
-        if (opts.imapFail) { const e = opts.imapFail(pass, logins.length); if (e) throw e; }
-      },
-      close() { this.usable = false; },
-      async logout() { this.usable = false; },
-      async getMailboxLock() { return { release() {} }; },
-      async search() { return []; },
-      async list() { return []; }
-    });
+  const known = new Set();
+  gmail.before = (call) => {
+    if (!known.has(call.token)) { known.add(call.token); gmail.account(/^at:([^:]+)/.exec(call.token)?.[1] ?? 'sales@example.com', call.token); }
+    if (call.path === 'profile') {
+      logins.push(call.token);
+      return opts.refuse?.(call.token, logins.length) ? gmail.refuse(401, 'authError') : undefined;
+    }
+    return opts.before?.(call, gmail);
   };
-  const createSmtp = (_server, user, pass) => {
-    logins.push({ kind: 'smtp', user, pass });
-    return {
-      async verify() { if (opts.smtpFail) throw opts.smtpFail; },
-      async sendMail(msg) { sends.push(msg); return { messageId: 'm1' }; },
-      close() {}
-    };
-  };
-  return { logins, sends, createImap, createSmtp };
+  return { gmail, logins };
 }
 
 /** The office config and the stores saveGmailSignIn and saveGoogleSignIn write. */
@@ -87,8 +75,9 @@ function service(o, servers, extra = {}) {
     getConfig: () => o.cfg(),
     getPassword: (id) => o.secrets.get(`mail:${id}`),
     markStatus: () => {},
-    createImap: servers.createImap,
-    createSmtp: servers.createSmtp,
+    createImap: () => { throw new Error('a signed in mailbox never opens IMAP'); },
+    createSmtp: () => { throw new Error('a signed in mailbox never opens SMTP'); },
+    gmail: { fetchImpl: servers.gmail.fetch, wait: async () => {} },
     resolveMx: async () => [],
     ...extra
   });
@@ -147,7 +136,7 @@ test('save order: Gmail not ticked, wrong account, failed test each save nothing
   assert.match(wrong.reason, /You signed in as owner@example\.com\. Sign in with sales@example\.com/);
   assert.equal(servers.logins.length, 0, 'no login is tried for the wrong account');
 
-  const refused = fakeServers({ imapFail: () => Object.assign(new Error('Invalid credentials'), { authenticationFailed: true }) });
+  const refused = fakeServers({ refuse: () => true });
   const res = await mail.saveGmailSignIn(service(o, refused), o.admin, o.link, presets, input, got('Sales@Example.com'));
   assert.equal(res.ok, false);
   assert.equal(res.reason, mail.GOOGLE_MAIL_REFUSED, 'a signed in mailbox is never told about app passwords');
@@ -163,10 +152,7 @@ test('a sign in that works: tested with the token, then the account, then the li
   const svc = service(o, servers);
   const res = await mail.saveGmailSignIn(svc, o.admin, o.link, boxes.PROVIDER_PRESETS, { provider: 'gmail', address: ' sales@example.com ' }, got('sales@example.com'));
   assert.equal(res.ok, true);
-  assert.deepEqual(servers.logins.map((l) => [l.kind, l.user, l.pass]), [
-    ['imap', 'sales@example.com', { accessToken: 'at-1' }],
-    ['smtp', 'sales@example.com', { accessToken: 'at-1' }]
-  ]);
+  assert.deepEqual(servers.logins, ['at-1']);
   const [a] = o.cfg().google;
   assert.equal(a.email, 'sales@example.com');
   assert.equal(a.mail, true);
@@ -189,7 +175,7 @@ test('switch from an app password keeps the id and grants, and deletes the passw
   const pw = { ...gmailBox('sales', 'sales@example.com'), auth: undefined, googleAccountId: undefined, keepInInbox: true };
   const caps = { ana: { email: { enabled: true, mailboxes: ['sales'], send: true } } };
   const o = office({ mailboxes: [pw], agentCapabilities: caps, secrets: { 'mail:sales': 'app-pass' } });
-  const failing = fakeServers({ imapFail: () => new Error('ECONNRESET') });
+  const failing = fakeServers({ refuse: () => true });
   const bad = await mail.saveGmailSignIn(service(o, failing), o.admin, o.link, boxes.PROVIDER_PRESETS, { id: 'sales', provider: 'gmail', address: 'sales@example.com' }, got('sales@example.com'));
   assert.equal(bad.ok, false);
   assert.equal(o.secrets.get('mail:sales'), 'app-pass', 'a failed switch keeps the working password');
@@ -216,7 +202,7 @@ test('GS-R1: several Gmail accounts in one business, each mailbox its own accoun
   const servers = fakeServers();
   const svc = service(o, servers);
   for (const who of ['sales', 'support', 'billing']) {
-    const res = await mail.saveGmailSignIn(svc, o.admin, o.link, boxes.PROVIDER_PRESETS, { provider: 'gmail', address: `${who}@example.com` }, { ...got(`${who}@example.com`), refreshToken: `rt-${who}`, accessToken: `at-${who}` });
+    const res = await mail.saveGmailSignIn(svc, o.admin, o.link, boxes.PROVIDER_PRESETS, { provider: 'gmail', address: `${who}@example.com` }, { ...got(`${who}@example.com`), refreshToken: `rt-${who}`, accessToken: `at:${who}@example.com` });
     assert.equal(res.ok, true, who);
   }
   const cfg = o.cfg();
@@ -230,11 +216,11 @@ test('GS-R1: several Gmail accounts in one business, each mailbox its own accoun
   const caps = {};
   ['ana', 'ben', 'cy'].forEach((agent, i) => { caps[agent] = { email: { enabled: true, mailboxes: [cfg.mailboxes[i].id], send: true } }; });
   o.admin.saveConfig({ agentCapabilities: caps });
-  const tokenOf = (mailboxId) => `token-for-${o.cfg().mailboxes.find((m) => m.id === mailboxId).googleAccountId}`;
+  const tokenOf = (mailboxId) => `at:${o.cfg().google.find((a) => a.id === o.cfg().mailboxes.find((m) => m.id === mailboxId).googleAccountId).email}:live`;
   const reading = fakeServers();
   const live = service(o, reading, { getAccessToken: async (id) => ({ token: tokenOf(id), expiresAt: Date.now() + 3600_000 }) });
   for (const m of o.cfg().mailboxes) await live.search(m.id, {});
-  assert.deepEqual(reading.logins.map((l) => [l.user, l.pass.accessToken]), o.cfg().mailboxes.map((m) => [m.address, `token-for-${m.googleAccountId}`]));
+  assert.deepEqual(reading.logins, o.cfg().mailboxes.map((m) => `at:${m.address}:live`));
   // Each member reads only the mailbox granted to it.
   const ids = o.cfg().mailboxes.map((m) => m.id);
   ['ana', 'ben', 'cy'].forEach((agent, i) => {
@@ -266,12 +252,11 @@ test('token login: a connection retires before its token ends, and a refused tok
     now += 3600_000 - 60_000; // past the retire point (two minutes early)
     await svc.search('sales', {});
     assert.equal(servers.logins.length, 2, 'a new login before the token ends');
-    assert.equal(servers.logins[1].pass.accessToken, 'at2');
+    assert.equal(servers.logins[1], 'at2');
     svc.closeAll();
 
     // A refused token: forgotten, one new token, and the mailbox is not marked.
-    let first = true;
-    const flaky = fakeServers({ imapFail: () => { if (first) { first = false; return Object.assign(new Error('Invalid credentials'), { authenticationFailed: true }); } return null; } });
+    const flaky = fakeServers({ refuse: (_token, nth) => nth === 1 });
     const svc2 = service(o, flaky, {
       markStatus: (id, s, r) => marks.push([id, s, r]),
       getAccessToken: async () => { issued++; return { token: `at${issued}`, expiresAt: now + 3600_000 }; },
@@ -306,16 +291,14 @@ test('an older build meets a signed in mailbox: plain words, no crash (GS-7)', a
   svc.closeAll();
 });
 
-test('mail errors: IMAP off and an expired session have their own words', () => {
-  const off = mail.classifyMailError(new Error('[ALERT] Your account is not enabled for IMAP use.'), 'google');
+test('mail errors: IMAP off is said to an app password mailbox, and Gmail\'s own words to a signed in one', () => {
+  const off = mail.classifyMailError(new Error('[ALERT] Your account is not enabled for IMAP use.'));
   assert.equal(off.kind, 'provider-blocked');
   assert.equal(off.message, mail.IMAP_OFF_REASON);
-  assert.equal(mail.classifyMailError(new Error('Session expired, please login again.'), 'google').kind, 'network');
+  assert.equal(mail.classifyMailError(new Error('Session expired, please login again.')).kind, 'network', 'passing: the next call opens a new session');
   const pw = mail.classifyMailError(Object.assign(new Error('Invalid credentials'), { authenticationFailed: true }));
   assert.notEqual(pw.message, mail.GOOGLE_MAIL_REFUSED, 'an app password mailbox keeps its own words');
-  assert.deepEqual(mail.imapOptions(boxes.PROVIDER_PRESETS.gmail.imap, 'a@example.com', { accessToken: 't' }).auth, { user: 'a@example.com', accessToken: 't' });
-  assert.deepEqual(mail.smtpOptions(boxes.PROVIDER_PRESETS.gmail.smtp, 'a@example.com', { accessToken: 't' }).auth, { type: 'OAuth2', user: 'a@example.com', accessToken: 't' });
-  assert.deepEqual(mail.imapOptions(boxes.PROVIDER_PRESETS.gmail.imap, 'a@example.com', 'pw').auth, { user: 'a@example.com', pass: 'pw' });
+  assert.equal(shared.GMAIL_SCOPE, 'https://www.googleapis.com/auth/gmail.modify', 'never the scope that can delete mail for good');
 });
 
 test('tokens: getFresh gives one that lasts, sharing the cache with get', async () => {
@@ -353,8 +336,8 @@ test('sign in: Cancel in the app closes the browser wait', async () => {
   await assert.rejects(new Promise((resolve, reject) => http.get(redirect, resolve).on('error', reject)));
 });
 
-test('a send from a signed in mailbox logs in to SMTP with a token that outlasts it; a refused token is forgotten and nothing is sent', async () => {
-  // Value: protects=members can send from a Gmail signed in with Google, and a stale token is not kept for the next send; fails_when=the send path logs in with the stored password (none for these mailboxes), asks for a token that may end mid send, or keeps a refused token; why_new=the tests above log in through test() and search() only, never send(); seam=MailService deps (fake SMTP and token source)
+test('a send from a signed in mailbox uses a token that outlasts it; a refused one is forgotten and tried once more', async () => {
+  // Value: protects=members can send from a Gmail signed in with Google, and a stale token does not fail the send; fails_when=the send asks for a token that may end mid send, keeps a refused token, or marks the mailbox beside its Google account
   const o = office({ mailboxes: [gmailBox('sales', 'sales@example.com', 'g1')], google: [acct('g1', 'sales@example.com')] });
   const asked = [];
   const forgot = [];
@@ -368,26 +351,32 @@ test('a send from a signed in mailbox logs in to SMTP with a token that outlasts
   const svc = service(o, servers, deps);
   const out = await svc.send('ana', 'sales', { to: 'client@example.com', subject: 'Hello', body: 'Hi there.' });
   assert.equal(out.sent, true);
-  assert.deepEqual(servers.logins.map((l) => [l.kind, l.user, l.pass]), [['smtp', 'sales@example.com', { accessToken: 'at-1' }]]);
-  assert.equal(servers.sends.length, 1);
+  assert.deepEqual(servers.logins, ['at-1']);
+  assert.equal(servers.gmail.sent.length, 1);
   assert.equal(asked[0][0], 'sales');
   assert.ok(asked[0][1] > mail.sendTimeoutFor({}), 'the token must outlast the send and its slowest wait');
   assert.deepEqual(forgot, []);
 
-  // Google refuses the token at SMTP: it is forgotten, the send says Not sent with Google's words.
-  const refused = fakeServers();
-  const refusing = service(o, { ...refused, createSmtp: (s, u, p) => ({ ...refused.createSmtp(s, u, p), async sendMail() { throw Object.assign(new Error('535-5.7.8 Username and Password not accepted'), { code: 'EAUTH' }); } }) }, deps);
-  await assert.rejects(refusing.send('ana', 'sales', { to: 'client@example.com', subject: 'Second', body: 'Again.' }),
-    (e) => e.kind === 'auth' && e.message === `Not sent. ${mail.GOOGLE_MAIL_REFUSED}`);
+  // One stale token: forgotten, and the send goes through with the next.
+  const stale = fakeServers({ refuse: (_t, nth) => nth === 1 });
+  const retrying = service(o, stale, deps);
+  assert.equal((await retrying.send('ana', 'sales', { to: 'client@example.com', subject: 'Second', body: 'Again.' })).sent, true);
   assert.deepEqual(forgot, ['sales']);
+
+  // Refused twice: Not sent, with Google's words.
+  const refused = fakeServers({ refuse: () => true });
+  const refusing = service(o, refused, deps);
+  await assert.rejects(refusing.send('ana', 'sales', { to: 'client@example.com', subject: 'Third', body: 'Again.' }),
+    (e) => e.kind === 'auth' && e.message === `Not sent. ${mail.GOOGLE_MAIL_REFUSED}`);
+  assert.equal(refused.gmail.sent.length, 0);
 
   // The Google account itself is refused before any login: Not sent, and the mailbox is not marked a second time.
   marks.length = 0;
   const gone = service(o, fakeServers(), { ...deps, getAccessToken: async () => { throw new mail.GoogleAccountMailError('auth', mail.GOOGLE_MAIL_REFUSED); } });
-  await assert.rejects(gone.send('ana', 'sales', { to: 'client@example.com', subject: 'Third', body: 'Once more.' }),
+  await assert.rejects(gone.send('ana', 'sales', { to: 'client@example.com', subject: 'Fourth', body: 'Once more.' }),
     (e) => e.kind === 'auth' && e.message === `Not sent. ${mail.GOOGLE_MAIL_REFUSED}`);
   assert.deepEqual(marks.filter((m) => m[1] === 'needs-attention'), [], 'the Google row carries it, not a second mailbox card');
-  for (const s of [svc, refusing, gone]) s.closeAll();
+  for (const s of [svc, retrying, refusing, gone]) s.closeAll();
 });
 
 test('Gmail sign in ships off until Google approves the scope, and main and Settings follow the one flag', () => {
@@ -434,4 +423,16 @@ test('signing in again for Calendar or Drive keeps a linked mailbox\'s Gmail, an
   // A signed in mailbox's Ask me card says Sign in again, never an app password.
   assert.match(main, /const next = signedIn \? 'choose Sign in again' : 'choose Fix to enter a new app password';/);
   assert.equal((main.match(/raiseMailboxCard\(id, rec\.address, (?:reason|rec\.statusReason), rec\.auth === 'google'\)/g) ?? []).length, 2, 'both callers say how the mailbox signs in');
+  assert.match(main, /reason \?\? \(signedIn \? 'Google refused the sign in' : 'the mail server refused the password'\)/, 'a Google mailbox with no reason given is never said to have a password');
+});
+
+test('the floor sign of a mailbox signed in with Google never mentions a password', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const stage = fs.readFileSync(path.resolve(__dirname, '..', 'src/renderer/src/scene/studio/StudioStage.tsx'), 'utf8');
+  const studio = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'src/renderer/src/i18n/locales/en.json'), 'utf8')).studio;
+  assert.match(stage, /broken: status\.needs, reason: status\.reason, signedIn: m\.auth === 'google'/);
+  assert.match(stage, /down\[0\]\?\.signedIn \? t\('studio\.googleMailboxBroken'\) : t\('studio\.mailboxBroken'\)/);
+  assert.equal(studio.googleMailboxBroken, 'Google sign in stopped');
+  assert.equal(studio.mailboxBroken, 'Password stopped working', 'an app password mailbox keeps its words');
 });

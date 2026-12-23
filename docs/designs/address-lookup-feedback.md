@@ -70,7 +70,7 @@ there is no indication if it is working".
 | Answers | One or more addresses | Empty | Open, as today, with the OpenStreetMap line |
 | No match | The service answered with no street | "No matching address. Type the rest below." | Closed |
 | Not available | Offline, no answer in 4 s, refused, or an answer that can't be read | "Address lookup isn't available right now. Type the address below." | Closed |
-| Picked | An address chosen | Empty | Closed; the fields fill, as today |
+| Picked | An address chosen | Empty, or a reminder when it has no street number (`street-number.md`) | Closed; the fields fill, as today |
 
 No match and not available stay until the owner types again or leaves the field (M4).
 The next pause in typing asks again, so a busy moment fixes itself.

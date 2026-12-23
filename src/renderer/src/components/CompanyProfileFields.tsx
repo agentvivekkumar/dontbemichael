@@ -1,12 +1,15 @@
-import { useMemo, type CSSProperties, type ReactNode } from 'react';
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Field as SharedField, Panel, requiredMark } from './fieldText';
+import { IndustrySelect } from './IndustrySelect';
+import { PixelButton } from './PixelButton';
 import { StreetField } from './StreetField';
 import { SocialLinks } from './SocialLinks';
 import { HoursPicker } from './HoursPicker';
 import { LanguagesPicker } from './LanguagesPicker';
 import { currencyOptions } from '@shared/currencies';
 import { CONTACT_EMAIL } from '@shared/appName';
+import type { IndustryAsk } from '@shared/industries';
 import {
   ENTITY_TYPES, SERVICE_AREAS,
   type CompanyAddress, type CompanyProfile, type RequiredProfileField
@@ -25,8 +28,17 @@ export interface CompanyProfileFieldsProps {
   value: CompanyProfile;
   onChange: (next: CompanyProfile) => void;
   parts: Part[];
-  /** Ask for the industry in the owner's words (no business type fit). */
-  needsIndustry?: boolean;
+  /** Which industry lines this office is asked for (industries.ts). */
+  asks?: IndustryAsk;
+  /** Say that the owner's name and public email go to the makers of the app:
+   *  in setup, and in Settings once that is so (ownerContact). */
+  contact?: boolean;
+  /** Setup only: it does not go on without the public email. */
+  emailRequired?: boolean;
+  /** The business type, for the order of the industry list. */
+  businessType?: string;
+  /** Setup only: a team made for the picked industry, one click away. */
+  teamOffer?: { name: string; onUse: () => void };
   /** Required fields to ring as missing. */
   missing?: RequiredProfileField[];
   /** Settings passes a way to jump to Memory & Knowledge; setup doesn't. */
@@ -64,7 +76,7 @@ function supported(kind: 'timeZone' | 'currency'): string[] {
   } catch { return []; }
 }
 
-export function CompanyProfileFields({ value, onChange, parts, needsIndustry, missing = [], onOpenKnowledge, businessName }: CompanyProfileFieldsProps) {
+export function CompanyProfileFields({ value, onChange, parts, asks = 'nothing', contact = false, emailRequired = false, businessType, teamOffer, missing = [], onOpenKnowledge, businessName }: CompanyProfileFieldsProps) {
   const { t, i18n } = useTranslation();
   const timeZones = useMemo(() => supported('timeZone'), []);
   const currencies = useMemo(() => supported('currency'), []);
@@ -83,6 +95,13 @@ export function CompanyProfileFields({ value, onChange, parts, needsIndustry, mi
   const miss = (f: RequiredProfileField) => missing.includes(f);
   const text = (v: string | undefined) => v ?? '';
   const orUndefined = (v: string) => (v.trim() ? v : undefined);
+  const told = contact ? { hint: t('companyProfile.contactNote'), info: t('companyProfile.contactInfo', { email: CONTACT_EMAIL }) } : {};
+
+  // Words once here stay in view until the page closes, so none are ever saved
+  // unseen: after another tile is picked, or while they are typed again.
+  const [hadWords, setHadWords] = useState(!!value.industry);
+  if (value.industry && !hadWords) setHadWords(true);
+  const wordsNeeded = asks === 'pick and words';
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -96,7 +115,7 @@ export function CompanyProfileFields({ value, onChange, parts, needsIndustry, mi
             </Field>
           )}
           <div style={grid2}>
-            <Field label={t('companyProfile.ceo')} required>
+            <Field label={t('companyProfile.ceo')} required {...told}>
               <input value={text(value.ceo)} onChange={(e) => set({ ceo: orUndefined(e.target.value) })}
                 placeholder={t('companyProfile.ceoPlaceholder')} aria-required aria-invalid={miss('ceo')} className="cth-input" style={fieldStyle} />
             </Field>
@@ -105,10 +124,25 @@ export function CompanyProfileFields({ value, onChange, parts, needsIndustry, mi
                 placeholder="www.example.com" className="cth-input" style={fieldStyle} />
             </Field>
           </div>
-          {needsIndustry && (
+          {asks !== 'nothing' && (
             <Field label={t('companyProfile.industry')} required>
+              <IndustrySelect businessType={businessType} value={value.industryGroup} onPick={(industryGroup) => set({ industryGroup })}
+                required invalid={miss('industryGroup')} />
+            </Field>
+          )}
+          {/* Outside the label, so pressing the button never opens the list. */}
+          <div role="status" style={teamOffer ? { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: -6 } : { display: 'contents' }}>
+            {teamOffer && (
+              <>
+                <span style={{ fontSize: 12.5, lineHeight: '18px', color: 'var(--cth-ink-2)' }}>{t('companyProfile.teamFits', { team: teamOffer.name })}</span>
+                <PixelButton variant="secondary" size="sm" onClick={teamOffer.onUse}>{t('companyProfile.useTeam', { team: teamOffer.name })}</PixelButton>
+              </>
+            )}
+          </div>
+          {(wordsNeeded || hadWords) && (
+            <Field label={t('companyProfile.whatYouDo')} required={wordsNeeded}>
               <input value={text(value.industry)} onChange={(e) => set({ industry: orUndefined(e.target.value) })}
-                placeholder={t('companyProfile.industryPlaceholder')} aria-required aria-invalid={miss('industry')} className="cth-input" style={fieldStyle} />
+                placeholder={t('companyProfile.whatYouDoPlaceholder')} aria-required={wordsNeeded} aria-invalid={miss('industry')} className="cth-input" style={fieldStyle} />
             </Field>
           )}
           </Panel>
@@ -157,8 +191,9 @@ export function CompanyProfileFields({ value, onChange, parts, needsIndustry, mi
             <Field label={t('companyProfile.phone')}>
               <input value={text(value.phone)} onChange={(e) => set({ phone: orUndefined(e.target.value) })} className="cth-input" style={fieldStyle} />
             </Field>
-            <Field label={t('companyProfile.email')}>
-              <input value={text(value.email)} onChange={(e) => set({ email: orUndefined(e.target.value) })} className="cth-input" style={fieldStyle} />
+            <Field label={t('companyProfile.email')} required={emailRequired} {...told}>
+              <input value={text(value.email)} onChange={(e) => set({ email: orUndefined(e.target.value) })}
+                data-profile-email aria-required={emailRequired} aria-invalid={miss('email')} className="cth-input" style={fieldStyle} />
             </Field>
           </div>
           {/* A group, not a <label>: a label passes a click on a button that goes

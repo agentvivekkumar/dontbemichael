@@ -217,6 +217,14 @@ export function SettingsModal({ config, onClose, initialSection, place }: Settin
     setKeepAwake(next);
     stage({ strongKeepalive: next } as Partial<HarnessConfig>);
   };
+  // The computer's own setting, not the app's: read each time, changed at once.
+  const [openAtLogin, setOpenAtLogin] = useState(false);
+  const toggleOpenAtLogin = async () => {
+    const next = !openAtLogin;
+    setOpenAtLogin(next); // optimistic
+    try { setOpenAtLogin(await window.cth.setLoginItem(next)); }
+    catch { setOpenAtLogin(!next); }
+  };
   const [simpleMode, setSimpleMode] = useState<boolean>(cfgX.audience === 'non-technical');
   const toggleSimpleMode = async () => {
     const next = !simpleMode;
@@ -340,6 +348,8 @@ export function SettingsModal({ config, onClose, initialSection, place }: Settin
       if (!alive) return;
       setNotifications(c.notifications === true);
     }).catch(() => { /* keep prop-seeded values */ });
+    window.cth.getLoginItem().then((on) => { if (alive) setOpenAtLogin(on); })
+      .catch(() => { /* shows Off; a click shows what the computer answers */ });
     window.cth.kgStatus().then((s) => { if (alive) setKgDocCount(s.docCount); })
       .catch(() => { /* status unavailable */ });
     return () => { alive = false; };
@@ -759,6 +769,19 @@ export function SettingsModal({ config, onClose, initialSection, place }: Settin
                               {keepAwake ? t('common.on') : t('common.off')}
                             </PixelButton>
                           </div>
+                          {window.cth.platform !== 'linux' && (
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                              <span style={fieldLabel}>{t('onboarding.permissions.openAtLogin')}</span>
+                              <span style={hint}>
+                                {t('onboarding.permissions.openAtLoginDesc')}
+                              </span>
+                            </div>
+                            <PixelButton variant={openAtLogin ? 'primary' : 'secondary'} size="sm" onClick={toggleOpenAtLogin}>
+                              {openAtLogin ? t('common.on') : t('common.off')}
+                            </PixelButton>
+                          </div>
+                          )}
                           {/* Hidden in this build (SHOW_SIMPLE_MODE_SWITCH); the saved audience still applies. */}
                           {SHOW_SIMPLE_MODE_SWITCH && (
                           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
@@ -879,7 +902,7 @@ export function SettingsModal({ config, onClose, initialSection, place }: Settin
                   {activeSection === 'Company profile' && (
                     <CompanyProfileSettings
                       value={companyDraft}
-                      needsIndustry={!config.businessType}
+                      businessType={config.businessType}
                       onChange={editCompanyProfile}
                       onOpenKnowledge={() => setActiveSection('Memory & Knowledge')}
                     />

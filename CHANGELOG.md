@@ -6,6 +6,34 @@ All notable changes to this project are documented here. The format is based on
 
 Don't Be Michael keeps its own version line, starting at 0.0.1.
 
+## [0.7.2] (2026-12-23)
+
+### Added
+- **Pick your industry from a list.** Setup and Settings, Company profile offer 27 plain names when you choose Something else, SaaS/Consulting or Pro Services. Something else also asks what you do, in your own words. Your team reads both. Under Something else, when we have a team for the industry you pick, setup offers it, one click away. An office already set up is asked once, on Needs you.
+- **See who a reply leaves out.** When someone was on the email and is not on the reply, the card names them: "Not on this reply".
+- **Open at login is in Settings.** On Mac and Windows, Settings, General shows your computer's real setting and changes it. Before, only setup had it.
+
+### Changed
+- **A new office shows you what to do first.** Needs you opens with the short tour and stays open until you have read Michael's first note. With no team yet, a card on the floor with a Hire button stays until someone joins.
+- **Adding a business asks only about that business.** The engine, model and reliability steps are gone from it, because those are shared by all your businesses.
+- **Setup needs a public email.** It asks for one for a first business and an added one. Settings does not.
+- **The weekly business count adds three things:** your industry, the owner's name and the public email. We use the name and email only to contact you about the app: to help, to ask how it is going, or with important news. No newsletters, never sold, never shown on our site. An office already set up is asked once, on Needs you, and sends neither unless you press Save. TELEMETRY.md lists everything that is sent.
+
+### Fixed
+- **A reply card shows the email of the person being answered.** In a conversation with several people it could show someone else's older email and questions, and the check that a reply covers every part read that one too.
+- **"Their asks" lists only what this reply is about.** Questions you answered in an earlier message no longer show as answered by this one.
+- **Adding a business no longer changes your other businesses.** Clicking Next through its setup moved Michael and the team's model to Opus everywhere. If that happened to you, pick your model again in Michael's panel; the app can't tell it from a choice you made.
+- **Your street number and suite stay.** Picking a suggested address replaced what you had typed. If the street you pick has no number, setup asks for it.
+- **A business you stopped setting up can be finished.** It goes on where you left it.
+
+### How your team behaves differently
+| What | Before | Now |
+|---|---|---|
+| Your industry, as every member reads it | Your own words, or the kind of business, such as "SaaS/Consulting" | The industry you picked, and what you do on its own line |
+| The privacy check on questions to Research, and a case study | Your own words for the trade | The privacy check still prefers your words and falls back to the picked industry; a case study uses the picked industry |
+| The check that a reply covers every part, in a group conversation | Could read another person's older email | Reads the email of the person being answered |
+| Michael, new hires and starter teams when you add a business | Moved to Claude and Opus | Stay on the engine and model you chose |
+
 ## [0.7.1] (2026-12-23)
 
 ### Added

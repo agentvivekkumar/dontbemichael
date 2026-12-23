@@ -416,6 +416,8 @@ export interface PromptBusiness {
   city?: string;
   /** The business type's display name, e.g. "Restaurant & Food". */
   typeName?: string;
+  /** The picked industry, when no business type fits (industries.ts). */
+  industry?: string;
   /** The pack's briefing for Michael, `{Business}` and `{City}` still in it. */
   briefing?: string;
 }
@@ -500,7 +502,7 @@ export function missingRoleRule(michael: string): string {
 }
 
 export function michaelInstructions(name: string, b: PromptBusiness, p: PromptPaths): string {
-  const type = b.typeName ? `, a ${b.typeName.toLowerCase()} business` : '';
+  const type = b.typeName ? `, a ${b.typeName.toLowerCase()} business` : b.industry ? `, in the ${b.industry} industry` : '';
   const briefing = b.briefing
     ? b.briefing.replace(/\{Business\}/g, () => b.name?.trim() || 'the business').replace(/ in \{City\}/g, () => (b.city?.trim() ? ` in ${b.city.trim()}` : '')).replace(/\{City\}/g, () => b.city?.trim() || '')
     : '';

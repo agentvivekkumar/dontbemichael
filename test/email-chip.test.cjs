@@ -76,6 +76,9 @@ test('a reply card shows the email it answers', () => {
   const en = JSON.parse(read('src/renderer/src/i18n/locales/en.json')).emailTab;
   assert.equal(en.theirLast, 'Their last email');
   assert.equal(en.ourLast, 'Our last email');
+  // Who is left out shows only when someone is (reply-card-right-person.md, D1).
+  assert.match(cards, /\{!!p\.leftOut\?\.count && \(\s*<div data-mail-left-out/);
+  assert.equal(en.notOnReply, 'Not on this reply: {{people}}');
 });
 
 test('a follow up card links the other person\'s last email, and ours only when it came after', () => {

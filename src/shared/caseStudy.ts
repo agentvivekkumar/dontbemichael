@@ -72,6 +72,9 @@ export interface CaseStudyFacts {
   businessName?: string;
   website?: string;
   businessType?: string;
+  /** The type is an industry or a business type's name, not the owner's own
+   *  words: in a sentence it needs "business" after it. */
+  typeIsIndustry?: boolean;
   city?: string;
   industry?: string;
   serviceArea?: string;
@@ -382,20 +385,26 @@ export function subjectOf(facts: Pick<CaseStudyFacts, 'showName' | 'businessName
   return w.typeIn(facts.businessType?.trim() ?? '', facts.city?.trim() ?? '') || w.aBusiness;
 }
 
+/** The same inside a sentence: "a bakery in Austin" from the owner's words, "a
+ *  marketing and design business in Austin" from an industry. */
+function subjectInSentence(facts: CaseStudyFacts): string {
+  if (facts.showName && facts.businessName?.trim()) return facts.businessName.trim();
+  const type = facts.businessType?.trim();
+  // Plain capitals go, "IT" and "SaaS" stay.
+  const kind = !type ? lowerFirst(WORDS.aBusiness)
+    : facts.typeIsIndustry ? `${type.replace(/\b[A-Z][a-z]+\b/g, (x) => x.toLowerCase())} business` : lowerFirst(type);
+  return WORDS.typeIn(withArticle(kind), facts.city?.trim() ?? '');
+}
+
 /** The built in headline words for a figure, used when the draft gives none
  *  or gives one that breaks the one number rule. */
 export function builtInHeadline(facts: CaseStudyFacts, k: HeadlineFigure): { before: string; after: string } {
-  // Inside a sentence a type reads "a bakery in Austin".
-  const named = facts.showName && !!facts.businessName?.trim();
-  const who = !named ? lowerFirst(subjectOf(facts), true) : subjectOf(facts);
-  return WORDS.headline[k](who);
+  return WORDS.headline[k](subjectInSentence(facts));
 }
 
 /** The built in subtitle and closing, both naming the product (D25). */
 export function builtInSubtitle(facts: CaseStudyFacts): string {
-  const named = facts.showName && !!facts.businessName?.trim();
-  const who = !named ? lowerFirst(subjectOf(facts), true) : subjectOf(facts);
-  const text = WORDS.subtitle(who);
+  const text = WORDS.subtitle(subjectInSentence(facts));
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 export function builtInWhy(facts: CaseStudyFacts): string {
@@ -407,10 +416,8 @@ export function namesProduct(text: string): boolean {
   return /don['\u2019]?t be michael/i.test(text);
 }
 
-function lowerFirst(s: string, article: boolean): string {
-  const t = s.charAt(0).toLowerCase() + s.slice(1);
-  return article && !/^(a|an|the) /i.test(t) ? `${/^[aeiou]/i.test(t) ? 'an' : 'a'} ${t}` : t;
-}
+const lowerFirst = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
+const withArticle = (s: string): string => (/^(a|an|the) /i.test(s) ? s : `${/^[aeiou]/i.test(s) ? 'an' : 'a'} ${s}`);
 
 /** The quote's signature (D6, D8). */
 export function quoteSignature(facts: CaseStudyFacts): string {
@@ -606,8 +613,7 @@ export function pageHtml(facts: CaseStudyFacts, edits: CaseStudyEdits, opts: Pag
   const from = dayLabel(facts.range.from);
   const to = dayLabel(facts.range.to, true);
   const who = subjectOf(facts);
-  // Inside a sentence a type reads "a bakery in Austin".
-  const closeWho = !(facts.showName && facts.businessName?.trim()) ? lowerFirst(who, true) : who;
+  const closeWho = subjectInSentence(facts);
 
   const head = edits.headline;
   const headLen = head ? [...`${head.before} ${head.after}`].length : 0;

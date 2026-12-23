@@ -12,6 +12,9 @@
  * delivers the profile to agents.
  */
 
+import { isEmailAddress } from './mailboxes';
+import { industryId, officeIndustry, type IndustryAsk, type IndustryId } from './industries';
+
 export interface CompanyAddress {
   street?: string;
   city?: string;
@@ -25,8 +28,19 @@ export interface CompanyProfile {
   ceo?: string;
   address?: CompanyAddress;
   website?: string;
-  /** The industry in the owner's words, asked only when no business type fits. */
+  /** What the business does in the owner's words ("What you do"), asked only
+   *  when no business type fits. */
   industry?: string;
+  /** The standard industry the owner picked (industries.ts). */
+  industryGroup?: IndustryId;
+  /** The owner put the industry card on Needs you off. Kept here because the
+   *  profile travels whole with the office, to another computer too. */
+  industryAsked?: true;
+  /** Whether the makers of the app get the owner's name (`ceo`) and the public
+   *  email, to contact them about the app (owner, 2026-12-23). 'yes' once setup
+   *  or the card on Needs you said so and they went on; unset on an office set
+   *  up before that, which sends neither until its owner answers. */
+  ownerContact?: 'yes' | 'no';
   legalName?: string;
   entityType?: EntityType;
   phone?: string;
@@ -112,6 +126,9 @@ export function cleanCompanyProfile(raw: unknown): CompanyProfile {
     address: Object.values(address).some(Boolean) ? stripUndefined(address) : undefined,
     website: clean(o.website),
     industry: clean(o.industry),
+    industryGroup: industryId(o.industryGroup),
+    industryAsked: o.industryAsked === true ? true : undefined,
+    ownerContact: o.ownerContact === 'yes' || o.ownerContact === 'no' ? o.ownerContact : undefined,
     legalName: clean(o.legalName),
     entityType: (ENTITY_TYPES as readonly string[]).includes(o.entityType as string) ? o.entityType as EntityType : undefined,
     phone: clean(o.phone),
@@ -131,22 +148,29 @@ function stripUndefined<T extends object>(o: T): T {
   return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
 }
 
-/** The fields setup can't continue without (owner, 2026-09-25). */
-export type RequiredProfileField = 'ceo' | 'street' | 'city' | 'country' | 'industry';
+/** The fields setup can't continue without (owner, 2026-09-25; the email 2026-12-23). */
+export type RequiredProfileField = 'ceo' | 'street' | 'city' | 'country' | 'industryGroup' | 'industry' | 'email';
 
 /**
  * What the profile still needs. The business name and type are checked by
- * businessProfile.ts; the industry line is needed only when no business type
- * fits ("Something else").
+ * businessProfile.ts; which of the industry lines are needed depends on the
+ * type (asksIndustry).
  */
-export function missingProfileFields(p: CompanyProfile, needsIndustry: boolean): RequiredProfileField[] {
+export function missingProfileFields(p: CompanyProfile, asks: IndustryAsk): RequiredProfileField[] {
   const missing: RequiredProfileField[] = [];
   if (!p.ceo) missing.push('ceo');
   if (!p.address?.street) missing.push('street');
   if (!p.address?.city) missing.push('city');
   if (!p.address?.country) missing.push('country');
-  if (needsIndustry && !p.industry) missing.push('industry');
+  if (asks !== 'nothing' && !p.industryGroup) missing.push('industryGroup');
+  if (asks === 'pick and words' && !p.industry) missing.push('industry');
   return missing;
+}
+
+/** What setup's Details step still needs: a public email with the shape of an
+ *  address. Setup only: an office already set up is never marked for it. */
+export function missingDetailFields(p: CompanyProfile): RequiredProfileField[] {
+  return isEmailAddress(p.email ?? '') ? [] : ['email'];
 }
 
 /** "Mountain View, CA": the city line older parts of the app still read (businessCity). */
@@ -169,7 +193,7 @@ export function addressLine(a: CompanyAddress | undefined): string | undefined {
  * that isn't a short fact. Null when there is nothing to say.
  */
 export function companyProfileContext(
-  business: { name?: string; industry?: string },
+  business: { name?: string; type?: string; industry?: string },
   p: CompanyProfile
 ): string | null {
   const lines: string[] = [];
@@ -177,7 +201,9 @@ export function companyProfileContext(
   add('Business name', business.name);
   if (p.legalName && p.legalName !== business.name) add('Legal name', p.legalName);
   if (p.entityType) add('Business type', ENTITY_WORDS[p.entityType]);
-  add('Industry', p.industry ?? business.industry);
+  const industry = officeIndustry(business.type, business.industry, p);
+  add('Industry', industry.label);
+  if (industry.picked) add('What it does', industry.words);
   add('CEO', p.ceo);
   add('Headquarters', addressLine(p.address));
   add('Website', p.website);
@@ -223,4 +249,26 @@ function mergeEdits(opened: unknown, edited: unknown, latest: unknown): Record<s
     else out[k] = now[k];
   }
   return out;
+}
+
+/** What the industry card on Needs you may save: one pick, or Not now. Null
+ *  when it is neither. */
+export function industryAnswer(answer: unknown): Pick<CompanyProfile, 'industryGroup' | 'industryAsked'> | null {
+  const { industryGroup, industryAsked } = cleanCompanyProfile(answer);
+  return industryGroup ? { industryGroup } : industryAsked ? { industryAsked } : null;
+}
+
+/** Whether to ask an office set up before the app sent its owner's name and
+ *  public email: once, until Save or Not now. */
+export function contactCardDue(cfg: { onboardingComplete?: boolean; companyProfile?: CompanyProfile }): boolean {
+  return !!cfg.onboardingComplete && !cleanCompanyProfile(cfg.companyProfile).ownerContact;
+}
+
+/** What the contact card on Needs you may save: Not now, or yes with the name
+ *  and the public email as they stand on the card (empty clears the email).
+ *  Null when it is neither. */
+export function contactAnswer(answer: unknown): Pick<CompanyProfile, 'ownerContact' | 'ceo' | 'email'> | null {
+  const { ownerContact, ceo, email } = cleanCompanyProfile(answer);
+  if (ownerContact === 'no') return { ownerContact };
+  return ownerContact === 'yes' && ceo ? { ownerContact, ceo, email } : null;
 }

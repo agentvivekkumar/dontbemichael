@@ -117,6 +117,8 @@ src/
                              fetches an attachment the owner opens from an email tab (originalAttachment); index.ts
                              writes it read only to the app's private folder, cleared at quit, and opens it in its
                              own app (docs/designs/source-attachments.md)
+    gmailApi.ts              the Gmail API client for a mailbox signed in with Google, behind the same interface as the
+                             IMAP one in mail.ts (docs/designs/gmail-api.md); off in release builds (GMAIL_SIGNIN)
     attachmentSave.ts        writes an email attachment into a member's Email attachments folder (never replaces, never
                              executable, marked as a download) and knows which files the app saved, so only those go on
                              to a teammate (docs/designs/agent-save-attachment.md); it also writes the files a teammate
@@ -299,7 +301,13 @@ src/
                              the business button's number and the notice's words
     businessHours.ts / currencies.ts / languages.ts / socialSite.ts / photon.ts   the company profile's pickers:
                              hours by day, written as one line agents read; the currency and language lists; a social
-                             link's site; address suggestions from Photon (OpenStreetMap), called from main
+                             link's site; address suggestions from Photon (OpenStreetMap), called from main, with the
+                             street number and suite already typed kept (docs/designs/street-number.md)
+    industries.ts            the standard industry list, which kinds of business are asked for one, and officeIndustry,
+                             the one answer the count, the team's profile, Michael, the privacy check and the case
+                             study read (docs/designs/standard-industry-names.md)
+    setupSteps.ts            the steps setup walks: no Manager or Reliability once another business is set up, and where
+                             a half finished setup goes on (docs/designs/add-business-app-wide-steps.md)
     inboxSweep.ts            refuses a command that moves inbox messages picked by a wildcard, so none is filed unread
     cliUpdate.ts             whether live Claude agents run an older Claude Code than the one installed
                              (cliUpdate:status push, cliUpdate:current pull)
@@ -481,6 +489,9 @@ src/
                              list's `replaces` and `minCli`), Upgrade and Not now (shell/newModels.ts, config
                              newModelsNotNow), the change itself (store/memberModel.ts: model and start command, shared
                              with Pulse) and the restart when free (hooks/modelMoves.ts, run by useHive's tick)
+    IndustryCard,            Michael's "Which industry are you in?" on Needs you, once, for an office set up before setup
+                             asked; ContactCard is "Confirm your contact details", once, for one set up before the
+                             owner's name and public email were sent (docs/designs/which-businesses-run-the-office.md)
     CliUpdateNotice,         "team upgrade ready" title-bar chip and corner note; its click runs closing time
                              with relaunch, "later" waits for a newer version (localStorage cth.cliUpdateLaterFor)
     TasksKanban,             dependency-aware kanban board (the Tasks view); the owner closes a card as Done,
@@ -520,6 +531,7 @@ docs/demo/studio-lab.html    the studio lab, built by `npm run lab`
 tools/studio-lab/            the studio lab and the reference screens (`npm run lab`, `npm run shoot`)
 tools/privacy-check/         measures the privacy check's instruction on the app's own check (costs model calls, not in
                              the test suite)
+tools/gmail-probe/           a developer script that asked the Gmail API what its docs leave open (not in the app)
 tools/failure-reports/       the reports repo's promotion Action and the release canary; its README.md is the owner runbook
 docs/designs/                design docs, including business-mode-office-packs.md (the business mode design and its decisions)
                              (the old project's website files still here are tracked for removal in TODOS.md)

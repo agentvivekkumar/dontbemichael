@@ -19,6 +19,7 @@ import { TeamClockingIn } from '@/components/TeamClockingIn';
 import { FirstDayCard } from '@/components/FirstDayCard';
 import { FirstDayTour } from '@/components/FirstDayTour';
 import { setupCardOn, tourOn } from '@shared/firstDay';
+import { FIRST_NOTE_WAIT_MS, nextFirstLook, officeEmpty } from '@/shell/firstDay';
 import { OnboardingWizard, type AddBusinessMode } from '@/components/OnboardingWizard';
 import { OfficeFolderMissing } from '@/components/OfficeFolderMissing';
 import { ClosingTimeBar, type ClosingTimeState } from '@/components/ClosingTimeBar';
@@ -36,8 +37,10 @@ import { TopBar, NeedsYouStrip } from '@/shell/TopBar';
 import { setDialogsSuspended } from '@/shell/useDialog';
 import { useRestoreTeam } from '@/hooks/useRestoreTeam';
 import { NeedsYouBoard, RestoreTeamBanner } from '@/shell/NeedsYouBoard';
-import { refreshNewModels, setCaseStudyScreenOpen, setNewModelsSource, setWorkStyleOffersSource, useNeedsYou } from '@/shell/useNeedsYou';
+import { refreshNewModels, setCaseStudyScreenOpen, setContactAsk, setIndustryAsk, setNewModelsSource, setWorkStyleOffersSource, useNeedsYou } from '@/shell/useNeedsYou';
 import { readNewModels } from '@/shell/newModels';
+import { industryCardDue } from '@shared/industries';
+import { contactCardDue } from '@shared/companyProfile';
 import { MODEL_CATALOG_EVENT } from '@/store/config';
 import { readWorkStyleOffers } from '@/shell/workStyleOffers';
 import { columnAfterGoneHome } from '@/shell/closingFloor';
@@ -304,6 +307,10 @@ export function App() {
     window.addEventListener(MODEL_CATALOG_EVENT, again);
     return () => window.removeEventListener(MODEL_CATALOG_EVENT, again);
   }, []);
+  // Michael's industry card, for an office set up before setup asked.
+  useEffect(() => { setIndustryAsk(config && industryCardDue(config) ? { businessType: config.businessType } : null); }, [config]);
+  // And the contact card, for an office set up before its owner's name was sent.
+  useEffect(() => { setContactAsk(config && contactCardDue(config) ? { name: config.companyProfile?.ceo, email: config.companyProfile?.email } : null); }, [config]);
   // A click on the not reporting desktop notice shows Needs you (issue #326, SD10).
   useEffect(() => window.cth.onSilentOpen?.(() => useStore.getState().openNeedsYou()), []);
   const locked = columnLocked(feed.status, feed.count);
@@ -317,6 +324,14 @@ export function App() {
     st.setRightColumn(next, { claim: false });
     afterLeave(() => document.querySelector<HTMLElement>('[data-closing-bar]')?.focus({ preventScroll: true }));
   }, [goneHome, locked]);
+  // On the team but not on the floor: a member who did not start is tried again (useHive).
+  const away = useStore((s) => s.archivedAgents.length + s.restorableAgents.length + (s.teamStart?.failed.length ?? 0));
+  const opening = useStore((s) => s.opening.kind === 'opening');
+  const teamStarting = useStore((s) => s.teamStarting);
+  const michaelStopped = useStore((s) => Object.values(s.stopped).some((m) => m.isMichael));
+  // The tour's first step with no team points at the message box, where the card would sit.
+  const talkStep = tourIsOn && !firstDay?.tourAt;
+  const noTeam = officeEmpty({ floor: agents, away, setupOn, talkStep, opening, closing: closingOpen, teamStarting, godStatus, michaelStopped });
   const columnOpen = rightColumn !== 'closed';
   // Tasks and Who talks to whom take the whole window (owner, 2026-10-03). The
   // column stays mounted there, only hidden, so a person's terminal and a half
@@ -402,6 +417,32 @@ export function App() {
     const timer = setTimeout(done, PANEL_MOVE_MS + 40);
     return () => { clearTimeout(timer); done(); };
   }, [wide]);
+  // A new office opens Needs you with the tour, whose last step points at it,
+  // and keeps it for Michael's first note: a click on the message box, which
+  // the tour asks for, would close it (new-office-first-look.md, M1, M2).
+  const firstLook = useStore((s) => s.firstLook);
+  useEffect(() => {
+    const st = useStore.getState();
+    if (!tourIsOn) return;
+    st.setFirstLook({ since: st.firstDay?.steps?.['card-end'] ?? Date.now(), seen: false });
+    if (st.rightColumn === 'closed') st.setRightColumn('board', { claim: false });
+  }, [tourIsOn]);
+  useEffect(() => {
+    if (!firstLook) return;
+    // Until the board has loaded, no report yet means nothing.
+    if (feed.status !== 'ready') {
+      const giveUp = window.setTimeout(() => useStore.getState().setFirstLook(null), FIRST_NOTE_WAIT_MS);
+      return () => window.clearTimeout(giveUp);
+    }
+    const read = (): void => {
+      const st = useStore.getState();
+      const next = nextFirstLook(st.firstLook, { column: st.rightColumn, reports: feed.reports, now: Date.now() });
+      if (next !== st.firstLook) st.setFirstLook(next);
+    };
+    read();
+    const timer = window.setTimeout(read, Math.max(0, firstLook.since + FIRST_NOTE_WAIT_MS - Date.now()) + 50);
+    return () => window.clearTimeout(timer);
+  }, [firstLook, rightColumn, feed.reports, feed.status]);
   // An ask arriving, or waiting at launch, opens the board. Focus stays put.
   useEffect(() => {
     if (locked && useStore.getState().rightColumn === 'closed') useStore.getState().setRightColumn('board', { claim: false });
@@ -421,7 +462,7 @@ export function App() {
   // Off the office the column is hidden, so a click on Tasks or the graph is
   // not "outside" it (ship review 2026-10-03).
   // While the Today card shows events a click outside leaves it open (owner, 2026-12-16).
-  const allClear = rightColumn === 'board' && floorView === 'office' && !todayEvents && feed.status === 'ready' && feed.count === 0 && !feed.updateRestarting;
+  const allClear = rightColumn === 'board' && floorView === 'office' && !todayEvents && feed.status === 'ready' && feed.count === 0 && !feed.updateRestarting && !firstLook;
   useEffect(() => {
     if (!allClear) return;
     const onDown = (e: PointerEvent) => {
@@ -543,13 +584,15 @@ export function App() {
           <MichaelStopped show={floorView === 'office'} />
           {/* Michael's engine that never started has his own card, with Start
               again, not "Your office is empty" (design review, DT5). */}
-          {agentCount === 0 && godStatus !== 'booting' && godStatus !== 'failed' && (
-            <div style={{
-              position: 'absolute', inset: 0,
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
+          {/* Low on the floor, so Michael's office stays in view above it
+              (new-office-first-look.md, M7). */}
+          {noTeam && (
+            <div data-no-team style={{
+              position: 'absolute', insetInline: 12, bottom: 104,
+              display: floorView === 'office' ? 'flex' : 'none', justifyContent: 'center',
               pointerEvents: 'none'
             }}>
-              <div style={{ pointerEvents: 'auto', width: 340 }}>
+              <div style={{ pointerEvents: 'auto', width: 340, maxWidth: '100%' }}>
                 <div style={{ background: 'var(--cth-card)', borderRadius: 'var(--cth-r-2xl)', boxShadow: 'inset 0 0 0 1px var(--cth-line), var(--cth-shadow-lg)' }}>
                   <div style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 12 }}>
                     <div style={{ fontSize: 15, fontWeight: 600, letterSpacing: '-0.02em' }}>{t('shell.noAgentTitle')}</div>

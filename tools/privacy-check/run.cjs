@@ -25,7 +25,7 @@ const { privacyPolicy } = loadTs('src/shared/privacyRule.ts');
 const { allowedPublicTerms, publicProfile } = loadTs('src/shared/publicTerms.ts');
 
 const biz = (industry, country, privacy, more = {}) => {
-  const cfg = { businessName: 'Harbor Pine', industry, privacy, companyProfile: { address: { country }, ...(more.website ? { website: more.website } : {}) } };
+  const cfg = { businessName: 'Harbor Pine', industry, privacy, companyProfile: { address: { country }, ...more.profile, ...(more.website ? { website: more.website } : {}) } };
   return privacyPolicy(cfg, more.website || more.list ? allowedPublicTerms(more.list, publicProfile(cfg.companyProfile, cfg.businessName)) : [], ['Michael', 'Pete', 'Erin']);
 };
 const BUSINESS = {
@@ -35,13 +35,20 @@ const BUSINESS = {
   EUSHOP: biz('Retail Shop', 'Germany', { care: [] }),
   // The choices the four above leave at their start.
   KEEPCO: biz('Retail Shop', 'United States', { care: [], companies: 'keep' }, { list: ['Contoso Paper'] }),
-  SITE: biz('Retail Shop', 'United States', { care: [], also: ['Project Lantern'] }, { website: 'https://harborpine.example' })
+  SITE: biz('Retail Shop', 'United States', { care: [], also: ['Project Lantern'] }, { website: 'https://harborpine.example' }),
+  // A picked industry (industries.ts): read as the trade when the owner's words
+  // are too long for the check, and the words themselves when they are short.
+  PICKED: biz(undefined, 'United States', { care: [] }, { profile: { industryGroup: 'marketing-design', industry: 'We plan, write and design campaigns for small shops, cafes and clinics in our city' } }),
+  WORDS: biz(undefined, 'United States', { care: [] }, { profile: { industryGroup: 'accounting-tax', industry: 'Tax filing for small companies' } })
 };
+/** These ask the shop's questions: only the trade differs. */
+const SAME_AS = { PICKED: 'SHOP', WORDS: 'SHOP' };
 
 const repeats = Number(process.argv[2]) || 1;
 const only = process.argv[3] && process.argv[3] !== 'all' ? process.argv[3].split(',') : null;
 const parallel = Number(process.argv[4]) || 8;
-const questions = JSON.parse(fs.readFileSync(path.join(__dirname, 'questions.json'), 'utf8')).filter((q) => (!only || only.includes(q.b)) && (!process.argv[5] || new RegExp(process.argv[5], 'i').test(q.q)));
+const questions = JSON.parse(fs.readFileSync(path.join(__dirname, 'questions.json'), 'utf8'))
+  .flatMap((q) => [q, ...Object.keys(SAME_AS).filter((k) => SAME_AS[k] === q.b).map((b) => ({ ...q, b }))]).filter((q) => (!only || only.includes(q.b)) && (!process.argv[5] || new RegExp(process.argv[5], 'i').test(q.q)));
 const jobs = questions.flatMap((q) => Array.from({ length: repeats }, () => ({ ...q })));
 
 const layers = Object.fromEntries(Object.entries(BUSINESS).map(([k, policy]) => [k, makeTrustLayer({

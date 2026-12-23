@@ -3,7 +3,8 @@ import { DEFAULT_HOME, businessHomeCandidates, numberedHomes } from '@shared/off
 import { CompanyProfileFields, localCurrency, localTimeZone } from './CompanyProfileFields';
 import { CareQuestion } from './CareQuestion';
 import { cleanPrivacyChoices, type CareGroup, type PrivacyChoices } from '@shared/privacyRule';
-import { cityLine, cleanCompanyProfile, missingProfileFields, prefillLegalName, type CompanyProfile, type RequiredProfileField } from '@shared/companyProfile';
+import { cityLine, cleanCompanyProfile, missingDetailFields, missingProfileFields, prefillLegalName, type CompanyProfile, type RequiredProfileField } from '@shared/companyProfile';
+import { asksIndustry, teamFor } from '@shared/industries';
 import { useEffect, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { OnboardingStudio } from '@/scene/studio/OnboardingStudio';
@@ -31,6 +32,7 @@ import {
   type FolderSuggestions
 } from '@shared/teamPlan';
 import { missingBusinessFields, type BusinessField } from '@shared/businessProfile';
+import { draftStep, setupSteps, stepAfter, stepBefore, type SetupStep } from '@shared/setupSteps';
 import { useResolvedGodName } from '@/hooks/useResolvedGodName';
 import { teamPlanFromRecord, type OfficeRecord } from '@shared/officeRecord';
 import { Field, fieldLabel, groupName, requiredMark } from './fieldText';
@@ -57,7 +59,7 @@ export interface OnboardingWizardProps {
   preview?: { step: 'business' | 'team' | 'ready'; businessType: string; businessName: string };
 }
 
-type Step = 'resume' | 'business' | 'details' | 'team' | 'home' | 'orchestrator' | 'permissions' | 'ready' | 'done';
+type Step = SetupStep | 'resume' | 'home';
 
 /** The "no pack fits" tile. Not an error path: Michael asks a few questions and
  *  builds from the core pack, so the grid always resolves to something. */
@@ -95,7 +97,7 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
   // A draft left by Back to office goes on where it stopped (D19).
   const draft = add?.draft ?? null;
   const draftSettings = (draft?.settings ?? {}) as { businessType?: string; businessName?: string; companyProfile?: CompanyProfile; privacy?: PrivacyChoices };
-  const [step, setStep] = useState<Step>(preview?.step ?? (draft && DRAFT_STEPS.includes(draft.step as Step) ? draft.step as Step : 'business'));
+  const [step, setStep] = useState<Step>(preview?.step ?? (draft ? draftStep(draft.step, missingDetailFields(cleanCompanyProfile(draftSettings.companyProfile)).length === 0) : 'business'));
   // Add a business: this business's own Claude login, or the open one's (D4, E6).
   const [claudeLogin, setClaudeLogin] = useState<'shared' | 'own'>('shared');
   const [draftId, setDraftId] = useState<string | undefined>(draft?.id);
@@ -109,7 +111,7 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
   const [businessType, setBusinessType] = useState<string | undefined>(preview?.businessType ?? draftSettings.businessType);
   const [businessName, setBusinessName] = useState(preview?.businessName ?? draftSettings.businessName ?? '');
   // The company profile (src/shared/companyProfile.ts): the essentials on step
-  // 1, everything else optional on step 2. Time zone and currency start from
+  // 1; on step 2 only the public email is required. Time zone and currency start from
   // the Mac's own settings.
   const [profile, setProfile] = useState<CompanyProfile>(() => ({ timeZone: localTimeZone(), currency: localCurrency(), ...(draftSettings.companyProfile ?? {}) }));
   const [care, setCare] = useState<CareGroup[] | undefined>(() => cleanPrivacyChoices(draftSettings.privacy).care);
@@ -142,12 +144,17 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
   // scolding before they've typed anything. After that the message is live,
   // shrinking as each field is filled in.
   const [triedBusiness, setTriedBusiness] = useState(false);
-  const profileGaps = missingProfileFields(cleanCompanyProfile(profile), businessType === OTHER_BUSINESS);
+  // Nothing about the industry is asked before a tile is picked.
+  const industryAsks = businessType ? asksIndustry(businessType === OTHER_BUSINESS ? undefined : businessType) : 'nothing';
+  const profileGaps = missingProfileFields(cleanCompanyProfile(profile), industryAsks);
   const businessGaps = [
     ...missingBusinessFields({ name: businessName, location: businessCity || '-', type: businessType }),
     ...profileGaps
   ];
   const gapShown = (field: BusinessField) => triedBusiness && businessGaps.includes(field);
+  // The same on step 2, for the public email.
+  const [triedDetails, setTriedDetails] = useState(false);
+  const detailGaps = missingDetailFields(cleanCompanyProfile(profile));
   const gapMessage: Record<BusinessField | RequiredProfileField, string> = {
     name: t('onboarding.business.errName'),
     location: t('onboarding.business.errLocation'),
@@ -156,13 +163,29 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
     street: t('companyProfile.missing.street'),
     city: t('companyProfile.missing.city'),
     country: t('companyProfile.missing.country'),
-    industry: t('companyProfile.missing.industry')
+    industryGroup: t('companyProfile.missing.industryGroup'),
+    industry: t('companyProfile.missing.industry'),
+    email: t('companyProfile.missing.email')
   };
+  const gapNote = (gaps: (BusinessField | RequiredProfileField)[]) => gaps.length > 0 && (
+    <div role="alert" style={{
+      borderRadius: 'var(--cth-r-md)',
+      padding: '6px 10px',
+      background: 'var(--cth-coral-light)',
+      boxShadow: 'inset 0 0 0 1px var(--cth-coral)',
+      fontSize: 14, color: 'var(--cth-ink-900)'
+    }}>
+      {gaps.map((g) => gapMessage[g]).join(' ')}
+    </div>
+  );
 
   // The bundled Office Packs, each already merged with core. `undefined` = not
   // back yet; `problems` names any pack that could not be read. A pack that fails
   // to load is reported beside the grid, never allowed to empty it.
   const [packs, setPacks] = useState<OfficePack[] | undefined>();
+  // "Something else", but a team we ship is made for the picked industry: offered, never switched by itself.
+  const fitting = businessType === OTHER_BUSINESS && profile.industryGroup
+    ? packs?.find((p) => p.businessType === teamFor(profile.industryGroup)) : undefined;
   const [packProblems, setPackProblems] = useState(0);
   useEffect(() => {
     let cancelled = false;
@@ -295,29 +318,62 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
   // is blocked, because a broken probe must not lock a new user out.
   const [engines, setEngines] = useState<ToolStatus[] | undefined>();
   const [probing, setProbing] = useState(false);
-  const probeEngines = async () => {
+  const probeEngines = async (): Promise<ToolStatus[] | undefined> => {
     setProbing(true);
-    try { setEngines(await window.cth.toolsStatus()); }
-    catch { /* leave undefined: unknown, never blocking */ }
+    try { const found = await window.cth.toolsStatus(); setEngines(found); return found; }
+    catch { return undefined; /* unknown, never blocking */ }
     finally { setProbing(false); }
   };
   useEffect(() => { void probeEngines(); }, []);
   const selectedEngine = classifyEngineAvailability(engines, godProvider);
   const engineBlocked = engineBlocksOnboarding(selectedEngine);
+  // Another business is already set up: adding one, or starting one over beside
+  // others. The engine, models and switches are theirs too, so setup neither
+  // asks for them nor saves them (add-business-app-wide-steps.md).
+  const [appSetUp, setAppSetUp] = useState(!!add);
   // Get Michael ready (docs/designs/get-michael-ready.md): with Claude, setup
   // ends on a Ready step that installs it and signs the owner in, where they
-  // can see it. Open the office waits for it; Set up later does not.
-  const withReady = isClaudeProvider(godProvider);
-  const lastStep: Step = withReady ? 'ready' : 'permissions';
+  // can see it. Open the office waits for it; Set up later does not. A
+  // different Claude account signs in when its business opens.
+  const onClaude = isClaudeProvider(godProvider);
+  const steps = setupSteps(appSetUp, onClaude);
+  const lastStep = steps[steps.length - 1];
+  const waitsForClaude = onClaude && !(add && claudeLogin === 'own');
   const [engineReady, setEngineReady] = useState(false);
 
   // Permissions & reliability toggles. These apply IMMEDIATELY on change (their
-  // own IPC / OS state) — they are NOT part of finish()'s config write. First-run
-  // defaults: notifications on (config default), login-item off (fresh install);
-  // each reconciles to the real state the IPC returns.
+  // own IPC / OS state) — they are NOT part of finish()'s config write. They
+  // start on a fresh install's values and are read just below.
   const [strongKeepalive, setStrongKeepalive] = useState(false);
   const [notifications, setNotifications] = useState(true);
   const [openAtLogin, setOpenAtLogin] = useState(false);
+
+  // What the app is set to now, so no step shows a starting value as if it were
+  // the owner's: setup also runs after a reset, which keeps these. A read that
+  // fails leaves the starting values.
+  useEffect(() => {
+    if (preview) return;
+    let alive = true;
+    // The open row is the business being set up here, so it never counts.
+    const otherBusiness = add ? Promise.resolve(true) : window.cth.listBusinesses()
+      .then(({ businesses }) => businesses.some((b) => b.state === 'closed' || b.state === 'missing'), () => false);
+    void Promise.all([window.cth.getConfig(), otherBusiness]).then(([c, others]) => {
+      if (!alive) return;
+      setAppSetUp(others);
+      setNotifications(c.notifications !== false);
+      setStrongKeepalive(c.strongKeepalive === true);
+      const engine = c.godProvider ?? 'claude';
+      // The Manager step can show only an engine this build offers; beside
+      // other businesses there is no such step, and Ready names the real one.
+      if (others || onboardingEngineChoices().eligible.some((p) => p.id === engine)) {
+        setGodProvider(engine);
+        setGodModel(c.godModel ?? providerPreset(engine).recommendedOrchestratorModel);
+      }
+    }).catch(() => {});
+    void window.cth.getLoginItem().then((login) => { if (alive) setOpenAtLogin(login); }).catch(() => {});
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const toggleStrongKeepalive = async (v: boolean) => {
     setStrongKeepalive(v); // optimistic
@@ -426,7 +482,7 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
     setHome(found.path);
     setResuming(true);
     setError(undefined);
-    setStep('orchestrator');
+    setStep(stepAfter(steps, 'team'));
   };
   const startNewOffice = async () => {
     // A new office needs its own folder: setting it up in this one would mix a
@@ -478,9 +534,12 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
     // The orchestrator step already refuses to advance on this, but a late probe
     // result can change the answer after the user has moved on. Never write a
     // godProvider that is known to be unable to boot.
-    if (engineBlocked) {
-      setError(t('onboarding.errEngineNotInstalled', { label: providerPreset(godProvider).label }));
-      setBusy(false); setStep('orchestrator'); return;
+    let blocked = engineBlocked;
+    // Ready has no "check again": pressing the button is the check.
+    if (blocked && appSetUp) blocked = engineBlocksOnboarding(classifyEngineAvailability(await probeEngines(), godProvider));
+    if (blocked) {
+      setError(t(appSetUp ? 'onboarding.errEngineNotInstalledReady' : 'onboarding.errEngineNotInstalled', { label: providerPreset(godProvider).label }));
+      setBusy(false); if (!appSetUp) setStep('orchestrator'); return;
     }
     // Every await below can reject (IPC down, disk error). Without a catch the
     // button stayed on "Saving" forever with nothing on screen.
@@ -517,7 +576,10 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
         businessType: businessType === OTHER_BUSINESS ? undefined : businessType,
         businessName: businessName.trim() || undefined,
         businessCity: businessCity.trim() || undefined,
-        companyProfile: cleanCompanyProfile(profile),
+        // Setup said the owner's name and public email go to the makers of the
+        // app. An office continued from its record skipped those steps, so it
+        // keeps its own answer, or is asked on Needs you.
+        companyProfile: { ...cleanCompanyProfile(profile), ...(resuming ? {} : { ownerContact: 'yes' as const }) },
         // Who the business looks after sets what the team may ask the internet
         // (shared/privacyRule.ts). Unanswered, customers' names stay in.
         privacy: care ? { care } : undefined,
@@ -535,14 +597,12 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
         // 2026-10-30: a first time owner got "Claude connectors are now off").
         connectorsMigrated: true,
         registeredRepos: finishPlan.folders,
-        godProvider,
-        godModel,
-        ...teamDefaultsFromMichael(config, godProvider, godModel)
+        ...(appSetUp ? {} : { godProvider, godModel, ...teamDefaultsFromMichael(config, godProvider, godModel) })
       };
       if (add) {
         // The new business's own entry, never the open one's; then the switch,
         // which closes the open office first (closing time, D10, D19).
-        const saved = await window.cth.addBusiness({ id: draftId, home: harnessHome, settings: { ...patch, claudeLogin }, install: patch });
+        const saved = await window.cth.addBusiness({ id: draftId, home: harnessHome, settings: { ...patch, claudeLogin } });
         if (!saved.ok) {
           setError(saved.error === 'exists' ? t('addBusiness.exists') : saved.error === 'isOpen' ? t('addBusiness.isOpen') : t('onboarding.errSaveSetup'));
           setBusy(false);
@@ -572,10 +632,9 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
   // Design v2 onboarding (branding/DESIGN.md 7.25): a full window with the
   // lockup and the step indicator on top, the step's card on the left, and the
   // studio on the right filling with the team as it is picked.
-  const steps: readonly Step[] = withReady ? ORDERED_STEPS : ORDERED_STEPS.filter((s) => s !== 'ready');
   // The folder step shows only when the suggested folder can't be used: it
   // belongs to the team step, so the header stays where the owner was.
-  const stepIndex = steps.indexOf(step === 'home' ? 'team' : step);
+  const stepIndex = step === 'resume' ? -1 : steps.indexOf(step === 'home' ? 'team' : step);
   const stepTitle = t(`onboarding.stepTitle.${step}`, { godName });
   const studioPicked = step === 'team' ? teamAgents.filter((a) => teamPicked[a.id]) : teamAgents.filter((a) => teamPicked[a.id] ?? true);
   const studioUnpicked = step === 'team' ? teamAgents.filter((a) => !teamPicked[a.id]) : [];
@@ -640,7 +699,7 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
           <div style={{ padding: '22px 22px 4px' }}>
             <h1 style={{ margin: 0, fontSize: 22, fontWeight: 600, letterSpacing: '-0.03em', color: 'var(--cth-ink)', display: 'flex', alignItems: 'center', gap: 8 }}>
               {stepTitle}
-              {step === 'ready' && <GetMichaelReadyInfo />}
+              {step === 'ready' && onClaude && <GetMichaelReadyInfo />}
             </h1>
           </div>
           <div style={{ padding: '14px 22px 22px', display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -784,27 +843,20 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
                 )}
 
                 {/* The rest of the essentials: every agent works from these
-                    (companyProfile.ts). The industry line appears only when no
-                    business type fits. */}
+                    (companyProfile.ts). The industry lines depend on the tile
+                    (industries.ts). */}
                 <CompanyProfileFields
                   value={profile}
                   onChange={setProfile}
                   parts={['essentials']}
-                  needsIndustry={businessType === OTHER_BUSINESS}
+                  asks={industryAsks}
+                  contact
+                  businessType={businessType}
+                  teamOffer={fitting && { name: fitting.displayName, onUse: () => { setBusinessType(fitting.businessType); setError(undefined); } }}
                   missing={triedBusiness ? profileGaps : []}
                 />
 
-                {triedBusiness && businessGaps.length > 0 && (
-                  <div role="alert" style={{
-                    borderRadius: 'var(--cth-r-md)',
-                    padding: '6px 10px',
-                    background: 'var(--cth-coral-light)',
-                    boxShadow: 'inset 0 0 0 1px var(--cth-coral)',
-                    fontSize: 14, color: 'var(--cth-ink-900)'
-                  }}>
-                    {businessGaps.map((g) => gapMessage[g]).join(' ')}
-                  </div>
-                )}
+                {triedBusiness && gapNote(businessGaps)}
               </>
             )}
 
@@ -813,7 +865,9 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
                 <div style={{ fontSize: 14, color: 'var(--cth-ink-700)', lineHeight: '19px' }}>
                   {t('onboarding.details.intro', { godName })}
                 </div>
-                <CompanyProfileFields value={profile} onChange={setProfile} parts={['details', 'hint']} />
+                {triedDetails && gapNote(detailGaps)}
+                <CompanyProfileFields value={profile} onChange={setProfile} parts={['details', 'hint']} contact emailRequired
+                  missing={triedDetails ? detailGaps : []} />
                 <CareQuestion value={care} onChange={setCare} />
               </>
             )}
@@ -1147,7 +1201,7 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
               </>
             )}
 
-            {step === 'ready' && add && (
+            {step === 'ready' && add && onClaude && (
               <ClaudeAccountChoice
                 newName={businessName.trim() || t('addBusiness.thisBusiness')}
                 openName={add.openBusinessName || t('addBusiness.openBusiness')}
@@ -1156,7 +1210,12 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
               />
             )}
             {/* Its own account is signed in when it opens, in its own Claude folder. */}
-            {step === 'ready' && !(add && claudeLogin === 'own') && <GetMichaelReady provider={godProvider} onReadyChange={setEngineReady} />}
+            {step === 'ready' && waitsForClaude && <GetMichaelReady provider={godProvider} onReadyChange={setEngineReady} />}
+            {step === 'ready' && !onClaude && (
+              <p style={{ margin: 0, fontSize: 14, lineHeight: '20px', color: 'var(--cth-ink-700)' }}>
+                {t('onboarding.readyOtherEngine', { godName, engine: providerPreset(godProvider).label })}
+              </p>
+            )}
 
             {step === 'permissions' && (
               <>
@@ -1264,7 +1323,7 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
                   <PixelButton
                     variant="ghost"
                     size="md"
-                    onClick={() => setStep(resuming && step === 'orchestrator' ? 'resume' : prevStep(step))}
+                    onClick={() => setStep(resuming && step === stepAfter(steps, 'team') ? 'resume' : stepBefore(steps, step))}
                     disabled={busy}
                   >
                     {t('common.back')}
@@ -1280,6 +1339,15 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
                       // TOLD what's missing, rather than facing a grey button.
                       if (step === 'business' && businessGaps.length > 0) {
                         setTriedBusiness(true);
+                        return;
+                      }
+                      if (step === 'details' && detailGaps.length > 0) {
+                        setTriedDetails(true);
+                        // A long step: from further down, neither the message nor
+                        // the field is in view.
+                        const field = document.querySelector<HTMLElement>('[data-profile-email]');
+                        field?.focus({ preventScroll: true });
+                        field?.scrollIntoView({ block: 'center' });
                         return;
                       }
                       if (step === 'team' && !plan.ok) {
@@ -1328,7 +1396,7 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
                         return;
                       }
                       setError(undefined);
-                      setStep(nextStep(step));
+                      setStep(stepAfter(steps, step));
                     }}
                     disabled={busy || (step === 'orchestrator' && engineBlocked)}
                   >
@@ -1340,13 +1408,13 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
                     {busy ? t('common.saving') : t('common.finish')}
                   </PixelButton>
                 )}
-                {step === 'ready' && !engineReady && !(add && claudeLogin === 'own') && (
+                {step === 'ready' && waitsForClaude && !engineReady && (
                   <PixelButton variant="ghost" size="md" onClick={finish} disabled={busy}>
                     {t('engineSetup.setUpLater')}
                   </PixelButton>
                 )}
                 {step === 'ready' && (
-                  <PixelButton variant="primary" size="md" onClick={finish} disabled={busy || (!engineReady && !(add && claudeLogin === 'own'))}>
+                  <PixelButton variant="primary" size="md" onClick={finish} disabled={busy || (waitsForClaude && !engineReady)}>
                     {busy ? t('common.saving') : t('engineSetup.openOffice')}
                   </PixelButton>
                 )}
@@ -1364,9 +1432,6 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
     </div>
   );
 }
-
-// The folder step is left out: it shows only when the suggested folder can't be used.
-const ORDERED_STEPS = ['business', 'details', 'team', 'orchestrator', 'permissions', 'ready'] as const;
 
 /** The labelled steps (six with Claude, whose Ready step sets it up; five
  *  otherwise): done ones checked, the current one in ink. */
@@ -1610,9 +1675,6 @@ function Dots({ step, steps }: { step: Step; steps: readonly Step[] }) {
 }
 
 
-/** The steps a draft can go on from (D19): any but the resume screen. */
-const DRAFT_STEPS: readonly Step[] = ['business', 'details', 'team', 'home', 'orchestrator', 'permissions', 'ready'];
-
 /** The first free "~/HarnessAgents_N", or '' when none is (the folder step asks). */
 async function firstFreeHome(): Promise<string> {
   return firstFreeOf(numberedHomes(NEW_OFFICE_SUGGESTIONS));
@@ -1669,25 +1731,6 @@ function ClaudeAccountChoice({ newName, openName, value, onChange }: {
 }
 /** How many "~/HarnessAgents_N" names a new office tries before asking the owner to pick. */
 const NEW_OFFICE_SUGGESTIONS = 20;
-
-function nextStep(s: Step): Step {
-  return s === 'business' ? 'details'
-    : s === 'details' ? 'team'
-    : s === 'team' ? 'orchestrator'
-    : s === 'home' ? 'orchestrator'
-    : s === 'orchestrator' ? 'permissions'
-    : s === 'permissions' ? 'ready'
-    : 'done';
-}
-function prevStep(s: Step): Step {
-  return s === 'ready' ? 'permissions'
-    : s === 'permissions' ? 'orchestrator'
-    : s === 'orchestrator' ? 'team'
-    : s === 'home' ? 'team'
-    : s === 'team' ? 'details'
-    : 'business';
-}
-
 
 /** The v2 field (DESIGN.md 7.9): the ring and the indigo focus ring come from
  *  the `cth-input` class every caller sets. */

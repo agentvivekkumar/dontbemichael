@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { EARLIER_TIMES_NOTE, blankProblem, cardForwardEmail, cardReplyRows, fillBlanks, isGroup, overlaps, type MailProposal, type ProposalDecision } from '@shared/mailProposals';
+import type { TFunction } from 'i18next';
+import { EARLIER_TIMES_NOTE, blankProblem, cardForwardEmail, cardReplyRows, fillBlanks, isGroup, overlaps, type LeftOut, type MailProposal, type ProposalDecision } from '@shared/mailProposals';
 import { useStore } from '@/store/store';
 import { useHarnessConfig } from '@/hooks/useHarnessConfig';
 import { AgentAvatar } from './AgentAvatar';
@@ -64,6 +65,18 @@ const field: CSSProperties = {
 };
 const label: CSSProperties = { fontSize: 11, fontWeight: 600, color: 'var(--cth-ink-3)' };
 const meta: CSSProperties = { fontSize: 11.5, lineHeight: '16px', color: 'var(--cth-ink-2)', overflowWrap: 'anywhere' };
+
+const LEFT_OUT_SHOWN = 3;
+/** The first few people by name, "Sam Lee, Kim Roy and 4 more". */
+const leftOutNames = (l: LeftOut, t: TFunction): string => {
+  const people = l.people.slice(0, LEFT_OUT_SHOWN).map((p) => isolate(p.name || p.address)).join(', ');
+  return l.count > LEFT_OUT_SHOWN ? t('emailTab.notOnReplyMore', { people, more: l.count - LEFT_OUT_SHOWN }) : people;
+};
+/** Everyone kept, with the address: a name in an email can claim anything. */
+const leftOutAll = (l: LeftOut, t: TFunction): string => {
+  const people = l.people.map((p) => isolate(p.name ? `${p.name} (${p.address})` : p.address)).join(', ');
+  return l.count > l.people.length ? t('emailTab.notOnReplyMore', { people, more: l.count - l.people.length }) : people;
+};
 
 function ProposalCard({ p, all, refresh, look: lk, hide, fold: f, gone = false }: { p: MailProposal; all: MailProposal[]; refresh: () => void; look?: MemberLook; hide: boolean; fold: FoldControl; gone?: boolean }) {
   // The other person's last email, and ours when it came after theirs, so
@@ -213,6 +226,13 @@ function ProposalCard({ p, all, refresh, look: lk, hide, fold: f, gone = false }
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             {t('emailTab.replyingTo')}
             <EmailChip email={replying} words={replyWords}>{replyWords}</EmailChip>
+          </div>
+        )}
+        {/* Who was on their last email and does not get this one (reply-card-right-person.md, D1). */}
+        {!!p.leftOut?.count && (
+          <div data-mail-left-out>
+            {t('emailTab.notOnReply', { people: leftOutNames(p.leftOut, t) })}{' '}
+            <InfoTip text={leftOutAll(p.leftOut, t)} />
           </div>
         )}
       </div>

@@ -142,7 +142,23 @@ scope, the wording and the video together. Plan and new wording: `docs/designs/g
 
 ### Gmail demo video, second version
 
-Record only when the scopes in the app, in the Cloud console and on the consent screen are the same.
+The scopes in the app and on the consent screen must be the same in the video, and the Cloud console
+must match them when Google looks. The console is saved with the new video link, in one go (owner,
+2026-12-23): a save updates the live review request at once, and Google warns it may review Calendar
+again.
+
+To save it: Data access as hello@dontbemichael.com, Add or remove scopes, untick
+`https://mail.google.com/`, paste `https://www.googleapis.com/auth/gmail.modify`, Update; paste the
+Gmail wording from `docs/designs/gmail-api.md`; put the approved Calendar wording ("What was
+submitted" above) back in its box, which Google shows empty and requires before Save turns on; the
+new video link; Save, then Confirm.
+
+**Saved 2026-12-23** with the new video https://youtu.be/BlXiV8yEKwo (Unlisted, 2:47): Gmail is now
+`gmail.modify` only, both wordings are in, features stay Email productivity. Checked after a reload.
+Verification centre: under review, homepage and branding passed the same day, privacy policy in
+review; Google quotes 4 to 6 weeks, with a first email in 3 to 5 days. Publishing status: In
+production. The steps above are kept in case the form has to change again.
+
 Use a test business and a test Gmail account: no real business, client or browser tab names. English
 consent screen, captions or voice over. After every step in the app, show the same change in Gmail
 in the browser.
@@ -161,6 +177,45 @@ in the browser.
 9. **Junk:** the member moves a spam email to junk; it is in Gmail's Spam.
 10. **Removing access:** Settings, Connections, Google, Remove; the app gone from the Google
     account's list of connected apps.
+
+### Reply to Google's email of 2026-12-21 (sent 2026-12-23)
+
+Sent from hello@dontbemichael.com as a reply in Google's own thread, with the owner's OK.
+
+> Hello,
+>
+> Thank you for the review. We have updated both our scope configuration and our demo video.
+>
+> **Narrower scope.** We no longer request https://mail.google.com/. The app has moved from IMAP and
+> SMTP to the Gmail API, and we now request https://www.googleapis.com/auth/gmail.modify as our only
+> Gmail scope. The app never permanently deletes mail, so it does not need full access. The scope in
+> the app, on the consent screen and in the Cloud Console is the same.
+>
+> **New demo video:** https://youtu.be/BlXiV8yEKwo (no sound; waiting time is cut)
+>
+> - 0:13 Consent screen, with the OAuth client ID in the address bar (close up at 0:18) and the full
+>   access details open at 0:22
+> - 0:52 Read: the assistant reads an email and its PDF attachment
+> - 1:21 Draft: the reply it drafted, shown in Gmail
+> - 1:40 Send: the owner approves a reply in the app; the sent reply is shown in Gmail at 1:50
+> - 2:04 Label, archive and spam: the app files one email under a label and moves another to spam. In
+>   Gmail, both have left the inbox at 2:10, the label is shown at 2:12 and the spam email at 2:16
+> - 2:28 Remove access: the owner removes the account in the app, and it is gone from the Google
+>   account's linked apps at 2:39
+>
+> **Why narrower scopes are not enough.** One assistant reads mail, labels and archives it, moves
+> spam, and drafts and sends replies. gmail.readonly cannot label, archive, draft or send.
+> gmail.compose and gmail.send cannot read or file mail. gmail.labels cannot change the labels on a
+> message.
+>
+> **Live app.** Our released app does not request this scope. The video was recorded with a
+> development build, and the publishing status is still In production.
+>
+> Please let us know if you need anything else.
+>
+> Best regards,
+> Vivek Kumar
+> Don't Be Michael
 
 ## Demo video shot list
 

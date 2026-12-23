@@ -119,17 +119,17 @@ const TOOLS = [
   {
     name: 'archive',
     description: 'Take messages out of the inbox once each has its outcome: marks them read and moves them to the archive, or under a label if you give one (a Gmail label, or a folder of that name). When the mailbox keeps mail in the inbox (list_mailboxes says so), it labels them, marks them read and records them as dealt with instead, and they stay in the inbox. Nothing is deleted; the owner can find every message.',
-    inputSchema: { type: 'object', properties: { mailbox, ids: { type: 'array', items: { type: 'string' }, description: 'Inbox message ids from search (a plain number; sent:, archive: and label: ids are already out of the inbox), at most 50.' }, label: { type: 'string', description: 'Optional label, for example "Finance" or "Waiting".' } }, required: ['mailbox', 'ids'] }
+    inputSchema: { type: 'object', properties: { mailbox, ids: { type: 'array', items: { type: 'string' }, description: 'Inbox message ids from search (ids that start with sent:, archive: or label: are not inbox ids), at most 50.' }, label: { type: 'string', description: 'Optional label, for example "Finance" or "Waiting".' } }, required: ['mailbox', 'ids'] }
   },
   {
     name: 'mark_read',
     description: 'Mark messages read and leave them in the inbox.',
-    inputSchema: { type: 'object', properties: { mailbox, ids: { type: 'array', items: { type: 'string' }, description: 'Inbox message ids from search (a plain number; sent:, archive: and label: ids are already out of the inbox), at most 50.' } }, required: ['mailbox', 'ids'] }
+    inputSchema: { type: 'object', properties: { mailbox, ids: { type: 'array', items: { type: 'string' }, description: 'Inbox message ids from search (ids that start with sent:, archive: or label: are not inbox ids), at most 50.' } }, required: ['mailbox', 'ids'] }
   },
   {
     name: 'mark_junk',
     description: 'Mark messages read and move them to the junk folder. Use it only for junk: some providers (Gmail) empty the junk folder after 30 days.',
-    inputSchema: { type: 'object', properties: { mailbox, ids: { type: 'array', items: { type: 'string' }, description: 'Inbox message ids from search (a plain number; sent:, archive: and label: ids are already out of the inbox), at most 50.' } }, required: ['mailbox', 'ids'] }
+    inputSchema: { type: 'object', properties: { mailbox, ids: { type: 'array', items: { type: 'string' }, description: 'Inbox message ids from search (ids that start with sent:, archive: or label: are not inbox ids), at most 50.' } }, required: ['mailbox', 'ids'] }
   },
   {
     name: 'draft',

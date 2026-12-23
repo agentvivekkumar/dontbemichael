@@ -43,8 +43,8 @@ runs on your computer.
 > brings you only the calls that need you.
 
 > [!TIP]
-> **New in 0.7.1: suspect cards say why.** When the team thinks someone is a scam, the card gives the
-> reasons, their own words and a link to the record, and nothing of theirs opens from it.
+> **New in 0.7.2: a new office shows you what to do first.** Needs you opens with a short tour and
+> Michael's first note, and a Hire button waits on the floor until your first team member joins.
 
 ## Contents
 
@@ -234,8 +234,9 @@ member's work live.
 
 ### Set up once
 
-Setup asks for your business name, your kind of business, the owner and your headquarters
-address. Contact details, hours and prices are optional and can wait for Settings. Michael then
+Setup asks for your business name, your kind of business, the owner, your headquarters address
+and a public email. It asks for your industry too when the kind of business doesn't say it. Other
+contact details, hours and prices are optional and can wait for Settings. Michael then
 suggests a starter team: you pick who joins and where each one works. The last step, Get Michael ready, installs Claude Code if your computer doesn't have it
 and signs you in where you can see it, or takes an Anthropic API key instead.
 
@@ -351,10 +352,12 @@ later the AppImage does not start; use the `.deb` there.
   publish it and take it down if you ask. See [`TELEMETRY.md`](./TELEMETRY.md#case-studies-you-send-us).
 - **Which businesses run the office.** Don't Be Michael is 100% free. To justify the investment we
   need to see interest and impact, so once a week the app tells us your business name, website,
-  city, state, country and kind of business, and the industry you typed if none fitted. We keep it
+  city, state, country, kind of business, industry and what you do if you typed it. We keep it
   in our PostHog account and never sell it. We may list your business by name, place, website and logo
   on dontbemichael.com. To have your business removed, from the site and from our records, email
-  hello@dontbemichael.com. See [`TELEMETRY.md`](./TELEMETRY.md#which-businesses-run-the-office).
+  hello@dontbemichael.com. The owner's name and public email come with it, only so we can contact you
+  about the app; an office set up before we said so is asked first. See
+  [`TELEMETRY.md`](./TELEMETRY.md#which-businesses-run-the-office).
 - **No other usage data.** Beyond that record the app sends nothing about how you use it. Failures
   the developers can fix in code (a crash, a team member stuck in a loop) are reported
   automatically, as fixed fields with no names, messages or files, so they get fixed. See

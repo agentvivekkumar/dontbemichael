@@ -134,3 +134,99 @@ test('the street field: a status line under it that keeps its height, read aloud
   assert.equal(en.lookupDown, "Address lookup isn't available right now. Type the address below.");
   for (const k of ['lookingUp', 'noMatch', 'lookupDown']) assert.doesNotMatch(en[k], /[–—]| - /, k);
 });
+
+// One answer from OpenStreetMap: a street, with a house number or without.
+const place = (name, o = {}) => photon.readPhoton({ features: [feature({
+  ...(o.number ? { osm_key: 'building', housenumber: o.number, street: name } : { osm_key: 'highway', name }),
+  city: 'Springfield', postcode: o.postcode, countrycode: o.cc ?? 'US'
+})] })[0];
+
+test('a pick keeps the number and the suite that were typed, and never makes a number up', () => {
+  // Value: protects=the typed number and suite when OpenStreetMap has only the street (owner D1, 2026-12-23); fails_when=either is lost or doubled, a word of a street name, an ordinal or a postal code is read as the number, or a neighbour's number replaces the typed one; why_new=a pick replaced all that was typed; seam=readPhoton and completeSuggestions; no_claim=real OpenStreetMap answers (these are made up)
+  const DE = { cc: 'DE' };
+  for (const [typed, s, street, needsNumber = false] of [
+    ['1234 Maple Ridge Ct', place('Maple Ridge Court'), '1234 Maple Ridge Court'],
+    ['1234 Maple Ridge Ct Suite 200', place('Maple Ridge Court'), '1234 Maple Ridge Court Suite 200'],
+    ['1234 Maple Ridge Ct #12', place('Maple Ridge Court', { number: '1234' }), '1234 Maple Ridge Court #12'],
+    ['1234 Maple Ridge Ct Ste B, Springfield', place('Maple Ridge Court'), '1234 Maple Ridge Court Ste B'],
+    // OpenStreetMap has only a neighbour: the typed number wins, the suite with it.
+    ['1234 Maple Ridge Ct Suite 200', place('Maple Ridge Court', { number: '1236' }), '1234 Maple Ridge Court Suite 200'],
+    ['Maple Ridge Ct', place('Maple Ridge Court', { number: '1236' }), '1236 Maple Ridge Court'],
+    ['Hauptstrasse 7 Berlin', place('Hauptstraße', { ...DE, number: '5' }), 'Hauptstraße 7'],
+    ['5 Hauptstrasse', place('Hauptstraße', { ...DE, number: '5' }), 'Hauptstraße 5'],
+    ['Hauptstrasse 10117', place('Hauptstraße', { ...DE, number: '5', postcode: '10115' }), 'Hauptstraße 5'],
+    ['Maple Ridge', place('Maple Ridge Court'), 'Maple Ridge Court', true],
+    ['Maple Ridge Suite 200', place('Maple Ridge Court'), 'Maple Ridge Court Suite 200', true],
+    ['5th Avenue', place('5th Avenue'), '5th Avenue', true],
+    ['350 5th Avenue', place('5th Avenue'), '350 5th Avenue'],
+    ['42 Street', place('42 Street'), '42 Street', true],
+    ['Highway 71', place('Highway 71'), 'Highway 71', true],
+    ['1234 Highway 71', place('Highway 71'), '1234 Highway 71'],
+    ['1234 Highway 71', place('Highway 71', { number: '900' }), '1234 Highway 71'],
+    ['221B Baker St', place('Baker Street', { cc: 'GB' }), '221B Baker Street'],
+    ['12-14 High Street', place('High Street', { cc: 'GB' }), '12-14 High Street'],
+    ['Unit 4, 12 Mill Lane', place('Mill Lane', { cc: 'GB' }), 'Unit 4, 12 Mill Lane'],
+    ['Flat 3, 12 Mill Lane', place('Mill Lane', { cc: 'GB' }), 'Flat 3, 12 Mill Lane'],
+    ['12 Flat Rock Road Floor 2', place('Flat Rock Road'), '12 Flat Rock Road Floor 2'],
+    ['1234 Main St Apt 3G', place('Main Street'), '1234 Main Street Apt 3G'],
+    ['1234 Main St Suite 200A', place('Main Street'), '1234 Main Street Suite 200A'],
+    ['1234 Main St Apt. 3', place('Main Street'), '1234 Main Street Apt. 3'],
+    ['1234 Main St Suite A1', place('Main Street'), '1234 Main Street Suite A1'],
+    ['1234 Main St Unit B-12', place('Main Street'), '1234 Main Street Unit B-12'],
+    ['Miami FL 33101', place('Flagler Street'), 'Flagler Street', true],
+    ['10 Unity Street', place('Unity Street'), '10 Unity Street'],
+    ['99 Suite Drive', place('Suite Drive'), '99 Suite Drive'],
+    ['4 Apartment A Lane', place('Apartment A Lane'), '4 Apartment A Lane'],
+    ['Hauptstrasse 5 Berlin', place('Hauptstraße', DE), 'Hauptstraße 5'],
+    ['5 Hauptstrasse Berlin', place('Hauptstraße', DE), '5 Hauptstraße'],
+    ['12 rue Ste Catherine', place('Rue Sainte-Catherine', { cc: 'FR' }), '12 Rue Sainte-Catherine'],
+    ['Strasse des 17. Juni 135', place('Straße des 17. Juni', DE), 'Straße des 17. Juni 135'],
+    ['Hauptstrasse, 10115 Berlin', place('Hauptstraße', { ...DE, postcode: '10115' }), 'Hauptstraße', true],
+    // Another postal code than OpenStreetMap's is still not a house number.
+    ['Hauptstrasse, 10117 Berlin', place('Hauptstraße', { ...DE, postcode: '10115' }), 'Hauptstraße', true],
+    ['Bahnhofstrasse 8001 Zurich', place('Bahnhofstrasse', { cc: 'CH', postcode: '8002' }), 'Bahnhofstrasse', true],
+    ['Avenida Paulista 1578, Sao Paulo', place('Avenida Paulista', { cc: 'BR' }), 'Avenida Paulista 1578']
+  ]) {
+    const [c] = photon.completeSuggestions([s], typed);
+    assert.equal(c.address.street, street, typed);
+    assert.equal(c.needsNumber, needsNumber, `${typed}: reminder`);
+    assert.ok(c.label.startsWith(`${street}, Springfield`), 'the list shows what a pick saves');
+  }
+  assert.equal(photon.completeSuggestions([place('Main Street'), place('Main Street', { number: '12' })], '12 Main St').length, 1, 'the same address once');
+  const both = [place('Main Street', { number: '14', postcode: '78702' }), place('Main Street', { number: '12', postcode: '78701' })];
+  assert.deepEqual(photon.completeSuggestions(both, '12 Main St').map((c) => c.address.postalCode), ['78701'], 'the building OpenStreetMap knows, not a neighbour renumbered');
+});
+
+test('the suite is left out of the lookup', () => {
+  // Value: protects=a match for an address typed with its suite, and the least text sent; fails_when=the suite is in the request, or a street name loses a word; why_new=OpenStreetMap has no suites; seam=photonQueryUrl; no_claim=that Photon matches better
+  const q = (typed) => new URL(photon.photonQueryUrl(typed)).searchParams.get('q');
+  assert.equal(q('1234 Maple Ridge Ct Suite 200, Austin'), '1234 Maple Ridge Ct, Austin');
+  assert.equal(q('Unit 4, 12 Mill Lane'), '12 Mill Lane');
+  assert.equal(q('99 Suite Drive'), '99 Suite Drive');
+  assert.equal(q('4 Apartment A Lane'), '4 Apartment A Lane');
+  assert.equal(q('12 Building B-2 Road'), '12 Building B-2 Road');
+  assert.equal(q('1234 Main St Suite 200 St Louis'), '1234 Main St St Louis');
+  assert.equal(q('12 rue Ste Catherine'), '12 rue Ste Catherine');
+});
+
+test('the open list belongs to the street it was asked for', () => {
+  // Value: protects=a new number from landing on an old suggestion's street; fails_when=another street typed over the list keeps it open, or typing on closes it; why_new=the list stays open while typing (outside review, 2026-12-23); seam=sameStreet; no_claim=none beyond protects
+  for (const [asked, now, same] of [
+    ['1234 Maple Rid', '1234 Maple Ridge Ct', true], ['1234 Maple Ridge Ct', '1234 Maple Ridge Ct Suite 200', true],
+    ['Maple Ridge', '1234 Maple Ridge', true], ['1234 Maple Ridge', '1234 Map', true],
+    ['1234 Maple Ridge Ct', '5678 Oak St Apt 2', false], ['1234 Maple Ridge', '1234 ', false],
+    ['1234 Maple Ridge', '', false], ['1234', '1234 Oak', false]
+  ]) assert.equal(photon.sameStreet(asked, now), same, `${asked} > ${now}`);
+});
+
+test('the street field: a picked street with no number asks for it until it changes', () => {
+  // Value: protects=the reminder stays after moving on to City, and a pick is not looked up again; fails_when=leaving the field clears it, it blocks setup, or the list opens again after a pick; why_new=owner D1, 2026-12-23; seam=source of the field; no_claim=the drawn field (tried in a browser at build)
+  const field = read('src/renderer/src/components/StreetField.tsx');
+  assert.match(field, /\{lookup === 'idle' && picked\?\.needsNumber && picked\.street === value && t\('companyProfile\.addNumber'\)\}/);
+  assert.match(field, /if \(picked\?\.street === value\) \{ setOpen\(false\);[^}]*return; \}/, 'a picked street is not looked up again, and its list stays closed');
+  assert.match(field, /const shown = open && options\.length > 0;/);
+  assert.match(field, /sameStreet\(found\.asked, value\) \? completeSuggestions\(found\.list, value\) : \[\]/);
+  const en = JSON.parse(read('src/renderer/src/i18n/locales/en.json')).companyProfile;
+  assert.equal(en.addNumber, 'Add the street number, if it has one.');
+  assert.doesNotMatch(en.addNumber, /[–—]| - /);
+});

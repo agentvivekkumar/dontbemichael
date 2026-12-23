@@ -246,15 +246,16 @@ export function removeMissingBusiness(id: string): boolean {
 /**
  * Add a business (DT3, D19): the setup wizard ran over the open business, and
  * its answers are filed under the new business's own entry, never the open
- * one's. The install settings it chose (engine, model) are saved as
- * install settings. Then the renderer switches to it, through closing time.
+ * one's. Nothing app wide is saved here, whatever it is handed: the engine,
+ * models and switches are every business's (add-business-app-wide-steps.md).
+ * Then the renderer switches to it, through closing time.
  *
  * Refused for the open office's own folder, and for a folder whose office is
  * already a business that finished setup (open that one from the menu). A
  * draft id from Back to office is finished in place.
  */
 export function addBusiness(p: {
-  id?: string; home: string; settings: Partial<OfficeSettings>; install?: Partial<InstallConfig>;
+  id?: string; home: string; settings: Partial<OfficeSettings>;
 }): { ok: true; id: string } | { ok: false; error: 'notPerOffice' | 'isOpen' | 'exists' } {
   const cfg = readStoredConfig();
   if (!cfg.officesMigrated) return { ok: false, error: 'notPerOffice' };
@@ -270,10 +271,7 @@ export function addBusiness(p: {
   const settings = { ...(pick(p.settings ?? {}, businessKeySet) as Partial<OfficeSettings>), onboardingComplete: true };
   const { draft: _left, ...rest } = offices[id] ?? { home: p.home, settings: {} };
   offices[id] = { ...rest, home: p.home, settings };
-  // Only how the app behaves; never which office is open (the switch does that).
-  const install = pick(p.install ?? {}, installKeySet) as Record<string, unknown>;
-  for (const k of ['harnessHome', 'recentHives', 'offices', 'officesMigrated']) delete install[k];
-  writeConfig({ ...(install as Partial<HarnessConfig>), offices });
+  writeConfig({ offices });
   // A folder that already holds an office keeps its office.json, which still
   // describes the business it had: describe this one, or every launch would
   // log a name mismatch (businessNameMismatch). A folder with no office yet

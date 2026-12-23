@@ -209,3 +209,21 @@ test('parsing a card keeps every field its questions carry', () => {
   assert.deepEqual(t.humanQA[0].options, ['a', 'b']);
   assert.equal(t.humanQA[0].thread_ts, '1.2');
 });
+
+test('the industry card is one in the count until it is answered', () => {
+  // Value: protects=the pill and All clear agree with the board; fails_when=the card shows but is not counted, or stays counted after the answer; why_new=industry card 2026-12-23; seam=none
+  const r = runFeed(`
+    feed.refreshNeedsYou();
+    reads[0].resolve({ tasks: [] });
+    await tick(); await tick();
+    out.before = feed.getNeedsYouFeed().count;
+    feed.setIndustryAsk({ businessType: 'pro-services' });
+    out.due = feed.getNeedsYouFeed().count;
+    feed.setContactAsk({ name: 'Ana Rivera' });
+    out.both = feed.getNeedsYouFeed().count;
+    feed.setIndustryAsk(null);
+    feed.setContactAsk(null);
+    out.after = feed.getNeedsYouFeed().count;
+  `);
+  assert.deepEqual([r.before, r.due, r.both, r.after], [0, 1, 2, 0], 'and so is the contact card');
+});

@@ -1,6 +1,6 @@
 # Don't Be Michael: features and changes
 
-Everything the app does today, and every release that got it here (0.0.1 to 0.7.1). Part 1 is
+Everything the app does today, and every release that got it here (0.0.1 to 0.7.2). Part 1 is
 written to be lifted onto the GitHub page and the website as it is; Part 2 is the full list, release
 by release.
 
@@ -202,11 +202,13 @@ moving, and brings you only the decisions that need you.
   to its writer. Only what the sender wrote counts, never a question the reply itself asks. When a
   reply for the owner's approval still skips a part after one fix, it comes to Needs you with that
   part marked Not answered, and the owner decides. The card lists the sender's asks under the message, each Answered, Said when,
-  Declined or Not checked, greyed once you edit the text. Cards from the same email list each
+  Declined or Not checked, greyed once you edit the text, and leaves out asks we answered in an earlier
+  message. Cards from the same email list each
   other, and the email lists its cards. Michael's answers to you get the same check.
 - A reply card links the other person's last email, so you see what they last wrote before you say
   yes, and our own last email too when it came after theirs. The app finds it when the card is
-  filed, in the inbox or the archive, even when an earlier reply broke the thread. A reply a member
+  filed, in the inbox or the archive, even when an earlier reply broke the thread. When someone was on
+  that email and is not on the reply, the card names them. A reply a member
   sends without a card that names the email it answers now joins that email's conversation, and
   the reply check reads from their last email.
 - WhatsApp Business through your own Bird account, and you keep the WhatsApp Business app on your
@@ -397,8 +399,9 @@ moving, and brings you only the decisions that need you.
   plane too.
 - A new office's first launch shows what it is setting up, step by step: Michael in, the team in,
   schedules set, first tasks handed out, then "All set". A short tour points at your team, Talk
-  to Michael and Needs you, and Michael leaves you a "Your first minute" report on Needs you.
-  It happens once per office.
+  to Michael and Needs you, and Michael leaves you a "Your first minute" report on Needs you,
+  which opens with the tour and stays until you have read it. It happens once per office. An
+  office with no team shows a card with Hire on the floor until someone joins.
 - Every team member has a Profile, Access, Messages, Memory and Work tab written for owners, not
   developers. Views for the task board and for who talks to whom, over any time from the last hour
   to the last month.
@@ -445,10 +448,13 @@ moving, and brings you only the decisions that need you.
 
 ### 8. Built for small business owners
 - Setup by kind of business: restaurant and food, retail, professional services, home services,
-  SaaS and consulting, or anything else. Each comes with a suggested team.
+  SaaS and consulting, or anything else. Each comes with a suggested team. When the kind is broad or
+  none fits, you pick your industry from a list of 27. When none fits and we have a team for that
+  industry, setup offers it.
 - Setup and the company profile save typing: address suggestions from OpenStreetMap as you type
   the street, with a line under it while it looks up, or when nothing matches or the lookup is
-  not available, so you know when to type the rest; business hours set day by day, languages served and currency picked from a list,
+  not available, so you know when to type the rest, and the street number and suite you typed stay when
+  you pick one; business hours set day by day, languages served and currency picked from a list,
   and one field per social link with the site named. Team setup shows the members side by side
   and asks for one office folder.
 - Runs on your computer with the Claude plan you already have. Plain words, no developer settings.
@@ -464,7 +470,7 @@ moving, and brings you only the decisions that need you.
   Settings pauses it for one business for a day, a week, a month or until you turn it back on.
   Only the app keeps count: no team member ever hears about another business.
 - Add a business from the top bar or Settings while the open one keeps working. Setup opens over
-  the office, the new business's folder is named after it, and Back to the office keeps what you
+  the office and asks only about the new business, whose folder is named after it, and Back to the office keeps what you
   typed for later. Settings, General lists every business with Open, Find it for a folder that
   moved, Remove for a setup never finished, and Remove for good, after a confirm, for a business
   whose folder is gone.
@@ -501,9 +507,10 @@ moving, and brings you only the decisions that need you.
   because of a bug. Each report is fixed fields only, with no names, messages or files, and
   anything you can fix yourself is never sent. Setting DO_NOT_TRACK stops it.
 - Which businesses run the office: the app is 100% free, so to see interest and impact it tells us
-  your business name, website, city, state, country and kind of business (and the industry you typed
-  when none fitted), once a week while the office runs, kept in our PostHog account and never sold.
+  your business name, website, city, state, country, kind of business, industry and what you do if
+  you typed it, once a week while the office runs, kept in our PostHog account and never sold.
   The business may be listed by name, place, website and logo on dontbemichael.com. Every office is counted; the info icon by Business name in setup and Settings says so.
+  The owner's name and public email come with it, only to contact them about the app.
   Email hello@dontbemichael.com to be removed.
 - Copy on every file that opens in a tab: an email draft or a blog post pastes with its headings,
   bold, lists and links into Gmail, Outlook, Google Docs or WordPress, and as clean words with no
@@ -511,6 +518,39 @@ moving, and brings you only the decisions that need you.
   as a picture, and a part you select pastes as clean as the whole, in light or dark mode.
 
 ## Part 2: Every change, release by release
+
+### 0.7.2 (2026-12-23)
+
+- A new office opens Needs you with the tour, and it stays until you have read Michael's first note or
+  closed it. With no team, a card with Hire stays on the floor until someone joins. The tour's last
+  step always has a place to point at.
+- Industry is now a list of 27 plain names. Setup and Settings ask for it when you pick Something else,
+  SaaS/Consulting or Pro Services; Something else also asks what you do, in your own words.
+- Under Something else, an industry we have a team for offers that team, one click away. Nothing
+  switches by itself.
+- An office already set up is asked once, by Michael's card on Needs you. A pick or Not now ends it,
+  and Settings, Company profile keeps the field.
+- Your team reads the industry you picked, and what you do on its own line. Michael's instructions and
+  the case study use the pick too. The privacy check on questions to Research reads your own words first,
+  then the pick. A case study without
+  your business name leaves your own words out.
+- The weekly business count adds the industry, one of the list's names, beside your own words.
+- A reply card shows the email of the person being answered, also when one person of a group writes back alone,
+  and the reply check reads that person's question. When someone who was on their email is not on the reply,
+  the card says so ("Not on this reply"). "Their asks" lists only what this reply is about: asks we answered
+  in an earlier message are left out.
+- The weekly count also sends the owner's name and the public email in the company profile, so we can
+  contact owners about the app. Setup and Settings say so by both fields.
+  Setup now needs the public email, for a first business and an added one; Settings does not. An office already set up is asked
+  once, by Michael's card on Needs you, and sends neither unless its owner presses Save.
+- Picking a suggested address keeps the street number and suite you typed. A picked street with no number
+  asks for it, and setup goes on without one.
+- Adding a business asks only about that business: no Manager or Reliability step. Before, clicking
+  Next through them moved Michael and the team's model to Opus in every business. The same goes for
+  starting one business over while you have others.
+- A business whose setup you left after Details goes on at the Team step, so it can be finished.
+- Setup shows your real switches and engine, and Settings, General has Open at login on a Mac or a
+  Windows PC.
 
 ### 0.7.1 (2026-12-23)
 

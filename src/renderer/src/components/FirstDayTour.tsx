@@ -97,7 +97,12 @@ export function FirstDayTour({ paused, hasTeam }: { paused: boolean; hasTeam: bo
         setAnchor(null);
         // A step with nothing to point at is skipped (no team, or a member
         // who never reached the floor).
-        if (Date.now() - missingSince.current >= (step === 'team' && !firstMember ? 0 : MISSING_SKIP_MS)) { missingSince.current = null; advance(); }
+        if (Date.now() - missingSince.current >= (step === 'team' && !firstMember ? 0 : MISSING_SKIP_MS)) {
+          missingSince.current = null;
+          // A last step nobody saw is not a tour done.
+          if (at >= steps.length - 1) finish('tour-skipped');
+          else advance();
+        }
         return;
       }
       missingSince.current = null;

@@ -231,7 +231,8 @@ import { addBusiness, adoptOpenOffice, businessDraft, businessNameAt, currentOff
 import { FOLDER_READ_TOOLS, FOLDER_WRITE_TOOLS, folderPolicy, AGENT_TMP_DIR, agentTmpName, researchFolderPolicy, withAgentTmpWall, withGitMirrorWall, withMemberWall, RESEARCH_TMP_DIR, shellTempWalls, withResearchWall, type AgentFolderPolicy, type FolderLayout } from '../shared/folderAccess';
 import { sandboxNetwork } from '../shared/webAccess';
 import { businessNameMismatch, isOfficeId, legacyBusinessFolder, touchesOffice } from '../shared/officeRecord';
-import { cleanCompanyProfile, companyProfileContext } from '../shared/companyProfile';
+import { cleanCompanyProfile, companyProfileContext, contactAnswer, industryAnswer, type CompanyProfile } from '../shared/companyProfile';
+import { officeIndustry } from '../shared/industries';
 import { scheduledRunBody } from '../shared/scheduleMessage';
 import { OFFICE_OPEN_SUBJECT, officeClosedInLog, officeOpenBody } from '../shared/officeOpen';
 import { CARRY_ON_NOTES } from '../shared/upkeep';
@@ -730,8 +731,8 @@ const memory = new MemoryManager(
   () => knowledge.meaningMirror()
 );
 /** The company profile as every agent reads it (src/shared/companyProfile.ts).
- *  The industry is the owner's own words when no business type fit, else the
- *  business type's name. Read fresh on each hook, so an edit in Settings
+ *  The industry is the owner's pick, else their own words, else the business
+ *  type's name (shared/industries.ts). Read fresh on each hook, so an edit in Settings
  *  reaches running agents on their next message. */
 const packInfoCache = new Map<string, { displayName?: string; briefing?: string }>();
 /** The office's business pack: its display name and Michael's briefing. Packs
@@ -749,7 +750,7 @@ function businessPackInfo(businessType: string | undefined): { displayName?: str
 function companyProfileForAgents(): string | null {
   const cfg = readConfig();
   const industry = businessPackInfo(cfg.businessType).displayName;
-  return companyProfileContext({ name: cfg.businessName, industry }, cleanCompanyProfile(cfg.companyProfile));
+  return companyProfileContext({ name: cfg.businessName, type: cfg.businessType, industry }, cleanCompanyProfile(cfg.companyProfile));
 }
 
 /** MemPalace, for agents to search company knowledge by meaning: only when it's
@@ -1024,6 +1025,11 @@ function foundationsNameOf(id: string, reg = hive.registry()): string {
   if (id === 'owner') return 'the owner';
   return id === reg.godId || id === 'god' ? resolveGodName(reg.agents?.[reg.godId ?? 'god']?.name) : (reg.agents?.[id]?.name ?? id);
 }
+/** Some facts of the company profile, on top of the latest saved one in one step.
+ *  office.json too, as a Settings save does: an adopted office restores the profile from it. */
+function patchCompanyProfile(patch: Partial<CompanyProfile>): void {
+  syncOfficeRecord(writeConfig({ companyProfile: { ...cleanCompanyProfile(readConfig().companyProfile), ...patch } }));
+}
 /** Company foundations' one writer (main/foundations.ts). */
 const foundations = new Foundations({
   home: () => { const h = readConfig().harnessHome; return h ? expandTilde(h) : null; },
@@ -1036,8 +1042,7 @@ const foundations = new Foundations({
   nameOf: (id) => foundationsNameOf(id),
   godId: () => hive.registry().godId ?? null,
   profile: () => cleanCompanyProfile(readConfig().companyProfile),
-  // office.json too, as a Settings save does: an adopted office restores the profile from it.
-  setProfile: (patch) => { const next = writeConfig({ companyProfile: { ...cleanCompanyProfile(readConfig().companyProfile), ...patch } }); syncOfficeRecord(next); },
+  setProfile: patchCompanyProfile,
   ownerSaid: (id, recipient) => hive.ownerSaid(id, recipient),
   inOffice: (path, agentId) => {
     try { if (!statSync(path).isFile()) return false; } catch { return false; }
@@ -1396,7 +1401,7 @@ function raiseMailboxCard(id: string, address: string, reason?: string, signedIn
     dependsOn: [],
     priority: 1,
     createdAt: new Date().toISOString(),
-    humanQA: [{ q: `**${address} stopped working: ${reason ?? 'the mail server refused the password'}**\n\nOpen [Settings, Connections, Mailboxes](dbm:settings/connections/mailboxes) and ${next}.`, askedAt: new Date().toISOString(), raisedBy: 'god' }]
+    humanQA: [{ q: `**${address} stopped working: ${reason ?? (signedIn ? 'Google refused the sign in' : 'the mail server refused the password')}**\n\nOpen [Settings, Connections, Mailboxes](dbm:settings/connections/mailboxes) and ${next}.`, askedAt: new Date().toISOString(), raisedBy: 'god' }]
   };
   return hive.addTask(card) || hive.patchTask(cardId, { status: 'blocked', humanQA: card.humanQA });
 }
@@ -4470,11 +4475,12 @@ async function spawnAgentCore(opts: AgentSpawnOptions, owner: Electron.WebConten
           business: (() => {
             const cfg = readConfig();
             const pack = businessPackInfo(cfg.businessType);
-            const profile = cleanCompanyProfile(cfg.companyProfile);
+            const industry = officeIndustry(cfg.businessType, pack.displayName, cleanCompanyProfile(cfg.companyProfile));
             return {
               name: cfg.businessName,
               city: cfg.businessCity,
-              typeName: pack.displayName ?? profile.industry,
+              typeName: pack.displayName ?? (industry.picked ? undefined : industry.words),
+              industry: industry.picked ? industry.label : undefined,
               briefing: pack.briefing
             };
           })(),
@@ -5082,6 +5088,19 @@ ipcMain.handle('config:update', (_evt, patch: Partial<HarnessConfig>) => {
   }
   return next;
 });
+/** The industry card on Needs you: merged here, so a fact recorded meanwhile stays. */
+ipcMain.handle('company:answerIndustry', (_evt, answer: unknown) => {
+  const patch = industryAnswer(answer);
+  if (!patch) throw new Error('Not an industry answer.');
+  patchCompanyProfile(patch);
+});
+/** The contact card on Needs you: whether the owner's name and public email
+ *  go to the makers of the app (shared/companyProfile.ts ownerContact). */
+ipcMain.handle('company:answerContact', (_evt, answer: unknown) => {
+  const patch = contactAnswer(answer);
+  if (!patch) throw new Error('Not a contact answer.');
+  patchCompanyProfile(patch);
+});
 ipcMain.handle('config:ensureHome', (_evt, path: unknown) => {
   if (typeof path !== 'string' || path.length === 0) return { ok: false, error: 'invalid path' };
   return ensureHarnessHome(path);
@@ -5331,13 +5350,12 @@ ipcMain.handle('office:relocate', (_evt, id: unknown, path: unknown) =>
   typeof id === 'string' && typeof path === 'string' && path ? relocateBusiness(id, resolve(expandTilde(path))) : { ok: false, error: 'notFound' });
 // Add a business over the open one (DT3): its answers go to its own entry.
 ipcMain.handle('office:addBusiness', (_evt, p: unknown) => {
-  const v = (p ?? {}) as { id?: unknown; home?: unknown; settings?: unknown; install?: unknown };
+  const v = (p ?? {}) as { id?: unknown; home?: unknown; settings?: unknown };
   if (typeof v.home !== 'string' || !v.home.trim() || !v.settings || typeof v.settings !== 'object') return { ok: false, error: 'invalid' };
   return addBusiness({
     id: typeof v.id === 'string' ? v.id : undefined,
     home: resolve(expandTilde(v.home.trim())),
-    settings: v.settings as Record<string, unknown>,
-    install: v.install && typeof v.install === 'object' ? v.install as Record<string, unknown> : undefined
+    settings: v.settings as Record<string, unknown>
   });
 });
 ipcMain.handle('office:saveDraft', (_evt, p: unknown) => {
@@ -8144,6 +8162,8 @@ ipcMain.handle('app:setLoginItem', (_evt, enabled: unknown) => {
   app.setLoginItemSettings({ openAtLogin: enabled === true });
   return app.getLoginItemSettings().openAtLogin;
 });
+/** The computer's own setting: the owner can change it outside the app. */
+ipcMain.handle('app:getLoginItem', () => process.platform !== 'linux' && app.getLoginItemSettings().openAtLogin);
 
 // ─── IPC: app info ───────────────────────────────────────────────────────────
 // `packaged`: only installed builds check for updates (updater.ts), so

@@ -1,13 +1,14 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CompanyAddress } from '@shared/companyProfile';
-import { MIN_ADDRESS_QUERY, lookupStep, type AddressSuggestion, type LookupAnswer, type LookupLine } from '@shared/photon';
+import { MIN_ADDRESS_QUERY, completeSuggestions, lookupStep, sameStreet, type AddressSuggestion, type CompletedSuggestion, type LookupAnswer, type LookupLine } from '@shared/photon';
 
 /**
  * The company's street, with address suggestions as it is typed
  * (src/shared/photon.ts: OpenStreetMap through Photon, free, no key). Picking
  * one fills the street, city, region, postal code and country; every field
- * stays editable.
+ * stays editable. A number and a suite already typed are kept, and a picked
+ * street with no number asks for it (docs/designs/street-number.md).
  *
  * A line under the field says what the lookup is doing
  * (docs/designs/address-lookup-feedback.md): "Looking up addresses…" while it
@@ -36,8 +37,14 @@ export function StreetField({ value, onType, onPick, placeholder, invalid, class
   const { t, i18n } = useTranslation();
   const listId = useId();
   const lineId = useId();
-  const [options, setOptions] = useState<AddressSuggestion[]>([]);
   const [open, setOpen] = useState(false);
+  const [found, setFound] = useState<{ asked: string; list: AddressSuggestion[] }>({ asked: '', list: [] });
+  // Completed from the text as it is now, so the list shows what a pick saves.
+  // Another street typed over the list closes it at once.
+  const options = sameStreet(found.asked, value) ? completeSuggestions(found.list, value) : [];
+  const shown = open && options.length > 0;
+  /** The street last picked here, while it is still in the field. */
+  const [picked, setPicked] = useState<{ street: string; needsNumber: boolean }>();
   const [active, setActive] = useState(-1);
   const [lookup, setLookup] = useState<LookupLine>('idle');
   const focused = useRef(false);
@@ -51,7 +58,9 @@ export function StreetField({ value, onType, onPick, placeholder, invalid, class
   useEffect(() => {
     const q = value.trim();
     setLookup((l) => (l === 'looking' ? l : 'idle'));
-    if (!focused.current || q.length < MIN_ADDRESS_QUERY) { setOptions([]); setLookup('idle'); return; }
+    if (!focused.current || q.length < MIN_ADDRESS_QUERY) { setFound({ asked: q, list: [] }); setLookup('idle'); return; }
+    // Just picked: it needs no lookup, and the list stays closed.
+    if (picked?.street === value) { setOpen(false); setLookup('idle'); return; }
     let done = false;
     let answered = false;
     const timers: Array<ReturnType<typeof setTimeout>> = [];
@@ -68,7 +77,7 @@ export function StreetField({ value, onType, onPick, placeholder, invalid, class
           if (step.askAgain) { timers.push(setTimeout(() => ask(true), BUSY_RETRY_MS)); return; }
           answered = true;
           if (step.suggestions) {
-            setOptions(step.suggestions);
+            setFound({ asked: q, list: step.suggestions });
             setActive(-1);
             setOpen(step.suggestions.length > 0);
           }
@@ -81,22 +90,22 @@ export function StreetField({ value, onType, onPick, placeholder, invalid, class
     return () => { done = true; timers.forEach(clearTimeout); };
   }, [value, i18n.language]);
 
-  const pick = (s: AddressSuggestion): void => {
+  const pick = (s: CompletedSuggestion): void => {
     onPick(s.address);
+    setPicked({ street: s.address.street ?? '', needsNumber: s.needsNumber });
     setOpen(false);
-    setOptions([]);
+    setFound({ asked: '', list: [] });
     setLookup('idle');
   };
 
   const onKey = (e: KeyboardEvent<HTMLInputElement>): void => {
-    if (!open || options.length === 0) return;
+    if (!shown) return;
     if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => (a + 1) % options.length); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => (a <= 0 ? options.length - 1 : a - 1)); }
-    else if (e.key === 'Enter' && active >= 0) { e.preventDefault(); pick(options[active]); }
+    else if (e.key === 'Enter' && options[active]) { e.preventDefault(); pick(options[active]); }
     else if (e.key === 'Escape') { e.preventDefault(); setOpen(false); }
   };
 
-  const shown = open && options.length > 0;
   return (
     // A column, so the field fills the width as the plain input did.
     <div style={{ position: 'relative', display: 'flex', flexDirection: 'column' }}>
@@ -131,6 +140,8 @@ export function StreetField({ value, onType, onPick, placeholder, invalid, class
         )}
         {lookup === 'none' && t('companyProfile.noMatch')}
         {lookup === 'down' && t('companyProfile.lookupDown')}
+        {/* Stays after the field is left: a pick is often followed by a look at City. */}
+        {lookup === 'idle' && picked?.needsNumber && picked.street === value && t('companyProfile.addNumber')}
       </div>
       {shown && (
         <div style={listBox}>

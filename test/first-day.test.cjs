@@ -242,7 +242,7 @@ test('one card on the floor: setup mode replaces Michael\'s start card, and a Mi
   const app = read('src/renderer/src/App.tsx');
   assert.match(app, /\{agentCount === 0 && godStatus === 'booting' && !setupOn && <MichaelBooting \/>\}/);
   assert.match(app, /\{setupOn && <FirstDayCard show=\{floorView === 'office'\} config=\{config\} \/>\}/);
-  assert.match(app, /\{agentCount === 0 && godStatus !== 'booting' && godStatus !== 'failed' && \(/);
+  assert.match(app, /\{noTeam && \(/);
   const stopped = read('src/renderer/src/components/MichaelStopped.tsx');
   assert.match(stopped, /if \(!show \|\| \(!stopped && !failed\) \|\| \(starting && !member\)\) return null;/);
   assert.match(read('src/renderer/src/components/FirstDayCard.tsx'), /\|\| Object\.values\(stopped\)\.some\(\(m\) => !m\.isMichael && m\.cause === 'command-not-found'\);/, 'the setup card steps aside for a member\'s missing Claude Code card too (#836)');
@@ -287,4 +287,49 @@ test('the top bar never lets the pill cover a tab: the tabs give way first', () 
   assert.match(bar, /setupCardOn\(s\.firstDay\) && s\.godStatus !== 'failed'/);
   assert.match(bar, /marginInlineStart: 26, flex: '0 1 auto', minWidth: 0, overflow: 'clip', overflowClipMargin: 4 \}\}>/);
   assert.match(bar, /<span style=\{\{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' \}\}>\{label\}<\/span>/);
+});
+
+// ── What a new office shows once it has opened (docs/designs/new-office-first-look.md) ──
+
+test('an office with no team shows the floor card: Michael is not a team, and it waits for every other card', () => {
+  // Value: protects=an empty office says what to do (owner, 2026-12-23: "nothing else to give any clue"); fails_when=Michael counts as a team, or the card shows over setup, a stopped Michael, closing time or a team that is only away; why_new=the old card could never show; seam=none
+  const base = { floor: [{ isGod: true }], away: 0, setupOn: false, talkStep: false, opening: false, closing: false, teamStarting: false, godStatus: 'ready', michaelStopped: false };
+  assert.equal(day.officeEmpty(base), true);
+  assert.equal(day.officeEmpty({ ...base, floor: [] }), true);
+  assert.equal(day.officeEmpty({ ...base, floor: [{ isGod: true }, {}] }), false, 'someone is here');
+  for (const off of [{ away: 1 }, { setupOn: true }, { talkStep: true }, { opening: true }, { closing: true }, { teamStarting: true }, { michaelStopped: true }, { godStatus: 'booting' }, { godStatus: 'failed' }]) {
+    assert.equal(day.officeEmpty({ ...base, ...off }), false, JSON.stringify(off));
+  }
+  assert.match(read('src/renderer/src/App.tsx'), /const away = useStore\(\(s\) => s\.archivedAgents\.length \+ s\.restorableAgents\.length \+ \(s\.teamStart\?\.failed\.length \?\? 0\)\);/, 'a member who did not start is on the team');
+  const en = JSON.parse(read('src/renderer/src/i18n/locales/en.json')).shell;
+  assert.equal(en.noAgentBody, 'Add your first team member to get started.');
+  assert.ok(!/[–—]| - /.test(en.noAgentTitle + en.noAgentBody + en.firstNoteComing));
+});
+
+test('the panel opened for a new office stays until Michael\'s note is read, closed, or never comes', () => {
+  // Value: protects=the note is seen (owner, 2026-12-23: it landed behind a closed panel); fails_when=a click on the message box closes the panel first, it waits forever, or it opens again after the owner closed it; why_new=firstLook; seam=clock passed in; no_claim=how long Michael takes
+  const next = (look, o) => day.nextFirstLook(look, { column: 'board', reports: 0, now: 1_000, ...o });
+  const look = { since: 0, seen: false };
+  assert.equal(next(null, {}), null);
+  assert.equal(next(look, {}), look, 'waiting for the note');
+  assert.equal(next(look, { column: 'person' }), look, 'a person\'s panel is not a close');
+  assert.equal(next(look, { column: 'closed' }), null, 'the owner closed it');
+  const seen = next(look, { reports: 1 });
+  assert.deepEqual(seen, { since: 0, seen: true });
+  assert.equal(next(seen, { reports: 1, now: day.FIRST_NOTE_WAIT_MS * 9 }), seen, 'unread: it stays');
+  assert.equal(next(seen, {}), null, 'read, nothing left');
+  assert.equal(next(look, { now: day.FIRST_NOTE_WAIT_MS }), null, 'no note came');
+  const app = read('src/renderer/src/App.tsx');
+  assert.match(app, /if \(!tourIsOn\) return;\s*st\.setFirstLook\(\{ since: .*, seen: false \}\);\s*if \(st\.rightColumn === 'closed'\) st\.setRightColumn\('board', \{ claim: false \}\);/);
+  assert.match(app, /const allClear = [^;]*!firstLook;/, 'a click outside leaves it open');
+  assert.match(app, /if \(feed\.status !== 'ready'\) \{\s*const giveUp = window\.setTimeout\(\(\) => useStore\.getState\(\)\.setFirstLook\(null\), FIRST_NOTE_WAIT_MS\);/, 'a board that never loads ends the wait too');
+  assert.match(read('src/renderer/src/shell/PanelChrome.tsx'), /closeTarget\(columnLocked\(f\.status, f\.count\) \|\| !!useStore\.getState\(\)\.firstLook\)/, 'closing a panel goes back to the note');
+});
+
+test('the tour\'s last step always has a place to point at, and an unseen one is not called done', () => {
+  // Value: protects=the Needs you step shows with the column closed and nothing waiting; fails_when=a quiet pill loses the id, so the step is skipped after 8 s and recorded as done; why_new=both happened on 2026-12-23; seam=source pins (no DOM harness)
+  const bar = read('src/renderer/src/shell/TopBar.tsx');
+  const quiet = bar.slice(bar.indexOf("if (state === 'quiet') {"), bar.indexOf('key={bump}\n      id='));
+  assert.equal((quiet.match(/return slot\(/g) ?? []).length - 1, (quiet.match(/id=\{NEEDS_YOU_PILL_ID\}/g) ?? []).length, 'each quiet pill has it');
+  assert.match(read('src/renderer/src/components/FirstDayTour.tsx'), /if \(at >= steps\.length - 1\) finish\('tour-skipped'\);\s*else advance\(\);/);
 });

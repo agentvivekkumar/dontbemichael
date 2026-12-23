@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { OfficeOpening } from '@/shell/clockingIn';
 import type { FirstDayRecord } from '@shared/firstDay';
+import type { FirstLook } from '@/shell/firstDay';
 import type { AccentColorName } from '@/design/tokens';
 import type { OfficeCharacterName } from '@/scene/office/cast';
 import type { StatusKind } from '@/components/PixelBadge';
@@ -341,6 +342,10 @@ interface State {
   /** A new office's first day (shared/firstDay.ts): undefined until the
    *  config is read, then main's record (null when there is none). */
   firstDay: FirstDayRecord | null | undefined;
+  /** Needs you opened for a new office and waits for Michael's first note
+   *  (new-office-first-look.md). This session only. */
+  firstLook: FirstLook | null;
+  setFirstLook: (look: FirstLook | null) => void;
   setFirstDay: (r: FirstDayRecord | null) => void;
   /** A Restore team run opens the office again, card and pill included. */
   reopenOffice: () => void;
@@ -1140,6 +1145,8 @@ export const useStore = create<State>((set, get) => ({
   godStartError: null,
   setGodStartError: (e) => set({ godStartError: e }),
   firstDay: undefined,
+  firstLook: null,
+  setFirstLook: (firstLook) => set({ firstLook }),
   setFirstDay: (r) => set({ firstDay: r }),
   reopenOffice: () => set({ opening: { kind: 'opening', since: Date.now() } }),
   // A person who has gone home at closing time opens from nowhere (5A).

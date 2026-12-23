@@ -106,3 +106,15 @@ test('setup and Settings ask the same question and save the same setting', () =>
   const en = JSON.parse(read('src/renderer/src/i18n/locales/en.json')).research;
   for (const g of V.CARE_GROUPS) assert.ok(en.care[g] && en.care.names[g], g);
 });
+
+test('the check is told a trade it accepts: the owner\'s words, else the picked industry, else the tile', () => {
+  // Value: protects=a long "What you do" never leaves the check without the trade; fails_when=the sentence blanks it or a picked office reads worse than an unpicked one; why_new=industry pick 2026-12-23; seam=none; no_claim=the model's answers (tools/privacy-check)
+  const { privacyPolicy } = loadTs('src/shared/privacyRule.ts');
+  const says = (cfg) => JSON.stringify(privacyPolicy({ businessName: 'Harbor Pine', privacy: { care: [] }, ...cfg }, [], []));
+  const long = 'We plan, write and design campaigns for small shops, cafes and clinics in our city';
+  assert.match(says({ companyProfile: { industryGroup: 'accounting-tax', industry: 'Tax filing for small companies' } }), /Tax filing for small companies/);
+  const picked = says({ companyProfile: { industryGroup: 'marketing-design', industry: long } });
+  assert.match(picked, /Marketing and design/);
+  assert.doesNotMatch(picked, /We plan, write/);
+  assert.match(says({ businessType: 'saas-consulting', industry: 'SaaS/Consulting', companyProfile: { industry: long } }), /SaaS\/Consulting/);
+});

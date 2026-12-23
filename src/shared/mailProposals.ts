@@ -243,6 +243,44 @@ export interface ProposalContact { key: string; phone?: string; name?: string }
  *  nothing is fetched from a mailbox it sends only from (E1b). */
 export interface ThreadHeaders { inReplyTo: string; references: string[] }
 
+/** The addresses in a To or Cc line, lowercased: "Rob <rob@x.example>, b@y.example". */
+export function addressesIn(line: string): string[] {
+  return [...new Set((line.match(/[^\s<>,;"'()]+@[^\s<>,;"'()]+/g) ?? []).map((a) => a.toLowerCase()))];
+}
+/** One address as `addressesIn` gives it, so both sides of a compare agree. */
+export function addressKey(address: string): string {
+  return addressesIn(address)[0] ?? address.trim().toLowerCase();
+}
+
+export interface MailPerson { name?: string; address: string }
+/** The people on an email, by header. */
+export interface MailPeople { from: MailPerson[]; replyTo: MailPerson[]; to: MailPerson[]; cc: MailPerson[] }
+/** Who a reply leaves out: the first LEFT_OUT_MAX of them, and how many. */
+export interface LeftOut { people: MailPerson[]; count: number }
+const LEFT_OUT_MAX = 12;
+const LEFT_OUT_NAME_MAX = 60;
+
+/** Who was on an email and is not on the reply to it: its From, To and Cc,
+ *  less our own addresses and the reply's To and Cc. A sender who asks for
+ *  replies at another address counts as reached there (a website form). Names
+ *  are outside text: cleaned, and dropped when they look like an address. */
+export function leftOutOf(mail: MailPeople, reached: readonly string[], ours: readonly string[]): LeftOut | null {
+  const skip = new Set([...reached, ...ours].map(addressKey));
+  if (mail.replyTo.some((p) => skip.has(addressKey(p.address)))) for (const p of mail.from) skip.add(addressKey(p.address));
+  const people: MailPerson[] = [];
+  let count = 0;
+  for (const p of [...mail.from, ...mail.to, ...mail.cc]) {
+    const key = addressKey(p.address);
+    if (!key.includes('@') || skip.has(key)) continue;
+    skip.add(key);
+    count++;
+    if (people.length >= LEFT_OUT_MAX) continue;
+    const name = [...(p.name ?? '').replace(/[\p{Cc}\p{Cf}]+/gu, ' ').replace(/\s+/g, ' ').trim()].slice(0, LEFT_OUT_NAME_MAX).join('');
+    people.push({ ...(name && !name.includes('@') ? { name } : {}), address: p.address });
+  }
+  return count ? { people, count } : null;
+}
+
 /** An email a reply card links by its sender and date ("Rob, 8 Dec"), found
  *  by the app when the card is filed (docs/designs/reply-card-last-email.md,
  *  A1): `at` is when it was sent, for telling which came last. */
@@ -277,6 +315,9 @@ export interface MailProposal {
    *  none, and the card then links as it did before (cardReplyEmail). */
   theirLast?: CardEmail;
   ourLast?: CardEmail;
+  /** Who was on that last email of theirs and is not on this reply
+   *  (reply-card-right-person.md, owner D1, 2026-12-23). Absent when nobody. */
+  leftOut?: LeftOut;
   createdAt: number;
   state: ProposalState;
   decidedAt?: number;
