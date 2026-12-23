@@ -203,7 +203,8 @@ One fake Gmail server (`fetch` injected), used by every case below:
 ## Google steps (owner's account, each asked before it is done)
 
 1. Turn on the Gmail API in `dontbemichael1`. Done: on since 2026-12-23 or before.
-2. When the build works: in Data access remove `https://mail.google.com/`, add
+2. Together with the new video link, in one save (owner, 2026-12-23; steps in
+   `docs/google-verification.md`): in Data access remove `https://mail.google.com/`, add
    `https://www.googleapis.com/auth/gmail.modify`, keep Email productivity.
 3. New wording:
 

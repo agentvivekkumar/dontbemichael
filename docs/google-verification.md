@@ -142,7 +142,17 @@ scope, the wording and the video together. Plan and new wording: `docs/designs/g
 
 ### Gmail demo video, second version
 
-Record only when the scopes in the app, in the Cloud console and on the consent screen are the same.
+The scopes in the app and on the consent screen must be the same in the video, and the Cloud console
+must match them when Google looks. The console is saved with the new video link, in one go (owner,
+2026-12-23): a save updates the live review request at once, and Google warns it may review Calendar
+again. On 2026-12-23 the form was filled in and not saved, so it still asks for the old scope.
+
+To save it: Data access as hello@dontbemichael.com, Add or remove scopes, untick
+`https://mail.google.com/`, paste `https://www.googleapis.com/auth/gmail.modify`, Update; paste the
+Gmail wording from `docs/designs/gmail-api.md`; put the approved Calendar wording ("What was
+submitted" above) back in its box, which Google shows empty and requires before Save turns on; the
+new video link; Save, then Confirm.
+
 Use a test business and a test Gmail account: no real business, client or browser tab names. English
 consent screen, captions or voice over. After every step in the app, show the same change in Gmail
 in the browser.
