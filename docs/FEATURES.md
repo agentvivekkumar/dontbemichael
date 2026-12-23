@@ -507,7 +507,7 @@ moving, and brings you only the decisions that need you.
 
 ## Part 2: Every change, release by release
 
-### Next release
+### 0.7.1 (2026-12-23)
 
 - A team member asks before a command only when work could be lost for good: unsaved or set aside
   changes thrown away, a folder or many files deleted, a database wiped, saved history erased. The app
@@ -545,6 +545,9 @@ moving, and brings you only the decisions that need you.
 - The privacy check on questions to Research holds back only what ties a person or business to something
   private. Ordinary amounts, dates and public facts go as written. Settings, Research & privacy has four
   choices set for your kind of business; passwords, card numbers and the like never go.
+- The privacy check also looks for digits told in passing beside a word for a lock, gate or code, and finds
+  a bank number whatever is written after it. A question you already kept private is not asked again, and
+  the team member is told so.
 - A privacy card comes only when a team member is stuck without the private words, and a yes covers one
   question. Always share is offered only for a company.
 - On a slow or busy computer the check gives Claude about 50 seconds to start instead of about 27, and
