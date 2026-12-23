@@ -12,6 +12,9 @@
  * lose the answer of a call Gmail already did.
  */
 
+// The mail parser's own decoder: Node 20's TextDecoder reads windows-1252 as latin1, so "€" comes out wrong.
+const iconv = require(require.resolve('iconv-lite', { paths: [require.resolve('mailparser')] }));
+
 const SYSTEM = ['INBOX', 'SENT', 'DRAFT', 'SPAM', 'TRASH', 'UNREAD', 'STARRED', 'IMPORTANT'];
 
 const headersOf = (head) => head.replace(/\r\n[ \t]+/g, ' ').split('\r\n').filter(Boolean).map((l) => ({ name: l.slice(0, l.indexOf(':')), value: l.slice(l.indexOf(':') + 1).trim() }));
@@ -37,7 +40,7 @@ function payloadOf(raw, files, partId = '') {
     : encoding === 'quoted-printable' ? Buffer.from(body.toString('latin1').replace(/=\r\n/g, '').replace(/=([0-9A-F]{2})/gi, (_, h) => String.fromCharCode(parseInt(h, 16))), 'latin1')
       : body;
   const charset = /charset="?([\w-]+)"?/i.exec(type)?.[1];
-  if (mimeType.startsWith('text/') && charset && !/^utf-?8$/i.test(charset)) bytes = Buffer.from(new TextDecoder(charset).decode(bytes), 'utf8');
+  if (mimeType.startsWith('text/') && charset && !/^utf-?8$/i.test(charset)) bytes = Buffer.from(iconv.decode(bytes, charset), 'utf8');
   out.body.size = bytes.length;
   if (filename) { const id = `att${files.length}`; files.push(bytes); out.body.attachmentId = id; } else out.body.data = bytes.toString('base64url');
   return out;
