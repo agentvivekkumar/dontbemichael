@@ -29,8 +29,18 @@ app.whenReady().then(async () => {
     await step('fixed', "click('goodwill credit', '#board')", "click('Edit', 'pop')", "type('Meaning', 'Money off the next invoice.', 'pop')", 'outside()', "click('Save', 'pop')");
     await step('unmarked', `click("Don't mark this word", 'pop')`);
     await step('undone', "click('Undo')");
-    await step('lookup', "type('What do we mean by…', 'rush', '#board')");
-    await step('looked', "click('Rush job', '#board ul[role=list]')");
+    await step('newest', "click('Look up a word', '.cth-titlebar-drag')");
+    await step('lookLeft', "key('Escape')");
+    await step('lookup', "click('Look up a word', '.cth-titlebar-drag')", "type('What do we mean by…', 'rush', '.cth-titlebar-drag')");
+    await step('lookDown', "key('ArrowDown')");
+    await step('looked', "key('ArrowUp')", "key('Enter')");
+    await step('lookedLeft', "key('Escape')");
+    // From another view, a click elsewhere closes it, and words being typed in a meaning stay.
+    await step('lookAway', "view('tasks')", "click('Look up a word', '.cth-titlebar-drag')", 'outside()');
+    await step('lookNothing', "click('Look up a word', '.cth-titlebar-drag')", "type('What do we mean by…', 'zebra', '.cth-titlebar-drag')");
+    await step('lookEdit', "type('What do we mean by…', 'rush', '.cth-titlebar-drag')", "click('Rush job', '.cth-titlebar-drag ul')", "click('Edit', 'pop')", "type('Meaning', 'Half typed', 'pop')", "click('Look up a word', '.cth-titlebar-drag')");
+    await step('lookTab', "click('Cancel', 'pop')", "key('Escape')", "click('Look up a word', '.cth-titlebar-drag')", "click('Open dictionary', '.cth-titlebar-drag')");
+    await step('lookBack', "click('Close the dictionary')", "view('office')", "click('Look up a word', '.cth-titlebar-drag')", "click('Rush job', '.cth-titlebar-drag ul')");
     await step('opened', "click('Open in dictionary', 'pop')");
     // The whole screen.
     await step('list', "click('Close', 'side')");
@@ -49,6 +59,8 @@ app.whenReady().then(async () => {
     await step('dark', "theme('dark')", "click('Goodwill credit', '#tab [data-dict-list]')");
     win.setContentSize(1024, 720);
     await step('small', "theme('light')", 'files(5)');
+    win.setContentSize(1280, 800); // the smallest the app allows (MIN_WIN)
+    await step('smallLook', "click('Look up a word', '.cth-titlebar-drag')");
     await step('closed', "click('Close the dictionary')");
     process.stdout.write(`RESULT ${JSON.stringify(steps)}\n`);
     app.exit(0);

@@ -4,7 +4,7 @@ import { DictionaryView } from '../../src/renderer/src/components/DictionaryView
 import { WordPop } from '../../src/renderer/src/components/WordPop';
 import { WordsHere } from '../../src/renderer/src/components/DictionaryLookup';
 import { NeedsYouBoard } from '../../src/renderer/src/shell/NeedsYouBoard';
-import { ViewTabs } from '../../src/renderer/src/shell/TopBar';
+import { TopBar } from '../../src/renderer/src/shell/TopBar';
 import { useStore } from '../../src/renderer/src/store/store';
 import type { ApprovedItem, OntologyKind, OntologyView } from '../../src/shared/ontology';
 import '../../src/renderer/src/i18n';
@@ -76,7 +76,7 @@ function Screen() {
   const open = useStore((s) => s.dictionaryOpen);
   return (
     <div style={{ position: 'fixed', inset: 0, display: 'flex', flexDirection: 'column', background: 'var(--cth-bg)', color: 'var(--cth-ink)', fontFamily: 'var(--cth-font-ui)' }}>
-      <div style={{ height: 56, flexShrink: 0, display: 'flex', alignItems: 'center', borderBottom: '1px solid var(--cth-line)' }}><ViewTabs /></div>
+      <TopBar onOpenSettings={() => {}} />
       <div style={{ flex: 1, minHeight: 0, position: 'relative', display: 'flex', justifyContent: 'flex-end' }}>
         {open && <div id="tab" style={{ position: 'absolute', inset: 0, zIndex: 50, background: 'var(--cth-bg)', display: v === 'dictionary' ? 'flex' : 'none', flexDirection: 'column' }}><DictionaryView /></div>}
         <div id="email" style={{ flex: 1, padding: 24 }}><WordsHere text="Could we have the money for the rush job back? The handover pack never came." /></div>
@@ -95,6 +95,7 @@ const typeIn = (el: HTMLInputElement | HTMLTextAreaElement, value: string): void
   el.dispatchEvent(new Event('input', { bubbles: true }));
 };
 const pop = (): HTMLElement | null => document.querySelector('body > [role="dialog"]');
+const look = (): HTMLElement | null => document.querySelector('.cth-titlebar-drag [role="dialog"]');
 const side = (): HTMLElement | null => document.querySelector('#tab aside');
 (window as unknown as { dict: unknown }).dict = {
   theme: (name: string) => document.documentElement.setAttribute('data-cth-theme', name),
@@ -129,7 +130,7 @@ const side = (): HTMLElement | null => document.querySelector('#tab aside');
     const r = p?.getBoundingClientRect();
     return {
       view: useStore.getState().floorView,
-      tab: tab ? { on: tab.getAttribute('aria-pressed'), whole: label!.scrollWidth <= label!.clientWidth + 1 } : null,
+      tab: tab ? { on: tab.getAttribute('aria-pressed'), whole: label!.scrollWidth <= label!.clientWidth + 1, inBar: tab.getBoundingClientRect().right <= tab.closest('[role="group"]')!.getBoundingClientRect().right } : null,
       rows: all('#tab .cth-dict-line').map((x) => text(x.querySelector('button span'))),
       filters: all('#tab nav button').map((b) => text(b)),
       searchWidth: Math.round(search?.getBoundingClientRect().width ?? 0),
@@ -138,10 +139,11 @@ const side = (): HTMLElement | null => document.querySelector('#tab aside');
       marks: all('#board .cth-word').map((m) => text(m)),
       markInChoice: all('#board [role="radio"] .cth-word, #board .cth-askme-opt .cth-word').length,
       emailMarks: all('#email .cth-word').map((m) => text(m)),
-      hits: all('#board ul[role="list"] li').map((l) => text(l)),
+      look: look() ? { hits: all('li button > span:first-child', look()!).map((l) => text(l)), text: look()!.innerText, underBar: look()!.getBoundingClientRect().top >= document.querySelector('.cth-titlebar-drag')!.getBoundingClientRect().bottom, inWindow: look()!.getBoundingClientRect().left >= 0 && look()!.getBoundingClientRect().right <= innerWidth } : null,
+      lookOnBoard: !!document.querySelector('#board input[type="search"]'),
       status: all('[role="status"]').map((x) => text(x)).filter(Boolean),
       alert: text(document.querySelector('#tab [role="alert"]')) || null,
-      focus: text(document.activeElement).slice(0, 40),
+      focus: (document.activeElement?.getAttribute('aria-label') || text(document.activeElement)).slice(0, 40),
       scrolled: [document.scrollingElement?.scrollTop ?? 0, document.getElementById('root')!.scrollTop, document.body.scrollTop].reduce((a, b) => a + b, 0),
       calls: JSON.parse(JSON.stringify(calls))
     };

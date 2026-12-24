@@ -519,7 +519,7 @@ Names in parentheses are today's components that the v2 component replaces or re
 Left to right: lockup (§1.5, 26 px mark); the business menu (BusinessMenu: the open
 business's name as a quiet menu button, capped at 220 px, listing every business with its
 state and Add a business; docs/designs/separate-businesses.md DT1); view tabs (§7.2); then, pushed right: clock
-pill (§7.3), version chip (§7.4), Report a problem (a solid `lemon` pill, `on-accent` text, 28 px high, 12/600 with a flag icon; its hover text is a native title and `aria-description`, and it reads "Couldn't open" for 2 s if the report page fails; docs/designs/report-problem-top-bar.md), icon buttons (theme, Settings; focus mode hidden in this build, `SHOW_FOCUS_MODE`; 32 × 32,
+pill (§7.3), version chip (§7.4), Report a problem (a solid `lemon` pill, `on-accent` text, 28 px high, 12/600 with a flag icon; its hover text is a native title and `aria-description`, and it reads "Couldn't open" for 2 s if the report page fails; docs/designs/report-problem-top-bar.md), icon buttons (Look up a word, §7.27c, once the dictionary has an entry; theme, Settings; focus mode hidden in this build, `SHOW_FOCUS_MODE`; 32 × 32,
 `r-md`, `ink-2` icons, hover fills `card` with a `line` border), and the Needs you button
 (§7.5). The bar is a drag region; interactive children are `no-drag`. Coral stays Needs
 you's alone ("waiting on you"); Report a problem uses `lemon`. The bar itself has no
@@ -1864,8 +1864,10 @@ Add move to a second line. A row is a tick box, the name (600) and its meaning; 
 A **marked word** (`.cth-word`) keeps the text's own color with a 1 px dotted `ink-3` underline;
 hover and open add an `indigo-soft` ground. Its meaning opens beside it: 340 px, `r-xl`, card
 shadow, under the word or over it when there is no room. Never inside a choice, a link or a suspect
-card. **What do we mean by…** is a 30 px search over the Needs you heading, with a book button that
-opens the tab.
+card. **Look up a word** is the top bar's book button (§7.1). Its panel is 340 px, `r-xl`, card
+shadow, 2 px under the bar and flush with the button's end: a 30 px search, then up to six matches
+(a word at 600 with one line of its meaning) or the four newest words, then Open dictionary and the
+count over a `line` rule. The meaning opens in the panel's place.
 
 ## 8. The studio illustration [Both]
 

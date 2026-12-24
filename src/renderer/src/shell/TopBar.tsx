@@ -16,11 +16,12 @@ import { useResolvedGodName } from '@/hooks/useResolvedGodName';
 import lockupLight from '@brandkit/logo/lockup/dbm-lockup-horizontal-light.svg?url';
 import lockupDark from '@brandkit/logo/lockup/dbm-lockup-horizontal-dark.svg?url';
 import { BusinessMenu } from './BusinessMenu';
+import { DictionaryLookup } from '@/components/DictionaryLookup';
 
 /**
  * The v2 top bar (branding/DESIGN.md 7.1): lockup, view tabs, then the clock,
- * version, Report a problem, theme, Settings and the Needs you
- * button. It is also the window's drag region; every control opts out with
+ * version, Report a problem, the dictionary lookup, theme, Settings and the
+ * Needs you button. It is also the window's drag region; every control opts out with
  * cth-titlebar-nodrag.
  */
 export function TopBar({ onOpenSettings }: { onOpenSettings: () => void }) {
@@ -63,6 +64,7 @@ export function TopBar({ onOpenSettings }: { onOpenSettings: () => void }) {
           <ReportProblemButton />
           <OfficeBreakChip />
         </span>
+        <DictionaryLookup />
         <IconButton label={theme === 'dark' ? t('shell.themeLight') : t('shell.themeDark')} onClick={toggleTheme}>
           {theme === 'dark' ? <SunGlyph /> : <MoonGlyph />}
         </IconButton>

@@ -276,7 +276,7 @@ moving, and brings you only the decisions that need you.
   until you approve, edit, merge or reject it, and your reasons for turning one down teach the team. The team works only from your approved copy, and you can add, rename,
   merge or retire items on its own screen: search everything at once, see which rules use a word and
   who said it, and tidy several at a time. Known words are underlined on your cards and in Michael's
-  replies; click one for what it means here, or look any word up over Needs you. Your own values (such as your financial year) stay in
+  replies; click one for what it means here, or look any word up from the book button in the top bar. Your own values (such as your financial year) stay in
   Company foundations; the dictionary says what the words mean.
 
 ### 6. You stay in charge

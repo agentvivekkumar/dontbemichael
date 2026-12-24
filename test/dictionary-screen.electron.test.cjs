@@ -21,7 +21,7 @@ test('the dictionary is found, read and fixed on its tab and beside a word on a 
       entryPoints: [path.join(__dirname, 'fixtures', 'dictionary-screen.tsx')], bundle: true, write: false,
       outdir: dir, jsx: 'automatic', format: 'iife', logLevel: 'error',
       alias: { '@': path.join(root, 'src/renderer/src'), '@shared': path.join(root, 'src/shared') },
-      loader: { '.woff2': 'dataurl', '.png': 'dataurl', '.svg': 'dataurl' }, define: { 'process.env.NODE_ENV': '"development"' },
+      loader: { '.woff2': 'dataurl', '.png': 'dataurl', '.svg': 'dataurl' }, define: { 'process.env.NODE_ENV': '"development"', __APP_VERSION__: '"0.0.0"' },
       // The brand pictures carry Vite's "?url", which esbuild does not read.
       plugins: [{ name: 'brand', setup(b) { b.onResolve({ filter: /^@brandkit\// }, (a) => ({ path: path.join(root, 'branding', a.path.slice(10).replace(/\?url$/, '')) })); } }]
     });
@@ -64,9 +64,28 @@ test('the dictionary is found, read and fixed on its tab and beside a word on a 
     assert.equal(s.unmarked.pop, null);
     assert.ok(s.unmarked.status.some((x) => /Goodwill credit.*no longer marked/.test(x)));
     assert.deepEqual(s.undone.marks, ['customer', 'rush job', 'goodwill credit']);
-    // The lookup, then the entry on its tab.
-    assert.deepEqual(s.lookup.hits, ['Rush job', 'A rush job is paid before it starts.']);
-    assert.equal(s.looked.pop.title, 'Rush job');
+    // The lookup: the top bar's button, on every view, and no longer over Needs you.
+    assert.equal(s.card.lookOnBoard, false);
+    assert.equal(s.card.look, null);
+    assert.deepEqual(s.newest.look.hits, ['Launch week', 'Goodwill credit', 'Rush job', 'Handover pack'], 'the newest words first');
+    assert.match(s.newest.look.text, /71 entries/);
+    assert.equal(s.newest.look.underBar, true, 'the bar drags the window, so nothing to click sits on it');
+    assert.equal(s.newest.focus, 'What do we mean by…', 'ready to type');
+    assert.equal(s.lookLeft.look, null);
+    assert.equal(s.lookLeft.focus, 'Look up a word');
+    assert.deepEqual(s.lookup.look.hits, ['Rush job', 'A rush job is paid before it starts.']);
+    assert.match(s.lookDown.focus, /^Rush job/);
+    assert.equal(s.looked.pop.title, 'Rush job', 'Enter opens the first');
+    assert.equal(s.looked.look, null, 'the meaning takes its place');
+    assert.equal(s.lookedLeft.pop, null);
+    assert.equal(s.lookedLeft.focus, 'Look up a word');
+    assert.equal(s.lookAway.look, null);
+    assert.equal(s.lookAway.view, 'tasks', 'looking a word up leaves the view alone');
+    assert.match(s.lookNothing.look.text, /Nothing matches\./);
+    assert.equal(s.lookEdit.look, null, 'words being typed are not covered or lost');
+    assert.ok(s.lookEdit.pop);
+    assert.equal(s.lookTab.view, 'dictionary');
+    assert.equal(s.lookTab.look, null);
     assert.equal(s.opened.view, 'dictionary');
     assert.equal(s.opened.pop, null);
     assert.equal(s.opened.side.title, 'Rush job');
@@ -105,6 +124,8 @@ test('the dictionary is found, read and fixed on its tab and beside a word on a 
     // The smallest window: the tab's name and the search keep their room.
     assert.equal(s.small.tab.whole, true, 'the tab name is not cut');
     assert.ok(s.small.side && s.small.searchWidth >= 220, `search is ${s.small.searchWidth} px wide beside an open entry`);
+    assert.equal(s.smallLook.tab.inBar, true, 'the tab still shows beside open files');
+    assert.equal(s.smallLook.look.inWindow, true);
     assert.equal(s.closed.tab, null);
     assert.equal(s.closed.view, 'office');
     for (const [name, step] of Object.entries(s)) assert.equal(step.scrolled, 0, `${name}: the window itself never scrolls`);

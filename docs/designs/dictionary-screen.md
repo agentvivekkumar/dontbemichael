@@ -10,7 +10,7 @@ Status: built 2026-12-24, not released. Replaces the list in Settings (office-on
 ```
 Settings, Memory & Knowledge ── Open ─┐
 a marked word ── Open in dictionary ──┼─► Dictionary tab (stays open until closed, never saved)
-What do we mean by… ── the book ──────┘
+Look up a word ── Open dictionary ────┘
 a marked word, or a found entry ─► its meaning beside it: rules, Edit, Don't mark this word
 ```
 
@@ -38,7 +38,14 @@ a marked word, or a found entry ─► its meaning beside it: rules, Edit, Don't
   anything on a suspect card, which opens nothing but its sources (suspected-scam-cards.md).
 - **Emails:** a received email is drawn in a sealed frame and a draft is a field, so neither can hold
   a mark. Both list the words they use on one line instead. An email that is locked lists none.
-- **What do we mean by…** sits over Needs you once there is an entry.
+- **Look up a word** is a book button in the top bar, beside the theme and Settings, on every view
+  once there is an entry. It opens a small panel: a search ("What do we mean by…"), the four newest
+  words until something is typed, Open dictionary and the count. Enter opens the first match, arrow
+  keys move, Esc closes, and the meaning takes the panel's place. While a meaning is being edited the
+  button waits, so nothing typed is lost.
+  It first sat over Needs you; the owner found that a poor place and picked the top bar on 2026-12-24
+  from four working versions (a fixed Dictionary tab, a button in the Needs you title, and matches
+  shown while typing to Michael were the others).
 - **Don't mark this word** stops the mark everywhere, with Undo, and the entry has Mark this word
   again. It is kept with the business (`unmarked` in `private/ontology.json`), so each business has its
   own.
