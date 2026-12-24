@@ -120,7 +120,7 @@ export function PartLines({ parts, answers, onChange, onSend, who }: {
                       className={on ? 'cth-askme-chip is-on' : 'cth-askme-chip'}
                     >
                       {o.label}
-                      {o.recommended && <span style={{ ...recTag, height: 16, lineHeight: '16px', fontSize: 10, padding: '0 6px', marginInlineStart: 5 }}>{t('askMe.recommended')}</span>}
+                      {o.recommended && <span style={{ ...recTag, height: 16, lineHeight: '16px', fontSize: 10, padding: '0 6px', marginInlineStart: 5, marginTop: 1 }}>{t('askMe.recommended')}</span>}
                     </button>
                   );
                 })}

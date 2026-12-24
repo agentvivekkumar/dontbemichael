@@ -823,9 +823,10 @@ the person chip's tooltip and spoken label ("Oscar, Finance"; on a foundations c
   - Recommended tag: pill, `green-soft` fill, `green-text`, 10.5 / 600, 18 px tall, at
     the row's end. Text "Recommended".
   - Question line: the number at 11 / 600 `ink-3` in a 20 px column, end aligned; the
-    question at 12.5 / 18; a part's options as choice chips (26 px pill, `card` fill,
-    1 px `line-2` ring, 11.5 px `ink`, 5 px apart; pressed like a picked row, the
-    Recommended tag inside at 16 px and 10 px); then its field, `.cth-input` at 30 px.
+    question at 12.5 / 18; a part's options as choice chips (a 26 px pill on one line, `card` fill,
+    1 px `line-2` ring, 11.5 / 18 `ink`, 5 px apart; a longer answer wraps, start aligned,
+    and the chip grows with it, corners 13 px, never wider than the card; pressed like a
+    picked row, the Recommended tag inside at 16 px and 10 px, level with the first line); then its field, `.cth-input` at 30 px.
     Parts 10 px apart. Any part may be left blank; Reply settles the whole ask and the
     blank ones go to the team member through Michael.
   - A picked option's question (its `note`, written by Michael) shows whole above the box,
