@@ -141,6 +141,7 @@ const side = (): HTMLElement | null => document.querySelector('#tab aside');
       emailMarks: all('#email .cth-word').map((m) => text(m)),
       look: look() ? { hits: all('li button > span:first-child', look()!).map((l) => text(l)), text: look()!.innerText, underBar: look()!.getBoundingClientRect().top >= document.querySelector('.cth-titlebar-drag')!.getBoundingClientRect().bottom, inWindow: look()!.getBoundingClientRect().left >= 0 && look()!.getBoundingClientRect().right <= innerWidth } : null,
       lookOnBoard: !!document.querySelector('#board input[type="search"]'),
+      typed: all<HTMLInputElement>('input:not([type="search"]):not([type="checkbox"]), textarea', p ?? side() ?? document.createElement('div')).map((x) => x.value),
       status: all('[role="status"]').map((x) => text(x)).filter(Boolean),
       alert: text(document.querySelector('#tab [role="alert"]')) || null,
       focus: (document.activeElement?.getAttribute('aria-label') || text(document.activeElement)).slice(0, 40),

@@ -9,8 +9,8 @@ import { PixelButton } from './PixelButton';
 import { hint } from './fieldText';
 import { useDay } from './OntologyCard';
 import {
-  Actions, AddEntry, CloseX, DictionarySearch, Entry, Failed, WaitingPill, dictLink, dictSelect, entryBody, entryLine, oneLine,
-  useDictionary, useDictionaryCall, useWhoSaid
+  Actions, AddEntry, CloseX, DictionarySearch, Entry, Failed, Unsaved, WaitingPill, dictLink, dictSelect, entryBody, entryLine, oneLine,
+  useDictionary, useDictionaryCall, useUnsaved, useWhoSaid
 } from './dictionaryParts';
 
 const KINDS: Array<{ kind: OntologyKind; key: 'terms' | 'rules' | 'relations' }> = [
@@ -43,6 +43,8 @@ export function DictionaryView() {
   const [picked, setPicked] = useState<string[]>([]);
   const [confirm, setConfirm] = useState<'retire' | 'merge' | null>(null);
   const bulk = useDictionaryCall();
+  const unsaved = useUnsaved();
+  const { leave } = unsaved;
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => { refreshOntology(); }, []);
 
@@ -82,7 +84,7 @@ export function DictionaryView() {
   };
   const go = (id: string): void => {
     const to = items.find((i) => i.id === id);
-    if (to) show(id, to.kind);
+    if (to) leave(() => show(id, to.kind));
   };
   // Asked from a marked word or the lookup; the entries may load after it.
   const asked = useRef(0);
@@ -106,7 +108,7 @@ export function DictionaryView() {
   };
   const mergeInto = (stays: ApprovedItem): void => {
     const goes = chosen.find((i) => i.id !== stays.id);
-    if (goes) void bulk.run(() => window.cth.ontologyMerge(goes.id, stays.id), () => { clear(); setSel(stays.id); });
+    if (goes) void bulk.run(() => window.cth.ontologyMerge(goes.id, stays.id), () => { clear(); leave(() => { setAdding(false); setSel(stays.id); }); });
   };
 
   const onKey = (e: KeyboardEvent): void => {
@@ -120,7 +122,7 @@ export function DictionaryView() {
     e.preventDefault();
     const at = rows.findIndex((r) => r.id === sel);
     const next = rows[Math.min(rows.length - 1, Math.max(0, at + (e.key === 'ArrowDown' ? 1 : -1)))];
-    if (next) { setAdding(false); setSel(next.id); toRow(true); }
+    if (next) leave(() => { setAdding(false); setSel(next.id); toRow(true); });
   };
 
   const filter = (key: string, on: boolean, label: string, count: number, click: () => void): ReactNode => (
@@ -137,7 +139,7 @@ export function DictionaryView() {
   return (
     <div role="region" aria-label={t('ontology.list.title')} onKeyDown={onKey} style={{ flex: 1, minHeight: 0, display: 'flex', background: 'var(--cth-card)' }}>
       <nav aria-label={t('ontology.screen.filters')} style={{ width: 196, flexShrink: 0, boxSizing: 'border-box', overflowY: 'auto', padding: '16px 10px', borderInlineEnd: '1px solid var(--cth-line)', background: 'var(--cth-card-2)' }}>
-        {KINDS.map((k) => filter(k.kind, !searching && kind === k.kind, t(`ontology.list.${k.key}`), hits.filter((i) => i.kind === k.kind).length, () => { setKind(k.kind); setQ(''); if (only === 'unused' && k.kind !== 'term') setOnly(null); closeSide(); clear(); }))}
+        {KINDS.map((k) => filter(k.kind, !searching && kind === k.kind, t(`ontology.list.${k.key}`), hits.filter((i) => i.kind === k.kind).length, () => leave(() => { setKind(k.kind); setQ(''); if (only === 'unused' && k.kind !== 'term') setOnly(null); closeSide(); clear(); })))}
         {items.length > 0 && <>
           <Head>{t('ontology.screen.narrow')}</Head>
           {filter('new', only === 'new', t('ontology.screen.isNew'), items.filter(isNew).length, () => { setOnly(only === 'new' ? null : 'new'); clear(); })}
@@ -159,7 +161,7 @@ export function DictionaryView() {
               <option value="name">{t('ontology.screen.byName')}</option>
               <option value="date">{t('ontology.screen.byDate')}</option>
             </select>
-            <PixelButton variant="primary" size="md" onClick={() => { setSel(null); setAdding(true); }}>{t('ontology.list.addButton')}</PixelButton>
+            <PixelButton variant="primary" size="md" onClick={() => leave(() => { setSel(null); setAdding(true); })}>{t('ontology.list.addButton')}</PixelButton>
           </div>
         </div>
         {chosen.length > 0 && (
@@ -194,7 +196,7 @@ export function DictionaryView() {
                     onChange={() => { setConfirm(null); bulk.clear(); setPicked((p) => (p.includes(i.id) ? p.filter((x) => x !== i.id) : [...p, i.id])); }}
                     style={{ width: 15, height: 15, margin: 0, accentColor: 'var(--cth-indigo)' }} />
                 </label>
-                <button type="button" aria-expanded={on} onClick={() => { setAdding(false); setSel(on ? null : i.id); }} style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'baseline', gap: 16, padding: '10px 18px 10px 4px', border: 'none', background: 'transparent', cursor: 'pointer', textAlign: 'start', fontFamily: 'var(--cth-font-ui)' }}>
+                <button type="button" aria-expanded={on} onClick={() => leave(() => { setAdding(false); setSel(on ? null : i.id); })} style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'baseline', gap: 16, padding: '10px 18px 10px 4px', border: 'none', background: 'transparent', cursor: 'pointer', textAlign: 'start', fontFamily: 'var(--cth-font-ui)' }}>
                   {i.kind === 'term' ? <>
                     <span dir="auto" style={{ ...entryBody, fontWeight: 600, width: side ? 140 : 190, flexShrink: 0 }}>{i.name}</span>
                     <span dir="auto" style={{ ...entryBody, color: 'var(--cth-ink-2)', flex: 1, minWidth: 0, ...(side ? oneLine : {}) }}>{i.definition}</span>
@@ -220,9 +222,9 @@ export function DictionaryView() {
             </h2>
             <CloseX onClick={closeSide} />
           </div>
-          {item
+          <Unsaved.Provider value={unsaved}>{item
             ? <Entry key={item.id} item={item} dict={dict} onOpen={go} onGone={(next) => setSel(next ?? null)} />
-            : <AddEntry kind={kind} terms={items.filter((i) => i.kind === 'term')} onDone={(added) => { if (added?.id) show(added.id, added.kind); else setAdding(false); }} />}
+            : <AddEntry kind={kind} terms={items.filter((i) => i.kind === 'term')} onDone={(added) => { if (added?.id) show(added.id, added.kind); else setAdding(false); }} />}</Unsaved.Provider>
         </aside>
       )}
     </div>

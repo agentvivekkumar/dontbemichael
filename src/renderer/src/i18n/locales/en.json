@@ -3600,6 +3600,7 @@
       "saidBy": "{{name}}, {{date}}: “{{quote}}”.",
       "ourValue": "Our value is in Company foundations.",
       "invalid": "Not saved. Check the words, or it may be here already.",
+      "saveFirst": "Save or cancel your changes first.",
       "gone": "This changed meanwhile. The list is up to date now.",
       "failed": "Not saved. Try again."
     },

@@ -64,6 +64,21 @@ test('the dictionary is found, read and fixed on its tab and beside a word on a 
     assert.equal(s.unmarked.pop, null);
     assert.ok(s.unmarked.status.some((x) => /Goodwill credit.*no longer marked/.test(x)));
     assert.deepEqual(s.undone.marks, ['customer', 'rush job', 'goodwill credit']);
+    // Words being typed are never thrown away by a click on another word or entry (ship review 0.7.3).
+    assert.equal(s.heldWord.pop.title, 'Goodwill credit');
+    assert.ok(s.heldWord.typed.includes('Half typed'));
+    assert.match(s.heldWord.pop.text, /Save or cancel your changes first\./);
+    assert.equal(s.freeWord.pop.title, 'Customer', 'an untouched form lets go');
+    assert.equal(s.heldRow.side.title, 'Goodwill credit');
+    assert.ok(s.heldRow.typed.includes('Half typed'));
+    assert.match(s.heldRow.alert, /Save or cancel your changes first\./);
+    assert.equal(s.freeRow.side.title, 'Service 01');
+    assert.equal(s.freeRow.alert, null);
+    assert.ok(s.heldAdd.typed.includes('Site visit'));
+    assert.equal(s.heldAdd.side.title, 'Add an entry');
+    assert.equal(s.heldAdd.rows.includes('Service 01'), true, 'the list stays where it was');
+    assert.equal(s.freeAdd.side, null);
+    assert.equal(s.freeAdd.rows.includes('Service 01'), false);
     // The lookup: the top bar's button, on every view, and no longer over Needs you.
     assert.equal(s.card.lookOnBoard, false);
     assert.equal(s.card.look, null);

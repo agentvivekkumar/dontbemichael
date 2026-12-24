@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useStore } from '@/store/store';
 import { useDialog } from '@/shell/useDialog';
 import { hint } from './fieldText';
-import { CloseX, EntryForm, Failed, dictLink, entryBody, entryLine, useDictionary, useDictionaryCall } from './dictionaryParts';
+import { CloseX, EntryForm, Failed, Unsaved, dictLink, entryBody, entryLine, useDictionary, useDictionaryCall, useUnsaved } from './dictionaryParts';
 
 const WIDTH = 340;
 const RULES_SHOWN = 2;
@@ -50,6 +50,7 @@ function Meaning({ pop, onUnmarked }: { pop: Pop; onUnmarked: (word: { id: strin
   const [pos, setPos] = useState<CSSProperties>({ opacity: 0, top: 0, left: 0 });
   const { busy, error, run } = useDictionaryCall();
   const close = (): void => useStore.getState().setWordPop(null);
+  const unsaved = useUnsaved();
   useDialog(box, close, !!item);
   // Under the word, or over it when there is no room below.
   useLayoutEffect(() => {
@@ -82,6 +83,17 @@ function Meaning({ pop, onUnmarked }: { pop: Pop; onUnmarked: (word: { id: strin
       window.removeEventListener('resize', moved);
     };
   }, [edit]);
+  // Another word's click would take this form's place, and what was typed with it.
+  useEffect(() => {
+    const word = (e: Event): void => {
+      if (!(e.target as Element | null)?.closest?.('.cth-word')) return;
+      let free = false;
+      unsaved.leave(() => { free = true; });
+      if (!free) { e.preventDefault(); e.stopPropagation(); }
+    };
+    document.addEventListener('click', word, true);
+    return () => document.removeEventListener('click', word, true);
+  }, []);
   if (!item) return null;
   const rules = dict.rules.get(item.id) ?? [];
   const more = rules.length - RULES_SHOWN;
@@ -96,7 +108,7 @@ function Meaning({ pop, onUnmarked }: { pop: Pop; onUnmarked: (word: { id: strin
         <div dir="auto" style={{ ...entryBody, flex: 1, fontSize: item.kind === 'term' ? 15 : 13.5, lineHeight: '22px', fontWeight: 600 }}>{title}</div>
         <CloseX onClick={close} />
       </div>
-      {edit ? <div style={{ marginTop: 8 }}><EntryForm item={item} onDone={() => setEdit(false)} /></div> : <>
+      {edit ? <div style={{ marginTop: 8 }}><Unsaved.Provider value={unsaved}><EntryForm item={item} onDone={() => setEdit(false)} /></Unsaved.Provider></div> : <>
         {item.kind === 'term' && item.definition && <div dir="auto" style={{ ...entryBody, marginTop: 3, color: 'var(--cth-ink-2)' }}>{item.definition}</div>}
         {!!item.aliases?.length && <div style={{ ...hint, marginTop: 4 }}>{t('ontology.word.also', { words: item.aliases.join(', ') })}</div>}
         {item.kind === 'term' && rules.length > 0 && (

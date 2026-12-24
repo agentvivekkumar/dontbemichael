@@ -29,7 +29,10 @@ app.whenReady().then(async () => {
     await step('fixed', "click('goodwill credit', '#board')", "click('Edit', 'pop')", "type('Meaning', 'Money off the next invoice.', 'pop')", 'outside()', "click('Save', 'pop')");
     await step('unmarked', `click("Don't mark this word", 'pop')`);
     await step('undone', "click('Undo')");
-    await step('newest', "click('Look up a word', '.cth-titlebar-drag')");
+    // Another word's click never takes the place of words being typed.
+    await step('heldWord', "click('goodwill credit', '#board')", "click('Edit', 'pop')", "type('Meaning', 'Half typed', 'pop')", "click('customer', '#board')");
+    await step('freeWord', "click('Cancel', 'pop')", "click('Edit', 'pop')", "click('customer', '#board')");
+    await step('newest', "key('Escape')", "click('Look up a word', '.cth-titlebar-drag')");
     await step('lookLeft', "key('Escape')");
     await step('lookup', "click('Look up a word', '.cth-titlebar-drag')", "type('What do we mean by…', 'rush', '.cth-titlebar-drag')");
     await step('lookDown', "key('ArrowDown')");
@@ -55,6 +58,12 @@ app.whenReady().then(async () => {
     await step('merged', "click('Merge', '#tab [role=group]')", "click('Handover pack', '#tab [role=group]')");
     await step('retired', "click('Close', 'side')", "tick('Customer')", "tick('Rush job')", "click('Retire', '#tab [role=group]')", "click('Retire', '#tab [role=group]')");
     await step('kept', "view('office')", "view('dictionary')");
+    // Words being typed stay until saved or cancelled; an untouched form lets go.
+    await step('heldRow', "click('Goodwill credit', '#tab [data-dict-list]')", "click('Edit', 'side')", "type('Meaning', 'Half typed', 'side')", "click('Service 01', '#tab [data-dict-list]')");
+    await step('freeRow', "click('Cancel', 'side')", "click('Edit', 'side')", "click('Service 01', '#tab [data-dict-list]')");
+    await step('heldAdd', "click('Add', '#tab > div > div:nth-child(2)')", "type('Name', 'Site visit', 'side')", "click('Rules', '#tab nav')");
+    await step('freeAdd', "click('Cancel', 'side')", "click('Rules', '#tab nav')");
+    await step('backToTerms', "click('Terms', '#tab nav')");
     // Dark, then the smallest window with files open beside it.
     await step('dark', "theme('dark')", "click('Goodwill credit', '#tab [data-dict-list]')");
     win.setContentSize(1024, 720);

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '@/store/store';
 import { refreshOntology, useNeedsYou, useOntology } from '@/shell/useNeedsYou';
@@ -102,10 +102,33 @@ export function CloseX({ onClick }: { onClick: () => void }) {
   );
 }
 
+/** Words typed in an entry's form and not saved: whatever would replace the
+ *  form calls leave(), which keeps it and says so (ship review 0.7.3). */
+export function useUnsaved() {
+  const dirty = useRef(false);
+  const [held, setHeld] = useState(false);
+  const leave = (go: () => void): void => { if (dirty.current) setHeld(true); else go(); };
+  return { dirty, held, setHeld, leave };
+}
+export const Unsaved = createContext<ReturnType<typeof useUnsaved> | null>(null);
+
+function useKeepWords(values: FormValues): boolean {
+  const [start] = useState(values);
+  const kept = useContext(Unsaved);
+  const changed = JSON.stringify(values) !== JSON.stringify(start);
+  useEffect(() => {
+    if (!kept || !changed) return;
+    kept.dirty.current = true;
+    return () => { kept.dirty.current = false; kept.setHeld(false); };
+  }, [changed]);
+  return !!kept?.held;
+}
+
 /** Edit an entry in place. */
 export function EntryForm({ item, onDone }: { item: ApprovedItem; onDone: () => void }) {
   const { t } = useTranslation();
   const [values, setValues] = useState<FormValues>(() => formFrom(item));
+  const held = useKeepWords(values);
   const { busy, error, run } = useDictionaryCall();
   const box = useFirstField();
   return (
@@ -115,7 +138,7 @@ export function EntryForm({ item, onDone }: { item: ApprovedItem; onDone: () => 
         <PixelButton variant="primary" size="sm" disabled={busy || !formReady(item.kind, values)} onClick={() => void run(() => window.cth.ontologyEdit(item.id, fieldsOf(item.kind, values)), onDone)}>{t('ontology.list.save')}</PixelButton>
         <button type="button" disabled={busy} onClick={onDone} style={dictLink}>{t('ontology.list.cancel')}</button>
       </Actions>
-      <Failed>{error}</Failed>
+      <Failed>{error ?? (held && t('ontology.list.saveFirst'))}</Failed>
     </div>
   );
 }
@@ -125,6 +148,7 @@ export function AddEntry({ kind: start, terms, onDone }: { kind: OntologyKind; t
   const { t } = useTranslation();
   const [kind, setKind] = useState(start);
   const [values, setValues] = useState<FormValues>(() => formFrom());
+  const held = useKeepWords(values);
   const { busy, error, run, clear } = useDictionaryCall();
   const box = useFirstField(kind);
   const needTerms = kind === 'relation' && !terms.length;
@@ -145,7 +169,7 @@ export function AddEntry({ kind: start, terms, onDone }: { kind: OntologyKind; t
         <PixelButton variant="primary" size="sm" disabled={busy || needTerms || !formReady(kind, values, true)} onClick={() => void run(() => window.cth.ontologyAdd(kind, fieldsOf(kind, values, true)), (r) => onDone({ id: r.id, kind }))}>{t('ontology.list.save')}</PixelButton>
         <button type="button" disabled={busy} onClick={() => onDone()} style={dictLink}>{t('ontology.list.cancel')}</button>
       </Actions>
-      <Failed>{error}</Failed>
+      <Failed>{error ?? (held && t('ontology.list.saveFirst'))}</Failed>
     </div>
   );
 }
