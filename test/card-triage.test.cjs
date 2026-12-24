@@ -51,14 +51,18 @@ test('Michael is shown every triage card first each turn, and the owner cannot m
   assert.equal(hive.tasks().tasks[0].status, 'triage');
 });
 
-test('questions the owner left unanswered go to whoever raised them, not straight back to the owner', () => {
-  // Value: protects=no question is lost and the owner is never made to answer every one; fails_when=the relay drops the check or keeps the old re-ask line; why_new=owner, 2026-10-15 (ask-me-options.md, eng review D1); seam=answerMessages
+test('questions the owner left unanswered go straight back to the owner, and the answers to whoever raised them', () => {
+  // Value: protects=a skipped question is asked again at once and only the owner puts it off; fails_when=the relay hands the choice to a member or drops the check; why_new=owner, 2026-12-24 (skipped-questions-come-back.md), reversing 2026-10-15; seam=answerMessages
   const base = { taskId: 'c1', title: 'T', q: '1. A? 2. B?', a: '1: yes. Not answered: 2' };
   const [m] = answerMessages({ ...base, raiser: 'pam', raiserName: 'Pam' });
-  // Since 2026-11-05 (ask-me-leftovers.md) they decide each one and Michael records it.
-  assert.match(m.body, /Check each question of the ask against the answer\. Send any the owner left unanswered or answered "Not yet" to Pam with the answers: they decide each one \(dropped, settled, ask again now, or ask again later at a time they choose, however far off\) and tell you\. Record each decision on the answered question as "leftovers", and ask the owner again now only for what they still need now\./);
+  assert.match(m.body, /Then tell Pam what the owner answered and what you asked again\./);
   const [g] = answerMessages({ ...base, raiser: 'god', raiserName: 'Michael' });
-  assert.match(g.body, /Decide each one the owner left unanswered or answered "Not yet": dropped, settled, ask again now, or ask again later at a time you choose, however far off\. Record each decision on the answered question as "leftovers"/);
+  for (const x of [m, g]) {
+    assert.match(x.body, /Check each question of the ask against the answer\. Ask the owner any question left unanswered again now, on this card/);
+    // The record's shape is in the message: without it Michael made one up the app can't read (eval, 2026-12-24).
+    assert.match(x.body, /in its "leftovers" list: \{"question": .*"decision": "now" \| "later" \| "settled" \| "dropped", "why": .*"said": .*"at": /);
+    assert.match(x.body, /Never put a question off, drop it or settle it yourself: only the owner's own words in the answer do that\./);
+  }
   for (const x of [m, g]) {
     assert.doesNotMatch(x.body, /add one new ask on this card holding only those questions/);
     assert.doesNotMatch(x.body, /[\u2013\u2014]/);

@@ -28,9 +28,9 @@ moving, and brings you only the decisions that need you.
   only he sees, and he works it in order: answers it, folds it into a card, or puts it on Ask me.
   One activity's questions arrive as one ask: choices show as rows you pick with a click, with
   Michael's recommendation tagged, and several questions get a line each. You never have to
-  answer them all: what you leave blank or answer "Not yet" goes back through Michael to whoever
-  asked, and they decide it: drop it, settle it, ask again now, or ask again later. Michael keeps
-  that decision on the card, and a later one comes back at its time, even after the card is done.
+  answer them all at once: Michael starts the team on what you answered and asks you the rest again
+  straight away. Only you put a question off: pick "Not yet", or say when to ask, and it comes back
+  then, even after the card is done.
 - When you give a team member work that keeps coming back, Michael hands it over and puts a
   "Change to Ryan's job" card on Needs you. Opening it works the work into their job and shows
   the exact lines it adds, changes and takes out. Use it saves the job, with Undo in Edit agent;
@@ -1152,7 +1152,7 @@ moving, and brings you only the decisions that need you.
   file it saved and the email, both a click away from the file tab. In an email tab, a click on an
   attachment opens it in its own app; programs, scripts and other kinds the office doesn't take in
   stay in your mail app.
-- A question you leave unanswered, or answer "Not yet", is never just dropped. The team member who asked decides it: drop it, settle it, ask again now, or ask again later, however far off. Michael keeps that decision on the card, and a later one comes back at its time, even after the card is done. Ask Michael where a question went and he answers from the card's history.
+- A question you skip comes straight back to Needs you, on the same card, or on a new one when that card is done. The team never puts off, drops or settles a question meant for you unless you said so, in a note, in a message to Michael or with "Not yet", and Michael keeps your words on the card. New questions reach you as soon as they are ready too, with their deadline. One waits only when what it asks about has not happened yet, and the card says so. A question you put off comes back at its time, even after the card is done. Ask Michael where a question went and he answers from the card's history.
 - Anything a team member finds for you now reaches Ask me, never only a line in a report: things only you can do wait on a card until you press Done, and notices with real stakes (money, a deadline, a customer waiting, a platform rejecting something, security or legal) show as notices. Routine email stays with the team. "Don't show me these" on a notice stops that kind, and after you clear three of one kind with Got it, Michael asks whether to keep showing them.
 - A Word document keeps its headings, bulleted and numbered lists and tables when the team reads
   it, so a copy a team member makes reads like the original, and a Word file in a tab shows

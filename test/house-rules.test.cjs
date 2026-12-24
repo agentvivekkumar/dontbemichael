@@ -170,8 +170,8 @@ test('team members file once in the triage folder, Michael alone writes the boar
   assert.doesNotMatch(hive, /file a card yourself in tasks\.json/);
   assert.match(hive, /the questions one activity raised go in that ask\\'s "parts", answered together/);
   assert.match(hive, /Questions from a different activity get a card of their own, never a parked note\./);
-  // The owner never has to answer every question (ask-me-options.md, eng review D1).
-  assert.match(hive, /when the answer leaves any unanswered, send those questions to the team member who raised them with the answers; they settle what they can and file back only what they still need, and you ask the owner again only then\./);
+  // The owner may skip a question; it comes straight back (skipped-questions-come-back.md).
+  assert.match(hive, /when the answer leaves any unanswered, read the whole answer and any note, then ask those again yourself at once\./);
   // No instruction is left telling anyone to write an ask as a list (owner, 2026-10-15).
   assert.doesNotMatch(hive, /numbered list|numbered options|"1\." number|bullet or/);
   assert.match(hive, /Only the owner takes a card out of Done, to correct one marked done by mistake/);

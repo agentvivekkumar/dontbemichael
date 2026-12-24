@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format is based on
 
 Don't Be Michael keeps its own version line, starting at 0.0.1.
 
+## [Unreleased]
+
+### Changed
+- **A question you skip comes straight back.** Answer one question of several and Michael starts the team on it, then asks you the rest again at once. The team used to choose when to bring a skipped question back, sometimes weeks later. Now only you put one off: pick "Not yet", or say when to ask.
+- **The team no longer holds questions for later.** Anything you need to decide, approve or do reaches Needs you as soon as it is ready, with its deadline. The first day after this update may bring back a few questions the team had parked.
+
 ## [0.7.3] (2026-12-24)
 
 ### Added

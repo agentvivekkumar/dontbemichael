@@ -142,7 +142,7 @@ test('the card: rows to pick, a line per question, Reply on its own row saying w
   assert.match(read('src/renderer/src/components/TasksKanban.tsx'), /q: askAsText\(e\.q, readAskShape\(e\)\)/, 'Task detail shows the options and parts');
 });
 
-test('Michael writes options and parts, and team members settle what the owner left unanswered', () => {
+test('Michael writes options and parts, and asks again what the owner left unanswered', () => {
   const hive = read('src/main/hive.ts');
   assert.match(hive, /When you offer choices, put them in "options" on the ask, as \[\{"label": "\.\.\."\}\], with "recommended": true on the one you recommend, and leave them out of the text\./);
   assert.match(hive, /An ask has options or parts, never both, and the owner may answer only some of the parts\./);
@@ -152,8 +152,8 @@ test('Michael writes options and parts, and team members settle what the owner l
   assert.match(hive, /When the ask is something only the owner can do, its options are exactly "Done, I did it" \(recommended\), "Not yet" with "later": true, which brings the question back at a time the office chooses, and "I need help" with a note asking what;/);
   assert.match(hive, /leave them out of the text\. Each option leads to a different next step: never offer two that mean the same to the owner, such as "Done" beside "Already did it"\./);
   assert.doesNotMatch(hive, /add others as fit/);
-  // Since 2026-11-05 (ask-me-leftovers.md) each one left open gets a decision, never just left.
-  assert.match(hive, /When the owner's answers come back through \$\{michael\} with questions left unanswered or answered "Not yet", decide each one/);
+  // Since 2026-12-24 (skipped-questions-come-back.md) a skipped one is asked again at once.
+  assert.match(hive, /When the owner's answers come back through \$\{michael\} with questions left unanswered, \$\{michael\} has already asked them again/);
   assert.doesNotMatch(hive, /Give each option its own bullet or number/);
 });
 

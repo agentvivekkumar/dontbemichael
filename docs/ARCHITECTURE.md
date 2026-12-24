@@ -335,7 +335,8 @@ src/
                              an ask's options or several questions, and the owner's answer in words
                              (docs/designs/ask-me-options.md)
     askLeftovers.ts          the questions an answered ask left unsettled (unanswered or "Not yet") and the decision
-                             Michael records for each: dropped, settled, ask now or ask later (docs/designs/ask-me-leftovers.md)
+                             Michael records for each; "now" counts once the question is really asked again, the rest
+                             only on the owner's own words (docs/designs/skipped-questions-come-back.md)
     noticeCards.ts           notice cards on Ask me: a notice's kind, Got it and "Don't show me these", and the run of
                              Got its after which Michael asks whether to keep showing a kind
                              (docs/designs/owner-items-reach-ask-me.md)
