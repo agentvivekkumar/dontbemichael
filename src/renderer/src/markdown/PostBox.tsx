@@ -12,6 +12,8 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { postCopy, postParagraphs } from '@/components/fileTabCopy';
+import { BidiText } from './BidiText';
+import { blockDir, hasRtl, mainDir } from './textDirection';
 
 export function PostBox({ text }: { text: string }) {
   const { t } = useTranslation();
@@ -29,6 +31,8 @@ export function PostBox({ text }: { text: string }) {
     timer.current = setTimeout(() => setState('idle'), 2000);
   };
 
+  // An Arabic post reads right to left, like the page around it (issue 882).
+  const whole = hasRtl(text) ? mainDir(text) : undefined;
   const words = [t('fileTab.copy'), t('fileTab.copied'), t('fileTab.copyFailed')];
   const shown = state === 'done' ? 1 : state === 'error' ? 2 : 0;
   return (
@@ -43,7 +47,7 @@ export function PostBox({ text }: { text: string }) {
         <span className="cth-sr-only" aria-live="polite">{state === 'done' ? words[1] : state === 'error' ? words[2] : ''}</span>
       </div>
       {postParagraphs(text).map((lines, i) => (
-        <p key={i}>{lines.map((line, j) => <Fragment key={j}>{j > 0 && <br />}{line}</Fragment>)}</p>
+        <p key={i} dir={whole && blockDir(lines.join('\n'), whole)}>{lines.map((line, j) => <Fragment key={j}>{j > 0 && <br />}<BidiText text={line} /></Fragment>)}</p>
       ))}
     </div>
   );

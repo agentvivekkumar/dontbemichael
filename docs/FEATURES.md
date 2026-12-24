@@ -54,6 +54,9 @@ moving, and brings you only the decisions that need you.
   and PDF files show their words, each with Open in app for the file itself. Only files in the
   office and team folders open. A team folder named on a card opens that folder. Any full path
   is a chip, whatever its ending; patches, logs and code files read as text in a tab.
+- A report, card or reply in Arabic, Hebrew, Persian or Urdu reads right to left, with its lists and
+  tables the right way round. Links, file paths, dates and phone numbers inside it keep their own
+  order. The app's own menus and buttons stay in English.
 - A document a team member writes from an email or its attachment links its source: the original
   file it saved and the email, both a click away from the file tab.
 - An Ask me card opens what it talks about: the pages, records, posts, emails and files it rests

@@ -16,6 +16,7 @@ import { askFileNames, fileTitle, folderTitle, isFolderSpan, kindOf, withNamedFi
 import { MarkdownPreview, type MarkdownVariant } from '@/markdown/MarkdownPreview';
 import { suspectFileOpens } from '@shared/suspect';
 import { chipPaths } from '@/markdown/chipPaths';
+import { BidiText } from '@/markdown/BidiText';
 import { CardLinks } from '@/markdown/cardLinks';
 import { folderTeam, type FolderMember } from '@/markdown/remarkFolderChips';
 import { useStore } from '@/store/store';
@@ -116,7 +117,7 @@ export function FileChip({ path, label, check, who, onGone }: {
     fontFamily: 'var(--cth-font-ui)', fontSize: 12, fontWeight: 500, lineHeight: '24px', whiteSpace: 'nowrap'
   };
   const nameEl = (
-    <span dir="auto" style={{ overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 200, unicodeBidi: 'isolate' }}>{name}</span>
+    <span dir="auto" style={{ overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 200, unicodeBidi: 'isolate' }}><BidiText text={name} /></span>
   );
   const openFile = () => {
     if (!check) return;

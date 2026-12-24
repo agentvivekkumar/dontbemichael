@@ -28,7 +28,7 @@ export interface CopyData { text: string; html?: string }
 
 /** Tags written as they are; every other element is unwrapped. No img: a
  *  picture pastes as its alt text, never as an address (P1). */
-const KEEP = new Set(['P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'STRONG', 'B', 'EM', 'I', 'DEL', 'S', 'A', 'UL', 'OL', 'LI',
+const KEEP = new Set(['P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'STRONG', 'B', 'EM', 'I', 'DEL', 'S', 'A', 'BDI', 'UL', 'OL', 'LI',
   'BLOCKQUOTE', 'CODE', 'PRE', 'TABLE', 'THEAD', 'TBODY', 'TFOOT', 'TR', 'TH', 'TD', 'BR', 'HR']);
 const VOID = new Set(['BR', 'HR']);
 const DROP = new Set(['BUTTON', 'SCRIPT', 'STYLE', 'SVG', 'TEMPLATE', 'NOSCRIPT']);

@@ -3139,6 +3139,11 @@ quote bubbles, instant panel swaps. The web hero shows the still.
 - Touch targets 44 px on the web's phone layout. In the desktop app, 28 px minimum.
 - Dialogs: `role=dialog`, `aria-modal`, labelled, focus trapped and restored.
 - `dir=auto` on user and agent authored text; bidi isolates around paths and addresses.
+- Rendered Markdown (reports, cards, chat) sets its direction by its main language, not its first
+  word: each heading, paragraph, list and table carries a `dir`. A paragraph wholly in the other
+  direction turns; a list item or table cell keeps its side. Links, paths, dates, phone numbers
+  and signed numbers are isolated left to right (issue 882, `rehypeDirection.ts`). File names use
+  `BidiText`.
 
 ---
 

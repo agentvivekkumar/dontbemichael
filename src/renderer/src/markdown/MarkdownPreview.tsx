@@ -37,6 +37,8 @@ import { FolderChip } from './FolderChip';
 import { remarkFolderChips, type FolderMember } from './remarkFolderChips';
 import { remarkWords, type MarkWords } from './remarkWords';
 import { WordMark } from './WordMark';
+import { rehypeDirection } from './rehypeDirection';
+import { hasRtl } from './textDirection';
 import { PLACE_SCHEME, parsePlace } from '@shared/settingsPlaces';
 import { EMAIL_SCHEME, parseEmailHref } from '@shared/emailLink';
 import { EmailChip } from './EmailChip';
@@ -65,6 +67,9 @@ const DOC_PLACE_PLUGINS = [remarkGfm, remarkSettingsLinks];
 const CARD_PLACE_PLUGINS = [remarkGfm, remarkSettingsLinks, remarkSoftBreaks];
 const DOC_FILE_PLACE_PLUGINS = [remarkGfm, remarkFileChips, remarkSettingsLinks];
 const CARD_FILE_PLACE_PLUGINS = [remarkGfm, remarkFileChips, remarkSettingsLinks, remarkSoftBreaks];
+// Only for text with right to left letters, by the text and never by a setting:
+// English goes through the same steps as before (issue 882).
+const DIRECTION_PLUGINS = [rehypeDirection];
 
 
 export interface MarkdownPreviewProps {
@@ -123,6 +128,7 @@ export const MarkdownPreview = memo(function MarkdownPreview({
     <div className={card ? 'cth-md-preview cth-md-card' : 'cth-md-preview'}>
       <ReactMarkdown
         remarkPlugins={remarkPlugins}
+        rehypePlugins={hasRtl(source) ? DIRECTION_PLUGINS : undefined}
         urlTransform={placeUrlTransform}
         components={{
           ...(fileChip ? {
@@ -204,7 +210,7 @@ export const MarkdownPreview = memo(function MarkdownPreview({
           // wide, so the table itself can fill its column; the box takes Tab so a
           // keyboard can scroll it (design review 5.2A, 6.1A).
           table: ({ node: _node, ...props }) => (
-            <div className="cth-md-table" tabIndex={0} role="region" aria-label={t('markdown.table')}>
+            <div className="cth-md-table" dir={props.dir} tabIndex={0} role="region" aria-label={t('markdown.table')}>
               <table {...props} />
             </div>
           ),

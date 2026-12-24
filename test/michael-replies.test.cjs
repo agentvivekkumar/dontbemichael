@@ -454,7 +454,7 @@ test('a long reply folds by height, and tables sit in a labelled box that scroll
   assert.match(dock, /\{folded && <div aria-hidden="true" className="cth-dock-fade" \/>\}/);
   assert.doesNotMatch(dock, /WebkitLineClamp/, 'a line clamp never folds a table');
   const md = read('src/renderer/src/markdown/MarkdownPreview.tsx');
-  assert.match(md, /<div className="cth-md-table" tabIndex=\{0\} role="region" aria-label=\{t\('markdown\.table'\)\}>/);
+  assert.match(md, /<div className="cth-md-table" dir=\{props\.dir\} tabIndex=\{0\} role="region" aria-label=\{t\('markdown\.table'\)\}>/);
   assert.match(md, /return style\?\.textAlign === 'right' \? 'cth-md-num' : undefined;/);
   const css = read('src/renderer/src/design/global.css');
   assert.match(css, /\.cth-md-preview \.cth-md-table \{ margin: 0\.8em 0; overflow-x: auto;/);

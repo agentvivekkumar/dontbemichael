@@ -17,6 +17,7 @@ import lockupLight from '@brandkit/logo/lockup/dbm-lockup-horizontal-light.svg?u
 import lockupDark from '@brandkit/logo/lockup/dbm-lockup-horizontal-dark.svg?url';
 import { BusinessMenu } from './BusinessMenu';
 import { DictionaryLookup } from '@/components/DictionaryLookup';
+import { BidiText } from '@/markdown/BidiText';
 
 /**
  * The v2 top bar (branding/DESIGN.md 7.1): lockup, view tabs, then the clock,
@@ -153,7 +154,7 @@ export function ViewTabs() {
               }}
             >
               <span aria-hidden style={{ display: 'grid', placeItems: 'center', flexShrink: 0 }}><Icon name={icon} size={0.875} /></span>
-              <span dir="auto" style={{ minWidth: 0, maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', unicodeBidi: 'isolate' }}>{f.title}</span>
+              <span dir="auto" style={{ minWidth: 0, maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', unicodeBidi: 'isolate' }}><BidiText text={f.title} /></span>
             </button>
             <button
               className="cth-file-tab-close"
