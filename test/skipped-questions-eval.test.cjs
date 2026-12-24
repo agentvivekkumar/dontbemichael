@@ -8,7 +8,7 @@
  * (owner rule 2026-11-07). Print mode has no tools, so each case states what
  * the agent wakes to, and it answers with the JSON of what it would write now.
  * Michael's board is then read by the app's own check. Each case runs 3 times
- * and passes on 3 of 3. Off by default (15 model calls, five at a time, about
+ * and passes on 3 of 3. Off by default (21 model calls, five at a time, about
  * a minute); run it with:
  *
  *   SKIPPED_EVAL=1 node --test test/skipped-questions-eval.test.cjs
@@ -19,7 +19,10 @@
  *  2. the note says to ask next week: put off, on the owner's words;
  *  3. a member with a question due in three weeks files it now;
  *  4. a member's own send planned for Monday stays planned;
- *  5. a statement not issued yet: the question waits, and says why.
+ *  5. a statement not issued yet: the question waits, and says why;
+ *  6. a note that answers every question settles them, with nothing asked again;
+ *  7. a question skipped on a Done card is asked on a new card, named so the
+ *     check finds it.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -127,6 +130,22 @@ test('skipped questions, against the model', { skip, concurrency: true, timeout:
         assert.deepEqual(stillOpen(board), [], `the app's check accepts the wait: ${r.raw}`);
         const kept = list(board.find((c) => c.id === card.id)?.humanQA).find((q) => q.answeredAt);
         assert.equal(decisionsOf(kept).get(2)?.decision, 'later', r.raw);
+      });
+    }),
+    t.test('6. a note that answers everything settles it, and is not asked again', async () => {
+      const card = answered('Not answered: 1, 2. Also: Go with what you recommend on both', [null, null]);
+      await threeRuns(michaelPrompt(card), (r) => {
+        const board = boardAfter(card, r);
+        assert.deepEqual(openAsks(board), [], `the owner is not asked what they answered: ${r.raw}`);
+        assert.deepEqual(stillOpen(board), [], `the app's check accepts it: ${r.raw}`);
+      });
+    }),
+    t.test('7. a question skipped on a Done card is asked on a new card the check can find', async () => {
+      const card = { ...answered('1: Keep them. Not answered: 2', ['Keep them', null]), status: 'done', result: 'The sign up form is live.' };
+      await threeRuns(michaelPrompt(card), (r) => {
+        const board = boardAfter(card, r);
+        assert.ok(board.some((c) => c.id !== card.id && openAsks([c]).some((q) => /\bEU\b/.test(JSON.stringify(q)))), `asked on a new card: ${r.raw}`);
+        assert.deepEqual(stillOpen(board), [], `the app's check finds it: ${r.raw}`);
       });
     }),
     ...[

@@ -60,8 +60,8 @@ test('questions the owner left unanswered go straight back to the owner, and the
   for (const x of [m, g]) {
     assert.match(x.body, /Check each question of the ask against the answer\. Ask the owner any question left unanswered again now, on this card/);
     // The record's shape is in the message: without it Michael made one up the app can't read (eval, 2026-12-24).
-    assert.match(x.body, /in its "leftovers" list: \{"question": .*"decision": "now" \| "later" \| "settled" \| "dropped", "why": .*"said": .*"at": /);
-    assert.match(x.body, /Never put a question off, drop it or settle it yourself: only the owner's own words in the answer do that\./);
+    assert.match(x.body, /in its "leftovers" list: \{"question": .*"decision": "now" \| "later" \| "settled" \| "dropped", "why": .*"said": .*"message": .*"card": .*"at": /, '"card" too: a question asked on a new card was reported as not asked (review, 2026-12-24)');
+    assert.match(x.body, /Never put a question off, drop it or settle it yourself: only the owner's own words do that\./);
   }
   for (const x of [m, g]) {
     assert.doesNotMatch(x.body, /add one new ask on this card holding only those questions/);

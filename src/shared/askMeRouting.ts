@@ -59,7 +59,7 @@ export function cardText(s: string | undefined, max = 120): string {
 }
 
 /** What Michael does with the questions an answer left open, in his request. */
-const ASK_SKIPPED_AGAIN = 'Ask the owner any question left unanswered again now, on this card (on a new card when this one is done), as a new entry after the answered one, reworded if the answer changes it, with "Not yet" ("later": true) among its options when it is a choice. Keep the card "blocked" while it is open, and hand the answered part on at once. Never put a question off, drop it or settle it yourself: only the owner\'s own words in the answer do that. Record each on the answered question, in its "leftovers" list: {"question": <its number, 1 for a single question>, "decision": "now" | "later" | "settled" | "dropped", "why": "<a short reason>", "said": "<those words, copied; not for one you asked again>", "at": "<ISO date and time with its offset, for later>"}. "Not yet" comes back later, at a time you choose.';
+const ASK_SKIPPED_AGAIN = 'Ask the owner any question left unanswered again now, on this card (on a new card when this one is done), as a new entry after the answered one, reworded if the answer changes it, with "Not yet" ("later": true) among its options when it is a choice. Keep the card "blocked" while it is open, and hand the answered part on at once. Never put a question off, drop it or settle it yourself: only the owner\'s own words do that. Record each on the answered question, in its "leftovers" list: {"question": <its number, 1 for a single question>, "decision": "now" | "later" | "settled" | "dropped", "why": "<a short reason>", "said": "<those words, copied; not for one you asked again>", "message": "<the id of the owner\'s message that holds them, when they are not in this answer>", "card": "<the other card\'s id, when you asked it again or they said it there>", "at": "<ISO date and time with its offset, for later>"}. "Not yet" comes back later, at a time you choose.';
 
 /** Most of a question kept in Michael's request; the card has all of it. */
 const QUESTION_MAX = 2000;
@@ -273,8 +273,8 @@ export function partAnswerText(part: AskPart, ans: PartAnswer | undefined): stri
 /**
  * The owner's answer in words (decision 5A): the option's own words, never a
  * bare number, so Michael, memory notes and Task detail read it on their own.
- * Several questions name the ones left unanswered, which Michael routes to
- * whoever raised them (eng review D1). Empty when there is nothing to send.
+ * Several questions name the ones left unanswered, which Michael asks again
+ * (docs/designs/skipped-questions-come-back.md). Empty when there is nothing to send.
  */
 export function labeledAnswer(shape: AskShape, d: { pick?: number; note?: string; parts?: (PartAnswer | undefined)[] }): string {
   const note = d.note?.trim() ?? '';

@@ -75,10 +75,13 @@ export function decisionsOf(e: Entry | null | undefined): Map<number, LeftoverRe
     if (!raw || typeof raw !== 'object') continue;
     const r = raw as { question?: unknown; decision?: unknown; why?: unknown; at?: unknown; said?: unknown; message?: unknown; card?: unknown };
     if (typeof r.question !== 'number' || !Number.isInteger(r.question) || r.question < 1) continue;
+    // The last record for a question wins. One the app can't read clears the
+    // earlier one, so the question is listed instead of keeping a decision
+    // Michael meant to change.
+    out.delete(r.question);
     if (!LEFTOVER_DECISIONS.includes(r.decision as LeftoverDecision)) continue;
     if (typeof r.why !== 'string' || !r.why.trim()) continue;
     if (r.decision === 'later' && !isNextAt(r.at)) continue;
-    // The last record for a question wins: a later decision can be revised.
     out.set(r.question, {
       question: r.question, decision: r.decision as LeftoverDecision, why: r.why.trim(),
       ...(r.decision === 'later' ? { at: r.at as string } : {}),
@@ -116,10 +119,11 @@ function quoted(said: string | undefined, words: readonly string[]): boolean {
 const entriesOf = (c: Card): Entry[] => (Array.isArray(c.humanQA) ? (c.humanQA as unknown[]).filter((x): x is Entry => !!x && typeof x === 'object') : []);
 
 /** Whether an entry is a question the owner sees or has dealt with. One an
- *  agent withdrew is not; one that left because the owner closed the card is. */
+ *  agent withdrew is not; one that left because the owner closed the card, or
+ *  deleted the member who asked it, is. */
 function isAsked(x: Entry & { dismissedBy?: unknown }): boolean {
   if (typeof x.q !== 'string' || isReport(x) || x.kind === 'foundation') return false;
-  return !isWithdrawn(x) || typeof x.dismissedBy === 'string';
+  return !isWithdrawn(x) || x.dismissedBy === 'card-closed' || x.dismissedBy === 'member-deleted';
 }
 
 /** Whether a question marked "now" was really asked again: a newer entry on
@@ -153,7 +157,7 @@ function openReason(card: Card, e: Entry, n: number, r: LeftoverRecord | undefin
     return !skipped || ownerSaidIt(e, r, cards, rule) ? null : 'put off without the owner\'s words in "said"';
   }
   if (old) return null;
-  if (r.decision === 'now') return askedAgain(card, e, r, cards) ? null : 'marked "now", but no new question is on Needs you';
+  if (r.decision === 'now') return askedAgain(card, e, r, cards) ? null : 'marked "now", but no new question is there; if you asked it on another card, name that card in "card"';
   return ownerSaidIt(e, r, cards, rule) ? null : `${r.decision} without the owner's words in "said"`;
 }
 
@@ -228,7 +232,7 @@ export function leftoverDueNote(d: DueLeftover): { subject: string; body: string
     subject: `Leftover question due: card ${cardText(d.taskId, 60)}`,
     body: `A question the owner did not settle on card ${cardText(d.taskId, 60)} ("${cardText(d.title)}") was kept for ${d.at}, and that time has come. The question: "${cardText(d.q, 400)}". Why it was kept for later: ${cardText(d.why, 300)}. Ask it again now, ${d.done
       // A Done card stays done (the board guard puts it back), so the question goes on a new card.
-      ? 'on a new card, since that card is done (a "blocked" card holding the ask, assigned to that member)'
-      : 'on the same card (move the card to "blocked" with the ask)'}, reworded to what the office knows now, and record "now" for it on that answered question. Put it off again, drop it or settle it only when the owner has said so since, with their words in "said".`
+      ? 'on a new card, since that card is done (a "blocked" card holding the ask, assigned to the team member who asked it; give the new card\'s id in "card")'
+      : 'on the same card (move the card to "blocked" with the ask)'}, reworded to what the office knows now, and record "now" for it on that answered question. Put it off again, drop it or settle it only when the owner has said so since, with their words in "said" and the id of the message that holds them in "message".`
   };
 }

@@ -67,6 +67,8 @@ test('a decision needs a reason, and a later one a time; the last one for a ques
   ] };
   assert.deepEqual([...L.decisionsOf(decided).keys()], [1, 2], 'question 3 has no usable decision');
   assert.equal(L.decisionsOf(decided).get(2).why, 'Three months out is fine');
+  // A revision the app can't read never leaves the old decision in force (review, 2026-12-24).
+  assert.equal(L.decisionsOf({ ...decided, leftovers: [...decided.leftovers, { question: 2, decision: 'now' }] }).get(2), undefined);
 });
 
 test('Michael sees every leftover with no decision each turn, with no time limit', () => {
@@ -117,7 +119,7 @@ test('a later leftover comes back to Michael at its time, once, even on a Done c
   assert.equal(due().length, 0);
   hive.refreshOwnerRequests();
   assert.equal(due().length, 1, 'question 2 is due; question 3 is far off');
-  assert.match(due()[0].body, /Ask it again now, on a new card, since that card is done/, 'a Done card stays done');
+  assert.match(due()[0].body, /Ask it again now, on a new card, since that card is done \(.*give the new card's id in "card"\)/, 'a Done card stays done');
   assert.match(due()[0].body, /The question: "Please save Ellah's attachment into the Sales folder\."/);
   assert.match(due()[0].body, /Why it was kept for later: Save it once the call is set\./);
   hive.refreshOwnerRequests();
@@ -218,12 +220,14 @@ test('"now" counts only when the question is really back, by its place and not i
   // Value: protects=a skipped question is asked again, not only said to be; fails_when=a report, a withdrawn or an old question counts, or a wrong askedAt hides a real one; why_new=owner 2026-12-24 (two "now" questions waited days); seam=none
   const now = { decision: 'now' };
   assert.match(stillOpen(signups, null), /^question 2 of the answer at 2026-12-24T15:34:00\.000Z$/, 'nothing recorded');
-  assert.match(stillOpen(signups, now), /no new question is on Needs you/);
+  assert.match(stillOpen(signups, now), /no new question is there; if you asked it on another card, name that card in "card"/);
   const again = { q: 'EU sign ups: which one?', askedAt: '2026-12-24T09:00:00Z' };
   assert.equal(stillOpen(signups, now, { more: [again] }), null, 'its askedAt is earlier than the answer, and it still counts');
   assert.ok(stillOpen(signups, now, { more: [{ q: 'All done.', kind: 'report' }] }));
   assert.ok(stillOpen(signups, now, { more: [{ ...again, dismissedAt: '2026-12-24T16:00:00Z', dismissedReason: 'freeing the card' }] }), 'withdrawn by an agent');
   assert.equal(stillOpen(signups, now, { more: [{ ...again, dismissedAt: '2026-12-24T16:00:00Z', dismissedBy: 'card-closed' }] }), null, 'it left when the owner closed the card');
+  assert.equal(stillOpen(signups, now, { more: [{ ...again, dismissedAt: '2026-12-24T16:00:00Z', dismissedBy: 'member-deleted' }] }), null, 'the owner deleted who asked: their questions go with them (owner, 2026-10-14)');
+  assert.ok(stillOpen(signups, now, { more: [{ ...again, dismissedAt: '2026-12-24T16:00:00Z', dismissedBy: 'god' }] }), 'an agent naming itself is still an agent');
   const other = (q) => [{ id: 'c2', title: 'New', status: 'blocked', humanQA: [q] }];
   assert.equal(stillOpen(signups, { ...now, card: 'c2' }, { cards: other(again) }), null, 'asked on a new card');
   assert.ok(stillOpen(signups, { ...now, card: 'c2' }, { cards: other({ ...again, a: 'x', answeredAt: '2026-12-20T09:00:00Z' }) }), 'an old question there');

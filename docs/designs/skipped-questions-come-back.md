@@ -211,12 +211,14 @@ due note and file header (`askLeftovers.ts:1`, `:143`).
 | "Not yet" needs no quote for "later" only | unit, same file | the pick is refused, or an agent drops it |
 | Old answers: only a wait still ahead is checked | unit, a start file holding only the first time | settled questions from November come back |
 | All the texts agree | source pins, `house-rules` and `ask-me-leftovers` tests | an old phrase stays |
-| Agents follow it (5 of 5 cases, 3 of 3 runs, 24 Dec) | new `skipped-questions-eval.test.cjs`, real model, 3 of 3, off by default, modelled on `check-back-eval` | see cases below |
+| Agents follow it (7 of 7 cases, 3 of 3 runs, 24 Dec) | new `skipped-questions-eval.test.cjs`, real model, 3 of 3, off by default, modelled on `check-back-eval` | see cases below |
 
 Behavior check cases: (1) one of two skipped with an unrelated typed answer: asked again now, no wait
 quoted from it, and the answered part handed over. (2) "remind me
 next week": later, quoted. (3) A member with a question due 15 January files it now. (4) A send planned for
-Monday stays planned. (5) A statement not issued yet: the question waits and says why.
+Monday stays planned. (5) A statement not issued yet: the question waits and says why. (6) A note that
+answers every question settles them. (7) A question skipped on a Done card is asked on a new card, named so
+the check finds it.
 no_claim: green runs show these cases on one model, not every wording.
 
 **7. Performance.** The check runs over cards already read each tick. It opens a kept message only when a
