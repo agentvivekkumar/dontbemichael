@@ -60,7 +60,9 @@ app.whenReady().then(async () => {
     await step('kept', "view('office')", "view('dictionary')");
     // Words being typed stay until saved or cancelled; an untouched form lets go.
     await step('heldRow', "click('Goodwill credit', '#tab [data-dict-list]')", "click('Edit', 'side')", "type('Meaning', 'Half typed', 'side')", "click('Service 01', '#tab [data-dict-list]')");
-    await step('freeRow', "click('Cancel', 'side')", "click('Edit', 'side')", "click('Service 01', '#tab [data-dict-list]')");
+    await step('heldRetire', "tick('Goodwill credit')", "click('Retire', '#tab [role=group]')", "click('Retire', '#tab [role=group]')");
+    await step('heldMerge', "click('Cancel', '#tab [role=group]')", "tick('Service 02')", "click('Merge', '#tab [role=group]')", "click('Service 02', '#tab [role=group]')");
+    await step('freeRow', "click('Cancel', '#tab [role=group]')", "click('Clear', '#tab [role=group]')", "click('Cancel', 'side')", "click('Edit', 'side')", "click('Service 01', '#tab [data-dict-list]')");
     await step('heldAdd', "click('Add', '#tab > div > div:nth-child(2)')", "type('Name', 'Site visit', 'side')", "click('Rules', '#tab nav')");
     await step('freeAdd', "click('Cancel', 'side')", "click('Rules', '#tab nav')");
     await step('backToTerms', "click('Terms', '#tab nav')");

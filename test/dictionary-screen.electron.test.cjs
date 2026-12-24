@@ -72,6 +72,11 @@ test('the dictionary is found, read and fixed on its tab and beside a word on a 
     assert.equal(s.heldRow.side.title, 'Goodwill credit');
     assert.ok(s.heldRow.typed.includes('Half typed'));
     assert.match(s.heldRow.alert, /Save or cancel your changes first\./);
+    for (const step of ['heldRetire', 'heldMerge']) {
+      assert.deepEqual(s[step].calls, s.heldRow.calls, `${step}: the entry being edited is not retired or merged away`);
+      assert.ok(s[step].typed.includes('Half typed'), step);
+      assert.match(s[step].alert, /Save or cancel your changes first\./);
+    }
     assert.equal(s.freeRow.side.title, 'Service 01');
     assert.equal(s.freeRow.alert, null);
     assert.ok(s.heldAdd.typed.includes('Site visit'));

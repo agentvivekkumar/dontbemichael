@@ -96,7 +96,8 @@ export function DictionaryView() {
 
   const clear = (): void => { setPicked([]); setConfirm(null); bulk.clear(); };
   const closeSide = (): void => { setSel(null); setAdding(false); };
-  const retireAll = (): void => {
+  // Asked before the change, not after: the entry being edited may be the one that goes.
+  const retireAll = (): void => leave(() => {
     void bulk.run(async () => {
       for (const i of chosen) {
         const r = await window.cth.ontologyRetire(i.id);
@@ -105,11 +106,11 @@ export function DictionaryView() {
       }
       return { ok: true };
     }, clear);
-  };
-  const mergeInto = (stays: ApprovedItem): void => {
+  });
+  const mergeInto = (stays: ApprovedItem): void => leave(() => {
     const goes = chosen.find((i) => i.id !== stays.id);
-    if (goes) void bulk.run(() => window.cth.ontologyMerge(goes.id, stays.id), () => { clear(); leave(() => { setAdding(false); setSel(stays.id); }); });
-  };
+    if (goes) void bulk.run(() => window.cth.ontologyMerge(goes.id, stays.id), () => { clear(); setAdding(false); setSel(stays.id); });
+  });
 
   const onKey = (e: KeyboardEvent): void => {
     const el = e.target as HTMLElement;
