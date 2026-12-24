@@ -43,8 +43,8 @@ runs on your computer.
 > brings you only the calls that need you.
 
 > [!TIP]
-> **New in 0.7.2: a new office shows you what to do first.** Needs you opens with a short tour and
-> Michael's first note, and a Hire button waits on the floor until your first team member joins.
+> **New in 0.7.3: the card you are answering stays put.** A new card waits folded above it, and your
+> business dictionary has its own screen, with known words underlined on your cards.
 
 ## Contents
 

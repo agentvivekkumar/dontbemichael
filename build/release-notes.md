@@ -1,5 +1,5 @@
-- **A new office shows you what to do first.**
-- Adding a business leaves your others alone.
-- Reply cards show the right person's email.
-- Pick your industry from a list.
-- Your street number and suite stay in your address.
+- **The card you are answering stays put.**
+- Your business dictionary has its own screen.
+- Arabic and Hebrew reports read right to left.
+- Things the team saw say what they are.
+- Today shows the minutes to your next meeting.

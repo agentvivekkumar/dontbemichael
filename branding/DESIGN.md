@@ -1877,6 +1877,10 @@ shadow, 2 px under the bar and flush with the button's end: a 30 px search, then
 (a word at 600 with one line of its meaning) or the four newest words, then Open dictionary and the
 count over a `line` rule. The meaning opens in the panel's place.
 
+Words typed in an entry's form stay until Save or Cancel. A click on another entry, filter or marked
+word leaves the form open, with "Save or cancel your changes first." under it in `coral-text`; an
+untouched form lets go.
+
 ## 8. The studio illustration [Both]
 
 The studio is both the app's Office view and the website's hero. One construction, two

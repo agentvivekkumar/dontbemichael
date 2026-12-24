@@ -6,6 +6,23 @@ All notable changes to this project are documented here. The format is based on
 
 Don't Be Michael keeps its own version line, starting at 0.0.1.
 
+## [0.7.3] (2026-12-24)
+
+### Added
+- **Your business dictionary has its own screen.** Search every word, link and rule at once, see which rules use a word and who said it, and tidy several at a time. Open it from Settings, or look up one word from the book button in the top bar.
+- **Known words are marked where you work.** A word from your dictionary has a light underline on your cards and in Michael's replies. Click it to see what it means in your business, or turn its mark off.
+- **Things the team saw say what they are.** When Needs you asks whether something belongs on a list, each item now has the team member's own note, the file it was seen in, which opens with a click, and See full context. Items already waiting have lost their note; their file and context work.
+
+### Changed
+- **The card you are answering stays put.** A new card used to open on top and fold yours away. Now yours stays open and in place, the new one waits folded, and "1 new above" takes you to it. If Michael takes a question back while you are answering it, the card stays, says why, and lets you copy what you wrote.
+- **Today shows the minutes.** A meeting 2 hours 50 minutes away says "in 2h 50m". It used to say "in 2 h".
+- **Who talks to whom is hidden.** The top bar has Office, Tasks and Pulse.
+
+### Fixed
+- **Arabic, Hebrew, Persian and Urdu read right to left.** Reports, cards and Michael's replies follow the main language of the text, with lists and tables the right way round. Links, file paths, dates and phone numbers keep their own order (issue 882). The app's own menus stay in English.
+- **A good reply is no longer refused for its layout.** The check that a reply covers every part now reads the answer in every layout we have seen, and still refuses one that is cut off or unclear (issue 883).
+- **A long answer stays inside its box.** Answers you can pick on a card grow with their text.
+
 ## [0.7.2] (2026-12-23)
 
 ### Added

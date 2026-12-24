@@ -1,6 +1,6 @@
 # Seen items say what they are
 
-Status: BUILT 2026-12-23, not released. CEO reviewed the same day. Checked on the real board in a window with made-up data: a picture, a PDF, a missing file, an item with no note, light, dark and 320 px. The picture was opened; the PDF showed Open but was not clicked. Not yet tried in a running office.
+Status: BUILT 2026-12-23, released in 0.7.3. CEO reviewed the same day. Checked on the real board in a window with made-up data: a picture, a PDF, a missing file, an item with no note, light, dark and 320 px. The picture was opened; the PDF showed Open but was not clicked. Not yet tried in a running office.
 
 The firms, address, file name and price here are made up, the owner's quote included.
 

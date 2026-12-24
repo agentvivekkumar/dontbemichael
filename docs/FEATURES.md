@@ -1,6 +1,6 @@
 # Don't Be Michael: features and changes
 
-Everything the app does today, and every release that got it here (0.0.1 to 0.7.2). Part 1 is
+Everything the app does today, and every release that got it here (0.0.1 to 0.7.3). Part 1 is
 written to be lifted onto the GitHub page and the website as it is; Part 2 is the full list, release
 by release.
 
@@ -526,6 +526,21 @@ moving, and brings you only the decisions that need you.
   as a picture, and a part you select pastes as clean as the whole, in light or dark mode.
 
 ## Part 2: Every change, release by release
+
+### 0.7.3 (2026-12-24)
+
+- The Needs you card you are answering stays open and in place when a new one arrives. The new one
+  waits folded, with "1 new above". A question taken back while you answer it stays, says why, and
+  keeps your words to copy.
+- The business dictionary has its own screen: search, which rules use a word, who said it, and
+  tidying several at a time. A book button in the top bar looks up one word.
+- Known words are underlined on cards and in Michael's replies. Each one's mark can be turned off.
+- Items the team saw keep the member's note, open their file and have See full context.
+- Text in Arabic, Hebrew, Persian or Urdu reads right to left in reports, cards and replies, with
+  links, paths, dates and phone numbers in their own order (#882).
+- The reply check reads a right answer in more layouts, and a failure report names the layout (#883).
+- Today and the next event button show hours and minutes, "in 2h 50m".
+- Answers you can pick grow with their text. Who talks to whom is hidden.
 
 ### 0.7.2 (2026-12-23)
 

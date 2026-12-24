@@ -5,7 +5,7 @@ not have to be in that dialog area as it looks not very usable as the size will 
 versions were built; the owner picked **V1 plus V3** on 2026-12-23: the full screen, with known words
 marked where the owner reads.
 
-Status: built 2026-12-24, not released. Replaces the list in Settings (office-ontology.md, section 4).
+Status: built 2026-12-24, released in 0.7.3. Words typed in an entry's form stay until Save or Cancel (ship review, 2026-12-24). Replaces the list in Settings (office-ontology.md, section 4).
 
 ```
 Settings, Memory & Knowledge ── Open ─┐

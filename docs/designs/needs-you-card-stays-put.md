@@ -1,6 +1,6 @@
 # The card being answered stays put
 
-Status: decisions made by the owner and built, 2026-12-24. Scope held to these two decisions.
+Status: decisions made by the owner and built, 2026-12-24, released in 0.7.3. Scope held to these two decisions.
 
 ## What the owner saw
 
