@@ -2415,6 +2415,20 @@ Since 0.4.3 (owner, 2026-11-20): the first note, Keeps your business data in, en
 "Your business's own public names and links can be Always allowed, so the check keeps them as written."
 The notes stay three, and the settings picture stays as drawn.
 
+Since 0.7.1 and 0.7.2 (owner, 2026-12-23, D4): the app's four choices (§7.26, `research.choice`) replace the twelve kinds.
+The settings picture reads, under "What your team may send to Pete": "Do you look after any of these?" with six outlined
+chips (`research.care`: Patients, Legal clients, Tax or accounting clients, Borrowers, Children or students, None of these;
+none picked), then the four rows with a segmented May go | Keep in at the app's start (Customers' names and contacts, Staff
+and applicants and Your own private numbers and plans on Keep in, Companies you deal with on May go), then `research.never`
+word for word. Its link, "What each choice covers", goes to /security#private and shows on every width; no row is hidden on
+phones. The count and "and 7 more kinds kept private" are gone. The switch shows three questions, each run through the app's
+own privacy check: As written, "What refund window is usual for catering orders in Oregon?"; Cleaned, "Is a 14 day refund
+window normal for Ana Lopez's catering order?", sent as "Is a 14 day refund window normal for a catering order?" with
+`sentAsBody`'s first two sentences, then "If Kelly can't do the job without the name, she says why, and you are asked.";
+Not sent, "Get the new price list from our supplier's site. Password: Maple-4821", with `refusalForFixed('secrets')`. The
+first note says a question that names a customer, or ties a person or business to something private, is cleaned or sent back,
+and names on the Always share list and Company profile's public details go as written.
+
 ### 9.16 Security page (web)
 
 `/security`, a page to read, not to sell (owner, 2026-10-14): the site nav and footer, no
@@ -2525,6 +2539,18 @@ paragraph, right after what is kept on your computer: "The app never listens. Th
 your computer's own dictation, which types into the box, and the app never uses the microphone itself." It says
 "never uses the microphone", not that the app asks for no microphone access, because the system owns the dictation
 permission.
+
+Since 0.7.1 and 0.7.2 (owner, 2026-12-23, D1, D4, D7 and D9): What stays private is a table of the four choices (what each
+covers, where it starts) and a last row, Never sent, then three short paragraphs: the care question locks those people's names,
+and with none of them customers' names start as May go in countries such as the United States; Also keep these private and Always
+share; and the card a member's reason brings (Keep private, Share once or, for a company, Always share). "Allowed list" is gone
+from the site. What goes to Claude ends: "If you run a team member on Google's Antigravity instead, what it reads goes to Google
+through your own Google account." (Antigravity signs in with the owner's Google account in its own screen; Pete stays on Claude.)
+Who is given what adds the scam card: why, their own words and a link to the record, the same card for a request to change where
+money goes, and nothing is paid or changed before the owner answers. Where your data lives lists the whole weekly record: business
+name, website, city, state, country, kind of business and industry, with the owner's name and public email so we can contact them
+about the app, never sold, the name and email never shown on the site. /privacy adds that an office set up before 0.7.2 sends the
+name and email only after the owner saves them on a card that asks.
 
 ### 9.17 Pulse (web)
 
@@ -2694,6 +2720,12 @@ Send that email to a mailbox your office reads, and the team does the next steps
 four words a link to `/calendar#meetings` (§9.24). The JSON-LD copy matches word for word. The answer's first three
 sentences are the same words as `/calendar`'s meetings question. The question's 7 words raise the cap to 1513.
 
+Since 0.7.2 (owner, 2026-12-23, D1, D7, D9 and D16): the FAQ adds "What if someone tries to scam my business?" before Where does
+my data go?: "Your team brings it to you, with why it is wary and what they wrote. A request to change where money goes always
+comes to you, however real it looks, and nothing is paid or changed before you answer." Where does my data go? adds the Antigravity
+sentence and the whole weekly record (§9.16). The JSON-LD copy matches word for word. The trust card (§9.20) says "with the owner's
+name and public email". The static version is v0.7.2, and the word cap is the measured 1689.
+
 ### 9.20 Trust cards (web)
 
 The home page's third question: one `card` panel (`r-2xl`, `shadow-md`, padding 40, 28 under 980 px)
@@ -2805,6 +2837,15 @@ on Windows it shows the voice typing shortcut. The app itself never listens." It
 shows no button on Linux, which has no system dictation (`dictate.start`, `dictate.windowsHint`). "Microphone" appears
 on the site only where it says the app never listens: this tile, Where your data lives (§9.16) and llms.txt, whose
 Ask Michael line ends "Speak instead of typing (since v0.6.9)" with the same facts and the Windows key and H.
+
+Since 0.7.2 (owner, 2026-12-23, D3, D5, D9, D13 and D16): "Watch anyone work" (an eye icon) replaces Talk 1:1, which 0.7.1 removed:
+"Open a team member to see what they are doing on their Work tab. Want something changed? Message Michael about them from there.",
+then the file and model lines, the models "Opus 5.6, Sonnet 5.6, Haiku 5.5 and Fable 5.2". Limits in writing adds the scam and
+change of bank sentence; A mailbox for every job adds "Customer Support asks happy customers for a testimonial, and never while they
+have an open issue." The fallback version is v0.7.2 (23 DEC; Mac 184 MB, Windows 94 MB, Linux .deb 89 MB, AppImage 115 MB) and
+Recently added is its first three lead ins. llms.txt alone also says: Michael asks who should move to a newer model (D10), Don't send
+can say why (D11), the team asks before anything that could lose work for good (D12), a lead who buys moves to Customer Support
+(D15), and a looping agent is told, then Michael, and never stopped (D6).
 
 ### 9.23 Customer band (web)
 
@@ -2997,6 +3038,9 @@ on `/calendar` only. Whether the team turns a no reply meeting summary into task
 (owner, CEO review D2: ship on the owner's word).
 
 ---
+
+Since 0.6.7 (owner, 2026-12-23, D14): `/email`'s pair becomes three columns, "Every question gets an answer." first: "One email with
+three questions gets one reply that answers all three. A check catches any part it skipped."
 
 ## 10. Iconography [Both]
 
@@ -3269,6 +3313,7 @@ Needs you rework on `design/studio-v2`, through 2026-10-01). Each row is **Fix**
 | 2026-12-12 | Web: app 0.4.4 to 0.6.0 on the site, for owners. Nav: Features (WhatsApp, Calendar, Email) replaces What it does, one shared `nav.js`, the full nav on /404 (§9.1); the hero link goes (§9.3). New `/email` and `/calendar` feature pages from the `/whatsapp` layout, §9.24 renamed Feature pages; their social cards from two new reference screens (§9.7, §20). Linux beta in testing with a testers link in place of Linux to follow (§9.6, §9.8). Home FAQ, job cards and Google link, cap 1281 (§9.19, §9.21); /security the Allowed list, Keep mail in the inbox and key files (§9.16); How it works eight tiles on a six column track, new lines and the app's current labels, /download Your first launch, fallback v0.6.0, llms.txt (§9.8, §9.22). Site CEO, design and eng reviews, owner D1 to D16 and DR1 to DR9. |
 | 2026-12-20 | Wide card: a long Needs you card (email or WhatsApp draft, Work style update, Report card) opens wide in the center beside the column, the indigo row where it was, header and buttons pinned, `t-read`; strip under 560 px; edits kept when it leaves; never remembered (§7.6, §7.8). |
 | 2026-12-21 | Web: speaking to Michael and meeting notes (app 0.6.9, issue 855) on the site, for owners. `/calendar` gains a Meetings section, "From the calendar to the work.", three pictured steps (the Today card with Join, the summary email, two board task cards) and a setup list for Zoom, Google Meet and Teams, plus a hero sentence and an FAQ question (§9.24); the board's `tcard` drawn there too (§9.13); the home FAQ asks "Can it take notes in my meetings?" (§9.19); the Ask Michael tile says how to speak instead of typing on Mac and Windows (§9.22); /security says the app never listens (§9.16). |
+| 2026-12-23 | Web: app 0.6.2 to 0.7.2 on the site, for owners: the four privacy choices (§9.15, §9.16), the whole weekly record with the owner's name and public email (§9.16, §9.19, §9.20), scam and change of bank checks, Watch anyone work in place of Talk 1:1 (§9.22), Antigravity in What goes to Claude, `/email`'s third column (§9.24), fallback v0.7.2. The studio and the office demo are rebuilt from 0.7.2, and the demo picks an industry and types the public email setup now requires. |
 
 ---
 

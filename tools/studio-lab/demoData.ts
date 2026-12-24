@@ -27,6 +27,10 @@ export const SETUP_FIELDS: Array<[label: string, value: string]> = [
   ['Country', 'United States']
 ];
 
+/** What setup requires since 0.7.2: an industry from the list, and the public email on the next step. */
+export const INDUSTRY = 'Banking and finance';
+export const PUBLIC_EMAIL = 'hello@juniperplanners.com';
+
 /** The address part of SETUP_FIELDS, street first. */
 export const ADDRESS = SETUP_FIELDS.slice(2);
 

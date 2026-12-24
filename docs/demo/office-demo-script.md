@@ -57,11 +57,13 @@ typed, so a viewer can follow without sound.
 ### 1. Your business (0:00 to 0:20)
 **Caption:** Tell Michael about your business.
 - Setup opens on step 1. The pointer types the business name, picks **Pro
-  Services**, types the owner's name and website, then starts the street. The
+  Services**, types the owner's name and website, picks the industry
+  (Banking and finance), then starts the street. The
   whole address fills in at once, as a browser's autofill does, and holds so
   it reads right away.
-- **Next.** Step 2 (Details) shows for a beat: legal name already filled from
-  step 1, time zone and currency from the computer. **Next.**
+- **Next.** On step 2 (Details) the pointer types the public email, the one field
+  it requires; the legal name is already filled from step 1, the time zone and
+  currency from the computer. **Next.**
 
 ### 2. Your team (0:20 to 0:27)
 **Caption:** Pick your team. Michael suggests one for a planning office.

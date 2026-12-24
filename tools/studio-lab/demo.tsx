@@ -37,7 +37,7 @@ import { OnboardingWizard } from '@/components/OnboardingWizard';
 import { ALL_SET_MS } from '@/shell/firstDay';
 import { SetupCard, setupStart, type SetupScript } from './setupCard';
 import {
-  ADDRESS, AT_WORK, ANSWERED_ID, BUSINESS, DETAIL_ID, FIRST_TASKS, HOME, MISSIONS, NOTE, OPTION, QUESTIONS, SETUP_FIELDS, TEAM,
+  ADDRESS, INDUSTRY, PUBLIC_EMAIL, AT_WORK, ANSWERED_ID, BUSINESS, DETAIL_ID, FIRST_TASKS, HOME, MISSIONS, NOTE, OPTION, QUESTIONS, SETUP_FIELDS, TEAM,
   config as officeConfig, firstTaskCard, pulse, roster, tasks
 } from './demoData';
 import pro from '../../resources/packs/pro-services.json';
@@ -207,6 +207,17 @@ function fill(el: HTMLInputElement, text: string) {
   el.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
+/** Picks from a list by the words of its option, as a person does. */
+async function choose(label: string, option: string) {
+  const el = await find(() => [...document.querySelectorAll('label')].find((l) => words(l).startsWith(label))?.querySelector<HTMLSelectElement>('select'), `list ${label}`);
+  const pick = [...el.options].find((o) => words(o) === option);
+  if (!pick) throw new Error(`demo: ${label} has no "${option}"`);
+  await click(el, false);
+  Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(el, pick.value);
+  el.dispatchEvent(new Event('change', { bubbles: true }));
+  await wait(300);
+}
+
 /** Moves on a step under the curtain: no pointer, nothing to watch. */
 async function nextUnseen() {
   const before = document.body.innerText;
@@ -288,6 +299,7 @@ async function play() {
   await typeInto(await field('Business name'), BUSINESS, 40);
   await click(await find(() => [...document.querySelectorAll<HTMLElement>('button')].find((b) => visible(b) && words(b).includes('Pro Services')), 'Pro Services'));
   for (const [label, value] of SETUP_FIELDS.slice(0, 2)) await typeInto(await field(label), value, label === 'CEO or owner' ? 45 : 32);
+  await choose('Industry', INDUSTRY);
   // The address: a few keys of the street, then the whole of it at once, as
   // autofill does, so it reads right away instead of being typed out.
   const [street, ...rest] = ADDRESS;
@@ -298,7 +310,9 @@ async function play() {
   await wait(2200);
   await sceneEnd();
   await click(await control('Next', 'button'));
-  await wait(2400);
+  // The details step: only the public email is required (app 0.7.2).
+  await typeInto(await field('Public email'), PUBLIC_EMAIL, 32);
+  await wait(1200);
   await click(await control('Next', 'button'));
 
   // 2. Your team.
