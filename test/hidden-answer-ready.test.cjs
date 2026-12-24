@@ -21,7 +21,7 @@ const loadTs = require('./load-ts.cjs');
 const HM = loadTs('src/main/hiddenModel.ts');
 const W = loadTs('src/main/workStyleConvert.ts');
 const { instructionsOpening } = loadTs('src/shared/workStyleText.ts');
-const { replyShape } = loadTs('src/shared/jsonReply.ts');
+const { REPLY_SHAPES, replyShape } = loadTs('src/shared/jsonReply.ts');
 const { cleanContext } = loadTs('src/shared/failureReport.ts');
 const run = HM.runHiddenModel;
 test.after(() => { HM.runHiddenModel = run; });
@@ -70,10 +70,17 @@ test('a failed rewrite logs how the reply was laid out, in fixed words', async (
   assert.deepEqual(cleanContext('hidden-call-failed', { reply: NARRATION }), {});
 });
 
-test('replyShape names the four layouts', () => {
+test('replyShape names each layout, and the report takes every one', () => {
   assert.equal(replyShape('  '), 'empty');
   assert.equal(replyShape(NARRATION), 'no-json');
   assert.equal(replyShape(`${NARRATION}\n${ANSWER}`), 'prose-first');
   assert.equal(replyShape(ANSWER), 'json');
   assert.equal(replyShape(`\`\`\`json\n${ANSWER}\n\`\`\``), 'json');
+  // A list with no object around it used to report as words first (issue 883).
+  assert.equal(replyShape(`[${ANSWER}]`), 'list');
+  assert.equal(replyShape(`\`\`\`json\n[${ANSWER}]\n\`\`\``), 'list');
+  assert.equal(replyShape('[]'), 'list');
+  assert.equal(replyShape(`Here it is:\n[${ANSWER}]`), 'list-after-words');
+  assert.equal(replyShape(`As in [1]:\n${ANSWER}`), 'prose-first', 'a footnote mark is not the answer');
+  for (const reply of REPLY_SHAPES) assert.deepEqual(cleanContext('hidden-call-failed', { reply }), { reply });
 });

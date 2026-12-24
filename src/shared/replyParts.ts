@@ -19,7 +19,7 @@
  * src/main/replyCheck.ts.
  */
 
-import { readObject } from './jsonReply';
+import { readObject, readValues } from './jsonReply';
 
 /** Every state a part can be in. The prompt, the parser, the card words and
  *  the house rule in hive.ts all read this one list (eng review A7). */
@@ -240,6 +240,34 @@ function asksNothing(messages: readonly AnsweredMessage[]): boolean {
   return messages.length > 0 && messages.every((m) => m.text.trim() !== '' && !asks(m.text) && (!m.subject || repeated(m.subject) || !asks(m.subject)));
 }
 
+const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+/** One part with every field the verdict needs. */
+const isPart = (v: unknown): boolean => isRecord(v) && 'part' in v && 'wants_reply' in v && 'state' in v;
+
+/** The list of parts in an answer that is right but not laid out as asked
+ *  (issue 883): the list with no object around it, one part after another, the
+ *  object inside one more, or any of them after a sentence holding brackets of
+ *  its own. Null unless the answer holds exactly one whole list: a guess here
+ *  could let a reply go that skips a part. */
+function looseParts(answer: string): unknown[] | null {
+  if (/^\[\s*\]$/.test(answer)) return [];
+  const values = readValues(answer);
+  if (!values?.length) return null;
+  const listIn = (v: unknown): unknown[] | null => {
+    if (Array.isArray(v)) return v.length && v.every((x) => isRecord(x) && ('part' in x || 'state' in x)) ? v : null;
+    if (!isRecord(v)) return null;
+    if (Array.isArray(v.parts)) return v.parts;
+    const inner = Object.values(v);
+    return inner.length === 1 && isRecord(inner[0]) && Array.isArray(inner[0].parts) ? inner[0].parts : null;
+  };
+  const lists = values.map((v) => listIn(v.value)).filter((l): l is unknown[] => !!l);
+  const loose = values.filter((v) => isPart(v.value));
+  if (lists.length === 1 && !loose.length) return lists[0];
+  // One part after another: two or more, all whole, with nothing between them.
+  const together = values.every((v, i) => !i || /^[\s,]*$/.test(answer.slice(values[i - 1].end, v.start)));
+  return !lists.length && loose.length >= 2 && loose.length === values.length && together ? loose.map((v) => v.value) : null;
+}
+
 /** The check's answer, or why it is not the fixed shape. An answer that can't
  *  be read is a check that could not run, never a pass. With the texts, parts
  *  that are our own words are dropped and counted in `own`, and no part left is
@@ -252,9 +280,8 @@ export function readReplyParts(answer: string, texts?: CheckedTexts): { parts: R
   // the object, or a raw line break inside a label, no longer loses the answer
   // (issue 863).
   const raw = readObject(a);
-  if (!raw) return { unread: 'json' };
-  const list = raw.parts;
-  if (!Array.isArray(list)) return { unread: 'shape' };
+  const list = Array.isArray(raw?.parts) ? raw.parts : looseParts(a);
+  if (!list) return { unread: raw ? 'shape' : 'json' };
   if (list.length > REPLY_PARTS_READ_MAX) return { unread: 'too-many' };
   const isOwn = texts ? ownWords(texts) : () => false;
   const isBefore = texts?.earlier ? coveredBefore(texts) : () => false;

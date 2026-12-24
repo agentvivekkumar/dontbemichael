@@ -380,7 +380,9 @@ anything (`under-5s`, `5-15s`, `15-30s`, `30-60s`, `over-60s`, `never`), because
 a blank screen could not tell a slow start from a stuck one (issue 872). When Claude
 never took the question on a screen with no name, `screen` says which kind it
 was: `starting`, `empty-box` (ready, the question was lost), `typed` (there but
-not sent) or `unknown`, never its text (issue 873). Times are bands only (`under-1m`, `1-5m`, `5-15m`, `15-60m`,
+not sent) or `unknown`, never its text (issue 873). `reply` says how an unreadable answer
+was laid out; a list with no object around it is `list` or `list-after-words`, where it used
+to report as `prose-first` (issue 883). Times are bands only (`under-1m`, `1-5m`, `5-15m`, `15-60m`,
 `1-4h`, `over-4h`, `never`). Context is rendered as `context.<key>` rows, is
 not in the fingerprint (a failure groups the same whatever its context), and a
 bad entry is dropped by the app rather than losing the report; the validator
