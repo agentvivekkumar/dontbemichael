@@ -49,7 +49,7 @@ moving, and brings you only the decisions that need you.
 - A question stays on Ask me until you answer it, Michael withdraws it, or you delete the team
   member who asked, and your answer goes only to Michael.
 - A file Michael names in a reply, an Ask me card or a task shows as a chip. Markdown, text, JSON,
-  CSV and pictures open in an office tab beside Who talks to whom and refresh when the file
+  CSV and pictures open in an office tab beside Pulse and refresh when the file
   changes; Word files show in a tab with their headings, lists and tables, and Excel, PowerPoint
   and PDF files show their words, each with Open in app for the file itself. Only files in the
   office and team folders open. A team folder named on a card opens that folder. Any full path
@@ -404,8 +404,7 @@ moving, and brings you only the decisions that need you.
   which opens with the tour and stays until you have read it. It happens once per office. An
   office with no team shows a card with Hire on the floor until someone joins.
 - Every team member has a Profile, Access, Messages, Memory and Work tab written for owners, not
-  developers. Views for the task board and for who talks to whom, over any time from the last hour
-  to the last month.
+  developers. The task board has a view of its own.
 - A person's panel and Edit agent open wide in the center of the window for long reading and
   writing, and leaving Edit with unsaved changes asks first.
 - When a team member's AI engine stops reporting to the app, Needs you says so with Restart.

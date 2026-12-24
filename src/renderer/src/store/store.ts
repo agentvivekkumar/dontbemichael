@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { OfficeOpening } from '@/shell/clockingIn';
 import type { FirstDayRecord } from '@shared/firstDay';
+import { SHOW_WHO_TALKS } from '@shared/buildFeatures';
 import type { FirstLook } from '@/shell/firstDay';
 import type { AccentColorName } from '@/design/tokens';
 import type { OfficeCharacterName } from '@/scene/office/cast';
@@ -557,7 +558,7 @@ export type FloorView = 'office' | 'tasks' | 'pulse' | 'graph' | 'file' | 'case-
 const initialFloorView: FloorView = (() => {
   try {
     const v = window.localStorage.getItem(LS_FLOOR_VIEW);
-    return v === 'tasks' || v === 'graph' || v === 'pulse' ? v : 'office';
+    return v === 'tasks' || (v === 'graph' && SHOW_WHO_TALKS) || v === 'pulse' ? v : 'office';
   } catch { return 'office'; }
 })();
 
@@ -1534,7 +1535,9 @@ export const useStore = create<State>((set, get) => ({
   clearPendingHires: () => set((s) => ({
     hireQueue: clearHireQueue(s.hireQueue)
   })),
-  setFloorView: (view) => {
+  setFloorView: (asked) => {
+    // A hidden view has no tab to leave it by, so a link to it opens the office.
+    const view = asked === 'graph' && !SHOW_WHO_TALKS ? 'office' : asked;
     // A file tab is never saved: after a restart the app opens on the last
     // fixed view (open-file-tab.md, R4).
     if (view === 'file' || view === 'case-study') { set({ floorView: view }); return; }

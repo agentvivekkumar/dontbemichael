@@ -439,7 +439,7 @@ One window, four regions. Nothing else is permanent.
 | Top bar (56): lockup, view tabs, clock, version, icons, Needs  |
 +---------------------------------------------+-----------------+
 | Stage (fills)                               | Right column    |
-|   Office / Tasks / Who talks to whom        | (420, resizable)|
+|   Office / Tasks / Pulse                    | (420, resizable)|
 |                                             |                 |
 | Bottom bar (50, floats 24 above the edge)   |                 |
 +---------------------------------------------+-----------------+
@@ -448,7 +448,7 @@ One window, four regions. Nothing else is permanent.
 | Region | Size | Holds |
 |---|---|---|
 | Top bar | 56 px, ground `chrome` under `card` at 70% | §7.1 |
-| Stage | Fills | The current view (§7.2): Office (studio, §8), Tasks (§7.20), Pulse (§7.27), Who talks to whom (§7.22) |
+| Stage | Fills | The current view (§7.2): Office (studio, §8), Tasks (§7.20), Pulse (§7.27); Who talks to whom (§7.22) is hidden |
 | Right column | 420 px default, 320 min, 1200 max and never closer than 360 px to the window's left edge, drag to resize (SidebarSplitter, double click resets to 420; its grip shows only on hover); a person's or Michael's panel can also open wide in the center (§7.6) | Closed by default: while nothing waits and nobody is open the column is not there and the office takes the window (`bleed` 0, no splitter). Otherwise the Needs you board, the selected person's panel or Michael's panel (§7.6). Work tab widens it to 480. It has no ground of its own (owner, 2026-09-30: a panel behind cards is a layer too many): the Needs you heading and cards, and the person and Michael panels (cards themselves), sit straight on the stage, which runs on underneath (`StudioStage` `bleed`); the scene still fits the space left of it |
 | Bottom bar | 50 px tall, floats 24 px left, 22 px right and 26 px above the stage's bottom edge | Talk to Michael composer, next job chip and Hire (§7.19) |
 
@@ -527,7 +527,8 @@ layer, so the update badge's cards keep competing at 400.
 
 ### 7.2 View tabs (TopBar)
 
-Office, Tasks, Pulse (§7.27), Who talks to whom, then any **file tabs** (docs/designs/open-file-tab.md).
+Office, Tasks, Pulse (§7.27), then any **file tabs** (docs/designs/open-file-tab.md). Who talks to whom
+(§7.22) is hidden (owner, 2026-12-23): `SHOW_WHO_TALKS` in `src/shared/buildFeatures.ts`.
 Tab: `t-ui` 500, `ink-2`, padding 7 × 13, `r-md`.
 Active: `ink` fill, white text (dark mode: `ink` fill `#ECEAF4`, text `#14131C`). No tab
 carries a count: the Needs you button (§7.5) is the one coral number, what is waiting on
@@ -1250,6 +1251,8 @@ Centered overlay over the stage (never over the right column), 528 px wide, `r-2
   "Close" with an `Esc` key hint. Esc closes.
 
 ### 7.22 Who talks to whom (MemoryGraphPanel)
+
+Hidden since 2026-12-23 (owner: not useful enough); the design is kept for if it returns.
 
 - Canvas on the stage: `floor` tinted, `r-2xl`, a 24 × 18 px dot grid at 55%.
 - Toolbar card top left: title `t-panel`, a time range select (Last 1 hour, 4 hours,

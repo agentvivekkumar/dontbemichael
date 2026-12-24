@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useStore, type FloorView, ACTION_CLOCKING_IN } from '@/store/store';
 import { stillOut } from './clockingIn';
 import { setupCardOn } from '@shared/firstDay';
+import { SHOW_WHO_TALKS } from '@shared/buildFeatures';
 import { Icon } from '@/components/Icon';
 import { useAppTheme, toggleAppTheme } from '@/design/theme';
 import { notifyThemeChangeAll } from '@/components/terminalPool';
@@ -119,7 +120,7 @@ export function ViewTabs() {
       {tab('office', t('floorView.office'))}
       {tab('tasks', t('floorView.tasks'))}
       {tab('pulse', t('floorView.pulse'))}
-      {tab('graph', t('floorView.graph'))}
+      {SHOW_WHO_TALKS && tab('graph', t('floorView.graph'))}
       {/* Files opened from a reply or a card (docs/designs/open-file-tab.md):
           after a hairline, each a select button and a close button side by
           side. They shrink to fit (DD2); the fixed tabs and Needs you never move. */}

@@ -75,15 +75,17 @@ function freshRun(saved, body) {
   return JSON.parse(execFileSync(process.execPath, ['-e', script], { cwd: path.resolve(__dirname, '..'), encoding: 'utf8' }));
 }
 
-test('the floor has a GRAPH view, remembered like the others', () => {
+test('Who talks to whom is hidden: an office left on it opens on Office, and a link to it opens Office', () => {
+  // Value: protects=no owner is left on a view with no tab to leave it by (owner, 2026-12-23); fails_when=a saved graph view still opens, or a link shows it; why_new=the tab is hidden; seam=none; no_claim=the graph itself, kept behind the switch
   const r = freshRun({ 'cth.floorView': 'graph' }, `
-    const first = store.getState().floorView;
-    store.getState().setFloorView('office');
-    return { first, saved: mem['cth.floorView'] };`);
-  assert.deepEqual(r, { first: 'graph', saved: 'office' });
+    const first = store.getState().floorView, fixed = store.getState().lastFixedView;
+    store.getState().setFloorView('tasks');
+    store.getState().setFloorView('graph');
+    return { first, fixed, linked: store.getState().floorView, saved: mem['cth.floorView'] };`);
+  assert.deepEqual(r, { first: 'office', fixed: 'office', linked: 'office', saved: 'office' });
   const app = read('src/renderer/src/App.tsx');
   assert.match(app, /\{floorView === 'graph' && \(\s*<MemoryGraphPanel godId=\{godId\} onJumpToMemory=\{\(id\) => useStore\.getState\(\)\.openAgentMemory\(id\)\} \/>/);
-  assert.match(read('src/renderer/src/shell/TopBar.tsx'), /tab\('graph', t\('floorView\.graph'\)\)/);
+  assert.match(read('src/renderer/src/shell/TopBar.tsx'), /\{SHOW_WHO_TALKS && tab\('graph', t\('floorView\.graph'\)\)\}/);
 });
 
 test('clicking an agent in the graph opens its memory on Michael\'s panel', () => {

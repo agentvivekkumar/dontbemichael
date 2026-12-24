@@ -46,6 +46,11 @@ export const SHOW_DELIVERY_SWITCH = false;
  *  when it was on, and nothing changes for an office that never set it. */
 export const SHOW_SIMPLE_MODE_SWITCH = false;
 
+/** Who talks to whom: the view tab that drew the team's messages as a graph.
+ *  Not useful enough to owners to keep a tab (owner, 2026-12-23). An office
+ *  last left on it opens on Office. */
+export const SHOW_WHO_TALKS = false;
+
 /** Mailboxes: the Mailboxes block in Settings → Connections, the Email
  *  section on an agent's Capabilities tab, the mailbox option in the hire
  *  wizard, and the mailbox posts and tags on the office floor. While off, no
