@@ -633,6 +633,12 @@ export function AskMeTab() {
             />
           );
         }
+        // See full context only when it leads somewhere new: the card's background,
+        // its result, or other questions and answers (owner, 2026-10-12: it opened
+        // to a repeat of the question). Agents write tasks.json, so check types.
+        const moreContext = (typeof t.description === 'string' && t.description.trim() !== '')
+          || (typeof t.result === 'string' && t.result.trim() !== '')
+          || (t.humanQA?.length ?? 0) > 1;
         if (foundationId) {
           // The member whose work hit it (D11) is named; card and chip wear the
           // area the question is about (design review D2, D3, 3A).
@@ -650,6 +656,7 @@ export function AskMeTab() {
               memberName={(mid) => agents.find((a) => a.id === mid)?.name}
               onAnswer={(text) => sendAnswer(row, text)}
               onSaved={(how, list) => setFoundationSaved({ how, at: Date.now(), ...(list ? { list } : {}) })}
+              onContext={moreContext ? () => openTaskDetail(t.id) : undefined}
             />
           );
         }
@@ -659,12 +666,6 @@ export function AskMeTab() {
         const dept = rowDept(row);
         const fam = famOf(dept);
         const answered = t.humanQA?.filter((e) => e.a).length ?? 0;
-        // See full context only when it leads somewhere new: the card's background,
-        // its result, or other questions and answers (owner, 2026-10-12: it opened
-        // to a repeat of the question). Agents write tasks.json, so check types.
-        const moreContext = (typeof t.description === 'string' && t.description.trim() !== '')
-          || (typeof t.result === 'string' && t.result.trim() !== '')
-          || (t.humanQA?.length ?? 0) > 1;
         const draft = drafts[row.key] ?? '';
         const shape = readAskShape(open);
         const pk = picks[row.key] ?? {};

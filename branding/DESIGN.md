@@ -1822,8 +1822,10 @@ review 2026-11-03). Same card as §7.27a, with these changes:
   "960 of 1,000" in `ink-3`, `coral-text` once over.
 - **Seen rows** under "Seen, not on the list" with its (i) ("About seen items"): `amber-soft`,
   `r-lg`, newest first, three shown then a quiet "Show N more". The name 12.5 px semibold,
-  clamped to two lines, `dir="auto"`; under it the app's own line in `amber-text` 11 px: the
-  member, the file it was seen in, the day. Add is a 26 px secondary button; Not ours and Decide
+  clamped to two lines, `dir="auto"`; under it what the thing is, in the member's own words
+  (`ink-2` 11.5 px, plain text, never cut), then the app's own line in `amber-text` 11 px: the
+  member and the day, then the file it was seen in as a file chip that opens
+  (`docs/designs/seen-item-context.md`). An item with no note or no file leaves that line out. Add is a 26 px secondary button; Not ours and Decide
   later are quiet links with 24 px targets, each named for its item.
   - Add is saved at once (owner, 2026-11-18): the name goes on the saved list, known so far, and
     on a new line in the box; the row becomes a `green-soft` line "Card ending 1005 is on the
@@ -1834,6 +1836,7 @@ review 2026-11-03). Same card as §7.27a, with these changes:
     Undo. Focus moves to the next undecided Add, else to Save; each change is spoken politely.
   - Each settled line ends in a quiet × ("Close the line about Card ending 1005") that hides the
     line on this card and keeps the choice.
+- **See full context** leads the footer when the card has background to read, as on every card.
 - **Primary button**: "Save as the whole list"; "Save the list so far" while an item is put off;
   "Still all of them" on a card past its shelf life whose box matches the saved list. Held until
   every seen item is added, not ours or put off. It never truncates.

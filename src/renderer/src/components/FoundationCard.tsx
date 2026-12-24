@@ -4,6 +4,7 @@ import { GrowingTextarea } from './GrowingTextarea';
 import { PixelButton } from './PixelButton';
 import { AgentAvatar } from './AgentAvatar';
 import { FileText } from './FileChip';
+import { SourceRow } from './SourceRow';
 import { InfoTip } from './InfoTip';
 import { askedAgo } from './askHeadline';
 import { useStore } from '@/store/store';
@@ -47,7 +48,7 @@ const COUNTER_FROM = 40;
  * so a few settled today stay settled. Save waits until every seen item has
  * one of the three; with one put off it saves the list so far.
  */
-export function FoundationCard({ id, rowKey, taskId, q, askedAt, raiserId, raiserName, raiserIsMember = true, memberName, chipStyle, areaName, hidden = false, foundations, onAnswer, onSaved }: {
+export function FoundationCard({ id, rowKey, taskId, q, askedAt, raiserId, raiserName, raiserIsMember = true, memberName, chipStyle, areaName, hidden = false, foundations, onAnswer, onSaved, onContext }: {
   id: FoundationId;
   rowKey: string;
   taskId: string;
@@ -75,6 +76,8 @@ export function FoundationCard({ id, rowKey, taskId, q, askedAt, raiserId, raise
    *  so the board says it): written into the foundations, to Michael to add,
    *  or neither; for a list, whether it was the whole list. */
   onSaved?: (how: 'saved' | 'michael' | 'failed', list?: 'whole' | 'soFar') => void;
+  /** Opens the card's background; left out when there is none to read. */
+  onContext?: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const hintId = useId();
@@ -382,9 +385,12 @@ export function FoundationCard({ id, rowKey, taskId, q, askedAt, raiserId, raise
                 ) : (
                   <div style={{ padding: '8px 10px', borderRadius: 'var(--cth-r-lg)', background: 'var(--cth-amber-soft)' }}>
                     <div dir="auto" title={s.item} style={{ fontSize: 12.5, fontWeight: 600, lineHeight: '17px', color: 'var(--cth-ink)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{s.item}</div>
+                    {/* What it is, in the member's words. Plain text: it can repeat a stranger's. */}
+                    {s.note && <div dir="auto" style={{ marginTop: 2, fontSize: 11.5, lineHeight: '16px', color: 'var(--cth-ink-2)', overflowWrap: 'anywhere' }}>{s.note}</div>}
                     <div dir="auto" style={{ marginTop: 2, fontSize: 11, lineHeight: '15px', color: 'var(--cth-amber-text)' }}>
-                      {[nameOf(s.by), s.ref ? s.ref.split(/[\\/]/).pop() : '', day(s.at)].filter(Boolean).join(' · ')}
+                      {[nameOf(s.by), day(s.at)].filter(Boolean).join(' · ')}
                     </div>
+                    {s.ref && <SeenFile path={s.ref} by={s.by} />}
                     <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginTop: 6, flexWrap: 'wrap' }}>
                       <button type="button" data-seen-add={s.id} disabled={busy || !loaded} onClick={() => void addItem(s)} aria-label={t('foundations.card.seenAddLabel', { item: s.item })} style={seenAddButton}>
                         {t('foundations.card.seenAdd')}
@@ -450,6 +456,9 @@ export function FoundationCard({ id, rowKey, taskId, q, askedAt, raiserId, raise
       </div>
       {failed && <div role="alert" style={{ marginTop: 6, fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>{t(failed === 'save' ? 'foundations.card.failed' : failed === 'draft' ? 'foundations.card.failedDraft' : 'foundations.card.failedLater', { name: drafter })}</div>}
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 10, paddingTop: 8, borderTop: '1px solid var(--cth-line)', fontSize: 11, color: 'var(--cth-ink-3)', flexWrap: 'wrap' }}>
+        {onContext && (
+          <button type="button" onClick={onContext} title={t('askMe.openDetail')} style={{ ...quietLink, minHeight: 24, color: 'var(--cth-indigo-text)', fontWeight: 600 }}>{t('askMe.openTask')}</button>
+        )}
         {/* A retired question is no job's: no "use this" with nobody before it. */}
         {jobs.length > 0 && <span>{t('foundations.card.usedBy', { count: jobs.length, jobs: jobList })}</span>}
         <span style={{ marginInlineStart: 'auto' }}>{t('foundations.card.weekly')}</span>
@@ -487,6 +496,13 @@ const seenAddButton: CSSProperties = {
   background: 'var(--cth-card)', boxShadow: 'inset 0 0 0 1px var(--cth-line-2)', color: 'var(--cth-ink)',
   fontFamily: 'var(--cth-font-ui)', fontSize: 11.5, fontWeight: 600
 };
+/** The file a seen item was found in, opened as a card's sources are: the folder
+ *  check, Show in folder and Not found all come with it. */
+function SeenFile({ path, by }: { path: string; by: string }) {
+  const entry = useMemo(() => ({ sources: [{ label: path.split(/[\\/]/).pop() || path, url: path }] }), [path]);
+  return <SourceRow entry={entry} who={{ raisedBy: by }} margin="6px 0 0" />;
+}
+
 /** The × that closes a settled line: the line goes, the choice stays. */
 function CloseLine({ item, onClose }: { item: string; onClose: () => void }) {
   const { t } = useTranslation();

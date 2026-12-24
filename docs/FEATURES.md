@@ -265,8 +265,9 @@ moving, and brings you only the decisions that need you.
   words or with a file, which the app checks fits the question before the team can read it.
   Lists (what you sell, customers, competitors, where money moves, who owes whom, the team,
   systems, suppliers) stay open until you save the whole list. What the team's work saw that a list
-  lacks waits on its card to add, mark Not ours or decide later, and the money, systems and team
-  lists come back to be confirmed after a while.
+  lacks waits on its card with a note on what it is and the file it was seen in, to add, mark
+  Not ours or decide later, and the money, systems and team lists come back to be confirmed
+  after a while.
 - Business dictionary: what words mean in your business, how they relate and the rules that
   hold, built from what the team learns as it works. The team proposes only what passes four
   checks: not a value (those stay in Company foundations), a named need, a meaning that is ours
