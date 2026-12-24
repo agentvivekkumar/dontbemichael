@@ -40,6 +40,19 @@ test('the Today strings have no dashes and no markup', () => {
   }
 });
 
+test('from an hour out the time left shows its minutes, on the card, the chip and read aloud', () => {
+  // Value: protects=a meeting 2 h 50 min away never reads "in 2 h"; fails_when=one of the three drops the minutes again
+  const card = src('src/renderer/src/components/TodayCard.tsx');
+  for (const [withMinutes, whole] of [['inHourMin', 'inHour'], ['chipInHourMin', 'chipInHour']]) {
+    assert.ok(card.includes(`c.m ? t('today.${withMinutes}', { h: c.n, m: c.m }) : t('today.${whole}', { h: c.n })`), withMinutes);
+  }
+  assert.ok(card.includes("c.m ? t('today.spokenHourMin', { count: c.m, hours }) : hours"));
+  const en = JSON.parse(src('src/renderer/src/i18n/locales/en.json')).today;
+  assert.equal(en.inHourMin, 'in {{h}}h {{m}}m');
+  assert.equal(en.chipInHourMin, 'In {{h}}h {{m}}m');
+  assert.equal(en.spokenHourMin_other, '{{hours}} {{count}} minutes');
+});
+
 test('event text is rendered as text, never as HTML or markdown', () => {
   const card = src('src/renderer/src/components/TodayCard.tsx');
   assert.doesNotMatch(card, /dangerouslySetInnerHTML|MarkdownPreview/);
