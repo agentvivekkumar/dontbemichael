@@ -23,7 +23,7 @@ function office() {
   const calls = [];
   const told = [];
   let changed = 0;
-  let event = { id: 'ev1', summary: 'Intro call', htmlLink: 'https://calendar.google.com/ev1', attendees: [{ email: 'hello@acme.example', self: true }, { email: 'founder@client.example' }], hangoutLink: 'https://meet.google.com/abc' };
+  let event = { id: 'ev1', summary: 'Intro call', htmlLink: 'https://calendar.google.com/ev1', attendees: [{ email: 'hello@acme.example', self: true }, { email: 'founder@client.example' }], hangoutLink: 'https://meet.google.com/abc', start: { dateTime: '2026-12-10T09:00:00-06:00', timeZone: 'America/Chicago' }, end: { dateTime: '2026-12-10T09:30:00-06:00', timeZone: 'America/Chicago' } };
   const fetchImpl = async (url, init) => {
     const method = init?.method ?? 'GET';
     calls.push({ method, url, body: init?.body ? JSON.parse(init.body) : undefined });
@@ -40,7 +40,7 @@ function office() {
     make: (h) => google.makeHeldCalendarChange(deps, h)
   });
   deps.hold = (h) => store.hold(h);
-  return { dir, cfg, deps, store, calls, told, changed: () => changed, guests: (list) => { event = { ...event, attendees: list.map((email) => ({ email })) }; }, done: () => rmSync(dir, { recursive: true, force: true }) };
+  return { dir, cfg, deps, store, calls, told, changed: () => changed, at: (start, end, more = {}) => { event = { ...event, start, end, ...more }; }, guests: (list) => { event = { ...event, attendees: list.map((email) => ({ email })) }; }, done: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
 const move = { account: 'hello@acme.example', event_id: 'ev1', start: '2026-12-11T14:30:00-06:00', end: '2026-12-11T15:00:00-06:00', time_zone: 'America/Chicago', description: 'Intro call. 2:30 PM Austin.', notify_attendees: true };
@@ -174,6 +174,7 @@ test('cancel and invite: Approve deletes with a notice, and adds the held guests
     assert.equal(invite.eventId, 'ev9');
     await o.store.decide(cancel.id, 'approve');
     assert.ok(o.calls.some((c) => c.method === 'DELETE' && /events\/ev1\?sendUpdates=all$/.test(c.url)));
+    o.at({ dateTime: '2026-12-14T10:00:00-06:00' }, { dateTime: '2026-12-14T10:30:00-06:00' });
     await o.store.decide(invite.id, 'approve');
     const patch = o.calls.filter((c) => c.method === 'PATCH').pop();
     assert.match(patch.url, /events\/ev9\?sendUpdates=all$/);
@@ -282,4 +283,96 @@ test('a member set to Draft only since the change was held: Approve makes nothin
     assert.match(res.reason, /Draft only/);
     assert.equal(o.calls.filter((c) => c.method === 'PATCH').length, 0);
   } finally { o.done(); }
+});
+
+// The invite card of 24 Dec 2026 said who and what, and never when: the app
+// kept the event's title and link but not its time (owner's report).
+test('every card keeps when the event is, and an invite what else the guest sees', async () => {
+  // Value: protects=the owner approves an event they can place in their week; fails_when=an invite, a cancellation or a change is held without the event's own time; why_new=owner 2026-12-24 (Brad's invite); seam=handleGoogleRequest with a fake Google
+  const o = office();
+  try {
+    await google.handleGoogleRequest(o.deps, 'pam', 'calendar_create_event', { title: 'Weekly call', start: '2026-12-30T18:00:00-06:00', end: '2026-12-30T18:30:00-06:00', time_zone: 'America/Chicago', location: 'Room 2', attendees: ['lee@other.example'], notify_attendees: true });
+    await google.handleGoogleRequest(o.deps, 'pam', 'calendar_delete_event', { event_id: 'ev1', notify_attendees: true });
+    await google.handleGoogleRequest(o.deps, 'pam', 'calendar_update_event', move);
+    const [invite, cancel, change] = o.store.waiting();
+    assert.deepEqual(invite.event, { start: '2026-12-30T18:00:00-06:00', end: '2026-12-30T18:30:00-06:00', timeZone: 'America/Chicago', location: 'Room 2' });
+    const intro = { start: '2026-12-10T09:00:00-06:00', end: '2026-12-10T09:30:00-06:00', timeZone: 'America/Chicago', meet: true };
+    assert.deepEqual(cancel.event, intro);
+    assert.deepEqual(change.event, intro, 'the time it has now, beside the new one');
+    // Asked again after the event moved: one card, with the time it has now.
+    o.at({ dateTime: '2026-12-10T11:00:00-06:00' }, { dateTime: '2026-12-10T11:30:00-06:00' }, { recurrence: ['RRULE:FREQ=WEEKLY'] });
+    await google.handleGoogleRequest(o.deps, 'pam', 'calendar_delete_event', { event_id: 'ev1', notify_attendees: true });
+    assert.equal(o.store.waiting().length, 3);
+    assert.equal(o.store.waiting()[1].event.start, '2026-12-10T11:00:00-06:00');
+    assert.equal(o.store.waiting()[1].event.repeats, true, 'a whole series says so');
+  } finally { o.done(); }
+});
+
+test('Approve never acts on a time the card did not show: a moved event comes back with its new time first', async () => {
+  // Value: protects=a held change does only what its card showed; fails_when=an event moved after the card came up is cancelled or its guests invited at the new time unseen, or the same time written another way is refused; why_new=the card now states a time; seam=handleGoogleRequest and the store with a fake Google
+  const o = office();
+  try {
+    await google.handleGoogleRequest(o.deps, 'pam', 'calendar_delete_event', { event_id: 'ev1', notify_attendees: true });
+    const [h] = o.store.waiting();
+    o.at({ dateTime: '2026-12-11T09:00:00-06:00' }, { dateTime: '2026-12-11T09:30:00-06:00' });
+    const res = await o.store.decide(h.id, 'approve');
+    assert.equal(res.ok, false);
+    assert.match(res.reason, /The event moved after this card came up\. The card now shows its new time\./);
+    assert.equal(o.calls.filter((c) => c.method === 'DELETE').length, 0);
+    assert.equal(o.told.length, 0, 'the member hears nothing yet');
+    assert.equal(o.store.waiting()[0].event.start, '2026-12-11T09:00:00-06:00');
+    assert.equal(JSON.parse(readFileSync(join(o.dir, 'calendar-held.json'), 'utf8')).held[0].event.start, '2026-12-11T09:00:00-06:00', 'kept across a restart');
+    // The same moment written in UTC is not a move.
+    o.at({ dateTime: '2026-12-11T15:00:00Z' }, { dateTime: '2026-12-11T15:30:00Z' });
+    assert.deepEqual(await o.store.decide(h.id, 'approve'), { ok: true });
+    assert.equal(o.calls.filter((c) => c.method === 'DELETE').length, 1);
+  } finally { o.done(); }
+});
+
+test('an event already gone still cancels cleanly, and a card held before times were kept still works', async () => {
+  // Value: protects=the time check adds no dead end; fails_when=a 404 on the read blocks a cancel, or a card from before the update can't be approved; why_new=the new read before Approve; seam=makeHeldCalendarChange with a fake Google
+  const o = office();
+  try {
+    const base = { id: 'c', agentId: 'pam', accountId: 'g1', account: 'hello@acme.example', calendarId: 'primary', eventId: 'ev1', title: 'Intro call', kind: 'cancel', what: {}, notify: true, state: 'waiting', created: 1 };
+    const gone = { ...o.deps, fetchImpl: async (url, init) => (init?.method === 'DELETE' ? json(410, { error: { code: 410, message: 'gone' } }) : json(404, { error: { code: 404, message: 'Not Found' } })) };
+    assert.deepEqual(await google.makeHeldCalendarChange(gone, { ...base, event: { start: '2026-12-10T09:00:00-06:00' } }), { ok: true });
+    o.at({ dateTime: '2026-12-20T09:00:00-06:00' }, { dateTime: '2026-12-20T09:30:00-06:00' });
+    assert.deepEqual(await google.makeHeldCalendarChange(o.deps, base), { ok: true });
+  } finally { o.done(); }
+});
+
+test('the cards say when: the event\'s time, old and new for a move, all day events, and a time written with no offset', (t) => {
+  // Value: protects=the time the owner reads is the time Google has; fails_when=a row is missing, an all day event runs a day long, or a time with no offset is read in the computer's zone (3 pm New York showed as 4 pm); why_new=owner 2026-12-24; seam=the real card rendered to HTML
+  const electron = require.resolve('electron');
+  require.cache[electron] = { id: electron, filename: electron, loaded: true, exports: {} };
+  globalThis.window ??= { cth: {} };
+  // The card reads only the member's name from the store; the portrait is not under test.
+  const Module = require('node:module');
+  const resolve = Module._resolveFilename;
+  Module._resolveFilename = function (req, ...rest) { return req === '@/store/store' ? 'stub:store' : req.startsWith('@/') ? 'stub:scene' : resolve.call(this, req, ...rest); };
+  t.after(() => { Module._resolveFilename = resolve; });
+  require.cache['stub:scene'] = { id: 'stub:scene', filename: 'stub:scene', loaded: true, exports: new Proxy({}, { get: () => () => null }) };
+  require.cache['stub:store'] = { id: 'stub:store', filename: 'stub:store', loaded: true, exports: { useStore: (f) => f({ agents: [], restorableAgents: [] }) } };
+  const { createElement } = require('react');
+  const { renderToStaticMarkup } = require('react-dom/server');
+  loadTs('src/renderer/src/i18n/index.ts');
+  const { CalendarHeldCards } = loadTs('src/renderer/src/components/CalendarHeldCards.tsx');
+  const base = { id: 'c', agentId: 'pam', accountId: 'g1', account: 'hello@acme.example', calendarId: 'primary', eventId: 'ev1', title: 'Weekly call', what: {}, notify: true, state: 'waiting', created: 1 };
+  const text = (h) => renderToStaticMarkup(createElement(CalendarHeldCards, { held: [{ ...base, ...h }], refresh() {} })).replace(/<[^>]+>/g, '|').replace(/\|+/g, '|').replace(/[\u202f\u00a0]/g, ' ');
+  const event = { start: '2026-12-30T18:00:00-06:00', end: '2026-12-30T18:30:00-06:00', timeZone: 'America/Chicago', location: 'Room 2', meet: true };
+  const invite = text({ kind: 'invite', event, what: { invite: ['lee@other.example'] } });
+  assert.match(invite, /\|Event\|Weekly call\|When\|Wed[^|]*30[^|]*6:00 PM to 6:30 PM CST\|Calendar\|/);
+  assert.match(invite, /\|Place\|Room 2\|Video\|Google Meet\|Invite\|lee@other\.example\|/);
+  assert.match(text({ kind: 'cancel', event }), /\|When\|Wed[^|]*6:00 PM to 6:30 PM CST\|/);
+  assert.match(text({ kind: 'cancel', event: { ...event, repeats: true } }), /\|When\|Whole series, first on Wed[^|]*6:30 PM CST\|/);
+  assert.match(text({ kind: 'change', event, what: { title: 'New name' } }), /\|When\|Wed[^|]*6:00 PM[^|]*\|.*\|New title\|New name\|/);
+  const moved = text({ kind: 'change', event, what: { start: '2026-12-31T15:00:00', end: '2026-12-31T15:30:00', timeZone: 'America/New_York' } });
+  assert.match(moved, /\|Old time\|Wed[^|]*6:00 PM[^|]*\|New time\|Thu[^|]*31[^|]*3:00 PM to 3:30 PM EST\|/);
+  assert.doesNotMatch(moved, /\|When\|/);
+  const day = text({ kind: 'cancel', event: { start: '2026-12-30', end: '2026-12-31' } });
+  assert.match(day, /\|When\|Wed[^|]*30\|/);
+  assert.match(text({ kind: 'cancel', event: { start: '2026-12-30', end: '2027-01-02' } }), /\|When\|Wed[^|]* to Fri[^|]*1\|/);
+  // Held before times were kept, or with a date nobody can read: still a card.
+  assert.doesNotMatch(text({ kind: 'invite', what: { invite: ['lee@other.example'] } }), /\|When\|/);
+  assert.match(text({ kind: 'cancel', event: { start: '2026-13-45', end: '2026-13-46' } }), /2026-13-45/);
 });

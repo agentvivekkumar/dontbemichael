@@ -828,7 +828,9 @@ moving, and brings you only the decisions that need you.
   and for any member whose job sends that work elsewhere. Use it saves the job; Not now keeps it a
   one time hand off.
 - Approve on Needs you makes a held calendar change at Google and tells the member; undecided
-  after a day, it is not made. A guest added since it was held stays.
+  after a day, it is not made. A guest added since it was held stays. The card says when the event
+  is, and the old and new time for a move; one that moves while the card waits shows its new time
+  before Approve does anything.
 - Offered meeting times are the earliest free ones, an email that offers times has a Find earlier
   times link, and a card never asks you what the calendar answers.
 - A card's description leads with who it waits on, then a dated timeline, newest first; Michael

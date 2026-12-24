@@ -28,34 +28,60 @@ const meta: CSSProperties = { fontSize: 11.5, lineHeight: '17px', color: 'var(--
 const label: CSSProperties = { color: 'var(--cth-ink-3)' };
 const value: CSSProperties = { overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' };
 
+const isDay = (v: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(v);
+
+/** The moment a start or end names. One written with no offset is that clock
+ *  time in the event's own zone, which is how Google takes it. */
+function momentOf(v: string, timeZone?: string): Date {
+  const d = new Date(v);
+  if (!timeZone || Number.isNaN(d.getTime()) || /(?:z|[+-]\d{2}:?\d{2})$/i.test(v)) return d;
+  const clock = Date.parse(`${v}Z`);
+  let at = clock;
+  // Twice, so a time just after the clocks change lands right.
+  try { for (let i = 0; i < 2; i++) at += clock - Date.parse(`${new Date(at).toLocaleString('sv-SE', { timeZone }).replace(' ', 'T')}Z`); } catch { return d; }
+  return Number.isNaN(at) ? d : new Date(at);
+}
+
 /** A start or end as the owner reads it: in the event's time zone when it gave one. */
 export function calendarWhen(v: string, timeZone?: string, zoneOnly?: string): string {
-  if (/^\d{4}-\d{2}-\d{2}$/.test(v)) {
+  if (isDay(v)) {
     const d = new Date(`${v}T12:00:00`);
     return Number.isNaN(d.getTime()) ? v : d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
   }
-  const d = new Date(v);
-  if (Number.isNaN(d.getTime())) return v;
   // zoneOnly: shown in that zone, without naming it.
   const zone = timeZone ?? zoneOnly;
+  const d = momentOf(v, zone);
+  if (Number.isNaN(d.getTime())) return v;
   const opts: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZoneName: timeZone ? 'short' : undefined };
   try { return d.toLocaleString(undefined, { ...opts, ...(zone ? { timeZone: zone } : {}) }); } catch { return d.toLocaleString(undefined, { ...opts, timeZoneName: undefined }); }
 }
 
 /** The day a start or end falls on, in the event's time zone. */
 function dayOf(v: string, timeZone?: string): string {
-  if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
-  const d = new Date(v);
+  if (isDay(v)) return v;
+  const d = momentOf(v, timeZone);
   if (Number.isNaN(d.getTime())) return v;
   try { return d.toLocaleDateString('en-CA', timeZone ? { timeZone } : {}); } catch { return d.toLocaleDateString('en-CA'); }
 }
 
 /** The end of a range: only its time when it ends the day it starts. */
 export function calendarEnd(start: string, end: string, timeZone?: string): string {
-  if (/^\d{4}-\d{2}-\d{2}$/.test(end) || dayOf(start, timeZone) !== dayOf(end, timeZone)) return calendarWhen(end, timeZone);
-  const d = new Date(end);
+  if (isDay(end) || dayOf(start, timeZone) !== dayOf(end, timeZone)) return calendarWhen(end, timeZone);
+  const d = momentOf(end, timeZone);
   const opts: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit', timeZoneName: timeZone ? 'short' : undefined };
   try { return d.toLocaleTimeString(undefined, { ...opts, ...(timeZone ? { timeZone } : {}) }); } catch { return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); }
+}
+
+/** An event's start and end in one line, or null when it gives neither. */
+export function calendarRange(w: { start?: string; end?: string; timeZone?: string }, range: (from: string, to: string) => string): string | null {
+  const { start, timeZone } = w;
+  let end = w.end;
+  // An all day event ends the day before the date Google gives as its end.
+  if (end && isDay(end)) { const d = new Date(`${end}T12:00:00Z`); if (!Number.isNaN(d.getTime())) { d.setUTCDate(d.getUTCDate() - 1); end = d.toISOString().slice(0, 10); } }
+  if (!start || !end || (isDay(end) && end === start)) return start ? calendarWhen(start, timeZone) : end ? calendarWhen(end, timeZone) : null;
+  // The start without its zone when the end on the same day carries it.
+  const sameDay = !isDay(end) && dayOf(start, timeZone) === dayOf(end, timeZone);
+  return range(sameDay ? calendarWhen(start, undefined, timeZone) : calendarWhen(start, timeZone), calendarEnd(start, end, timeZone));
 }
 
 function HeldCard({ h, refresh, look: lk, hide, fold: f }: { h: HeldCalendarChange; refresh: () => void; look?: MemberLook; hide: boolean; fold: FoldControl }) {
@@ -80,19 +106,33 @@ function HeldCard({ h, refresh, look: lk, hide, fold: f }: { h: HeldCalendarChan
     }
   };
 
-  // The start without its zone when the end on the same day carries it.
-  const sameDay = !!(w.start && w.end && !/^\d{4}-\d{2}-\d{2}$/.test(w.end) && dayOf(w.start, w.timeZone) === dayOf(w.end, w.timeZone));
-  const when = w.start && w.end
-    ? t('calendarHeld.range', { from: sameDay ? calendarWhen(w.start, undefined, w.timeZone) : calendarWhen(w.start, w.timeZone), to: calendarEnd(w.start, w.end, w.timeZone) })
-    : w.start ? calendarWhen(w.start, w.timeZone) : w.end ? calendarWhen(w.end, w.timeZone) : null;
+  const range = (from: string, to: string): string => t('calendarHeld.range', { from, to });
+  const ev = h.event ?? {};
+  const at = calendarRange(ev, range);
+  const now = at && ev.repeats ? t('calendarHeld.repeats', { when: at }) : at;
+  const next = calendarRange(w, range);
+  const when = next ?? now;
+  const times: Array<[string, string]> = [
+    ...(now ? [[t(next ? 'calendarHeld.was' : 'calendarHeld.at'), now] as [string, string]] : []),
+    ...(next ? [[t('calendarHeld.when'), next] as [string, string]] : [])
+  ];
   const rows: Array<[string, string]> = [
-    ...(when ? [[t('calendarHeld.when'), when] as [string, string]] : []),
+    // An invited guest sees where it is too.
+    ...(h.kind === 'invite' && ev.location ? [[t('calendarHeld.where'), ev.location] as [string, string]] : []),
+    ...(h.kind === 'invite' && ev.meet ? [[t('calendarHeld.video'), t('calendarHeld.videoMeet')] as [string, string]] : []),
     ...(w.title !== undefined ? [[t('calendarHeld.title'), w.title] as [string, string]] : []),
     ...(w.location !== undefined ? [[t('calendarHeld.place'), w.location] as [string, string]] : []),
     ...(w.description !== undefined ? [[t('calendarHeld.notes'), w.description] as [string, string]] : []),
     ...(w.invite?.length ? [[t('calendarHeld.invite'), w.invite.join(', ')] as [string, string]] : []),
     ...(w.remove?.length ? [[t('calendarHeld.remove'), w.remove.join(', ')] as [string, string]] : [])
   ];
+
+  const show = (list: Array<[string, string]>): JSX.Element[] => list.map(([k, v]) => (
+    <span key={k} style={{ display: 'contents' }}>
+      <span style={label}>{k}</span>
+      <span style={{ ...value, color: 'var(--cth-ink)' }} dir="auto">{v}</span>
+    </span>
+  ));
 
   return (
     <section
@@ -112,14 +152,10 @@ function HeldCard({ h, refresh, look: lk, hide, fold: f }: { h: HeldCalendarChan
         <div style={meta}>
           <span style={label}>{t('calendarHeld.event')}</span>
           <span style={{ ...value, fontWeight: 600, color: 'var(--cth-ink)' }} dir="auto">{h.title}</span>
+          {show(times)}
           <span style={label}>{t('calendarHeld.calendar')}</span>
           <span style={value}>{h.account}</span>
-          {rows.map(([k, v]) => (
-            <span key={k} style={{ display: 'contents' }}>
-              <span style={label}>{k}</span>
-              <span style={{ ...value, color: 'var(--cth-ink)' }} dir="auto">{v}</span>
-            </span>
-          ))}
+          {show(rows)}
         </div>
         {(h.kind === 'cancel' || w.meet) && (
           <div style={{ fontSize: 12, lineHeight: '17px', fontWeight: 600, color: h.kind === 'cancel' ? 'var(--cth-coral-text)' : 'var(--cth-ink)' }}>

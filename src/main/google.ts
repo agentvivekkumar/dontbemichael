@@ -14,7 +14,7 @@ import type { AgentCapabilities } from '../shared/mailboxes';
 import {
   hasMailScope,
   GOOGLE_SERVICES, GOOGLE_TOOLS, googleAccess, guestSending, outsideGuests, googleToolsJustAttached, secretRefForGoogle, servicesFromScopes, withoutAccount,
-  type GoogleAccessConfig, type GoogleAccount, type GoogleLevel, type GoogleService, type HeldCalendarChange
+  type GoogleAccessConfig, type GoogleAccount, type GoogleLevel, type GoogleService, type HeldCalendarChange, type HeldEventNow
 } from '../shared/google';
 import { FLAGGED_NOTE, UNTRUSTED_NOTE, flagInstructionLike } from '../shared/untrustedText';
 import { GoogleAuthError, type GoogleTokens } from './googleAuth';
@@ -108,7 +108,7 @@ interface GEvent {
   start?: { dateTime?: string; date?: string; timeZone?: string }; end?: { dateTime?: string; date?: string; timeZone?: string };
   organizer?: { email?: string; self?: boolean }; creator?: { email?: string };
   attendees?: Array<{ email?: string; displayName?: string; responseStatus?: string; self?: boolean; organizer?: boolean }>;
-  hangoutLink?: string; recurringEventId?: string; iCalUID?: string; eventType?: string;
+  hangoutLink?: string; recurringEventId?: string; recurrence?: string[]; iCalUID?: string; eventType?: string;
   conferenceData?: { createRequest?: { status?: { statusCode?: string } }; entryPoints?: Array<{ entryPointType?: string; uri?: string }> };
 }
 
@@ -162,6 +162,23 @@ const sendUpdates = (b: Record<string, unknown>): string => (b.notify_attendees 
 
 /** The query for a create or update: who Google tells, and Meet when asked. */
 const writeQuery = (b: Record<string, unknown>): string => `sendUpdates=${sendUpdates(b)}${b.add_meet_link === true ? '&conferenceDataVersion=1' : ''}`;
+
+/** When an event is, for the owner's card (HeldCalendarChange.event). */
+function eventNow(e: GEvent | undefined): HeldEventNow {
+  const at = (w: GEvent['start']): string | undefined => w?.dateTime ?? w?.date;
+  const start = at(e?.start); const end = at(e?.end);
+  const meet = !!meetOf(e, false).meet || e?.conferenceData?.createRequest?.status?.statusCode === 'pending';
+  return {
+    ...(start ? { start } : {}), ...(end ? { end } : {}), ...(e?.start?.timeZone ? { timeZone: e.start.timeZone } : {}),
+    ...(e?.location ? { location: e.location } : {}), ...(meet ? { meet } : {}), ...(e?.recurrence?.length ? { repeats: true } : {})
+  };
+}
+
+/** Whether an event is still when the owner's card says, however it is written. */
+function sameTime(a: HeldEventNow, b: HeldEventNow): boolean {
+  const key = (v?: string): string | number => (!v || /^\d{4}-\d{2}-\d{2}$/.test(v) ? v ?? '' : Date.parse(v));
+  return key(a.start) === key(b.start) && key(a.end) === key(b.end);
+}
 
 /** The Meet link on a written event, or why it is not there yet. */
 function meetOf(r: GEvent | undefined, asked: boolean): Record<string, unknown> {
@@ -255,7 +272,7 @@ export async function handleGoogleRequest(deps: GoogleRequestDeps, agentId: stri
           if (held.length) {
             out.guests_not_invited = held;
             if (mode === 'approval') {
-              const kept = !!r?.id && hold(deps, { agentId, accountId: acct.id, account: acct.email, calendarId: calRaw, eventId: r.id, title: String(e.body!.summary ?? ''), ...(r.htmlLink ? { link: r.htmlLink } : {}), kind: 'invite', what: { invite: held }, notify: sendUpdates(body) === 'all' });
+              const kept = !!r?.id && hold(deps, { agentId, accountId: acct.id, account: acct.email, calendarId: calRaw, eventId: r.id, title: String(e.body!.summary ?? ''), ...(r.htmlLink ? { link: r.htmlLink } : {}), event: eventNow({ start: e.body!.start as GEvent['start'], end: e.body!.end as GEvent['end'], location: e.body!.location as string | undefined, ...r }), kind: 'invite', what: { invite: held }, notify: sendUpdates(body) === 'all' });
               out.why = kept
                 ? 'Your email is set to Send on approval, so people outside the business were not invited yet. The owner has the invite on Needs you; if they approve, the app invites them and tells you. Do not invite them another way.'
                 : 'Your email is set to Send on approval, so people outside the business were not invited. Tell Michael who should be invited; the card for the owner could not be made, so do not invite them another way.';
@@ -292,7 +309,7 @@ export async function handleGoogleRequest(deps: GoogleRequestDeps, agentId: stri
                   ...(p.description !== undefined ? { description: String(p.description) } : {}),
                   ...(addedAll.length ? { invite: addedAll } : {}), ...(removedAll.length ? { remove: removedAll } : {}), ...(p.conferenceData ? { meet: true } : {})
                 };
-                if (!hold(deps, { agentId, accountId: acct.id, account: acct.email, calendarId: calRaw, eventId: id, title: String(cur?.summary ?? ''), ...(cur?.htmlLink ? { link: cur.htmlLink } : {}), kind: 'change', what, notify: sendUpdates(body) === 'all', patch: p })) return { status: 409, body: { error: 'This change reaches people outside the business and needs the owner, but the card could not be made. Nothing was changed. Tell Michael what should change.' } };
+                if (!hold(deps, { agentId, accountId: acct.id, account: acct.email, calendarId: calRaw, eventId: id, title: String(cur?.summary ?? ''), ...(cur?.htmlLink ? { link: cur.htmlLink } : {}), event: eventNow(cur), kind: 'change', what, notify: sendUpdates(body) === 'all', patch: p })) return { status: 409, body: { error: 'This change reaches people outside the business and needs the owner, but the card could not be made. Nothing was changed. Tell Michael what should change.' } };
                 return { status: 200, body: { account: acct.email, changed: false, waiting_for_owner: true, why: 'This event has or would get guests outside the business, and your email is set to Send on approval, so nothing was changed yet. The owner has this exact change on Needs you; if they approve, the app makes it and tells you. Do not make the change another way.' } };
               }
               return { status: 403, body: { error: 'This event has or would get guests outside the business, and your email is set to Draft only, so you cannot change what they see or invite them. Nothing was changed. Tell Michael what should change.' } };
@@ -320,7 +337,7 @@ export async function handleGoogleRequest(deps: GoogleRequestDeps, agentId: stri
             const outside = outsideGuests(cfg, (cur?.attendees ?? []).map((a) => a.email ?? '').filter(Boolean));
             if (outside.length) {
               if (mode === 'approval') {
-                if (!hold(deps, { agentId, accountId: acct.id, account: acct.email, calendarId: calRaw, eventId: id, title: String(cur?.summary ?? ''), ...(cur?.htmlLink ? { link: cur.htmlLink } : {}), kind: 'cancel', what: {}, notify: true })) return { status: 409, body: { error: 'Emailing a cancellation to people outside the business needs the owner, but the card could not be made. Nothing was deleted. Tell Michael.' } };
+                if (!hold(deps, { agentId, accountId: acct.id, account: acct.email, calendarId: calRaw, eventId: id, title: String(cur?.summary ?? ''), ...(cur?.htmlLink ? { link: cur.htmlLink } : {}), event: eventNow(cur), kind: 'cancel', what: {}, notify: true })) return { status: 409, body: { error: 'Emailing a cancellation to people outside the business needs the owner, but the card could not be made. Nothing was deleted. Tell Michael.' } };
                 return { status: 200, body: { account: acct.email, deleted: false, waiting_for_owner: true, why: 'This event has guests outside the business, and your email is set to Send on approval, so emailing them a cancellation waits for the owner. Nothing was deleted yet; if the owner approves on Needs you, the app cancels it and tells you. Do not do it another way.' } };
               }
               return { status: 403, body: { error: 'This event has guests outside the business, and your email is set to Draft only, so you cannot email them a cancellation. Nothing was deleted. Tell Michael, or delete it without notify_attendees.' } };
@@ -407,7 +424,7 @@ function hold(deps: GoogleRequestDeps, h: Omit<HeldCalendarChange, 'id' | 'state
  * Makes a held calendar change the owner approved, exactly as the tool
  * checked it. The member must still hold calendar change on the account.
  */
-export async function makeHeldCalendarChange(deps: GoogleRequestDeps, h: HeldCalendarChange): Promise<{ ok: true } | { ok: false; reason: string }> {
+export async function makeHeldCalendarChange(deps: GoogleRequestDeps, h: HeldCalendarChange): Promise<{ ok: true } | { ok: false; reason: string; event?: HeldEventNow }> {
   const cfg = deps.getConfig();
   const op = h.kind === 'cancel' ? 'calendar_delete_event' : 'calendar_update_event';
   const d = googleAccess(cfg, h.agentId, op, h.account);
@@ -419,6 +436,15 @@ export async function makeHeldCalendarChange(deps: GoogleRequestDeps, h: HeldCal
   const at = `${cal}/calendars/${enc(h.calendarId)}/events/${enc(h.eventId)}`;
   const send = `sendUpdates=${h.notify ? 'all' : 'none'}`;
   try {
+    // The owner approves the event at the time the card shows. One moved since
+    // comes back on the card with its new time first.
+    if (h.event?.start) {
+      let cur: GEvent | undefined;
+      // One already gone is left to the cancel below, which takes that as done.
+      try { cur = await api(deps, h.accountId, at) as GEvent; } catch (e) { if (!(h.kind === 'cancel' && e instanceof GoogleApiError && (e.status === 404 || e.status === 410))) throw e; }
+      const now = eventNow(cur);
+      if (now.start && cur?.status !== 'cancelled' && !sameTime(h.event, now)) return { ok: false, reason: 'The event moved after this card came up. The card now shows its new time. Check it and approve again.', event: now };
+    }
     if (h.kind === 'cancel') {
       try { await api(deps, h.accountId, `${at}?${send}`, { method: 'DELETE' }); } catch (e) { if (!(e instanceof GoogleApiError && e.status === 410)) throw e; }
     } else if (h.kind === 'invite') {

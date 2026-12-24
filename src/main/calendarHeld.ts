@@ -7,7 +7,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
-import { asksNewTime, type HeldCalendarChange } from '../shared/google';
+import { asksNewTime, type HeldCalendarChange, type HeldEventNow } from '../shared/google';
 import { writeFileAtomic } from './atomicFile';
 
 export interface CalendarHeldDeps {
@@ -16,8 +16,9 @@ export interface CalendarHeldDeps {
   tell(agentId: string, subject: string, body: string): void;
   /** Needs you reads the list again. */
   changed(): void;
-  /** Makes the change at Google. */
-  make(h: HeldCalendarChange): Promise<{ ok: true } | { ok: false; reason: string }>;
+  /** Makes the change at Google. When the event moved since the card came up,
+   *  nothing is made and `event` is how it stands now, for the card. */
+  make(h: HeldCalendarChange): Promise<{ ok: true } | { ok: false; reason: string; event?: HeldEventNow }>;
   now?: () => number;
 }
 
@@ -83,7 +84,16 @@ export class CalendarHeldStore {
     try {
       this.load();
       this.expire();
-      if (this.list.some((h) => same(input, h))) return true;
+      const kept = this.list.find((h) => same(input, h));
+      if (kept) {
+        // Its one card says when the event is now.
+        if (input.event && kept.state === 'waiting' && JSON.stringify(input.event) !== JSON.stringify(kept.event)) {
+          kept.event = input.event;
+          try { this.save(); } catch { /* shown; Approve checks the time again */ }
+          this.deps.changed();
+        }
+        return true;
+      }
       if (this.list.length >= MAX_HELD) return false;
       const h: HeldCalendarChange = { ...input, id: `cal-${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`, state: 'waiting', created: this.now() };
       this.list.push(h);
@@ -138,10 +148,11 @@ export class CalendarHeldStore {
       return { ok: true };
     }
     h.state = 'making';
-    let res: { ok: true } | { ok: false; reason: string };
+    let res: Awaited<ReturnType<CalendarHeldDeps['make']>>;
     try { res = await this.deps.make({ ...h, what: { ...h.what } }); } catch { res = { ok: false, reason: 'The Google call failed in the app.' }; }
     if (!res.ok) {
       h.state = 'waiting';
+      if (res.event) { h.event = res.event; try { this.save(); } catch { /* shown; Approve checks the time again */ } }
       this.deps.changed();
       return { ok: false, reason: res.reason };
     }
