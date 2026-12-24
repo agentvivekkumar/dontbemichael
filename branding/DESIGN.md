@@ -797,8 +797,7 @@ the person chip's tooltip and spoken label ("Oscar, Finance"; on a foundations c
   chevron (`ink-3`, darker on hover) that points down while folded and turns up when the
   card opens. There is no dismiss (owner, 2026-10-01): an ask is cleared only by answering
   it, including "done" when the owner handled it.
-- Open (one at a time; the newest until the owner picks another, `line-2` ring and
-  `shadow-md`): the same header, then Michael's full question as markdown at 12.5 / 18 in
+- Open (one at a time, `line-2` ring and `shadow-md`; how it stays open is "The open card stays put" below): the same header, then Michael's full question as markdown at 12.5 / 18 in
   `ink`; one row with the answer (one line that grows with the text up to 160 px, about
   eight lines, then scrolls; owner, 2026-10-01: a longer answer was hard to write;
   placeholder "Your answer or a question, or done if you handled it" (a question there reaches the asker too, owner 2026-12-07); an empty box grows to show its whole
@@ -912,9 +911,17 @@ the person chip's tooltip and spoken label ("Oscar, Finance"; on a foundations c
   card: "Confirm your contact details", Michael's chip, one `ink-2` line, the CEO or owner and Public
   email fields (`cth-input`), Not now (secondary) and Save (primary, off without a name). One in the
   Needs you number, once: Save or Not now ends it. A save that failed is one `coral-text` line.
+- **The open card stays put** (owner, 2026-12-24; `docs/designs/needs-you-card-stays-put.md`):
+  the newest card opens when the board first shows, or when the open one leaves. The open card
+  then stays open, at the same spot on screen, until it is answered or the owner opens another;
+  a newer card arrives folded. A card folded by hand opens nothing else. When a new card lands
+  out of sight above, the Needs you heading shows "1 new above" (24 px pill, `indigo-soft` fill,
+  12 / 600 `indigo-text`): it scrolls to the card, opens nothing, and goes once the card is seen.
+  A question taken back or answered in chat while the owner has an answer in it stays where it
+  is: a `coral-text` line says why, "Your answer was not sent.", then Copy text and Close, with
+  Send off. With nothing entered it just leaves.
 - **Folding beyond questions** (owner, 2026-11-05): mail approval, schedule change and Work
-  style update cards fold like questions and share the one open card rule; the first card
-  on the board is open until the owner picks another, and focus inside a card keeps it open.
+  style update cards fold like questions and share the one open card rule below.
   Folded, the header (title row and chevron, Enter and Space) shows in a line or two: a mail
   card "To {who}" and the subject as it stands; a schedule card what changes; a Work style
   card why. A folded card hides its body but keeps it, so typed edits and a running review

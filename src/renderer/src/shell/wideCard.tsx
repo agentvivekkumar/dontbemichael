@@ -143,20 +143,27 @@ function WideSlotOn({ wide, title, pin, children }: { wide: FoldWide; title: str
   );
 }
 
-/** A card that left the board while wide, with the owner's edits still in it
- *  (2A): a coral line saying why, then Copy text and Close. */
-export function WideGone({ line, copy }: { line: string; copy: () => string }) {
+/** A card that left the board with the owner's words still in it, while wide
+ *  (2A) or open in the column (needs-you-card-stays-put.md, CP-2): a coral line
+ *  saying why, then Copy text and Close. */
+export function WideGone({ line, copy, notSent, onClose }: {
+  line: string; copy: () => string;
+  /** What was not sent; a wide card's edits unless given. */
+  notSent?: string;
+  /** Close; a wide card goes back to the side unless given. */
+  onClose?: () => void;
+}) {
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
   return (
     <div data-wide-gone style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
       {/* The reason alone is what a card with nothing typed reads out (2A);
           here the owner's text is still on the card, so say it was not sent. */}
-      <div role="alert" style={{ flex: 1, minWidth: 0, fontSize: 12, lineHeight: '17px', color: 'var(--cth-coral-text)' }}>{line} {t('askMe.wideEditsNotSent')}</div>
+      <div role="alert" style={{ flex: 1, minWidth: 0, fontSize: 12, lineHeight: '17px', color: 'var(--cth-coral-text)' }}>{line} {notSent ?? t('askMe.wideEditsNotSent')}</div>
       <button type="button" onClick={() => { void navigator.clipboard?.writeText(copy()).then(() => setCopied(true), () => setCopied(false)); }} style={goneBtn}>
         {copied ? t('askMe.wideCopied') : t('askMe.wideCopy')}
       </button>
-      <button type="button" onClick={() => useStore.getState().setWideCard(null)} style={goneBtn}>{t('askMe.wideClose')}</button>
+      <button type="button" onClick={onClose ?? (() => useStore.getState().setWideCard(null))} style={goneBtn}>{t('askMe.wideClose')}</button>
     </div>
   );
 }

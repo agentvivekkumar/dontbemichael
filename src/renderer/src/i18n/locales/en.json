@@ -83,6 +83,8 @@
     "wideGoneAnswered": "Answered in your chat with {{godName}}.",
     "wideGoneTook": "{{name}} took this back.",
     "wideEditsNotSent": "Your edits were not sent.",
+    "answerNotSent": "Your answer was not sent.",
+    "newAbove": "{{count}} new above",
     "wideCopy": "Copy text",
     "wideCopied": "Copied",
     "wideClose": "Close",

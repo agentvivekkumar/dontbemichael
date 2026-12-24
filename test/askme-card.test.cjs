@@ -85,12 +85,14 @@ test('one card is open at a time, the newest by default; folded cards show the h
   const src = read('src/renderer/src/components/AskMeTab.tsx');
   // One card open across the whole board (mail, schedule and Work style cards
   // fold too, owner 2026-11-05): the first card the department filter leaves
-  // visible, until the owner picks another; a hidden card never is open.
-  assert.match(src, /const pinned = openId !== undefined && \(openId === null \|\| cards\.some\(\(c\) => c\.key === openId && !hidden\.has\(c\.key\)\)\);/);
+  // visible opens, and stays open until it is answered or the owner opens
+  // another (owner, 2026-12-24); a hidden card never is open. What the board
+  // does as cards arrive is in card-stays-put.electron.test.cjs.
+  assert.match(src, /const pinned = openId !== undefined && \(openId === null \|\| openId === tookBack\?\.key \|\| cards\.some\(\(c\) => c\.key === openId && !hidden\.has\(c\.key\)\)\);/);
   assert.match(src, /const openKey = pinned \? openId : cards\.find\(\(c\) => !hidden\.has\(c\.key\)\)\?\.key;/);
   assert.match(src, /const expanded = openKey === row\.key( \|\| wideOn)?;/);
-  // Typing pins the card, so a newer ask never folds it mid answer (review, 2026-10-01).
-  assert.match(src, /onFocus=\{\(\) => setOpenId\(row\.key\)\}/);
+  // Focus anywhere in the card keeps it open, not only its bottom box.
+  assert.match(src, /\{expanded && <div onFocusCapture=\{\(\) => setOpenId\(row\.key\)\}/);
   assert.match(src, /\{askHeadline\(open\.q\)\}/);
   assert.match(src, /WebkitLineClamp: 2/);
   // A chevron shows a card folds and opens, and turns as it opens.

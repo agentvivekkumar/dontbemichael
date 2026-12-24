@@ -67,6 +67,9 @@ moving, and brings you only the decisions that need you.
   and Michael fixes any card that doesn't. A card that points to a file is a short summary: the
   result in bold, at most three figures, one to a line, what needs you, then the file. Amounts
   read as plain text.
+- The Needs you card you are working on stays open and in place when a new one arrives. The new card
+  waits folded, and "1 new above" takes you to it. If a question is taken back while you are
+  answering it, the card stays, says why, and lets you copy what you wrote.
 - A long email draft, WhatsApp reply, Work style update or Report card on Needs you opens wide in
   the middle of the window, beside the rest of Needs you, so you can read and edit it at full size.
   Back to the side, Esc or the row where it was brings it back; if it is taken back meanwhile, your

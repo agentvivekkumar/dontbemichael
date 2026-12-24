@@ -23,6 +23,8 @@ export function NeedsYouBoard() {
   const godName = useResolvedGodName();
   const count = useNeedsYouCount();
   const [closeHover, setCloseHover] = useState(false);
+  // Cards that arrived above the one held in place (needs-you-card-stays-put.md).
+  const [newAbove, setNewAbove] = useState<{ count: number; show: () => void } | null>(null);
   // Michael's paper plane lands top right; with the pill hidden while the
   // column shows, this count catches it (needs-you-pill-hides.md, E3).
   const [bump, setBump] = useState(0);
@@ -58,6 +60,9 @@ export function NeedsYouBoard() {
           }}>{count}</span>
         )}
         <InfoTip text={t('shell.needsYouInfo', { godName })} />
+        <span role="status" style={{ display: 'inline-flex', minWidth: 0 }}>
+          {newAbove && <button type="button" onClick={newAbove.show} className="cth-new-above">{t('askMe.newAbove', { count: newAbove.count })}</button>}
+        </span>
         {/* Minimize to a slim strip with the count (needs-you-minimize.md, D2). */}
         <span style={{ marginInlineStart: 'auto', display: 'inline-flex' }}><MinimizeColumnButton size={26} /></span>
         {count === 0 && <button
@@ -92,7 +97,7 @@ export function NeedsYouBoard() {
         }}>{t('shell.answersWait')}</div>
       )}
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-        <AskMeTab />
+        <AskMeTab onNewAbove={setNewAbove} />
       </div>
     </div>
   );

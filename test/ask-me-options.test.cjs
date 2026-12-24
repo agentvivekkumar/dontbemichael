@@ -136,7 +136,8 @@ test('the card: rows to pick, a line per question, Reply on its own row saying w
   // A pick is a draft too (3A), and goes with the answer to main.
   assert.match(tab, /const hasDraft = !!draft\.trim\(\) \|\| pk\.pick !== undefined \|\| partsAnswered > 0 \|\| files\.length > 0;/);
   assert.match(tab, /\? \{ answeredAt, \.\.\.detail \}|answeredAt, \.\.\.detail \}/);
-  assert.match(tab, /setAnswerPick\(row\.key, \{\}\);/, 'a sent pick is cleared');
+  assert.match(tab, /const clearAnswer = \(key: string\) => \{ setAnswerDraft\(key, ''\); setAnswerPick\(key, \{\}\);/);
+  assert.match(tab, /clearAnswer\(row\.key\);\s*\n\s*setAnsweredHere/, 'a sent pick is cleared');
   assert.match(tab, /answerMessages\(\{ raiser, raiserName, taskId: task\.id, title: task\.title, q: asked, a: text, answeredAt \}\)/);
   assert.match(read('src/renderer/src/components/TasksKanban.tsx'), /q: askAsText\(e\.q, readAskShape\(e\)\)/, 'Task detail shows the options and parts');
 });
@@ -239,7 +240,7 @@ test('an option that needs the owner\'s words asks for them, and Reply waits for
   assert.match(tab, /const pickedNote = shape\.kind === 'choice' && pk\.pick !== undefined \? shape\.options\[pk\.pick\]\?\.note : undefined;/);
   // Nothing to send until the owner writes, or attaches a file (ask-me-answer-box.md).
   assert.match(tab, /const toSend = pickedNote && !draft\.trim\(\) && !files\.length \? '' : answerFor\(row, shape\);/, 'nothing to send until the owner writes or attaches');
-  assert.match(tab, /disabled=\{\(!toSend && !files\.length\) \|\| sending === row\.key\}/);
+  assert.match(tab, /disabled=\{\(!toSend && !files\.length\) \|\| sending === row\.key \|\| rowGone\}/);
   // The option's question shows above the box, whole, and stays while the owner
   // types (owner D2, 2026-11-05, ask-me-answer-box.md); the box reads Your answer.
   assert.match(tab, /\{pickedNote && \(\s*<div data-askme-note[\s\S]*?\{pickedNote\}<\/div>/, 'the option\'s question shows above the box');
