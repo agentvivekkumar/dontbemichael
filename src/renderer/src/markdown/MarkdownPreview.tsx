@@ -35,6 +35,8 @@ import { remarkSettingsLinks } from './remarkSettingsLinks';
 import { PlaceChip } from './PlaceChip';
 import { FolderChip } from './FolderChip';
 import { remarkFolderChips, type FolderMember } from './remarkFolderChips';
+import { remarkWords, type MarkWords } from './remarkWords';
+import { WordMark } from './WordMark';
 import { PLACE_SCHEME, parsePlace } from '@shared/settingsPlaces';
 import { EMAIL_SCHEME, parseEmailHref } from '@shared/emailLink';
 import { EmailChip } from './EmailChip';
@@ -85,10 +87,19 @@ export interface MarkdownPreviewProps {
   /** Turn a team folder named in the words into a chip that opens it
    *  (remarkFolderChips). Keep its identity stable: it is a memo input. */
   folderTeam?: readonly FolderMember[];
+  /** Mark the business dictionary's words, each with its meaning a click away
+   *  (remarkWords). Keep its identity stable: it is a memo input. */
+  words?: MarkWords;
+}
+
+/** Out here, not beside the others below: a new function each time would make a
+ *  new button each time, and the word would lose the keyboard's place. */
+function MarkedWord({ node, children }: { node?: { properties?: Record<string, unknown> }; children?: ReactNode }) {
+  return <WordMark id={String(node?.properties?.dataTerm ?? '')}>{children}</WordMark>;
 }
 
 export const MarkdownPreview = memo(function MarkdownPreview({
-  source, baseRel, root, variant = 'document', fileChip, placeLinks = false, folderTeam
+  source, baseRel, root, variant = 'document', fileChip, placeLinks = false, folderTeam, words
 }: MarkdownPreviewProps) {
   const card = variant === 'card';
   const opens = useContext(CardLinks);
@@ -98,11 +109,15 @@ export const MarkdownPreview = memo(function MarkdownPreview({
   // Before the soft breaks, like file chips. Memoized for the same reason the
   // lists above are hoisted.
   const remarkPlugins = useMemo(() => {
-    if (!folderTeam?.length) return basePlugins;
-    const folders = [remarkFolderChips, { team: folderTeam }] as const;
+    // The dictionary's words last of the three: a file or folder keeps its chip.
+    const extra = [
+      ...(folderTeam?.length ? [[remarkFolderChips, { team: folderTeam }] as const] : []),
+      ...(words ? [[remarkWords, { words }] as const] : [])
+    ];
+    if (!extra.length) return basePlugins;
     const last = basePlugins[basePlugins.length - 1];
-    return last === remarkSoftBreaks ? [...basePlugins.slice(0, -1), folders, last] : [...basePlugins, folders];
-  }, [basePlugins, folderTeam]) as Options['remarkPlugins'];
+    return last === remarkSoftBreaks ? [...basePlugins.slice(0, -1), ...extra, last] : [...basePlugins, ...extra];
+  }, [basePlugins, folderTeam, words]) as Options['remarkPlugins'];
   const { t } = useTranslation();
   return (
     <div className={card ? 'cth-md-preview cth-md-card' : 'cth-md-preview'}>
@@ -117,6 +132,7 @@ export const MarkdownPreview = memo(function MarkdownPreview({
             'cth-folder': ({ node, children }: { node?: { properties?: Record<string, unknown> }; children?: ReactNode }) =>
               <FolderChip agentId={String(node?.properties?.dataAgent ?? '')} words={hastText(node)}>{children}</FolderChip>
           } as Components : {}),
+          ...(words ? { 'cth-word': MarkedWord } as Components : {}),
           a: ({ href, children, node }) => {
             const h = href ?? '';
             // An app place first, before the web and named link branches: a

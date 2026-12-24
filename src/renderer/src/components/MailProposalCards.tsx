@@ -10,6 +10,7 @@ import { ALWAYS_OPEN, FoldBody, FoldHeader, WideMeta, foldActionsStyle, foldCard
 import { WideGone, WideSlot, useGoneLine, useKeepWide } from '@/shell/wideCard';
 import { goneReason } from '@/shell/wideCenter';
 import { GrowingTextarea } from './GrowingTextarea';
+import { WordsHere } from './DictionaryLookup';
 import { PixelButton } from './PixelButton';
 import { emailHref, parseEmailHref } from '@shared/emailLink';
 import { EmailChip } from '@/markdown/EmailChip';
@@ -368,6 +369,7 @@ function ProposalCard({ p, all, refresh, look: lk, hide, fold: f, gone = false }
         {/* Wide, the message grows with its text and the card scrolls as one (M2). */}
         <GrowingTextarea className="cth-input" value={body} onChange={(e) => setBody(e.target.value)} disabled={busy} maxHeight={wide ? Infinity : 320} dir="auto" style={field} />
       </label>
+      <WordsHere text={`${subject}\n${body}`} />
       {/* An email that offers times: ask for the first free times from now
           (owner, 2026-12-11). A link under the times it is about, so the
           card's three buttons keep one line on a narrow panel. */}

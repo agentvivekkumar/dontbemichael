@@ -177,7 +177,7 @@ export class Ontology {
     // candidate as decided elsewhere (ship review, final round).
     if (this.unreadable) return null;
     // A quiet draft is not the owner's yet (gate 4).
-    return { approved: r.approved, drafts: r.drafts.filter((d) => !d.quiet), history: r.history };
+    return { approved: r.approved, drafts: r.drafts.filter((d) => !d.quiet), history: r.history, unmarked: r.unmarked ?? [] };
   }
 
   /** At launch: the file made, the copy published when it changed, and the
@@ -633,6 +633,20 @@ export class Ontology {
     next = this.replaceApproved(next, target, { ...target, aliases, evidence: [...into.evidence, ...from.evidence], ...(!into.foundation && from.foundation ? { foundation: from.foundation } : {}) }, 'changed');
     this.save(next);
     this.publishSoon();
+    return { ok: true };
+  }
+
+  /** Whether this term is marked where the owner reads (dictionary-screen.md).
+   *  About the screen only: the copy the team reads does not change. */
+  ownerMark(id: unknown, on: unknown): { ok: true } | { ok: false; error: OntologyError } {
+    if (!this.file()) return { ok: false, error: 'no-office' };
+    if (this.unreadableNow()) return { ok: false, error: 'unknown' };
+    if (typeof on !== 'boolean') return { ok: false, error: 'invalid' };
+    const rec = this.read();
+    if (!rec.approved.some((i) => i.id === id && i.kind === 'term')) return { ok: false, error: 'gone' };
+    // Ids of terms retired or merged since go too, so the list never grows stale.
+    const kept = (rec.unmarked ?? []).filter((x) => x !== id && rec.approved.some((i) => i.id === x));
+    this.save({ ...rec, unmarked: on ? kept : [...kept, id as string] });
     return { ok: true };
   }
 

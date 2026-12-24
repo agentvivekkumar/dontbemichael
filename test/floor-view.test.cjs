@@ -29,7 +29,7 @@ test('the office shows by default, and the choice is remembered', () => {
 test('the view tabs sit in the top bar, and the board covers the office above the bottom bar', () => {
   const app = read('src/renderer/src/App.tsx');
   const office = app.indexOf('<StudioStage config={config} bleed={columnShown ? columnW + 10 : 0} />');
-  const board = app.indexOf("{floorView !== 'office' && floorView !== 'case-study' && (");
+  const board = app.indexOf("{floorView !== 'office' && floorView !== 'case-study' && floorView !== 'dictionary' && (");
   const bottom = app.indexOf('<BottomBar />');
   assert.ok(office > 0 && board > office && bottom > board, 'office, then the board over it, then the bottom bar over both');
   assert.match(app.slice(board, board + 700), /position: 'absolute', inset: 0, zIndex: 50,[\s\S]*paddingBottom: barHidden \? 0 : 96,[\s\S]*\{floorView === 'tasks' && <TasksKanban \/>\}/);
@@ -205,12 +205,38 @@ test('the case study opens as one tab, is never saved, waits while sending, and 
   assert.deepEqual(r.closed, ['tasks', false], 'closing goes back to the last view');
   const app = read('src/renderer/src/App.tsx');
   assert.match(app, /\{caseStudyOpen && \([\s\S]{0,300}display: floorView === 'case-study' \? 'flex' : 'none'[\s\S]{0,120}<CaseStudyScreen \/>/, 'mounted while open, shown on its tab');
-  assert.match(app, /const barHidden = floorView === 'pulse' \|\| floorView === 'file' \|\| floorView === 'case-study';/);
+  assert.match(app, /const barHidden = floorView === 'pulse' \|\| floorView === 'file' \|\| floorView === 'case-study' \|\| floorView === 'dictionary';/);
   const bar = read('src/renderer/src/shell/TopBar.tsx');
-  assert.match(bar, /\{caseStudyOpen && \(\(\) => \{[\s\S]{0,200}const on = view === 'case-study';/);
-  assert.match(bar, /onClick=\{closeCaseStudy\}\s*disabled=\{caseStudyBusy\}/);
+  assert.match(bar, /\{caseStudyOpen && \(\s*<PageTab on=\{view === 'case-study'\}[\s\S]{0,160}onClose=\{closeCaseStudy\}[\s\S]{0,80}busy=\{caseStudyBusy\}/);
+  assert.match(bar, /onClick=\{onClose\}\s*disabled=\{busy\}/);
   assert.doesNotMatch(read('src/renderer/src/components/pulse/CaseStudyScreen.tsx'), /<Dialog|from '@\/shell\/Dialog'/, 'no overlay');
   assert.doesNotMatch(read('src/renderer/src/components/pulse/PulseView.tsx'), /<CaseStudyScreen/);
+});
+
+test('the dictionary opens as one tab on the entry asked for, is never saved, and closes back to the last view', () => {
+  // Value: protects=a word on a card opens its entry, and the start view stays the owner's; fails_when=the tab is saved as the start view, a second ask for the same entry does nothing, a card's details stay over it, or closing it from another tab moves the owner; why_new=dictionary-screen.md (owner 2026-12-23); seam=the real store in its own process
+  const r = freshRun({ 'cth.floorView': 'pulse' }, `
+    const s = () => store.getState();
+    store.setState({ taskDetailId: 't1' });
+    s().openDictionary('credit');
+    const opened = [s().floorView, s().dictionaryOpen, s().dictionaryAsk.id, s().taskDetailId, mem['cth.floorView']];
+    const seq = s().dictionaryAsk.seq;
+    s().openDictionary('credit');
+    const again = s().dictionaryAsk.seq > seq;
+    s().setFloorView('tasks');
+    const kept = s().dictionaryOpen;
+    s().closeDictionary();
+    const away = [s().floorView, s().dictionaryOpen, s().dictionaryAsk];
+    s().openDictionary();
+    s().closeDictionary();
+    return { opened, again, kept, away, back: s().floorView };`);
+  assert.deepEqual(r.opened, ['dictionary', true, 'credit', null, 'pulse']);
+  assert.equal(r.again, true, 'asking again shows it again');
+  assert.equal(r.kept, true, 'the tab stays while another is read');
+  assert.deepEqual(r.away, ['tasks', false, null]);
+  assert.equal(r.back, 'tasks');
+  const app = read('src/renderer/src/App.tsx');
+  assert.match(app, /\{dictionaryOpen && \([\s\S]{0,300}display: floorView === 'dictionary' \? 'flex' : 'none'[\s\S]{0,120}<DictionaryView \/>/, 'mounted while open, shown on its tab');
 });
 
 test('a member card never says Nothing right now under a busy chip (owner 2026-12-07)', () => {

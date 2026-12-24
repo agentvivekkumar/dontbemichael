@@ -20,6 +20,7 @@ import { useStore } from '@/store/store';
 import type { FileTab } from '@/store/fileTabs';
 import { openPlace } from '@/markdown/PlaceChip';
 import { Icon } from './Icon';
+import { WordsHere } from './DictionaryLookup';
 import { PixelButton } from './PixelButton';
 
 type Load =
@@ -175,6 +176,7 @@ export function EmailTabView({ tab }: { tab: FileTab }) {
           {e.cc && <><dt style={label}>{t('emailTab.cc')}</dt><dd dir="auto" style={value}>{e.cc}</dd></>}
           {e.date && <><dt style={label}>{t('emailTab.date')}</dt><dd style={value}>{emailDate(e.date)}</dd></>}
           {tab.email && <EmailCardsRow email={tab.email} label={label} value={value} />}
+          {!locked && <WordsHere text={`${e.subject}\n${e.text}`} row={{ label, value }} />}
         </dl>
         {locked && (
           <div role="status" data-email-locked style={{ padding: '8px 20px', fontSize: 12, color: 'var(--cth-ink-2)', background: 'var(--cth-card-2)', borderBottom: '1px solid var(--cth-line)' }}>

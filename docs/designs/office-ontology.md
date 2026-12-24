@@ -271,19 +271,14 @@ An export to SKOS or JSON-LD can come later, if someone asks for it (section 12)
 
 ## 4. The owner's screen
 
-The screen uses the less-verbose-UI rule: fields only, and explanations behind an InfoTip.
+Since 2026-12-24 the dictionary has its own tab, and its words are marked where the owner reads:
+[dictionary-screen.md](dictionary-screen.md). Settings, Memory & Knowledge keeps the count, how many
+wait and an Open button.
 
-- **Where.** In Settings, under Memory & Knowledge, as an **Ontology** section next to the
-  company knowledge list. It is a list with three groups: Terms, Relationships, Rules.
-- **Rows.** Each row shows the name and a one-line definition. An InfoTip holds who said it,
-  when and the quote. A small pill shows the number of open drafts, and opens Needs you
-  filtered to ontology cards.
-- **Owner actions.** Rename, edit, merge two terms, and retire. These are the owner's own
+- **Owner actions.** Add, rename, edit, merge two terms, and retire. These are the owner's own
   edits, so they apply at once, record history, and republish the copy.
-- **Templates.** The view is built from `MemoryNotes.tsx` (entries grouped with their
-  source) and `KnowledgeDocList.tsx` (rows with a read-only pill).
-- **No graph in the first phase.** The research found nothing on graph versus list for owners
-  who are not experts, and the owner prefers short screens.
+- **No graph.** The full list and each entry's own links do the job; a map of everything stops
+  being readable as it grows.
 
 ## 5. Conflicts and the owner's word
 

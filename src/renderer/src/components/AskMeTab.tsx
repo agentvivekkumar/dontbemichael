@@ -778,7 +778,7 @@ export function AskMeTab() {
             {/* The question, as markdown: Michael writes lists, emphasis and code. */}
             <div className="cth-askme-q" style={{ margin: '10px 0 12px', fontSize: wideOn ? 14 : 12.5, lineHeight: wideOn ? '22px' : '18px', color: 'var(--cth-ink)' }}>
               {/* Files the question names are chips that open them (docs/designs/open-file-tab.md). */}
-              <FileText source={open.q} who={{ raisedBy: open.raisedBy, assignee: typeof t.assignee === 'string' ? t.assignee : undefined }} />
+              <FileText source={open.q} who={{ raisedBy: open.raisedBy, assignee: typeof t.assignee === 'string' ? t.assignee : undefined }} marks />
             </div>
             {/* What the card rests on is under See full context, not here (owner,
                 2026-11-10): the card keeps the decision and the file it names.

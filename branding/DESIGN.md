@@ -557,6 +557,9 @@ States in `ink-3`: "Reading…", "Not found" (no actions), "Empty file", "Too la
 here" or "Can't show this file here" with Open in app (Show in Finder for JSON). The view
 re-reads the file within a second of a change while shown, keeping the scroll.
 
+The case study and the business dictionary (§7.27c) open as a tab of their own in the same
+form (`PageTab`). The dictionary's comes first after the hairline and never shrinks.
+
 ### 7.3 Clock pill
 
 Pill, `card` fill, `line` border, padding 6 × 12. Green live dot (7 px with a 3 px
@@ -1849,6 +1852,20 @@ review 2026-11-03). Same card as §7.27a, with these changes:
 - **Board line after a save**: "Saved as the whole list.", "Saved the list so far.", or "Sent to
   Michael to save as the whole list."
 - **Pulse**: a list known so far counts as missing.
+
+### 7.27c The business dictionary (DictionaryView, WordPop)
+
+Its own tab, no bottom bar (docs/designs/dictionary-screen.md). Three columns on `card`: filters
+(196 px on `card-2`, the chosen one filled `ink`), the list, and the open entry (400 px, at most
+38%). Search is 38 px high and keeps at least 240 px: with an entry open in a small window, Sort and
+Add move to a second line. A row is a tick box, the name (600) and its meaning; the open one is
+`indigo-soft`. The rules count, who and the date show only while no entry is open.
+
+A **marked word** (`.cth-word`) keeps the text's own color with a 1 px dotted `ink-3` underline;
+hover and open add an `indigo-soft` ground. Its meaning opens beside it: 340 px, `r-xl`, card
+shadow, under the word or over it when there is no room. Never inside a choice, a link or a suspect
+card. **What do we mean by…** is a 30 px search over the Needs you heading, with a book button that
+opens the tab.
 
 ## 8. The studio illustration [Both]
 

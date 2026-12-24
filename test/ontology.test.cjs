@@ -295,6 +295,30 @@ test('the owner adds, edits and merges in Settings at once; the copy is publishe
   assert.equal(F.knowledgeNoticeDue(false, false, [{ tags: ['ontology'] }, { tags: ['foundations'] }]), false);
 });
 
+test('a term the owner stops marking stays approved, and what the team reads does not change', (t) => {
+  // Value: protects=the owner's screen choice never reaches the team; fails_when=not marking a word retires it, publishes a new copy, or is lost on restart; why_new=dictionary-screen.md (owner 2026-12-23); seam=publish stubbed
+  const { w, home, published } = writer(t);
+  const a = w.ownerAdd('term', { name: 'Client', definition: 'Buys from us' });
+  const b = w.ownerAdd('term', { name: 'Vendor', definition: 'We buy from them' });
+  const r = w.ownerAdd('rule', { text: 'Clients pay in 30 days' });
+  w.publishNow();
+  const before = [w.document(), w.context()];
+  assert.deepEqual(w.ownerMark(a.id, false), { ok: true });
+  assert.deepEqual(w.ownerMark(a.id, false), { ok: true });
+  assert.deepEqual(w.view().unmarked, [a.id], 'once');
+  assert.deepEqual([w.document(), w.context()], before);
+  w.publishNow();
+  assert.equal(published.length, 1, 'no new copy');
+  assert.deepEqual(new Ontology({ home: () => home }).view().unmarked, [a.id], 'kept over a restart');
+  assert.deepEqual(w.ownerMark(r.id, false), { ok: false, error: 'gone' }, 'only a term is marked');
+  assert.deepEqual(w.ownerMark(a.id, 'no'), { ok: false, error: 'invalid' });
+  w.ownerRetire(a.id);
+  assert.deepEqual(w.ownerMark(b.id, false), { ok: true });
+  assert.deepEqual(w.view().unmarked, [b.id], 'a retired term leaves the list');
+  assert.deepEqual(w.ownerMark(b.id, true), { ok: true });
+  assert.deepEqual(w.view().unmarked, []);
+});
+
 test('the first fill asks Michael once, with the five checks; nothing asks to define a foundation question\'s word (section 13)', (t) => {
   // Value: protects=open question 3 and the F2 removal; fails_when=Michael is asked every launch, or the app asks for generic words such as Opening hours; why_new=owner, 2026-12-06; seam=members stubbed
   const { w, told } = writer(t, { members: () => ['ryan', 'oscar'] });

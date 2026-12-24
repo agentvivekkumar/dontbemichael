@@ -326,7 +326,7 @@ export function FoundationCard({ id, rowKey, taskId, q, askedAt, raiserId, raise
       </div>
       {/* The evidence first (D2): Michael's bold line on what the work did without it. */}
       <div className="cth-askme-q" style={{ margin: '10px 0 10px', fontSize: 12.5, lineHeight: '18px', color: 'var(--cth-ink)' }}>
-        <FileText source={q} who={{ raisedBy: raiserId }} />
+        <FileText source={q} who={{ raisedBy: raiserId }} marks />
       </div>
       {/* A visible label, and the hint as its description (D12). */}
       <label htmlFor={`${hintId}-box`} style={{ display: 'flex', gap: 8, alignItems: 'baseline', fontSize: 11, fontWeight: 600, color: 'var(--cth-ink-3)', marginBottom: 4 }}>

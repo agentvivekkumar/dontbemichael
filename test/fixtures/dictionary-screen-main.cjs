@@ -1,0 +1,56 @@
+'use strict';
+// Electron main for dictionary-screen.electron.test.cjs: walks the dictionary's
+// tab and the marked words, and reports what the page showed at each step.
+// With DICT_SHOTS set to a folder, each step is saved there as a picture.
+const { app, BrowserWindow } = require('electron');
+const fs = require('node:fs');
+const path = require('node:path');
+app.setPath('userData', path.join(process.argv[2], 'profile'));
+app.on('window-all-closed', () => {});
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+app.whenReady().then(async () => {
+  const win = new BrowserWindow({ width: 1280, height: 800, useContentSize: true, show: false, webPreferences: { backgroundThrottling: false } });
+  win.webContents.on('console-message', (_e, level, message) => { if (level >= 2) process.stderr.write(`[page] ${message}\n`); });
+  const run = (js) => win.webContents.executeJavaScript(js);
+  const steps = {};
+  const step = async (name, ...js) => {
+    for (const j of js) { await run(`dict.${j}; 0`); await wait(120); }
+    await wait(80);
+    steps[name] = await run('dict.read()');
+    if (process.env.DICT_SHOTS) fs.writeFileSync(path.join(process.env.DICT_SHOTS, `${name}.png`), (await win.webContents.capturePage()).toPNG());
+  };
+  try {
+    await win.loadFile(path.join(process.argv[2], 'page.html'));
+    for (let i = 0; i < 80 && (await run('dict.read()')).marks.length < 2; i++) await wait(100);
+    // The marked words on a card.
+    await step('card');
+    await step('word', "click('goodwill credit', '#board')");
+    await step('escape', "key('Escape')");
+    await step('fixed', "click('goodwill credit', '#board')", "click('Edit', 'pop')", "type('Meaning', 'Money off the next invoice.', 'pop')", 'outside()', "click('Save', 'pop')");
+    await step('unmarked', `click("Don't mark this word", 'pop')`);
+    await step('undone', "click('Undo')");
+    await step('lookup', "type('What do we mean by…', 'rush', '#board')");
+    await step('looked', "click('Rush job', '#board ul[role=list]')");
+    await step('opened', "click('Open in dictionary', 'pop')");
+    // The whole screen.
+    await step('list', "click('Close', 'side')");
+    await step('search', "type('Search the dictionary', 'credit', '#tab')");
+    await step('unused', "type('Search the dictionary', '', '#tab')", "click('In no rule', '#tab nav')");
+    await step('customer', "click('In no rule', '#tab nav')", "click('Customer', '#tab [data-dict-list]')");
+    await step('arrow', "key('ArrowDown')");
+    await step('rule', "click('A goodwill credit over', 'side')");
+    await step('refused', "fail('invalid')", "click('Add', '#tab > div > div:nth-child(2)')", "click('Term', 'side')", "type('Name', 'Known contact', 'side')", "type('Meaning', 'Someone we have met', 'side')", "click('Save', 'side')");
+    await step('added', 'fail(null)', "click('Save', 'side')");
+    await step('picked', "click('Close', 'side')", "tick('Launch week')", "tick('Handover pack')");
+    await step('merged', "click('Merge', '#tab [role=group]')", "click('Handover pack', '#tab [role=group]')");
+    await step('retired', "click('Close', 'side')", "tick('Customer')", "tick('Rush job')", "click('Retire', '#tab [role=group]')", "click('Retire', '#tab [role=group]')");
+    await step('kept', "view('office')", "view('dictionary')");
+    // Dark, then the smallest window with files open beside it.
+    await step('dark', "theme('dark')", "click('Goodwill credit', '#tab [data-dict-list]')");
+    win.setContentSize(1024, 720);
+    await step('small', "theme('light')", 'files(5)');
+    await step('closed', "click('Close the dictionary')");
+    process.stdout.write(`RESULT ${JSON.stringify(steps)}\n`);
+    app.exit(0);
+  } catch (e) { process.stderr.write(`${Object.keys(steps).pop()}: ${String(e && e.stack || e)}`); app.exit(1); }
+});

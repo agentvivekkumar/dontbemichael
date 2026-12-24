@@ -241,6 +241,6 @@ test('wiring: a button opens Settings at the group or a member\'s Access tab at 
   assert.match(read('src/renderer/src/markdown/PlaceChip.tsx'), /useStore\.getState\(\)\.openAgentAccess\(place\.agentId, place\.card === 'access' \? undefined : place\.card\)/);
   assert.match(placeLinkRule(), /A member's Access tab is dbm:member\/<their id>\/access, and one section of it dbm:member\/<their id>\/access\/<section>, the sections email, connectors, integrations, schedules/, 'Michael is told every Access tab link');
   assert.match(placeLinkRule(), /a connector not yet connected to Claude is connected first in Settings, Connections, Claude connectors, so link that too/, 'and still links Settings when the connector is not connected yet');
-  assert.match(read('src/renderer/src/components/FileChip.tsx'), /fileChip=\{paths\.length \? fileChip : undefined\} placeLinks folderTeam=\{team\} \/>/, 'agent text spots words; documents do not');
+  assert.match(read('src/renderer/src/components/FileChip.tsx'), /fileChip=\{paths\.length \? fileChip : undefined\} placeLinks folderTeam=\{team\} words=\{words\} \/>/, 'agent text spots words; documents do not');
   for (const loc of ['en']) assert.ok(JSON.parse(read(`src/renderer/src/i18n/locales/${loc}.json`)).markdown.openPlace.includes('{{place}}'), loc);
 });

@@ -1,0 +1,114 @@
+'use strict';
+
+// The business dictionary's own tab and the words marked on a card, in a real
+// Electron window under React StrictMode, with only the main process replaced
+// (docs/designs/dictionary-screen.md).
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawn } = require('node:child_process');
+const esbuild = require('esbuild');
+
+test('the dictionary is found, read and fixed on its tab and beside a word on a card', { timeout: 120000 }, async () => {
+  // Value: protects=the owner can find, fix, merge and retire entries in a long dictionary, and read a word where they meet it; fails_when=a mark sits in a choice, a search or filter hides matches, a refused save looks saved, a merge keeps the wrong name, or the tab's name or search is cut in a small window; why_new=new screen (owner 2026-12-23); seam=preload API faked; no_claim=main's writer (ontology.test)
+  const root = path.resolve(__dirname, '..');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dictionary '));
+  try {
+    const result = await esbuild.build({
+      entryPoints: [path.join(__dirname, 'fixtures', 'dictionary-screen.tsx')], bundle: true, write: false,
+      outdir: dir, jsx: 'automatic', format: 'iife', logLevel: 'error',
+      alias: { '@': path.join(root, 'src/renderer/src'), '@shared': path.join(root, 'src/shared') },
+      loader: { '.woff2': 'dataurl', '.png': 'dataurl', '.svg': 'dataurl' }, define: { 'process.env.NODE_ENV': '"development"' },
+      // The brand pictures carry Vite's "?url", which esbuild does not read.
+      plugins: [{ name: 'brand', setup(b) { b.onResolve({ filter: /^@brandkit\// }, (a) => ({ path: path.join(root, 'branding', a.path.slice(10).replace(/\?url$/, '')) })); } }]
+    });
+    const js = result.outputFiles.find((f) => f.path.endsWith('.js')).text;
+    const css = result.outputFiles.find((f) => f.path.endsWith('.css'))?.text ?? '';
+    fs.writeFileSync(path.join(dir, 'page.html'), `<!doctype html><html><head><meta charset="utf-8"><style>${css}</style></head><body><div id="root"></div><script>${js.replace(/<\/script/gi, '<\\/script')}</script></body></html>`);
+    const env = { ...process.env };
+    delete env.ELECTRON_RUN_AS_NODE;
+    const child = spawn(require('electron'), [path.join(__dirname, 'fixtures', 'dictionary-screen-main.cjs'), dir], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+    let output = '';
+    child.stdout.on('data', (s) => { output += s; });
+    child.stderr.on('data', (s) => { output += s; });
+    const code = await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { child.kill(); reject(new Error(`dictionary fixture timed out:\n${output}`)); }, 105000);
+      child.on('error', (e) => { clearTimeout(timer); reject(e); });
+      child.on('exit', (c) => { clearTimeout(timer); resolve(c); });
+    });
+    assert.equal(code, 0, output);
+    const line = output.split('\n').find((l) => l.startsWith('RESULT '));
+    assert.ok(line, output);
+    const s = JSON.parse(line.slice(7));
+    const last = (step) => s[step].calls.at(-1);
+
+    // A card: each word once, by any of its names, and never inside a choice.
+    assert.deepEqual(s.card.marks, ['customer', 'rush job', 'goodwill credit']);
+    assert.equal(s.card.markInChoice, 0, 'a click on a choice picks it');
+    assert.deepEqual(s.card.emailMarks, ['Rush job', 'Handover pack'], 'an email lists its words beside it');
+    assert.equal(s.card.tab, null, 'no tab until the dictionary is opened');
+    assert.equal(s.word.pop.title, 'Goodwill credit');
+    assert.match(s.word.pop.text, /Money off the next invoice, given when we got something wrong\./);
+    assert.match(s.word.pop.text, /over \$200 needs the owner/, 'with the rules on it');
+    assert.equal(s.word.pop.inWindow, true);
+    assert.equal(s.escape.pop, null);
+    assert.equal(s.escape.focus, 'goodwill credit', 'focus goes back to the word');
+    // Fixed in place, then no longer marked, then marked again.
+    assert.deepEqual(s.fixed.calls[0].slice(0, 2), ['edit', 'credit']);
+    assert.match(s.fixed.pop.text, /Money off the next invoice\.\n/);
+    assert.deepEqual(last('unmarked'), ['mark', 'credit', false]);
+    assert.deepEqual(s.unmarked.marks, ['customer', 'rush job']);
+    assert.equal(s.unmarked.pop, null);
+    assert.ok(s.unmarked.status.some((x) => /Goodwill credit.*no longer marked/.test(x)));
+    assert.deepEqual(s.undone.marks, ['customer', 'rush job', 'goodwill credit']);
+    // The lookup, then the entry on its tab.
+    assert.deepEqual(s.lookup.hits, ['Rush job', 'A rush job is paid before it starts.']);
+    assert.equal(s.looked.pop.title, 'Rush job');
+    assert.equal(s.opened.view, 'dictionary');
+    assert.equal(s.opened.pop, null);
+    assert.equal(s.opened.side.title, 'Rush job');
+    assert.equal(s.opened.tab.on, 'true');
+
+    // The list: one kind at a time, A to Z; a search looks at every kind.
+    assert.equal(s.list.side, null);
+    assert.equal(s.list.rows.length, 65);
+    assert.deepEqual(s.list.rows.slice(0, 5), ['Customer', 'Goodwill credit', 'Handover pack', 'Launch week', 'Rush job']);
+    assert.ok(['Terms65', 'Rules5', 'Relationships1', 'New this month3', 'In no rule61', 'You4', 'Kelly4', 'Ryan63'].every((f) => s.list.filters.includes(f)), s.list.filters.join(', '));
+    assert.equal(s.search.rows[0], 'Goodwill credit', 'the term itself first');
+    assert.equal(s.search.rows.length, 3, 'with the rules that name it');
+    assert.equal(s.unused.rows.includes('Launch week'), true);
+    assert.equal(s.unused.rows.includes('Rush job'), false);
+    // An entry: its meaning, its other words and everything tied to it.
+    assert.equal(s.customer.side.title, 'Customer');
+    for (const words of [/Also called client/, /hears from us the same day/, /Offer a client a goodwill credit/, /Customer receives Handover pack|Customer receives/]) assert.match(s.customer.side.text, words);
+    assert.equal(s.arrow.side.title, 'Goodwill credit', 'arrow keys move down the list');
+    assert.equal(s.rule.side.title, 'A goodwill credit over $200 needs the owner.');
+    assert.equal(s.rule.rows.length, 5, 'the list follows to Rules');
+    assert.match(s.rule.side.text, /Words in it/);
+    // A refused save says so and keeps the words; then it saves and shows.
+    assert.match(s.refused.alert, /Not saved/);
+    assert.equal(s.refused.side.title, 'Add an entry');
+    assert.equal(s.added.side.title, 'Known contact');
+    assert.equal(s.added.rows.includes('Known contact'), true);
+    // Two picked terms merge under the name the owner keeps; several retire at once.
+    assert.ok(s.picked.status.includes('2 picked'));
+    assert.deepEqual(last('merged'), ['merge', 'launch', 'handover']);
+    assert.equal(s.merged.side.title, 'Handover pack');
+    assert.match(s.merged.side.text, /Also called Launch week/);
+    assert.deepEqual(s.retired.calls.slice(-2), [['retire', 'customer'], ['retire', 'rush']]);
+    assert.equal(s.retired.alert, null);
+    assert.equal(s.retired.rows.includes('Customer'), false);
+    assert.equal(s.kept.rows.length, s.retired.rows.length, 'a look at another tab keeps the screen');
+    // The smallest window: the tab's name and the search keep their room.
+    assert.equal(s.small.tab.whole, true, 'the tab name is not cut');
+    assert.ok(s.small.side && s.small.searchWidth >= 220, `search is ${s.small.searchWidth} px wide beside an open entry`);
+    assert.equal(s.closed.tab, null);
+    assert.equal(s.closed.view, 'office');
+    for (const [name, step] of Object.entries(s)) assert.equal(step.scrolled, 0, `${name}: the window itself never scrolls`);
+  } finally {
+    try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* temp folder */ }
+  }
+});

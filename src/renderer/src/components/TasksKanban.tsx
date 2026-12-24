@@ -559,7 +559,7 @@ export function TaskDetail({ task, all, assigneeName, onMove, onReopen, onAssign
                 boxShadow: 'inset 0 0 0 1px color-mix(in srgb, var(--cth-green) 30%, transparent)',
                 fontSize: 12.5, lineHeight: '18px', color: 'var(--cth-ink)'
               }}>
-                <FileText source={task.result} who={{ assignee: qaAssignee }} />
+                <FileText source={task.result} who={{ assignee: qaAssignee }} marks />
               </div>
             </div>
           )}
@@ -587,7 +587,7 @@ export function TaskDetail({ task, all, assigneeName, onMove, onReopen, onAssign
           {task.description?.trim() && (
             <div data-description>{label(t('kanban.description'))}
               <div style={{ fontSize: 12.5, lineHeight: '19px', color: 'var(--cth-ink)', wordBreak: 'break-word' }}>
-                <FileText source={linkBareEmails(task.description.trim(), t('kanban.descriptionEmail'))} who={{ assignee: qaAssignee }} />
+                <FileText source={linkBareEmails(task.description.trim(), t('kanban.descriptionEmail'))} who={{ assignee: qaAssignee }} marks />
               </div>
             </div>
           )}

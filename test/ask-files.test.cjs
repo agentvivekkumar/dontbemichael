@@ -176,7 +176,7 @@ test('the open card, Task detail and Michael\'s replies show chips in place of p
   // The check runs over the text the card shows, options and parts included (ask-me-options.md).
   assert.match(kanban, /const qaShown = useMemo\(\(\) => task\.humanQA\?\.map\(\(e\) => \(\{ \.\.\.e, q: askAsText\(e\.q, readAskShape\(e\)\) \}\)\), \[task\.humanQA\]\);\s*const qaFiles = useAskFileChecks\(qaShown, qaAssignee\);/);
   const dock = read('src/renderer/src/shell/MichaelDock.tsx');
-  assert.match(dock, /<FileText source=\{boldFirst\(text\)\} who=\{\{ raisedBy: 'god' \}\} \/>/, 'replies, notes included');
+  assert.match(dock, /<FileText source=\{boldFirst\(text\)\} who=\{\{ raisedBy: 'god' \}\} marks \/>/, 'replies, notes included');
   assert.equal(fs.existsSync(path.resolve(__dirname, '..', 'src/renderer/src/components/AskFileRows.tsx')), false, 'no rows left');
   const chip = read('src/renderer/src/components/FileChip.tsx');
   assert.match(chip, /background: 'var\(--cth-neutral-soft\)'/, 'soft chip (DD1)');

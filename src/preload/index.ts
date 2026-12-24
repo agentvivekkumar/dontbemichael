@@ -1282,11 +1282,13 @@ const api = {
   /** The owner's decision on a draft: approve (with any edits), reject, or merge into an approved term. */
   ontologyDecide: (draftId: string, action: 'approve' | 'reject' | 'merge', fields?: Record<string, unknown>, into?: string): Promise<{ ok: boolean; error?: string }> =>
     ipcRenderer.invoke('ontology:decide', draftId, action, fields, into),
-  /** The owner adds an item in Settings: approved at once. */
+  /** The owner adds an item in the dictionary: approved at once. */
   ontologyAdd: (kind: 'term' | 'relation' | 'rule', fields: Record<string, unknown>): Promise<{ ok: boolean; id?: string; error?: string }> => ipcRenderer.invoke('ontology:add', kind, fields),
   /** The owner edits or renames an approved item. */
   ontologyEdit: (id: string, fields: Record<string, unknown>): Promise<{ ok: boolean; error?: string }> => ipcRenderer.invoke('ontology:edit', id, fields),
   ontologyRetire: (id: string): Promise<{ ok: boolean; error?: string }> => ipcRenderer.invoke('ontology:retire', id),
+  /** Mark this term where the owner reads, or stop (the team's copy does not change). */
+  ontologyMark: (id: string, on: boolean): Promise<{ ok: boolean; error?: string }> => ipcRenderer.invoke('ontology:mark', id, on),
   /** Two terms are one: `fromId` becomes an alias of `intoId`. */
   ontologyMerge: (fromId: string, intoId: string): Promise<{ ok: boolean; error?: string }> => ipcRenderer.invoke('ontology:merge', fromId, intoId),
   onOntologyChanged: (cb: () => void): (() => void) => {

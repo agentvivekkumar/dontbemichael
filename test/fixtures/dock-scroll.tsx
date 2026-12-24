@@ -63,6 +63,8 @@ window.ResizeObserver = class extends NativeResizeObserver {
 Object.assign(window, { cth: {
   platform: navigator.platform.startsWith('Win') ? 'win32' : navigator.platform.startsWith('Mac') ? 'darwin' : 'linux',
   hiveRegistry: async () => ({ agents: { god: { name: 'Michael' } } }),
+  // The dock marks the dictionary's words, so it follows the Needs you feed.
+  hiveTasks: async () => ({ tasks: [] }), listScheduleRequests: async () => [], onScheduleRequestsUpdated: () => () => {},
   ownerDockVisible: async () => {}, ownerRead: async () => {},
   ownerAsk: async () => {
     if (failSend) return { ok: false };

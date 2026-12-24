@@ -19,6 +19,7 @@ import { chipPaths } from '@/markdown/chipPaths';
 import { CardLinks } from '@/markdown/cardLinks';
 import { folderTeam, type FolderMember } from '@/markdown/remarkFolderChips';
 import { useStore } from '@/store/store';
+import { useMarkWords } from '@/shell/dictionaryWords';
 import { Icon } from './Icon';
 
 export type Checks = Record<string, AskFileCheck>;
@@ -264,7 +265,7 @@ export function FileChip({ path, label, check, who, onGone }: {
  * is looked up by name here, once per set of names; one found in the office's
  * folders is drawn as its file's chip (owner, 2026-10-19).
  */
-export function FileText({ source, who, checks: given, variant = 'card', root, baseRel }: {
+export function FileText({ source, who, checks: given, variant = 'card', root, baseRel, marks = false }: {
   source: string;
   who: Who;
   checks?: Checks;
@@ -272,6 +273,9 @@ export function FileText({ source, who, checks: given, variant = 'card', root, b
   /** A document in a file tab: its folder and name, so pictures beside it show. */
   root?: string;
   baseRel?: string;
+  /** Mark the business dictionary's words (docs/designs/dictionary-screen.md):
+   *  what the owner reads to decide or follow work, never a choice's label. */
+  marks?: boolean;
 }) {
   const names = useMemo(() => askFileNames(source), [source]);
   const nameKey = names.join('\n');
@@ -337,5 +341,8 @@ export function FileText({ source, who, checks: given, variant = 'card', root, b
       onGone={onGone}
     />;
   }, [checks, gone, raisedBy, assignee, onGone]);
-  return <MarkdownPreview source={shown} variant={variant} root={root} baseRel={baseRel} fileChip={paths.length ? fileChip : undefined} placeLinks folderTeam={team} />;
+  // A suspect's card opens nothing but its own sources, so nothing is marked on it.
+  const suspectCard = useContext(CardLinks) !== null;
+  const words = useMarkWords(marks && !suspectCard);
+  return <MarkdownPreview source={shown} variant={variant} root={root} baseRel={baseRel} fileChip={paths.length ? fileChip : undefined} placeLinks folderTeam={team} words={words} />;
 }

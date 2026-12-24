@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useStore, type Agent } from '@/store/store';
 import type { HarnessConfig } from '@/store/config';
 import { AskMeTab } from '@/components/AskMeTab';
+import { DictionaryLookup } from '@/components/DictionaryLookup';
 import { InfoTip } from '@/components/InfoTip';
 import { PixelButton } from '@/components/PixelButton';
 import { useRestoreTeam } from '@/hooks/useRestoreTeam';
@@ -46,6 +47,7 @@ export function NeedsYouBoard() {
       height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column', gap: 12,
       padding: '14px 16px 12px'
     }}>
+      <DictionaryLookup />
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
         <h2 tabIndex={-1} data-needs-you-heading className="cth-needs-heading" style={{ margin: 0, fontSize: 15, fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--cth-ink)' }}>
           {t('shell.needsYou')}
