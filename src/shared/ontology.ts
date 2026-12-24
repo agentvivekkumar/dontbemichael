@@ -116,10 +116,13 @@ export interface OntologyRecord {
   firstFillRound?: number;
   publishedId?: string;
   publishedText?: string;
+  /** Terms the owner asked not to have marked in text (dictionary-screen.md).
+   *  The team still uses them; only the underline goes. */
+  unmarked?: string[];
 }
 
 /** What the screen and the cards read. */
-export type OntologyView = Pick<OntologyRecord, 'approved' | 'drafts' | 'history'>;
+export type OntologyView = Pick<OntologyRecord, 'approved' | 'drafts' | 'history' | 'unmarked'>;
 
 export const ONTOLOGY_TAG = 'ontology';
 export const ONTOLOGY_TITLE = 'Business dictionary';
@@ -246,6 +249,7 @@ export function cleanOntology(raw: unknown): OntologyRecord {
   if (typeof r.firstFillRound === 'number') out.firstFillRound = r.firstFillRound;
   if (str(r.publishedId)) out.publishedId = r.publishedId;
   if (str(r.publishedText)) out.publishedText = r.publishedText;
+  if (Array.isArray(r.unmarked)) out.unmarked = r.unmarked.filter(str);
   return out;
 }
 

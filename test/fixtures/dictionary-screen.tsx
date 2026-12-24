@@ -1,0 +1,154 @@
+import React, { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { DictionaryView } from '../../src/renderer/src/components/DictionaryView';
+import { WordPop } from '../../src/renderer/src/components/WordPop';
+import { WordsHere } from '../../src/renderer/src/components/DictionaryLookup';
+import { NeedsYouBoard } from '../../src/renderer/src/shell/NeedsYouBoard';
+import { TopBar } from '../../src/renderer/src/shell/TopBar';
+import { useStore } from '../../src/renderer/src/store/store';
+import type { ApprovedItem, OntologyKind, OntologyView } from '../../src/shared/ontology';
+import '../../src/renderer/src/i18n';
+import '../../src/renderer/src/design/tokens.css';
+import '../../src/renderer/src/design/global.css';
+
+// The dictionary's tab, the Needs you board and the tab bar as the app draws
+// them, under StrictMode, with only the main process replaced by a small store
+// in memory (dictionary-screen.md). Every name is made up.
+const ago = (days: number): string => new Date(Date.now() - days * 86_400_000).toISOString();
+const item = (id: string, kind: OntologyKind, by: string, days: number, rest: Partial<ApprovedItem>): ApprovedItem => ({
+  id, kind, name: rest.text ?? id, evidence: [{ by, source: by === 'owner' ? 'owner' : 'email', ref: 'card-1', quote: 'as we always say', at: ago(days) }],
+  approvedAt: ago(days), version: 1, ...rest
+} as ApprovedItem);
+const view: OntologyView = {
+  approved: [
+    item('customer', 'term', 'owner', 60, { name: 'Customer', definition: 'A business that has paid us at least once.', aliases: ['client'] }),
+    item('credit', 'term', 'kelly', 3, { name: 'Goodwill credit', definition: 'Money off the next invoice, given when we got something wrong.' }),
+    item('rush', 'term', 'kelly', 45, { name: 'Rush job', definition: 'Work promised in under three working days, for an extra fee.' }),
+    item('handover', 'term', 'ryan', 50, { name: 'Handover pack', definition: 'The files and notes a customer gets when a job ends.' }),
+    item('launch', 'term', 'ryan', 2, { name: 'Launch week', definition: 'The seven days after a website goes live.' }),
+    item('r-credit', 'rule', 'owner', 5, { text: 'A goodwill credit over $200 needs the owner.' }),
+    item('r-rush', 'rule', 'owner', 40, { text: 'A rush job is paid before it starts.', appliesTo: ['rush'] }),
+    item('r-late', 'rule', 'kelly', 40, { text: 'A customer hears from us the same day when a job runs late.' }),
+    item('r-pack', 'rule', 'ryan', 41, { text: 'Every customer gets a handover pack within two days.' }),
+    item('r-refund', 'rule', 'owner', 42, { text: 'Offer a client a goodwill credit before a refund.' }),
+    item('rel', 'relation', 'kelly', 44, { name: 'Customer receives Handover pack', subject: 'customer', verb: 'receives', object: 'handover', many: false }),
+    ...Array.from({ length: 60 }, (_, i) => item(`extra-${i}`, 'term', 'ryan', 70 + i, { name: `Service ${String(i + 1).padStart(2, '0')}`, definition: 'One of the services on our rate card, with its usual scope and price.' }))
+  ],
+  drafts: [], history: [], unmarked: []
+};
+const listeners = new Set<() => void>();
+const calls: unknown[][] = [];
+let fail: string | null = null;
+let added = 0;
+const change = (name: string, args: unknown[], apply: () => { id?: string } | void) => {
+  calls.push([name, ...args]);
+  if (fail) return Promise.resolve({ ok: false, error: fail });
+  const r = apply() ?? {};
+  setTimeout(() => listeners.forEach((l) => l()), 0);
+  return Promise.resolve({ ok: true, ...r });
+};
+const drop = (id: string): void => { view.approved = view.approved.filter((i) => i.id !== id && i.subject !== id && i.object !== id); };
+const card = {
+  id: 't1', title: 'Juniper Bakery wants $260 back', status: 'waiting', assignee: 'kelly', createdAt: ago(0),
+  humanQA: [{ q: 'Our customer paid extra for a rush job and the prices came out wrong. Another client asked too. Send the money back, or give a goodwill credit?', askedAt: ago(0), raisedBy: 'kelly', kind: 'choice', options: [{ label: 'Send the customer the money' }, { label: 'Give a goodwill credit' }] }]
+};
+const quiet = (v: unknown = null) => { const r = Promise.resolve(v); return Object.assign(() => {}, { then: r.then.bind(r), catch: r.catch.bind(r) }); };
+const base: Record<string, unknown> = {
+  ontologyGet: () => Promise.resolve(JSON.parse(JSON.stringify(view))),
+  onOntologyChanged: (cb: () => void) => { listeners.add(cb); return () => listeners.delete(cb); },
+  ontologyAdd: (kind: OntologyKind, f: Record<string, unknown>) => change('add', [kind, f], () => { const id = `new-${++added}`; view.approved.push(item(id, kind, 'owner', 0, f as Partial<ApprovedItem>)); return { id }; }),
+  ontologyEdit: (id: string, f: Record<string, unknown>) => change('edit', [id, f], () => { view.approved = view.approved.map((i) => (i.id === id ? { ...i, ...f } as ApprovedItem : i)); }),
+  ontologyRetire: (id: string) => (view.approved.some((i) => i.id === id) ? change('retire', [id], () => drop(id)) : Promise.resolve({ ok: false, error: 'gone' })),
+  ontologyMerge: (from: string, into: string) => change('merge', [from, into], () => {
+    const gone = view.approved.find((i) => i.id === from)!;
+    drop(from);
+    view.approved = view.approved.map((i) => (i.id === into ? { ...i, aliases: [...(i.aliases ?? []), gone.name] } : i));
+  }),
+  ontologyMark: (id: string, on: boolean) => change('mark', [id, on], () => { view.unmarked = [...(view.unmarked ?? []).filter((x) => x !== id), ...(on ? [] : [id])]; }),
+  hiveTasks: () => Promise.resolve({ tasks: [card] }),
+  getConfig: () => quiet({}),
+  hiveRegistry: () => quiet({ agents: { god: { name: 'Morgan' } } })
+};
+(window as unknown as { cth: unknown }).cth = new Proxy(base, { get: (t, k: string) => (k in t ? t[k] : () => quiet()) });
+
+function Screen() {
+  const v = useStore((s) => s.floorView);
+  const open = useStore((s) => s.dictionaryOpen);
+  return (
+    <div style={{ position: 'fixed', inset: 0, display: 'flex', flexDirection: 'column', background: 'var(--cth-bg)', color: 'var(--cth-ink)', fontFamily: 'var(--cth-font-ui)' }}>
+      <TopBar onOpenSettings={() => {}} />
+      <div style={{ flex: 1, minHeight: 0, position: 'relative', display: 'flex', justifyContent: 'flex-end' }}>
+        {open && <div id="tab" style={{ position: 'absolute', inset: 0, zIndex: 50, background: 'var(--cth-bg)', display: v === 'dictionary' ? 'flex' : 'none', flexDirection: 'column' }}><DictionaryView /></div>}
+        <div id="email" style={{ flex: 1, padding: 24 }}><WordsHere text="Could we have the money for the rush job back? The handover pack never came." /></div>
+        <div id="board" style={{ width: 400 }}><NeedsYouBoard /></div>
+      </div>
+      <WordPop />
+    </div>
+  );
+}
+
+const all = <T extends Element = HTMLElement>(sel: string, root: ParentNode = document): T[] => [...root.querySelectorAll<T>(sel)];
+const text = (el: Element | null | undefined): string => (el?.textContent ?? '').trim();
+const typeIn = (el: HTMLInputElement | HTMLTextAreaElement, value: string): void => {
+  const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+  Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(el, value);
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+};
+const pop = (): HTMLElement | null => document.querySelector('body > [role="dialog"]');
+const look = (): HTMLElement | null => document.querySelector('.cth-titlebar-drag [role="dialog"]');
+const side = (): HTMLElement | null => document.querySelector('#tab aside');
+(window as unknown as { dict: unknown }).dict = {
+  theme: (name: string) => document.documentElement.setAttribute('data-cth-theme', name),
+  open: (id?: string) => useStore.getState().openDictionary(id),
+  view: (v: string) => useStore.getState().setFloorView(v as never),
+  files: (n: number) => { for (let i = 0; i < n; i++) useStore.getState().openFileTab({ id: `/notes/a long file name ${i}.md`, title: `a long file name ${i}.md`, kind: 'text', who: {} } as never); useStore.getState().setFloorView('dictionary'); },
+  /** Click the first button with these words, in a part of the page. */
+  click: (words: string, where = 'body') => {
+    const root = where === 'pop' ? pop() : where === 'side' ? side() : document.querySelector(where);
+    const b = all<HTMLButtonElement>('button', root ?? document.createElement('div')).find((x) => text(x) === words || text(x).startsWith(`${words}`) || x.getAttribute('aria-label') === words);
+    if (!b) throw new Error(`no button "${words}" in ${where}`);
+    b.focus();
+    b.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    b.click();
+  },
+  /** A press on the empty page, outside anything open. */
+  outside: () => { document.querySelector('#email')!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); },
+  tick: (name: string) => all<HTMLInputElement>('#tab input[type="checkbox"]').find((x) => x.getAttribute('aria-label') === `Pick ${name}`)!.click(),
+  type: (label: string, value: string, where = 'body') => {
+    const root = where === 'pop' ? pop()! : where === 'side' ? side()! : document.querySelector(where)!;
+    const el = all<HTMLInputElement>('input, textarea', root).find((x) => x.getAttribute('aria-label') === label || text(document.querySelector(`label[for="${x.id}"]`)).startsWith(label));
+    if (!el) throw new Error(`no field "${label}" in ${where}`);
+    typeIn(el, value);
+  },
+  key: (k: string) => (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })),
+  fail: (e: string | null) => { fail = e; },
+  read: () => {
+    const search = document.querySelector<HTMLInputElement>('#tab input[type="search"]');
+    const tab = all<HTMLButtonElement>('button').find((b) => text(b) === 'Dictionary');
+    const label = tab?.querySelector('span:last-child') as HTMLElement | null;
+    const p = pop();
+    const r = p?.getBoundingClientRect();
+    return {
+      view: useStore.getState().floorView,
+      tab: tab ? { on: tab.getAttribute('aria-pressed'), whole: label!.scrollWidth <= label!.clientWidth + 1, inBar: tab.getBoundingClientRect().right <= tab.closest('[role="group"]')!.getBoundingClientRect().right } : null,
+      rows: all('#tab .cth-dict-line').map((x) => text(x.querySelector('button span'))),
+      filters: all('#tab nav button').map((b) => text(b)),
+      searchWidth: Math.round(search?.getBoundingClientRect().width ?? 0),
+      side: side() ? { title: text(side()!.querySelector('h2')), text: side()!.innerText } : null,
+      pop: p ? { title: p.getAttribute('aria-label'), text: p.innerText, inWindow: r!.left >= 0 && r!.top >= 0 && r!.right <= innerWidth && r!.bottom <= innerHeight } : null,
+      marks: all('#board .cth-word').map((m) => text(m)),
+      markInChoice: all('#board [role="radio"] .cth-word, #board .cth-askme-opt .cth-word').length,
+      emailMarks: all('#email .cth-word').map((m) => text(m)),
+      look: look() ? { hits: all('li button > span:first-child', look()!).map((l) => text(l)), text: look()!.innerText, underBar: look()!.getBoundingClientRect().top >= document.querySelector('.cth-titlebar-drag')!.getBoundingClientRect().bottom, inWindow: look()!.getBoundingClientRect().left >= 0 && look()!.getBoundingClientRect().right <= innerWidth } : null,
+      lookOnBoard: !!document.querySelector('#board input[type="search"]'),
+      typed: all<HTMLInputElement>('input:not([type="search"]):not([type="checkbox"]), textarea', p ?? side() ?? document.createElement('div')).map((x) => x.value),
+      status: all('[role="status"]').map((x) => text(x)).filter(Boolean),
+      alert: text(document.querySelector('#tab [role="alert"]')) || null,
+      focus: (document.activeElement?.getAttribute('aria-label') || text(document.activeElement)).slice(0, 40),
+      scrolled: [document.scrollingElement?.scrollTop ?? 0, document.getElementById('root')!.scrollTop, document.body.scrollTop].reduce((a, b) => a + b, 0),
+      calls: JSON.parse(JSON.stringify(calls))
+    };
+  }
+};
+useStore.setState({ rightColumn: 'board', floorView: 'office', launchLock: false, opening: { kind: 'open' }, agents: [{ id: 'kelly', name: 'Kelly' }, { id: 'ryan', name: 'Ryan' }] } as never);
+createRoot(document.getElementById('root')!).render(<StrictMode><Screen /></StrictMode>);

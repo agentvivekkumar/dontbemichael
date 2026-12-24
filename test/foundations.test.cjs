@@ -1126,6 +1126,34 @@ test('a seen item: kept beside the answer from an office file, reopens a whole l
   assert.equal(o.w.read().seen.customers, undefined);
 });
 
+test('a seen item keeps the member\'s own note: two on one question each keep theirs, through a read back and every undo, and only the owner\'s card carries it', (t) => {
+  // Value: protects=the owner can tell what a seen thing is (owner report 2026-12-23: a firm's note was replaced 12 seconds later by the next one); fails_when=the note is left on the question's line, dropped when the record is read, lost by Undo, or printed to the team; why_new=bug 2026-12-23; seam=none; no_claim=how the card draws it (source pins and a live look)
+  const o = writer(t);
+  const file = officeFile(o, 'Admin/IMG_1.jpg');
+  const saw = 'Pest work: Acme Pest quoted $400 for the attic,\n not shown as signed';
+  o.w.handle('oscar', { question: 'money', gap: saw, item: 'Acme Pest', source: { file } });
+  o.w.handle('oscar', { question: 'money', gap: 'Repairs, paid by the month', item: 'Bolt Repair', source: { file } });
+  o.w.handle('oscar', { question: 'money', gap: 'y'.repeat(400), item: 'Long one', source: { file } });
+  o.w.handle('oscar', { question: 'money', gap: '  ', item: 'No words', source: { file } });
+  const notes = () => Object.fromEntries((o.w.read().seen.money ?? []).map((s) => [s.item, s.note]));
+  assert.equal(notes()['Acme Pest'], 'Pest work: Acme Pest quoted $400 for the attic, not shown as signed', 'its own note, on one line, after a read from disk');
+  assert.equal(notes()['Bolt Repair'], 'Repairs, paid by the month');
+  assert.equal(notes()['Long one'].length, F.SEEN_NOTE_MAX);
+  assert.equal(notes()['No words'], undefined);
+  const id = o.w.read().seen.money.find((s) => s.item === 'Acme Pest').id;
+  for (const [act, undo] of [['add', 'undoAdd'], ['notOurs', 'undoNotOurs'], ['later', 'undoLater']]) {
+    assert.ok(o.w.seenAction('money', id, act).ok, act);
+    assert.ok(o.w.seenAction('money', id, undo).ok, undo);
+    assert.match(notes()['Acme Pest'], /^Pest work/, `${undo} brings the note back`);
+  }
+  assert.equal(o.w.view().seen.money.find((s) => s.id === id).note, notes()['Acme Pest'], 'the card gets it');
+  const rec = o.w.read();
+  for (const text of [F.sectionFor(rec, ['finance']), F.michaelFoundations(rec, ['finance']), F.renderFoundations(rec, ['finance'])]) assert.doesNotMatch(text, /Pest work/);
+  // A record from before notes, or with something else there, still reads.
+  const old = F.cleanRecord({ seen: { money: [{ id: 'a', item: 'A', by: 'x', at: '2026-12-01T00:00:00Z' }, { id: 'b', item: 'B', by: 'x', at: '2026-12-01T00:00:00Z', note: 5 }] } });
+  assert.deepEqual(old.seen.money.map((s) => 'note' in s), [false, false]);
+});
+
 test('what members and Michael read: partly known lists, seen and not ours lines with caps, open lists Michael must raise', (t) => {
   // Value: protects=members see a list is unfinished and what to leave out, and Michael sees lists to raise (eng Code quality 2, outside voice 2); fails_when=sections list only empty questions or carry unbounded items; why_new=part 1 and R6; seam=none; no_claim=model reading
   const o = writer(t);
@@ -1244,6 +1272,12 @@ test('the list card: one box from the saved list, seen rows with Add, Not ours a
   assert.match(card, /listed\.slice\(0, SEEN_SHOWN\)/);
   assert.match(card, /foundationsSeen\(id, s\.id, 'add'\)/, 'Add is saved at once, like Not ours and Decide later');
   assert.match(card, /foundationsSeen\(id, s\.id, 'undoAdd'\)/);
+  // What the thing is, its file and the background (owner, 2026-12-23: a dead file name and no way to know more).
+  assert.match(card, /\{s\.note && <div dir="auto"[^>]*>\{s\.note\}<\/div>\}/, 'the note, as plain text');
+  assert.match(card, /\{s\.ref && <SeenFile path=\{s\.ref\} by=\{s\.by\} \/>\}/, 'its file opens');
+  assert.match(card, /<SourceRow entry=\{entry\} who=\{\{ raisedBy: by \}\}/, 'through the folder check other cards use');
+  assert.match(card, /\{onContext && \(/);
+  assert.match(read('src/renderer/src/components/AskMeTab.tsx'), /onContext=\{moreContext \? \(\) => openTaskDetail\(t\.id\) : undefined\}/, 'See full context only when there is some');
   assert.equal((card.match(/<CloseLine /g) ?? []).length, 3, 'each settled line (added, put off, not ours) can be closed');
   assert.match(card, /aria-label=\{t\('foundations\.card\.seenAddLabel', \{ item: s\.item \}\)\}/);
   const save = read('src/renderer/src/shell/foundationSave.ts');

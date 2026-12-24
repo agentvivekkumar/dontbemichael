@@ -120,5 +120,5 @@ test('the chip carries a member id and opens through the owner\'s Open folder, n
   assert.doesNotMatch(read('src/shared/settingsPlaces.ts'), /folder/i, 'no dbm: form for agent text to write');
   assert.match(read('src/renderer/src/components/FileChip.tsx'), /placeLinks folderTeam=\{team\}/);
   // Before the soft breaks, or their split text would hide words across a line.
-  assert.match(preview, /\[\.\.\.basePlugins\.slice\(0, -1\), folders, last\]/);
+  assert.match(preview, /\[\.\.\.basePlugins\.slice\(0, -1\), \.\.\.extra, last\]/);
 });

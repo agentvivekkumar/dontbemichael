@@ -575,8 +575,9 @@ const CONTEXT: Partial<Record<FailureKind, Readonly<Record<string, (v: string) =
   'trust-check-failed': { way: oneOf('in', 'out'), size: oneOf(...TEXT_SIZE), launch: oneOf(...EXIT_LAUNCH), missing: oneOf(...EXIT_MISSING), drew: oneOf(...FIRST_DRAW), screen: oneOf(...WAITING_SCREEN) },
   // How Claude was started and which command was missing (issue 837).
   // reply: how an unreadable answer was laid out (2026-12-17), fixed words
-  // that jsonReply.ts replyShape gives.
-  'hidden-call-failed': { launch: oneOf(...EXIT_LAUNCH), missing: oneOf(...EXIT_MISSING), drew: oneOf(...FIRST_DRAW), screen: oneOf(...WAITING_SCREEN), reply: oneOf('empty', 'no-json', 'prose-first', 'json') },
+  // that jsonReply.ts replyShape gives (kept here as this file imports
+  // nothing; a test fails when the two lists differ).
+  'hidden-call-failed': { launch: oneOf(...EXIT_LAUNCH), missing: oneOf(...EXIT_MISSING), drew: oneOf(...FIRST_DRAW), screen: oneOf(...WAITING_SCREEN), reply: oneOf('empty', 'no-json', 'prose-first', 'json', 'list', 'list-after-words') },
   'main-uncaught': crashContext,
   'main-rejection': crashContext,
   // The component the screen crashed in (componentFromStack).

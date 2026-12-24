@@ -70,6 +70,6 @@ test('Same email rows open each card; the email view lists its cards (D20)', () 
   assert.match(kanban, /others\.slice\(0, SAME_EMAIL_SHOWN\)/);
   assert.match(kanban, /export const SAME_EMAIL_SHOWN = 5;/);
   const view = read('src/renderer/src/components/EmailTabView.tsx');
-  assert.match(view, /\{tab\.email && <EmailCardsRow email=\{tab\.email\} label=\{label\} value=\{value\} \/>\}\n\s+<\/dl>/);
+  assert.match(view, /\{tab\.email && <EmailCardsRow email=\{tab\.email\} label=\{label\} value=\{value\} \/>\}\n\s+\{!locked && <WordsHere [^\n]+\n\s+<\/dl>/);
   assert.match(view, /onClick=\{\(\) => openTaskDetail\(c\.id\)\}/);
 });

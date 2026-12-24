@@ -390,10 +390,12 @@ src/
                              business dictionary term (FOUNDATION_TERMS)
     ontology.ts              the business dictionary's record shape, the copy agents read, what each agent carries
                              beside its foundations, and the ontology card's ask (docs/designs/office-ontology.md)
+    ontologyWords.ts         finds dictionary words in a text, which rules use a term, and the dictionary's search
+                             (docs/designs/dictionary-screen.md)
     caseStudy.ts             the case study page (docs/designs/case-study.md): its facts, the draft prompt and its
                              reading, and the one page renderer the preview and the PDF share; every number is a Pulse figure
-    jsonReply.ts             reads a hidden model call's JSON answer the forgiving way (issues 676, 677): the hire check
-                             and the Work style helpers use it
+    jsonReply.ts             reads a hidden model call's JSON answer the forgiving way (issues 676, 677, 883): the hire
+                             check, the Work style helpers and the reply check use it
     silentEngine.ts          the rules for a team member whose engine stops reporting to the app, and the card's
                              shape (branding/DESIGN.md 7.6b; the watch is main/silentWatch.ts)
     stuckCause.ts            what a team member stuck on a prompt was trying to do, in plain words from a fixed list,
@@ -431,9 +433,14 @@ src/
                              question's card with its seen items (7.27b); shell/foundationSave.ts runs its Save
     OntologyCard,            a business dictionary card on Needs you: each candidate with who said it, when and their
                              words, and Approve, Edit, Merge into and Reject (docs/designs/office-ontology.md)
+    DictionaryView,          the business dictionary's own tab, the meaning beside a marked word
+    WordPop,                 (markdown/remarkWords.ts finds the words, WordMark draws them) and the top bar's look up
+    DictionaryLookup         (docs/designs/dictionary-screen.md); dictionaryParts.tsx is what the three share
+    useHeldPlace.ts          keeps the Needs you card being answered in place when others come or go
+                             (docs/designs/needs-you-card-stays-put.md)
+    markdown/                rehypeDirection.ts and textDirection.ts set right to left by a text's main language
+                             (issue 882), with links, paths, dates and numbers kept in order
     KnowledgeDocList,        Settings > Memory & Knowledge: the company knowledge documents, each with Open
-    OntologyList,            Settings > Memory & Knowledge, Business dictionary: the approved terms, relationships and
-                             rules, with the owner's add, edit or rename, merge and retire, and each item's past versions
     GetMichaelReady,         setup's Ready step: the Claude Code and Claude account rows, and Use an API key;
                              EngineSetupCard puts the same rows on Ask me while Michael can't start
     MailProposalCards,       Ask me cards for emails waiting on approval (edit, Approve, Ask for changes, Don't send,
@@ -509,7 +516,7 @@ src/
     scene/studio/            the office studio: isometric SVG stage, pods, Michael's office, life layer (branding/DESIGN.md 8)
     scene/office/            the cast, the idle lines, and each character's prop and department icon (props.tsx,
                              PersonAvatar)
-    shell/                   top bar (view tabs: Office, Tasks, Pulse, Who talks to whom, then the case study and file
+    shell/                   top bar (view tabs: Office, Tasks, Pulse, then the case study and file
                              tabs), bottom bar, Needs you board and NeedsYouRail, its minimized strip with the count,
                              panel chrome, dialogs; releaseBindings.ts gives a leaving hire's work back to teammates,
                              deleteTeamMember.ts deletes a team member for good (pauses their schedules, gives

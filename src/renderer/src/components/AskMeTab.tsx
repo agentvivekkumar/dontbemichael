@@ -27,6 +27,7 @@ import { OfficeBreakCard, useOfficeBreak } from './OfficeBreakNotice';
 import { SilentEngineCards } from './SilentEngine';
 import { silentCards } from '@shared/silentEngine';
 import { FileText } from './FileChip';
+import { CARD_LIST_ATTR, useHeldPlace } from './useHeldPlace';
 import { SuspectBlock } from './SuspectBlock';
 import { suspectLinks } from '@shared/suspect';
 import { CardLinks } from '@/markdown/cardLinks';
@@ -102,7 +103,18 @@ function withoutDetail<T extends object>(e: T): T {
   return rest as T;
 }
 
-export function AskMeTab() {
+/** What was open when the board was last on screen. A member's panel takes the
+ *  board's place, and an answer in progress is still open after it
+ *  (needs-you-card-stays-put.md). `row`: the last copy of the open question. */
+const kept: { openId: string | null | undefined; row: AskRow | null } = { openId: undefined, row: null };
+/** At launch the cards arrive one by one, and the first to land is not always
+ *  the top one: how long the board waits before it settles on a card. */
+const SETTLE_MS = 1000;
+
+export function AskMeTab({ onNewAbove }: {
+  /** Cards that arrived above the one held in place, for the board's heading. */
+  onNewAbove?: (above: { count: number; show: () => void } | null) => void;
+} = {}) {
   const { t: translate, i18n } = useTranslation();
   const godName = useResolvedGodName();
   const agents = useStore((s) => s.agents);
@@ -164,8 +176,16 @@ export function AskMeTab() {
   const [failed, setFailed] = useState<string | null>(null);
   // Attached files that could not be copied for the member: the answer waits.
   const [filesFailed, setFilesFailed] = useState<{ key: string; names: string[] } | null>(null);
-  // The open row: undefined means the newest, null means none.
-  const [openId, setOpenId] = useState<string | null | undefined>(undefined);
+  // The open row: undefined until the board settles on the newest, null when
+  // the owner folded it. A card stays open until it is answered or the owner
+  // opens another (needs-you-card-stays-put.md, CP-1).
+  const [openId, setOpenId] = useState<string | null | undefined>(() => kept.openId);
+  /** Whether the owner has typed, picked or attached anything on a question. */
+  const entered = (key: string): boolean => {
+    const pk = picks[key];
+    return !!(drafts[key] ?? '').trim() || (answerFiles[key]?.length ?? 0) > 0 || pk?.pick !== undefined
+      || !!pk?.parts?.some((a) => a?.chip !== undefined || !!a?.text?.trim());
+  };
   // Which cards have their "holding up" list open.
   const [openStuck, setOpenStuck] = useState<Record<string, boolean>>({});
   const dark = useAppTheme() === 'dark';
@@ -315,7 +335,24 @@ export function AskMeTab() {
       ? translate('askMe.wideGoneAnswered', { godName })
       : translate('askMe.wideGoneTook', { name: nameFor(assigneeOf(goneRow.task)) ?? godName }))
     : '';
-  const shownRows = goneRow && goneEdited ? [...waiting, goneRow] : waiting;
+  // The open question left the board with an answer started (CP-2): its last
+  // copy stays in place, saying why, until the owner closes it. Not while
+  // their own answer to it is on its way, and only a plain question card (the
+  // others keep their own state).
+  const openRow = openId ? waiting.find((r) => r.key === openId) : undefined;
+  if (openRow) kept.row = !isReport(openRow.ask) && !foundationAsk(openRow.ask) && !jobCards.has(openRow.key) && !ontologyAsk(openRow.ask as { kind?: unknown; ontology?: unknown }) ? openRow : null;
+  const tookBack = !openRow && openId && kept.row?.key === openId && sending !== openId && entered(openId) ? kept.row : undefined;
+  const tookBackWords = tookBack
+    ? (isAnswered(tasks.find((x) => (x.key ?? x.id) === (tookBack.task.key ?? tookBack.task.id))?.humanQA?.[tookBack.index])
+      ? translate('askMe.wideGoneAnswered', { godName })
+      : translate('askMe.wideGoneTook', { name: godName }))
+    : '';
+  const clearAnswer = (key: string) => { setAnswerDraft(key, ''); setAnswerPick(key, {}); setAnswerFiles(key, []); };
+  const shownRows = goneRow && goneEdited ? [...waiting, goneRow] : [...waiting];
+  if (tookBack) {
+    const at = shownRows.findIndex((r) => isReport(r.ask) || !!foundationAsk(r.ask) || compareByNewestAsk(tookBack.ask, r.ask) < 0);
+    shownRows.splice(at < 0 ? shownRows.length : at, 0, tookBack);
+  }
   useEffect(() => {
     if (!wideKey || wideKey.startsWith('mail:')) return;
     const st = useStore.getState();
@@ -365,10 +402,40 @@ export function AskMeTab() {
   const chipLook = (f: ReturnType<typeof famOf>): CSSProperties => ({ ...personChip, ...(f ? { background: f.l, boxShadow: `inset 0 0 0 1px ${f.m}` } : {}) });
   // One card open at a time across the whole board: questions, mail approvals,
   // schedule changes and Work style updates (owner, 2026-11-05). The first card
-  // the filter leaves visible is open until the owner picks another; a card
-  // the filter hides is never the open one.
-  const pinned = openId !== undefined && (openId === null || cards.some((c) => c.key === openId && !hidden.has(c.key)));
+  // the filter leaves visible opens, and then stays open until it is answered
+  // or the owner opens another: a newer card arrives folded (owner,
+  // 2026-12-24). A card the filter hides is never the open one.
+  const pinned = openId !== undefined && (openId === null || openId === tookBack?.key || cards.some((c) => c.key === openId && !hidden.has(c.key)));
   const openKey = pinned ? openId : cards.find((c) => !hidden.has(c.key))?.key;
+  const settled = useRef(openId !== undefined);
+  useEffect(() => {
+    if (pinned) { settled.current = true; return; }
+    if (!openKey || askLock === 'opening' || restFolded || boardHidden || sending) return;
+    if (!settled.current) {
+      const timer = setTimeout(() => setOpenId(openKey), SETTLE_MS);
+      return () => clearTimeout(timer);
+    }
+    setOpenId(openKey);
+    // The open card left and the next one opened, maybe out of view. Not
+    // cancelled on cleanup: pinning the card runs this effect again at once.
+    requestAnimationFrame(() => {
+      if (rootRef.current?.contains(document.activeElement) && document.activeElement !== rootRef.current) return;
+      rootRef.current?.querySelector<HTMLElement>('.cth-askme-card.is-open:not([data-askme-hidden])')?.scrollIntoView({ block: 'nearest' });
+    });
+  }, [pinned, openKey, askLock, restFolded, boardHidden, sending]);
+  // Leaving the board lets go of a question nothing was entered on, so coming
+  // back opens the newest; an answer in progress is still open.
+  const letGo = !!openRow && !entered(openRow.key);
+  const letGoRef = useRef(letGo);
+  letGoRef.current = letGo;
+  useEffect(() => { if (boardHidden && letGoRef.current) setOpenId(undefined); }, [boardHidden]);
+  useEffect(() => { kept.openId = letGo || openId === null ? undefined : openId; }, [openId, letGo]);
+  // And it keeps its place on screen while other cards come and go.
+  const endRef = useRef<HTMLDivElement>(null);
+  const visibleKeys = useRef<readonly string[]>([]);
+  visibleKeys.current = cards.filter((c) => !hidden.has(c.key)).map((c) => c.key);
+  const { above, showAbove } = useHeldPlace({ root: rootRef, end: endRef, keys: visibleKeys, active: openId !== undefined, stickyTop: rowHeight, drawn: !restFolded });
+  useEffect(() => { onNewAbove?.(above ? { count: above, show: showAbove } : null); }, [above, showAbove, onNewAbove]);
   // "N waiting on you" on a Today event (E4b): every card shown, the first one opened and in view.
   const openWaiting = (keys: string[]): void => {
     const key = keys[0];
@@ -392,7 +459,7 @@ export function AskMeTab() {
     };
   };
   // The whole board, whatever is picked: All clear and the answered list read it.
-  const boardEmpty = !engineCard && !updateWaiting && !caseShown && !silentShown && !cliShown && !newModelsShown(newModels) && !industryAsk && !contactAsk && waiting.length === 0 && scheduleRequests.length === 0 && researchKept.length === 0 && offers.length === 0 && proposals.length === 0 && githubHeld.length === 0 && memberAsks.length === 0 && calendarHeld.length === 0;
+  const boardEmpty = !engineCard && !updateWaiting && !caseShown && !silentShown && !cliShown && !newModelsShown(newModels) && !industryAsk && !contactAsk && shownRows.length === 0 && scheduleRequests.length === 0 && researchKept.length === 0 && offers.length === 0 && proposals.length === 0 && githubHeld.length === 0 && memberAsks.length === 0 && calendarHeld.length === 0;
   // All clear shows, and with it Michael's one tip (owner, 2026-11-10).
   // A new office waits for Michael's first note instead (new-office-first-look.md, M3).
   const firstLook = useStore((s) => !!s.firstLook);
@@ -418,6 +485,7 @@ export function AskMeTab() {
    * draft is kept.
    */
   const sendAnswer = async (row: AskRow, override?: string): Promise<boolean> => {
+    if (row.key === tookBack?.key) return false;
     const { task, index, ask: open } = row;
     const shape = readAskShape(open);
     // The words go with any attached files as "Attached files:" lines, so the
@@ -502,9 +570,7 @@ export function AskMeTab() {
       }
       // Answered: a wide card goes back with no fuss (M6).
       if (useStore.getState().wideCard?.key === row.key) useStore.getState().setWideCard(null);
-      setAnswerDraft(row.key, '');
-      setAnswerPick(row.key, {});
-      setAnswerFiles(row.key, []);
+      clearAnswer(row.key);
       setAnsweredHere((list) => [{ id: row.key, title: task.title, a: words, files: files.map((f) => f.name), who: nameFor(typeof task.assignee === 'string' ? task.assignee : undefined), whoId: typeof task.assignee === 'string' ? task.assignee : undefined }, ...list.filter((x) => x.id !== row.key)]);
       refreshNeedsYou();
     } catch {
@@ -521,7 +587,7 @@ export function AskMeTab() {
     // Design v2 (branding/DESIGN.md 7.8): plain white cards. Michael's question,
     // a one row answer, and what is stuck behind it. Scrolls on its own so the
     // board heading stays put.
-    <div ref={rootRef} id={NEEDS_YOU_COLUMN_ID} role="region" aria-label={translate('today.column')} tabIndex={-1} style={{ flex: 1, minHeight: 0, overflowY: 'auto', outline: 'none', display: 'flex', flexDirection: 'column', gap: 12, padding: '2px 2px 10px', margin: '-2px -2px 0', scrollPaddingTop: rowHeight ? rowHeight + 12 : undefined }}>
+    <div ref={rootRef} id={NEEDS_YOU_COLUMN_ID} role="region" aria-label={translate('today.column')} tabIndex={-1} style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowAnchor: 'none', outline: 'none', display: 'flex', flexDirection: 'column', gap: 12, padding: '2px 2px 10px', margin: '-2px -2px 0', scrollPaddingTop: rowHeight ? rowHeight + 12 : undefined }}>
       {!restFolded && showDepartmentRow(cards, picked) && (
         <AskMeDepartmentRow
           departments={departmentsOnBoard(cards)} counts={deptCounts} picked={picked} fresh={filter?.fresh ?? new Set()}
@@ -563,6 +629,7 @@ export function AskMeTab() {
       )}
       <div
         data-askme-locked={askLock || undefined}
+        {...{ [CARD_LIST_ATTR]: '' }}
         {...(askLock ? ({ inert: '' } as Record<string, string>) : {})}
         style={{ display: 'flex', flexDirection: 'column', gap: 12, flexShrink: 0, opacity: askLock ? 0.55 : 1, transition: 'opacity 200ms var(--cth-ease)' }}
       >
@@ -633,6 +700,12 @@ export function AskMeTab() {
             />
           );
         }
+        // See full context only when it leads somewhere new: the card's background,
+        // its result, or other questions and answers (owner, 2026-10-12: it opened
+        // to a repeat of the question). Agents write tasks.json, so check types.
+        const moreContext = (typeof t.description === 'string' && t.description.trim() !== '')
+          || (typeof t.result === 'string' && t.result.trim() !== '')
+          || (t.humanQA?.length ?? 0) > 1;
         if (foundationId) {
           // The member whose work hit it (D11) is named; card and chip wear the
           // area the question is about (design review D2, D3, 3A).
@@ -650,6 +723,7 @@ export function AskMeTab() {
               memberName={(mid) => agents.find((a) => a.id === mid)?.name}
               onAnswer={(text) => sendAnswer(row, text)}
               onSaved={(how, list) => setFoundationSaved({ how, at: Date.now(), ...(list ? { list } : {}) })}
+              onContext={moreContext ? () => openTaskDetail(t.id) : undefined}
             />
           );
         }
@@ -659,12 +733,6 @@ export function AskMeTab() {
         const dept = rowDept(row);
         const fam = famOf(dept);
         const answered = t.humanQA?.filter((e) => e.a).length ?? 0;
-        // See full context only when it leads somewhere new: the card's background,
-        // its result, or other questions and answers (owner, 2026-10-12: it opened
-        // to a repeat of the question). Agents write tasks.json, so check types.
-        const moreContext = (typeof t.description === 'string' && t.description.trim() !== '')
-          || (typeof t.result === 'string' && t.result.trim() !== '')
-          || (t.humanQA?.length ?? 0) > 1;
         const draft = drafts[row.key] ?? '';
         const shape = readAskShape(open);
         const pk = picks[row.key] ?? {};
@@ -694,7 +762,8 @@ export function AskMeTab() {
         // left the board while wide shows why, its reply kept (2A).
         const rowWide = isReport(open) && longCard('', true) ? wideFor(row.key) : undefined;
         const wideOn = !!rowWide?.on;
-        const rowGone = goneRow?.key === row.key;
+        const rowTookBack = tookBack?.key === row.key;
+        const rowGone = goneRow?.key === row.key || rowTookBack;
         const expanded = openKey === row.key || wideOn;
         const toggle = () => { if (!wideOn) setOpenId(expanded ? null : row.key); };
         const ago = askedAgo(open.askedAt, Date.now(), i18n.language, translate('askMe.justNow'));
@@ -773,21 +842,24 @@ export function AskMeTab() {
               </div>
               )}
             </div>
-            {expanded && <div style={wideOn ? { width: '100%', maxWidth: 720, alignSelf: 'center', flex: '1 0 auto', display: 'flex', flexDirection: 'column', paddingTop: 6 } : { display: 'contents' }}>
+            {/* Focus anywhere in it keeps the card open, as on the other cards (AskCardFold). */}
+            {expanded && <div onFocusCapture={() => setOpenId(row.key)} style={wideOn ? { width: '100%', maxWidth: 720, alignSelf: 'center', flex: '1 0 auto', display: 'flex', flexDirection: 'column', paddingTop: 6 } : { display: 'contents' }}>
             {/* The question, as markdown: Michael writes lists, emphasis and code. */}
             <div className="cth-askme-q" style={{ margin: '10px 0 12px', fontSize: wideOn ? 14 : 12.5, lineHeight: wideOn ? '22px' : '18px', color: 'var(--cth-ink)' }}>
               {/* Files the question names are chips that open them (docs/designs/open-file-tab.md). */}
-              <FileText source={open.q} who={{ raisedBy: open.raisedBy, assignee: typeof t.assignee === 'string' ? t.assignee : undefined }} />
+              <FileText source={open.q} who={{ raisedBy: open.raisedBy, assignee: typeof t.assignee === 'string' ? t.assignee : undefined }} marks />
             </div>
             {/* What the card rests on is under See full context, not here (owner,
                 2026-11-10): the card keeps the decision and the file it names.
                 Only a suspect's card shows why and its record (2026-12-22). */}
             <SuspectBlock entry={open} who={{ raisedBy: open.raisedBy, assignee: typeof t.assignee === 'string' ? t.assignee : undefined }} />
+            {/* A row that left the board keeps its reply; its buttons go off (2A). */}
+            <fieldset disabled={rowGone} style={{ display: 'contents', border: 0, margin: 0, padding: 0, minWidth: 0 }}>
             {shape.kind === 'choice' && (
               <ChoiceRows
                 options={shape.options}
                 pick={pk.pick}
-                onPick={(pick) => setAnswerPick(row.key, { ...pk, pick })}
+                onPick={(pick) => { if (!rowGone) setAnswerPick(row.key, { ...pk, pick }); }}
                 onSend={() => void sendAnswer(row)}
                 who={{ raisedBy: open.raisedBy, assignee: typeof t.assignee === 'string' ? t.assignee : undefined }}
               />
@@ -801,8 +873,6 @@ export function AskMeTab() {
                 who={{ raisedBy: open.raisedBy, assignee: typeof t.assignee === 'string' ? t.assignee : undefined }}
               />
             )}
-            {/* A row that left the board keeps its reply; its buttons go off (2A). */}
-            <fieldset disabled={rowGone} style={{ display: 'contents', border: 0, margin: 0, padding: 0, minWidth: 0 }}>
             {shape.kind !== 'plain' ? <>
             {/* With options or questions (A1): the box full width, then Reply on
                 its own row, so picking never reads as sending. A picked option's
@@ -815,7 +885,6 @@ export function AskMeTab() {
               className="cth-input"
               value={draft}
               onChange={(e) => setAnswerDraft(row.key, e.target.value)}
-              onFocus={() => setOpenId(row.key)}
               onKeyDown={(e) => { if (isComposingKey(e)) return; if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void sendAnswer(row); }}
               onPaste={(e) => { void attachmentsFromPaste(e)?.then((f) => addFiles(row.key, f)); }}
               placeholder={shape.kind === 'parts' ? translate('askMe.anythingElse') : pickedNote ? translate('askMe.yourAnswer') : (pk.pick !== undefined ? translate('askMe.addNote') : translate('askMe.ownAnswer'))}
@@ -831,7 +900,7 @@ export function AskMeTab() {
               <AddFileButton onPick={() => void pickFiles(row.key)} disabled={sending === row.key} />
               <PixelButton
                 variant="primary" size="sm"
-                disabled={(!toSend && !files.length) || sending === row.key}
+                disabled={(!toSend && !files.length) || sending === row.key || rowGone}
                 onClick={() => void sendAnswer(row)}
                 ariaLabel={shape.kind === 'choice' && pk.pick !== undefined ? translate('askMe.replyOptionAria', { n: pk.pick + 1, label: shape.options[pk.pick]?.label ?? '', name: sendTo }) : undefined}
                 style={{ height: 34, flexShrink: 0 }}
@@ -846,8 +915,6 @@ export function AskMeTab() {
                 className="cth-input"
                 value={draft}
                 onChange={(e) => setAnswerDraft(row.key, e.target.value)}
-                // Typing pins this card open, so a newer ask arriving never folds it mid answer.
-                onFocus={() => setOpenId(row.key)}
                 onKeyDown={(e) => { if (isComposingKey(e)) return; if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void sendAnswer(row); }}
                 onPaste={(e) => { void attachmentsFromPaste(e)?.then((f) => addFiles(row.key, f)); }}
                 placeholder={translate('askMe.answerPlaceholder')}
@@ -868,7 +935,7 @@ export function AskMeTab() {
               )}
               <PixelButton
                 variant="primary" size="sm"
-                disabled={(!draft.trim() && !files.length) || sending === row.key}
+                disabled={(!draft.trim() && !files.length) || sending === row.key || rowGone}
                 onClick={() => void sendAnswer(row)}
                 style={{ height: 34, flexShrink: 0 }}
               >
@@ -891,7 +958,9 @@ export function AskMeTab() {
             {failed === row.key && (
               <div role="alert" style={{ marginTop: 6, fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>{translate('askMe.mailFailed')}</div>
             )}
-            {rowGone && <div style={{ marginTop: 6 }}><WideGone line={goneWords} copy={() => draft} /></div>}
+            {rowTookBack
+              ? <div style={{ marginTop: 6 }}><WideGone line={tookBackWords} notSent={translate('askMe.answerNotSent')} copy={() => withAttachments(answerFor(row, shape), files)} onClose={() => { clearAnswer(row.key); setOpenId(undefined); }} /></div>
+              : rowGone && <div style={{ marginTop: 6 }}><WideGone line={goneWords} copy={() => draft} /></div>}
             {filesFailed?.key === row.key && (
               <div role="alert" style={{ marginTop: 6, fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>
                 {translate('askMe.filesNotCopied', { files: filesFailed.names.join(', ') })}
@@ -957,6 +1026,8 @@ export function AskMeTab() {
       ))}
       </div>
       </>)}
+      {/* Room at the end when the list is too short to hold a card in place. */}
+      <div ref={endRef} aria-hidden="true" style={{ flexShrink: 0, height: 0, marginTop: -12 }} />
     </div>
   );
 }

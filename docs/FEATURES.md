@@ -1,6 +1,6 @@
 # Don't Be Michael: features and changes
 
-Everything the app does today, and every release that got it here (0.0.1 to 0.7.2). Part 1 is
+Everything the app does today, and every release that got it here (0.0.1 to 0.7.3). Part 1 is
 written to be lifted onto the GitHub page and the website as it is; Part 2 is the full list, release
 by release.
 
@@ -49,11 +49,14 @@ moving, and brings you only the decisions that need you.
 - A question stays on Ask me until you answer it, Michael withdraws it, or you delete the team
   member who asked, and your answer goes only to Michael.
 - A file Michael names in a reply, an Ask me card or a task shows as a chip. Markdown, text, JSON,
-  CSV and pictures open in an office tab beside Who talks to whom and refresh when the file
+  CSV and pictures open in an office tab beside Pulse and refresh when the file
   changes; Word files show in a tab with their headings, lists and tables, and Excel, PowerPoint
   and PDF files show their words, each with Open in app for the file itself. Only files in the
   office and team folders open. A team folder named on a card opens that folder. Any full path
   is a chip, whatever its ending; patches, logs and code files read as text in a tab.
+- A report, card or reply in Arabic, Hebrew, Persian or Urdu reads right to left, with its lists and
+  tables the right way round. Links, file paths, dates and phone numbers inside it keep their own
+  order. The app's own menus and buttons stay in English.
 - A document a team member writes from an email or its attachment links its source: the original
   file it saved and the email, both a click away from the file tab.
 - An Ask me card opens what it talks about: the pages, records, posts, emails and files it rests
@@ -67,6 +70,9 @@ moving, and brings you only the decisions that need you.
   and Michael fixes any card that doesn't. A card that points to a file is a short summary: the
   result in bold, at most three figures, one to a line, what needs you, then the file. Amounts
   read as plain text.
+- The Needs you card you are working on stays open and in place when a new one arrives. The new card
+  waits folded, and "1 new above" takes you to it. If a question is taken back while you are
+  answering it, the card stays, says why, and lets you copy what you wrote.
 - A long email draft, WhatsApp reply, Work style update or Report card on Needs you opens wide in
   the middle of the window, beside the rest of Needs you, so you can read and edit it at full size.
   Back to the side, Esc or the row where it was brings it back; if it is taken back meanwhile, your
@@ -265,15 +271,18 @@ moving, and brings you only the decisions that need you.
   words or with a file, which the app checks fits the question before the team can read it.
   Lists (what you sell, customers, competitors, where money moves, who owes whom, the team,
   systems, suppliers) stay open until you save the whole list. What the team's work saw that a list
-  lacks waits on its card to add, mark Not ours or decide later, and the money, systems and team
-  lists come back to be confirmed after a while.
+  lacks waits on its card with a note on what it is and the file it was seen in, to add, mark
+  Not ours or decide later, and the money, systems and team lists come back to be confirmed
+  after a while.
 - Business dictionary: what words mean in your business, how they relate and the rules that
   hold, built from what the team learns as it works. The team proposes only what passes four
   checks: not a value (those stay in Company foundations), a named need, a meaning that is ours
   rather than every business's, and seen in more than one piece of work. Each one comes to you as
   a card on Needs you with why it is needed, who said it and their exact words; nothing goes in
   until you approve, edit, merge or reject it, and your reasons for turning one down teach the team. The team works only from your approved copy, and you can add, rename,
-  merge or retire items in Settings. Your own values (such as your financial year) stay in
+  merge or retire items on its own screen: search everything at once, see which rules use a word and
+  who said it, and tidy several at a time. Known words are underlined on your cards and in Michael's
+  replies; click one for what it means here, or look any word up from the book button in the top bar. Your own values (such as your financial year) stay in
   Company foundations; the dictionary says what the words mean.
 
 ### 6. You stay in charge
@@ -403,8 +412,7 @@ moving, and brings you only the decisions that need you.
   which opens with the tour and stays until you have read it. It happens once per office. An
   office with no team shows a card with Hire on the floor until someone joins.
 - Every team member has a Profile, Access, Messages, Memory and Work tab written for owners, not
-  developers. Views for the task board and for who talks to whom, over any time from the last hour
-  to the last month.
+  developers. The task board has a view of its own.
 - A person's panel and Edit agent open wide in the center of the window for long reading and
   writing, and leaving Edit with unsaved changes asks first.
 - When a team member's AI engine stops reporting to the app, Needs you says so with Restart.
@@ -518,6 +526,21 @@ moving, and brings you only the decisions that need you.
   as a picture, and a part you select pastes as clean as the whole, in light or dark mode.
 
 ## Part 2: Every change, release by release
+
+### 0.7.3 (2026-12-24)
+
+- The Needs you card you are answering stays open and in place when a new one arrives. The new one
+  waits folded, with "1 new above". A question taken back while you answer it stays, says why, and
+  keeps your words to copy.
+- The business dictionary has its own screen: search, which rules use a word, who said it, and
+  tidying several at a time. A book button in the top bar looks up one word.
+- Known words are underlined on cards and in Michael's replies. Each one's mark can be turned off.
+- Items the team saw keep the member's note, open their file and have See full context.
+- Text in Arabic, Hebrew, Persian or Urdu reads right to left in reports, cards and replies, with
+  links, paths, dates and phone numbers in their own order (#882).
+- The reply check reads a right answer in more layouts, and a failure report names the layout (#883).
+- Today and the next event button show hours and minutes, "in 2h 50m".
+- Answers you can pick grow with their text. Who talks to whom is hidden.
 
 ### 0.7.2 (2026-12-23)
 

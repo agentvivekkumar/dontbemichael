@@ -24,7 +24,7 @@ import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } 
 import { privateRoot } from '../shared/agentPrivatePaths';
 import { writeFileAtomic } from './atomicFile';
 import {
-  FIT_PICTURES, FIT_TEXT_MAX, FOLDER_REF, FOUNDATION_FILE_TAG, FOUNDATION_QUESTIONS, FOUNDATIONS_TAG, FOUNDATIONS_TITLE, RETIRED_IDS, SEEN_ITEM_MAX, SEEN_LATER_MS, capFor, systemAnswerable, cleanRecord, emptyRecord, fileAnswerLine, folderAnswerLine, isExpired, isFoundationId, isFoundationsDoc, isLater, isListQuestion, isSettled, itemKey, joinListLines, listLines, listState, oneLine, questionOf, questionVersion, questionsFor, renderFoundations,
+  FIT_PICTURES, FIT_TEXT_MAX, FOLDER_REF, FOUNDATION_FILE_TAG, FOUNDATION_QUESTIONS, FOUNDATIONS_TAG, FOUNDATIONS_TITLE, RETIRED_IDS, SEEN_ITEM_MAX, SEEN_LATER_MS, SEEN_NOTE_MAX, capFor, systemAnswerable, cleanRecord, emptyRecord, fileAnswerLine, folderAnswerLine, isExpired, isFoundationId, isFoundationsDoc, isLater, isListQuestion, isSettled, itemKey, joinListLines, listLines, listState, oneLine, questionOf, questionVersion, questionsFor, renderFoundations,
   type Coverage, type FoundationAnswer, type FoundationId, type FoundationJob, type FoundationPast, type FoundationSourceKind, type FoundationsRecord, type FoundationsView, type SeenItem
 } from '../shared/foundations';
 import { IMAGES, type DocExtraction } from './docText';
@@ -934,7 +934,10 @@ export class Foundations {
     const now = this.now();
     const wasWhole = listState(rec, id, now) === 'complete';
     const at = this.iso();
-    const seen: SeenItem = { id: `s${now.toString(36)}${Math.random().toString(36).slice(2, 6)}`, item: name, by: from, at, ...(typeof src.file === 'string' ? { ref: src.file } : {}) };
+    // Kept on the item itself: the question's own line is replaced by the next
+    // gap, so the card could not say what this one is (owner, 2026-12-23).
+    const note = oneLine(evidence).slice(0, SEEN_NOTE_MAX);
+    const seen: SeenItem = { id: `s${now.toString(36)}${Math.random().toString(36).slice(2, 6)}`, item: name, by: from, at, ...(note ? { note } : {}), ...(typeof src.file === 'string' ? { ref: src.file } : {}) };
     const was = rec.hits[id];
     const told = !!was?.told;
     const hit = { first: was?.first ?? at, last: at, count: (was?.count ?? 0) + 1, by: was?.by.includes(from) ? was.by : [...(was?.by ?? []), from], evidence: line || `Saw ${name}`, told: true };

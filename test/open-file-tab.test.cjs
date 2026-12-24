@@ -209,17 +209,17 @@ test('CSV and TSV do not invent final records for empty files or trailing line e
 test('wiring: tabs after Who talks to whom, never saved, Ask me beside a file, watchers dropped on reload', () => {
   // Value: protects=the owner's tab and column behavior and the watcher cap; fails_when=the column hides on a file tab, the bottom bar shows on one, a restart lands on a file tab, or watchers leak; why_new=all new; seam=none
   const store = read('src/renderer/src/store/store.ts');
-  assert.match(store, /if \(view === 'file' \|\| view === 'case-study'\) \{ set\(\{ floorView: view \}\); return; \}/, 'a file tab (and the case study tab) is never written to cth.floorView');
+  assert.match(store, /if \(view === 'file' \|\| view === 'case-study' \|\| view === 'dictionary'\) \{ set\(\{ floorView: view \}\); return; \}/, 'a file tab (or the case study or dictionary tab) is never written to cth.floorView');
   assert.match(store, /if \(view === 'office' \|\| view === 'file'\) return \{\};/, 'opening the column on a file tab (or Pulse) stays on it (F1, D14)');
   const app = read('src/renderer/src/App.tsx');
   assert.match(app, /const columnView = floorView === 'office' \|\| floorView === 'file';\s*const columnShown = columnOpen && columnView;/);
   assert.match(app, /display: columnView && !(minimized|railed) \? 'flex' : 'none'/, 'the column style too, not only columnShown');
   assert.match(app, /\{floorView === 'file' && <FileTabView \/>\}/);
-  assert.match(app, /const barHidden = floorView === 'pulse' \|\| floorView === 'file' \|\| floorView === 'case-study';/, 'no Talk to Michael bar on a file tab, Pulse or the case study (owner, 2026-10-16)');
+  assert.match(app, /const barHidden = floorView === 'pulse' \|\| floorView === 'file' \|\| floorView === 'case-study' \|\| floorView === 'dictionary';/, 'no Talk to Michael bar on a file tab, Pulse, the case study or the dictionary (owner, 2026-10-16)');
   assert.match(read('src/renderer/src/components/FileTabView.tsx'), /<div ref=\{scroller\} className="cth-file-tab"/);
   assert.match(read('src/renderer/src/design/global.css'), /\.cth-file-tab \.cth-md-preview \{ max-width: none; \}/, 'a report fills the file tab, no 72ch cap');
   const bar = read('src/renderer/src/shell/TopBar.tsx');
-  assert.match(bar, /\{tab\('graph', t\('floorView\.graph'\)\)\}\n[\s\S]*?\{fileTabs\.map/, 'file tabs come after Who talks to whom');
+  assert.match(bar, /\{SHOW_WHO_TALKS && tab\('graph', t\('floorView\.graph'\)\)\}\n[\s\S]*?\{fileTabs\.map/, 'file tabs come after the fixed views');
   assert.match(bar, /aria-label=\{t\('fileTab\.close', \{ name: f\.title \}\)\}/, 'close is its own labelled button');
   assert.match(bar, /flex: '0 1 auto', minWidth: 72/, 'file tabs shrink to fit (DD2)');
   const main = read('src/main/index.ts');

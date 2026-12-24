@@ -44,9 +44,10 @@ test('files attach on the card by paste, drop or the paperclip, and go with the 
   assert.equal((src.match(/<AddFileButton onPick=\{\(\) => void pickFiles\(row\.key\)\}/g) ?? []).length, 2, 'a paperclip in both layouts');
   assert.match(src, /const text = withAttachments\(words, given\);/);
   assert.match(src, /const toSend = pickedNote && !draft\.trim\(\) && !files\.length \? '' : answerFor\(row, shape\);/);
-  assert.match(src, /disabled=\{\(!toSend && !files\.length\) \|\| sending === row\.key\}/);
-  assert.match(src, /disabled=\{\(!draft\.trim\(\) && !files\.length\) \|\| sending === row\.key\}/);
-  assert.match(src, /setAnswerFiles\(row\.key, \[\]\);/, 'cleared once the answer lands');
+  assert.match(src, /disabled=\{\(!toSend && !files\.length\) \|\| sending === row\.key \|\| rowGone\}/);
+  assert.match(src, /disabled=\{\(!draft\.trim\(\) && !files\.length\) \|\| sending === row\.key \|\| rowGone\}/);
+  assert.match(src, /setAnswerPick\(key, \{\}\); setAnswerFiles\(key, \[\]\); \};/);
+  assert.match(src, /clearAnswer\(row\.key\);\s*\n\s*setAnsweredHere/, 'cleared once the answer lands');
   assert.match(src, /files: files\.map\(\(f\) => f\.name\)/, 'the answered card shows names, not paths');
   const store = read('src/renderer/src/store/store.ts');
   assert.match(store, /answerFiles: Record<string, Array<\{ path: string; name: string \}>>;/);

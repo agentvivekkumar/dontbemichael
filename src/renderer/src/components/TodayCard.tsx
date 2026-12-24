@@ -29,12 +29,15 @@ const titleOf = (e: TodayEvent, t: TFunction): string => e.title || t('today.noT
 function soonText(c: Countdown | undefined, t: TFunction): string {
   if (!c) return '';
   if (c.kind === 'now') return t('today.now');
-  return c.kind === 'min' ? t('today.inMin', { count: c.n }) : t('today.inHour', { count: c.n });
+  if (c.kind === 'min') return t('today.inMin', { count: c.n });
+  return c.m ? t('today.inHourMin', { h: c.n, m: c.m }) : t('today.inHour', { h: c.n });
 }
 function spokenSoon(c: Countdown | undefined, t: TFunction): string {
   if (!c) return '';
   if (c.kind === 'now') return t('today.spokenNow');
-  return c.kind === 'min' ? t('today.spokenMin', { count: c.n }) : t('today.spokenHour', { count: c.n });
+  if (c.kind === 'min') return t('today.spokenMin', { count: c.n });
+  const hours = t('today.spokenHour', { count: c.n });
+  return c.m ? t('today.spokenHourMin', { count: c.m, hours }) : hours;
 }
 
 const open = (url: string | undefined): void => { if (url) void window.cth.openExternal(url); };
@@ -258,7 +261,7 @@ export function NextEventChip() {
     );
   }
   const c = countdown(next, now);
-  const lead = !c ? '' : c.kind === 'now' ? t('today.chipNow') : c.kind === 'min' ? t('today.chipInMin', { count: c.n }) : t('today.chipInHour', { count: c.n });
+  const lead = !c ? '' : c.kind === 'now' ? t('today.chipNow') : c.kind === 'min' ? t('today.chipInMin', { count: c.n }) : c.m ? t('today.chipInHourMin', { h: c.n, m: c.m }) : t('today.chipInHour', { h: c.n });
   const title = titleOf(next, t);
   const label = t('today.chipLabel', { title, time: clockTime(next.start, i18n.language), soon: spokenSoon(c ?? undefined, t) });
   return (

@@ -82,6 +82,46 @@ test('a near miss is read, and an answer that is not the shape says which way (i
   }
 });
 
+test('a right answer in another layout is read, and part of an answer never is (issue 883)', () => {
+  // Value: protects=a good reply is not refused for how the model laid out its answer, and a cut or doubtful answer never lets a reply go; fails_when=only an object with "parts" is read again, or a list missing a part is taken as whole; why_new=issue 883 reported answer-wrong-shape with words first from 0.7.0; seam=none; no_claim=which layout the reported answer had
+  const hours = '{"words":"when do you open","part":"Hours","wants_reply":true,"state":"answered"}';
+  const refund = '{"words":"can I get a refund","part":"Refund","wants_reply":true,"state":"no"}';
+  const asked = `{"parts":[${hours},${refund}]}`;
+  const want = R.readReplyParts(asked);
+  assert.deepEqual(want.parts.map((p) => p.label), ['Hours', 'Refund']);
+  for (const answer of [
+    `[${hours},${refund}]`,
+    `\`\`\`json\n[${hours},\n${refund}]\n\`\`\``,
+    `Here is the check:\n[${hours},${refund}]`,
+    `Here is the check:\n${hours}\n${refund}`,
+    `${hours},\n${refund}`,
+    `Using {"state":"no"} when unsure.\n${asked}`,
+    `The {thanks} line [see above] needs nothing.\n${asked}`,
+    `Here:\n{"result":${asked}}`,
+    `[${hours.replace('open"', 'open\n"')},${refund}]`
+  ]) assert.deepEqual(R.readReplyParts(answer), want, answer);
+
+  // Cut off, broken or doubtful: still unreadable, never a pass on what is there.
+  for (const answer of [
+    `[${hours},{"words":"can I get`,
+    `Here:\n${hours}\n${hours}\n{"part":"Refund"`,
+    `{"parts":[${hours},${hours},{"part" "Refund"}]}`,
+    `[${hours},"Refund"]`,
+    `${hours}\n${hours}\n{"part":"Refund","state":"no"}`,
+    `${hours}\nand then\n${hours}`,
+    `[${hours}]\n[${hours},${refund}]`,
+    `[${hours}]\n${refund}`,
+    hours,
+    'As in [1] and {thanks}.'
+  ]) assert.ok('unread' in R.readReplyParts(answer), answer);
+  assert.deepEqual(R.readReplyParts(`[${hours},{"part":"Refund","wants_reply":true,"state":"partly"}]`), { unread: 'state' }, 'a bad part in a list is still named');
+
+  // An empty list passes only where an empty "parts" does: the sender asked nothing.
+  const texts = (text) => ({ reply: { text: 'Glad it helped.' }, messages: [{ from: 'Dana', text }] });
+  assert.deepEqual(R.readReplyParts('[]', texts('Thank you!')), { parts: [], own: 0 });
+  assert.deepEqual(R.readReplyParts('[]', texts('When do you open?')), { unread: 'no-parts' });
+});
+
 test('a long message keeps its verdict past the part limit (issue 859)', () => {
   // Value: protects=a full reply to a long message is checked and sent, not refused twice and held for Michael; fails_when=an answer with more than 30 parts is unreadable again, or the cut drops an ask the reply left out; why_new=issue 859 reported answer-too-many-parts from 0.6.8 on Windows; seam=none; no_claim=how many parts the reported message had
   const max = R.REPLY_CHECK_MAX.parts;

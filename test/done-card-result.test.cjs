@@ -47,11 +47,11 @@ test('the card detail shows the result first on a Done card, and the board shows
   const kanban = read('src/renderer/src/components/TasksKanban.tsx');
   const detail = kanban.slice(kanban.indexOf('export function TaskDetail'));
   assert.match(detail, /\{task\.status === 'done' && task\.result && \(\s*<div data-result>\{label\(t\('kanban\.result'\)\)\}/);
-  assert.match(detail, /<FileText source=\{task\.result\} who=\{\{ assignee: qaAssignee \}\} \/>/, 'files in it open like Ask me files');
+  assert.match(detail, /<FileText source=\{task\.result\} who=\{\{ assignee: qaAssignee \}\} marks \/>/, 'files in it open like Ask me files');
   assert.ok(detail.indexOf('data-result') < detail.indexOf("label(t('kanban.description'))"), 'the result comes before the description');
   // The description is Markdown with chips, its bare email addresses as links
   // (owner, 2026-12-11: one long paragraph was hard to read).
-  assert.match(detail, /<div data-description>\{label\(t\('kanban\.description'\)\)\}\s*<div[^>]*>\s*<FileText source=\{linkBareEmails\(task\.description\.trim\(\), t\('kanban\.descriptionEmail'\)\)\} who=\{\{ assignee: qaAssignee \}\} \/>/);
+  assert.match(detail, /<div data-description>\{label\(t\('kanban\.description'\)\)\}\s*<div[^>]*>\s*<FileText source=\{linkBareEmails\(task\.description\.trim\(\), t\('kanban\.descriptionEmail'\)\)\} who=\{\{ assignee: qaAssignee \}\} marks \/>/);
   assert.match(kanban, /\{done && task\.closedBy !== 'owner' && resultHeadline\(task\.result\) && \(\s*<span data-result/);
   for (const loc of ['en']) {
     const kanbanStrings = JSON.parse(read(`src/renderer/src/i18n/locales/${loc}.json`)).kanban;

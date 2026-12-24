@@ -310,7 +310,7 @@ function ItemWords({ draft, target, approved }: { draft: DraftItem; target?: App
   return <div dir="auto" style={{ ...strong, marginTop: 6 }}>{draft.kind === 'rule' ? (draft.text || draft.name) : relationSentence(draft, approved)}</div>;
 }
 
-// ─── Shared with the Settings list (OntologyList.tsx) ──────────────────────
+// ─── Shared with the dictionary (dictionaryParts.tsx) ──────────────────────
 
 /** Sources shown on a card before "N more". */
 const EVIDENCE_SHOWN = 3;

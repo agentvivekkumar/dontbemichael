@@ -252,14 +252,16 @@ export const todayCardSlot = (blockers: number, showRest: boolean): 'top' | 'fol
 
 // ─── Countdown, chip, Join ────────────────────────────────────────────────────
 
-export type Countdown = { kind: 'now' } | { kind: 'min'; n: number } | { kind: 'hour'; n: number };
+/** From an hour out it carries the minutes too: "in 2 h" for 2 h 50 min reads
+ *  almost an hour too close (owner, 2026-12-24). */
+export type Countdown = { kind: 'now' } | { kind: 'min'; n: number } | { kind: 'hour'; n: number; m: number };
 
 /** The countdown for one of today's timed events (E3). Null for an event already over. */
 export function countdown(e: Pick<TodayRow, 'allDay' | 'start' | 'end'>, now: number): Countdown | null {
   if (e.allDay || e.end <= now) return null;
   if (e.start <= now) return { kind: 'now' };
   const mins = Math.floor((e.start - now) / 60_000);
-  if (mins >= 60) return { kind: 'hour', n: Math.floor(mins / 60) };
+  if (mins >= 60) return { kind: 'hour', n: Math.floor(mins / 60), m: mins % 60 };
   return { kind: 'min', n: Math.max(1, mins) };
 }
 

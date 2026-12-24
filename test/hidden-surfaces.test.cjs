@@ -107,6 +107,11 @@ test('the open terminal buttons are hidden everywhere', () => {
   }
 });
 
+/** Who talks to whom is hidden (owner, 2026-12-23); floor-view.test.cjs covers a saved view. */
+test('Who talks to whom is hidden', () => {
+  assert.equal(loadTs('src/shared/buildFeatures.ts').SHOW_WHO_TALKS, false);
+});
+
 /**
  * The floor-wide Auto / Pause delivery switch is hidden (owner, 2026-09-24).
  * A pause is saved per agent in the config and restored at launch, so while the

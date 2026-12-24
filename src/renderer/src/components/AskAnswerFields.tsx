@@ -105,7 +105,7 @@ export function PartLines({ parts, answers, onChange, onSend, who }: {
           <div key={i} style={{ display: 'grid', gridTemplateColumns: '20px 1fr', gap: '4px 6px' }}>
             <span style={{ ...numStyle, textAlign: 'end', paddingTop: 1 }} aria-hidden="true">{i + 1}</span>
             <div style={{ fontSize: 12.5, lineHeight: '18px', color: 'var(--cth-ink)', minWidth: 0 }}>
-              <FileText source={p.q} who={who} />
+              <FileText source={p.q} who={who} marks />
             </div>
             {p.options && (
               <div role="group" aria-label={`${i + 1}. ${p.q}`} style={{ gridColumn: 2, display: 'flex', flexWrap: 'wrap', gap: 5 }}>
@@ -120,7 +120,7 @@ export function PartLines({ parts, answers, onChange, onSend, who }: {
                       className={on ? 'cth-askme-chip is-on' : 'cth-askme-chip'}
                     >
                       {o.label}
-                      {o.recommended && <span style={{ ...recTag, height: 16, lineHeight: '16px', fontSize: 10, padding: '0 6px', marginInlineStart: 5 }}>{t('askMe.recommended')}</span>}
+                      {o.recommended && <span style={{ ...recTag, height: 16, lineHeight: '16px', fontSize: 10, padding: '0 6px', marginInlineStart: 5, marginTop: 1 }}>{t('askMe.recommended')}</span>}
                     </button>
                   );
                 })}

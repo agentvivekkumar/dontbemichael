@@ -439,7 +439,7 @@ One window, four regions. Nothing else is permanent.
 | Top bar (56): lockup, view tabs, clock, version, icons, Needs  |
 +---------------------------------------------+-----------------+
 | Stage (fills)                               | Right column    |
-|   Office / Tasks / Who talks to whom        | (420, resizable)|
+|   Office / Tasks / Pulse                    | (420, resizable)|
 |                                             |                 |
 | Bottom bar (50, floats 24 above the edge)   |                 |
 +---------------------------------------------+-----------------+
@@ -448,7 +448,7 @@ One window, four regions. Nothing else is permanent.
 | Region | Size | Holds |
 |---|---|---|
 | Top bar | 56 px, ground `chrome` under `card` at 70% | §7.1 |
-| Stage | Fills | The current view (§7.2): Office (studio, §8), Tasks (§7.20), Pulse (§7.27), Who talks to whom (§7.22) |
+| Stage | Fills | The current view (§7.2): Office (studio, §8), Tasks (§7.20), Pulse (§7.27); Who talks to whom (§7.22) is hidden |
 | Right column | 420 px default, 320 min, 1200 max and never closer than 360 px to the window's left edge, drag to resize (SidebarSplitter, double click resets to 420; its grip shows only on hover); a person's or Michael's panel can also open wide in the center (§7.6) | Closed by default: while nothing waits and nobody is open the column is not there and the office takes the window (`bleed` 0, no splitter). Otherwise the Needs you board, the selected person's panel or Michael's panel (§7.6). Work tab widens it to 480. It has no ground of its own (owner, 2026-09-30: a panel behind cards is a layer too many): the Needs you heading and cards, and the person and Michael panels (cards themselves), sit straight on the stage, which runs on underneath (`StudioStage` `bleed`); the scene still fits the space left of it |
 | Bottom bar | 50 px tall, floats 24 px left, 22 px right and 26 px above the stage's bottom edge | Talk to Michael composer, next job chip and Hire (§7.19) |
 
@@ -519,7 +519,7 @@ Names in parentheses are today's components that the v2 component replaces or re
 Left to right: lockup (§1.5, 26 px mark); the business menu (BusinessMenu: the open
 business's name as a quiet menu button, capped at 220 px, listing every business with its
 state and Add a business; docs/designs/separate-businesses.md DT1); view tabs (§7.2); then, pushed right: clock
-pill (§7.3), version chip (§7.4), Report a problem (a solid `lemon` pill, `on-accent` text, 28 px high, 12/600 with a flag icon; its hover text is a native title and `aria-description`, and it reads "Couldn't open" for 2 s if the report page fails; docs/designs/report-problem-top-bar.md), icon buttons (theme, Settings; focus mode hidden in this build, `SHOW_FOCUS_MODE`; 32 × 32,
+pill (§7.3), version chip (§7.4), Report a problem (a solid `lemon` pill, `on-accent` text, 28 px high, 12/600 with a flag icon; its hover text is a native title and `aria-description`, and it reads "Couldn't open" for 2 s if the report page fails; docs/designs/report-problem-top-bar.md), icon buttons (Look up a word, §7.27c, once the dictionary has an entry; theme, Settings; focus mode hidden in this build, `SHOW_FOCUS_MODE`; 32 × 32,
 `r-md`, `ink-2` icons, hover fills `card` with a `line` border), and the Needs you button
 (§7.5). The bar is a drag region; interactive children are `no-drag`. Coral stays Needs
 you's alone ("waiting on you"); Report a problem uses `lemon`. The bar itself has no
@@ -527,7 +527,8 @@ layer, so the update badge's cards keep competing at 400.
 
 ### 7.2 View tabs (TopBar)
 
-Office, Tasks, Pulse (§7.27), Who talks to whom, then any **file tabs** (docs/designs/open-file-tab.md).
+Office, Tasks, Pulse (§7.27), then any **file tabs** (docs/designs/open-file-tab.md). Who talks to whom
+(§7.22) is hidden (owner, 2026-12-23): `SHOW_WHO_TALKS` in `src/shared/buildFeatures.ts`.
 Tab: `t-ui` 500, `ink-2`, padding 7 × 13, `r-md`.
 Active: `ink` fill, white text (dark mode: `ink` fill `#ECEAF4`, text `#14131C`). No tab
 carries a count: the Needs you button (§7.5) is the one coral number, what is waiting on
@@ -555,6 +556,9 @@ document's words as a page at most 760 px across (14 / 22; a sheet in mono).
 States in `ink-3`: "Reading…", "Not found" (no actions), "Empty file", "Too large to show
 here" or "Can't show this file here" with Open in app (Show in Finder for JSON). The view
 re-reads the file within a second of a change while shown, keeping the scroll.
+
+The case study and the business dictionary (§7.27c) open as a tab of their own in the same
+form (`PageTab`). The dictionary's comes first after the hairline and never shrinks.
 
 ### 7.3 Clock pill
 
@@ -793,8 +797,7 @@ the person chip's tooltip and spoken label ("Oscar, Finance"; on a foundations c
   chevron (`ink-3`, darker on hover) that points down while folded and turns up when the
   card opens. There is no dismiss (owner, 2026-10-01): an ask is cleared only by answering
   it, including "done" when the owner handled it.
-- Open (one at a time; the newest until the owner picks another, `line-2` ring and
-  `shadow-md`): the same header, then Michael's full question as markdown at 12.5 / 18 in
+- Open (one at a time, `line-2` ring and `shadow-md`; how it stays open is "The open card stays put" below): the same header, then Michael's full question as markdown at 12.5 / 18 in
   `ink`; one row with the answer (one line that grows with the text up to 160 px, about
   eight lines, then scrolls; owner, 2026-10-01: a longer answer was hard to write;
   placeholder "Your answer or a question, or done if you handled it" (a question there reaches the asker too, owner 2026-12-07); an empty box grows to show its whole
@@ -819,9 +822,10 @@ the person chip's tooltip and spoken label ("Oscar, Finance"; on a foundations c
   - Recommended tag: pill, `green-soft` fill, `green-text`, 10.5 / 600, 18 px tall, at
     the row's end. Text "Recommended".
   - Question line: the number at 11 / 600 `ink-3` in a 20 px column, end aligned; the
-    question at 12.5 / 18; a part's options as choice chips (26 px pill, `card` fill,
-    1 px `line-2` ring, 11.5 px `ink`, 5 px apart; pressed like a picked row, the
-    Recommended tag inside at 16 px and 10 px); then its field, `.cth-input` at 30 px.
+    question at 12.5 / 18; a part's options as choice chips (a 26 px pill on one line, `card` fill,
+    1 px `line-2` ring, 11.5 / 18 `ink`, 5 px apart; a longer answer wraps, start aligned,
+    and the chip grows with it, corners 13 px, never wider than the card; pressed like a
+    picked row, the Recommended tag inside at 16 px and 10 px, level with the first line); then its field, `.cth-input` at 30 px.
     Parts 10 px apart. Any part may be left blank; Reply settles the whole ask and the
     blank ones go to the team member through Michael.
   - A picked option's question (its `note`, written by Michael) shows whole above the box,
@@ -907,9 +911,17 @@ the person chip's tooltip and spoken label ("Oscar, Finance"; on a foundations c
   card: "Confirm your contact details", Michael's chip, one `ink-2` line, the CEO or owner and Public
   email fields (`cth-input`), Not now (secondary) and Save (primary, off without a name). One in the
   Needs you number, once: Save or Not now ends it. A save that failed is one `coral-text` line.
+- **The open card stays put** (owner, 2026-12-24; `docs/designs/needs-you-card-stays-put.md`):
+  the newest card opens when the board first shows, or when the open one leaves. The open card
+  then stays open, at the same spot on screen, until it is answered or the owner opens another;
+  a newer card arrives folded. A card folded by hand opens nothing else. When a new card lands
+  out of sight above, the Needs you heading shows "1 new above" (24 px pill, `indigo-soft` fill,
+  12 / 600 `indigo-text`): it scrolls to the card, opens nothing, and goes once the card is seen.
+  A question taken back or answered in chat while the owner has an answer in it stays where it
+  is: a `coral-text` line says why, "Your answer was not sent.", then Copy text and Close, with
+  Send off. With nothing entered it just leaves.
 - **Folding beyond questions** (owner, 2026-11-05): mail approval, schedule change and Work
-  style update cards fold like questions and share the one open card rule; the first card
-  on the board is open until the owner picks another, and focus inside a card keeps it open.
+  style update cards fold like questions and share the one open card rule below.
   Folded, the header (title row and chevron, Enter and Space) shows in a line or two: a mail
   card "To {who}" and the subject as it stands; a schedule card what changes; a Work style
   card why. A folded card hides its body but keeps it, so typed edits and a running review
@@ -1250,6 +1262,8 @@ Centered overlay over the stage (never over the right column), 528 px wide, `r-2
   "Close" with an `Esc` key hint. Esc closes.
 
 ### 7.22 Who talks to whom (MemoryGraphPanel)
+
+Hidden since 2026-12-23 (owner: not useful enough); the design is kept for if it returns.
 
 - Canvas on the stage: `floor` tinted, `r-2xl`, a 24 × 18 px dot grid at 55%.
 - Toolbar card top left: title `t-panel`, a time range select (Last 1 hour, 4 hours,
@@ -1822,8 +1836,10 @@ review 2026-11-03). Same card as §7.27a, with these changes:
   "960 of 1,000" in `ink-3`, `coral-text` once over.
 - **Seen rows** under "Seen, not on the list" with its (i) ("About seen items"): `amber-soft`,
   `r-lg`, newest first, three shown then a quiet "Show N more". The name 12.5 px semibold,
-  clamped to two lines, `dir="auto"`; under it the app's own line in `amber-text` 11 px: the
-  member, the file it was seen in, the day. Add is a 26 px secondary button; Not ours and Decide
+  clamped to two lines, `dir="auto"`; under it what the thing is, in the member's own words
+  (`ink-2` 11.5 px, plain text, never cut), then the app's own line in `amber-text` 11 px: the
+  member and the day, then the file it was seen in as a file chip that opens
+  (`docs/designs/seen-item-context.md`). An item with no note or no file leaves that line out. Add is a 26 px secondary button; Not ours and Decide
   later are quiet links with 24 px targets, each named for its item.
   - Add is saved at once (owner, 2026-11-18): the name goes on the saved list, known so far, and
     on a new line in the box; the row becomes a `green-soft` line "Card ending 1005 is on the
@@ -1834,6 +1850,7 @@ review 2026-11-03). Same card as §7.27a, with these changes:
     Undo. Focus moves to the next undecided Add, else to Save; each change is spoken politely.
   - Each settled line ends in a quiet × ("Close the line about Card ending 1005") that hides the
     line on this card and keeps the choice.
+- **See full context** leads the footer when the card has background to read, as on every card.
 - **Primary button**: "Save as the whole list"; "Save the list so far" while an item is put off;
   "Still all of them" on a card past its shelf life whose box matches the saved list. Held until
   every seen item is added, not ours or put off. It never truncates.
@@ -1843,6 +1860,26 @@ review 2026-11-03). Same card as §7.27a, with these changes:
 - **Board line after a save**: "Saved as the whole list.", "Saved the list so far.", or "Sent to
   Michael to save as the whole list."
 - **Pulse**: a list known so far counts as missing.
+
+### 7.27c The business dictionary (DictionaryView, WordPop)
+
+Its own tab, no bottom bar (docs/designs/dictionary-screen.md). Three columns on `card`: filters
+(196 px on `card-2`, the chosen one filled `ink`), the list, and the open entry (400 px, at most
+38%). Search is 38 px high and keeps at least 240 px: with an entry open in a small window, Sort and
+Add move to a second line. A row is a tick box, the name (600) and its meaning; the open one is
+`indigo-soft`. The rules count, who and the date show only while no entry is open.
+
+A **marked word** (`.cth-word`) keeps the text's own color with a 1 px dotted `ink-3` underline;
+hover and open add an `indigo-soft` ground. Its meaning opens beside it: 340 px, `r-xl`, card
+shadow, under the word or over it when there is no room. Never inside a choice, a link or a suspect
+card. **Look up a word** is the top bar's book button (§7.1). Its panel is 340 px, `r-xl`, card
+shadow, 2 px under the bar and flush with the button's end: a 30 px search, then up to six matches
+(a word at 600 with one line of its meaning) or the four newest words, then Open dictionary and the
+count over a `line` rule. The meaning opens in the panel's place.
+
+Words typed in an entry's form stay until Save or Cancel. A click on another entry, filter or marked
+word leaves the form open, with "Save or cancel your changes first." under it in `coral-text`; an
+untouched form lets go.
 
 ## 8. The studio illustration [Both]
 
@@ -3106,6 +3143,11 @@ quote bubbles, instant panel swaps. The web hero shows the still.
 - Touch targets 44 px on the web's phone layout. In the desktop app, 28 px minimum.
 - Dialogs: `role=dialog`, `aria-modal`, labelled, focus trapped and restored.
 - `dir=auto` on user and agent authored text; bidi isolates around paths and addresses.
+- Rendered Markdown (reports, cards, chat) sets its direction by its main language, not its first
+  word: each heading, paragraph, list and table carries a `dir`. A paragraph wholly in the other
+  direction turns; a list item or table cell keeps its side. Links, paths, dates, phone numbers
+  and signed numbers are isolated left to right (issue 882, `rehypeDirection.ts`). File names use
+  `BidiText`.
 
 ---
 

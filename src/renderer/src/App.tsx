@@ -7,6 +7,8 @@ import { TasksKanban } from '@/components/TasksKanban';
 import { PulseView } from '@/components/pulse/PulseView';
 import { FileTabView } from '@/components/FileTabView';
 import { CaseStudyScreen } from '@/components/pulse/CaseStudyScreen';
+import { DictionaryView } from '@/components/DictionaryView';
+import { WordPop } from '@/components/WordPop';
 import { NeedsYouRail, RAIL_W } from '@/shell/NeedsYouRail';
 import { MemoryGraphPanel } from '@/components/MemoryGraphPanel';
 import { useHive } from '@/hooks/useHive';
@@ -76,6 +78,7 @@ export function App() {
   const setSidebarWidth = useStore(s => s.setSidebarWidth);
   const floorView = useStore(s => s.floorView);
   const caseStudyOpen = useStore(s => s.caseStudyOpen);
+  const dictionaryOpen = useStore(s => s.dictionaryOpen);
   // The Ask me count leaves out the case study card while its screen is open.
   useEffect(() => { setCaseStudyScreenOpen(caseStudyOpen); }, [caseStudyOpen]);
   const godId = useStore(s => s.agents.find((a) => a.isGod)?.id) ?? 'god';
@@ -343,8 +346,9 @@ export function App() {
   // (owner, 2026-10-16).
   const columnView = floorView === 'office' || floorView === 'file';
   const columnShown = columnOpen && columnView;
-  // The Case study tab fills the window like Pulse (case-study-tab.md, D1).
-  const barHidden = floorView === 'pulse' || floorView === 'file' || floorView === 'case-study';
+  // The Case study tab fills the window like Pulse (case-study-tab.md, D1),
+  // and so does the dictionary's (dictionary-screen.md).
+  const barHidden = floorView === 'pulse' || floorView === 'file' || floorView === 'case-study' || floorView === 'dictionary';
   const columnRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const lastColumnMode = useRef<'board' | 'person'>('board');
@@ -614,7 +618,16 @@ export function App() {
               <CaseStudyScreen />
             </div>
           )}
-          {floorView !== 'office' && floorView !== 'case-study' && (
+          {/* So does the dictionary, so words being typed survive a look at a card. */}
+          {dictionaryOpen && (
+            <div style={{
+              position: 'absolute', inset: 0, zIndex: 50, background: 'var(--cth-bg)',
+              display: floorView === 'dictionary' ? 'flex' : 'none', flexDirection: 'column'
+            }}>
+              <DictionaryView />
+            </div>
+          )}
+          {floorView !== 'office' && floorView !== 'case-study' && floorView !== 'dictionary' && (
             <div style={{
               position: 'absolute', inset: 0, zIndex: 50,
               display: 'flex', flexDirection: 'column',
@@ -761,8 +774,8 @@ export function App() {
         />
       )}
 
-
       <TaskDetailOverlay />
+      <WordPop />
     </div>
   );
 }

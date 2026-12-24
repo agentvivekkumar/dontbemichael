@@ -110,7 +110,7 @@ export interface NeedsYouFeed {
   /** Company foundations as the foundation cards read them (answers, drafts,
    *  Not now); null until read or from an older main. */
   foundations: FoundationsView | null;
-  /** The business dictionary as its cards and Settings list read it
+  /** The business dictionary as its cards, its tab and the marked words read it
    *  (office-ontology.md); null until read or from an older main. */
   ontology: OntologyView | null;
 }
@@ -302,7 +302,7 @@ function readOntology(force = true): void {
     .catch(() => { /* keep the last value */ });
 }
 
-/** Read the business dictionary again now (its Settings list, on open). */
+/** Read the business dictionary again now (its tab and Settings, on open). */
 export function refreshOntology(): void {
   readOntology();
 }
@@ -573,6 +573,14 @@ const snapshot = (): NeedsYouFeed => feed;
 /** Everything waiting on the owner, live. */
 export function useNeedsYou(): NeedsYouFeed {
   return useSyncExternalStore(subscribeNeedsYou, snapshot, snapshot);
+}
+
+const ontologyNow = (): OntologyView | null => feed.ontology;
+
+/** The business dictionary alone, so a card's text is not drawn again for
+ *  every other change in the feed. */
+export function useOntology(): OntologyView | null {
+  return useSyncExternalStore(subscribeNeedsYou, ontologyNow, ontologyNow);
 }
 
 /** How many things wait on the owner (0 until the first read returns). */

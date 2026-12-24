@@ -202,6 +202,8 @@ export function itemKey(s: string): string {
 
 /** A seen item names the thing, never an amount or a date, and is one line. */
 export const SEEN_ITEM_MAX = 120;
+/** The longest note a seen item keeps (docs/designs/seen-item-context.md). */
+export const SEEN_NOTE_MAX = 300;
 /** How many seen and not ours lines a member's section carries per list. */
 export const SECTION_ITEMS_MAX = 10;
 /** Decide later puts a seen item off this long (design review, D4). */
@@ -319,6 +321,9 @@ export interface SeenItem {
   /** The thing's name, one line, never an amount or date. */
   item: string;
   by: string;
+  /** What the work saw, in the member's words: what the thing is, for the
+   *  owner's card only (docs/designs/seen-item-context.md). */
+  note?: string;
   /** The office file it was seen in. */
   ref?: string;
   at: string;
@@ -460,7 +465,7 @@ export function cleanRecord(raw: unknown): FoundationsRecord {
     if (!e || typeof e !== 'object') return null;
     const s = e as Record<string, unknown>;
     const id = str(s.id), item = str(s.item), by = str(s.by), at = str(s.at);
-    return id && item && by && at ? { id, item, by, at, ...(str(s.ref) ? { ref: s.ref as string } : {}), ...(str(s.later) ? { later: s.later as string } : {}) } : null;
+    return id && item && by && at ? { id, item, by, at, ...(str(s.note) ? { note: s.note as string } : {}), ...(str(s.ref) ? { ref: s.ref as string } : {}), ...(str(s.later) ? { later: s.later as string } : {}) } : null;
   };
   const lists = (v: unknown, fn: (id: FoundationId, items: unknown[]) => void): void => {
     if (!v || typeof v !== 'object') return;

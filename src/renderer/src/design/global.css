@@ -392,6 +392,19 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
 }
 .cth-md-address:hover { text-decoration-style: solid; }
 .cth-md-address:focus-visible { outline: 2px solid var(--cth-indigo); outline-offset: 2px; }
+/* A business dictionary word: a click shows what it means here (WordMark). */
+.cth-word {
+  display: inline; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: start; cursor: pointer;
+  user-select: text; -webkit-user-select: text; text-decoration: underline dotted var(--cth-ink-3); text-decoration-thickness: 1px; text-underline-offset: 3px; border-radius: 3px;
+}
+.cth-word:hover, .cth-word[aria-expanded="true"] { background: var(--cth-indigo-soft); text-decoration-color: var(--cth-indigo); }
+.cth-word:focus-visible { outline: 2px solid var(--cth-indigo); outline-offset: 2px; }
+/* The business dictionary's tab (DictionaryView). */
+.cth-dict-item:hover:not(:disabled):not([aria-pressed="true"]) { background: var(--cth-neutral-soft) !important; }
+.cth-dict-item:focus-visible, .cth-dict-line button:focus-visible { outline: 2px solid var(--cth-indigo); outline-offset: -2px; }
+.cth-dict-line:hover { background: var(--cth-card-2); }
+.cth-dict-line[data-on="true"] { background: var(--cth-indigo-soft); }
+.cth-dict-tied li + li { border-top: 1px solid var(--cth-line); }
 .cth-md-linkhost { color: var(--cth-ink-3); font-weight: 400; }
 .cth-md-card > :last-child { margin-bottom: 0; }
 .cth-md-card p { margin: 1.1em 0; }
@@ -622,8 +635,16 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
 }
 .cth-askme-opt.is-on .cth-askme-dot { box-shadow: inset 0 0 0 1.5px var(--cth-indigo); }
 .cth-askme-opt.is-on .cth-askme-dot::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--cth-indigo); }
+/* "2 new above", in the Needs you heading (needs-you-card-stays-put.md). */
+.cth-new-above {
+  height: 24px; padding: 0 10px; border: none; border-radius: var(--cth-r-pill); cursor: pointer; white-space: nowrap;
+  background: var(--cth-indigo-soft); color: var(--cth-indigo-text); font-family: var(--cth-font-ui); font-size: 12px; font-weight: 600;
+}
+.cth-new-above:hover { box-shadow: inset 0 0 0 1px var(--cth-indigo); }
+/* One line is a 26 px pill; a longer answer wraps and the box grows with it. */
 .cth-askme-chip {
-  display: inline-flex; align-items: center; height: 26px; padding: 0 9px; border: none; border-radius: var(--cth-r-pill);
+  display: inline-flex; align-items: flex-start; box-sizing: border-box; min-height: 26px; max-width: 100%; padding: 4px 9px;
+  border: none; border-radius: 13px; line-height: 18px; text-align: start; overflow-wrap: anywhere;
   background: var(--cth-card); box-shadow: inset 0 0 0 1px var(--cth-line-2); cursor: pointer;
   font-family: var(--cth-font-ui); font-size: 11.5px; color: var(--cth-ink);
 }

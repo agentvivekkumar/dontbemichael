@@ -231,7 +231,7 @@ already applied here.
 ### Next event chip (D1, reopened; look P2)
 - **Look (P2):** the `NextJobChip` shape (40 px, `card`, `line` ring, `shadow-sm`, `r-lg`, 11.5 px
   `ink-2`, max 300 px) with a 15 px clock icon (not the calendar icon Next job uses), then the
-  countdown in `indigo-text` 600 ("In 8 min", "In 2 h", "Now"), then the title in `ink` with an
+  countdown in `indigo-text` 600 ("In 8 min", "In 2h 50m", "Now"), then the title in `ink` with an
   ellipsis. No "Next" label and no mono time, so it never reads as a second job. Tooltip and spoken
   label: "Acme call at 2:30 pm, in 8 minutes. Opens Today on Needs you." Hidden until the first read.
 - In `BottomBar.tsx` beside `NextJobChip`: the next of today's timed events still to come, or the
@@ -288,7 +288,8 @@ already applied here.
   with a path starting `/calendar/`, or on `calendar.google.com`. Google links get
   `authuser=<account email>` so a second account's event opens in that account.
 - **E3 Countdown:** today's timed events only, never all day or Tomorrow. The next not yet started
-  event: "in 40 min" (rounded down, "in 1 min" last), from an hour "in 2 h" (rounded down); "now" from
+  event: "in 40 min" (rounded down, "in 1 min" last), from an hour "in 2h 50m", whole
+  hours "in 2h" (owner, 2026-12-24: rounding down read almost an hour too close); "now" from
   start to end; overlapping running events each say "now". `aria-hidden`.
 - **E4 What waits:** an event's outside guests match (a) waiting email proposals only, by addresses
   parsed from `to` and `cc` (names and brackets dropped) and from `people[]` for group emails, by exact
@@ -342,7 +343,7 @@ is applied without a new question. Items that changed behavior became rows D2a, 
   not the column's close on an outside click.
 - "4 more" opens the rest of that list in place; "Show less" folds it back.
 - Countdown (E3): under an hour "in 40 min" (rounded down, "in 1 min" at the last minute), from an
-  hour "in 2 h" (rounded down), "now" from start to end. Only the next not yet started event, or the
+  hour "in 2h 50m" ("in 2h" on the hour), "now" from start to end. Only the next not yet started event, or the
   one running; when two run at once, both say "now".
 
 **Links (E1, E2).**

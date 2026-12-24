@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { OfficeOpening } from '@/shell/clockingIn';
 import type { FirstDayRecord } from '@shared/firstDay';
+import { SHOW_WHO_TALKS } from '@shared/buildFeatures';
 import type { FirstLook } from '@/shell/firstDay';
 import type { AccentColorName } from '@/design/tokens';
 import type { OfficeCharacterName } from '@/scene/office/cast';
@@ -255,6 +256,18 @@ interface State {
   setCaseStudyBusy: (busy: boolean) => void;
   setCaseStudyPrep: (state: 'idle' | 'preparing' | 'ready') => void;
   setCaseStudyOpen: (open: boolean) => void;
+  /** The business dictionary's tab (docs/designs/dictionary-screen.md): open
+   *  while true, never saved. */
+  dictionaryOpen: boolean;
+  /** The entry the tab was last asked to show; each ask has a new seq. */
+  dictionaryAsk: { id: string; seq: number } | null;
+  /** Open (or select) the dictionary's tab, on an entry when given. */
+  openDictionary: (id?: string) => void;
+  closeDictionary: () => void;
+  /** The dictionary word whose meaning shows beside it (WordPop), and which
+   *  mark on the page asked, so only that one looks pressed. */
+  wordPop: { id: string; key: string; at: { left: number; top: number; bottom: number } } | null;
+  setWordPop: (pop: { id: string; key: string; at: { left: number; top: number; bottom: number } } | null) => void;
   /** The file tab shown while `floorView` is 'file'. */
   activeFileTab: string | null;
   /** The fixed view the owner was on, to go back to when the last file tab closes. */
@@ -552,12 +565,13 @@ function officeView(view: FloorView): { floorView?: FloorView } {
 }
 
 /** 'case-study' is the Case study tab (docs/designs/case-study-tab.md): open
- *  while `caseStudyOpen`, never saved, like a file tab. */
-export type FloorView = 'office' | 'tasks' | 'pulse' | 'graph' | 'file' | 'case-study';
+ *  while `caseStudyOpen`, never saved, like a file tab. 'dictionary' is the
+ *  business dictionary's, the same way (docs/designs/dictionary-screen.md). */
+export type FloorView = 'office' | 'tasks' | 'pulse' | 'graph' | 'file' | 'case-study' | 'dictionary';
 const initialFloorView: FloorView = (() => {
   try {
     const v = window.localStorage.getItem(LS_FLOOR_VIEW);
-    return v === 'tasks' || v === 'graph' || v === 'pulse' ? v : 'office';
+    return v === 'tasks' || (v === 'graph' && SHOW_WHO_TALKS) || v === 'pulse' ? v : 'office';
   } catch { return 'office'; }
 })();
 
@@ -1091,6 +1105,16 @@ export const useStore = create<State>((set, get) => ({
   setCaseStudyOpen: (open) => set((s) => (open
     ? { caseStudyOpen: true, floorView: 'case-study', taskDetailId: null }
     : s.caseStudyBusy ? {} : { caseStudyOpen: false, floorView: s.floorView === 'case-study' ? s.lastFixedView : s.floorView })),
+  dictionaryOpen: false,
+  dictionaryAsk: null,
+  // From a card's Task detail the tab would open behind that dialog, so it closes.
+  openDictionary: (id) => set((s) => ({
+    dictionaryOpen: true, floorView: 'dictionary', taskDetailId: null, wordPop: null,
+    ...(id ? { dictionaryAsk: { id, seq: (s.dictionaryAsk?.seq ?? 0) + 1 } } : {})
+  })),
+  closeDictionary: () => set((s) => ({ dictionaryOpen: false, dictionaryAsk: null, floorView: s.floorView === 'dictionary' ? s.lastFixedView : s.floorView })),
+  wordPop: null,
+  setWordPop: (wordPop) => set({ wordPop }),
   activeFileTab: null,
   lastFixedView: initialFloorView === 'tasks' || initialFloorView === 'graph' || initialFloorView === 'pulse' ? initialFloorView : 'office',
   sidebarWidth: initialSidebarWidth,
@@ -1534,10 +1558,12 @@ export const useStore = create<State>((set, get) => ({
   clearPendingHires: () => set((s) => ({
     hireQueue: clearHireQueue(s.hireQueue)
   })),
-  setFloorView: (view) => {
+  setFloorView: (asked) => {
+    // A hidden view has no tab to leave it by, so a link to it opens the office.
+    const view = asked === 'graph' && !SHOW_WHO_TALKS ? 'office' : asked;
     // A file tab is never saved: after a restart the app opens on the last
     // fixed view (open-file-tab.md, R4).
-    if (view === 'file' || view === 'case-study') { set({ floorView: view }); return; }
+    if (view === 'file' || view === 'case-study' || view === 'dictionary') { set({ floorView: view }); return; }
     try { window.localStorage.setItem(LS_FLOOR_VIEW, view); } catch { /* per-Mac nicety only */ }
     // Another view chosen over the file: Michael's chat stays at the side (decision 2).
     // A wide card a file moved goes back too: another view has no card (wideCardStays, M6).

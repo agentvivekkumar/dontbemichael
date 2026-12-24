@@ -19,6 +19,7 @@ import { groupName } from './fieldText';
 import { EmailTabView } from './EmailTabView';
 import { CSV_ROW_LIMIT, parseDelimited, parseSheets } from './delimited';
 import { cleanCopy, onePost, copyPicture, encodeShownPicture, escapeHtml, tableCopy, type CopyData, type CopyResult } from './fileTabCopy';
+import { BidiText } from '@/markdown/BidiText';
 
 type Read =
   | { status: 'reading' }
@@ -231,7 +232,7 @@ function FileTabBody({ tab }: { tab: FileTab }) {
         borderBottom: '1px solid var(--cth-line)', background: 'var(--cth-card)'
       }}>
         <div style={{ minWidth: 0, flex: 1 }}>
-          <div ref={title} tabIndex={-1} dir="auto" style={{ fontSize: 14, fontWeight: 600, color: 'var(--cth-ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', outline: 'none' }}>{tab.title}</div>
+          <div ref={title} tabIndex={-1} dir="auto" style={{ fontSize: 14, fontWeight: 600, color: 'var(--cth-ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', outline: 'none' }}><BidiText text={tab.title} /></div>
           {where && (
             <div dir="auto" title={`⁨${tab.id}⁩`} style={{ fontSize: 12, color: 'var(--cth-ink-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{where}</div>
           )}

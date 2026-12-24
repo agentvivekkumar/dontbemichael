@@ -127,7 +127,10 @@ test('countdowns: running events say now, the next one says in N (E3)', () => {
   assert.deepEqual(c.get(0), { kind: 'now' });
   assert.deepEqual(c.get(1), { kind: 'min', n: 8 });
   assert.equal(c.get(2), undefined);
-  assert.deepEqual(T.countdown(later, now), { kind: 'hour', n: 2 });
+  assert.deepEqual(T.countdown(later, now), { kind: 'hour', n: 2, m: 8 }, 'the minutes are kept: 2 h 8 min is not "in 2 h"');
+  assert.deepEqual(T.countdown(later, later.start - 3 * 3600_000 + 60_000), { kind: 'hour', n: 2, m: 59 });
+  assert.deepEqual(T.countdown(later, later.start - 3600_000), { kind: 'hour', n: 1, m: 0 });
+  assert.deepEqual(T.countdown(later, later.start - 3600_000 + 1), { kind: 'min', n: 59 });
   assert.deepEqual(T.countdown(next, next.start - 30_000), { kind: 'min', n: 1 });
 });
 

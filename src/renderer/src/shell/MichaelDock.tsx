@@ -398,7 +398,7 @@ function ReplyBubble({ dataKey, r, wide, godId, godName, quote, expanded, onMore
         )}
         <div ref={bodyRef} dir="auto" className="cth-dock-reply" style={open ? undefined : { maxHeight: fold, overflow: 'hidden', position: 'relative' }}>
           {/* Files it names are chips that open them (docs/designs/open-file-tab.md). */}
-          <FileText source={boldFirst(text)} who={{ raisedBy: 'god' }} />
+          <FileText source={boldFirst(text)} who={{ raisedBy: 'god' }} marks />
           {folded && <div aria-hidden="true" className="cth-dock-fade" />}
         </div>
         {folded && <button onClick={onMore} style={linkBtn}>{t('dock.more')}</button>}
