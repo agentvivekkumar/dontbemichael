@@ -6,6 +6,11 @@ const { app, BrowserWindow } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 app.setPath('userData', path.join(process.argv[2], 'profile'));
+// The board scrolls on frames. On Windows and Linux Chromium gives a hidden
+// window none, so there the windows are shown (as in dock-scroll-main.cjs).
+const show = process.platform !== 'darwin';
+for (const flag of ['disable-renderer-backgrounding', 'disable-backgrounding-occluded-windows', 'disable-background-timer-throttling']) app.commandLine.appendSwitch(flag);
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 app.on('window-all-closed', () => {});
 const cases = {
   own: ["start('parts', 8)", "type('mine', 0, 'Ask the baker')", "arrive('new')"],
@@ -26,7 +31,7 @@ const cases = {
   awayTyping: ["start('plain', 8)", "type('mine', -1, 'Ask the baker')", "view('tasks')", "arrive('new')", "view('office')"]
 };
 const run = async (name) => {
-  const win = new BrowserWindow({ width: 440, height: 720, useContentSize: true, show: false, webPreferences: { backgroundThrottling: false } });
+  const win = new BrowserWindow({ width: 440, height: 720, useContentSize: true, show, skipTaskbar: true, webPreferences: { backgroundThrottling: false } });
   win.webContents.on('console-message', (_e, level, message) => { if (level >= 3) process.stderr.write(`[${name}] ${message}\n`); });
   await win.loadFile(path.join(process.argv[2], 'page.html'));
   win.webContents.debugger.attach('1.3');
@@ -44,7 +49,8 @@ app.whenReady().then(async () => {
   try {
     const names = Object.keys(cases), done = [];
     for (let i = 0; i < names.length; i += 8) done.push(...await Promise.all(names.slice(i, i + 8).map(run)));
-    process.stdout.write(`RESULT ${JSON.stringify(Object.fromEntries(done))}\n`);
+    // A file, not stdout: a long line can be cut off as the app exits.
+    fs.writeFileSync(path.join(process.argv[2], 'result.json'), JSON.stringify(Object.fromEntries(done)));
     app.exit(0);
   } catch (e) { process.stderr.write(String(e && e.stack || e)); app.exit(1); }
 });

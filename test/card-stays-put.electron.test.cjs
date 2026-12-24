@@ -40,9 +40,7 @@ test('the card the owner is in stays open and in place while others come and go'
       child.on('exit', (c) => { clearTimeout(timer); resolve(c); });
     });
     assert.equal(code, 0, output);
-    const line = output.split('\n').find((l) => l.startsWith('RESULT '));
-    assert.ok(line, output);
-    const r = JSON.parse(line.slice(7));
+    const r = JSON.parse(fs.readFileSync(path.join(dir, 'result.json'), 'utf8'));
     const stayed = (name, from, to) => {
       const [a, b] = [r[name][from], r[name][to]];
       assert.equal(b.open, 'mine', `${name}: the same card is open`);

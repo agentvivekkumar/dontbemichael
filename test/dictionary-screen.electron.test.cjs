@@ -40,9 +40,7 @@ test('the dictionary is found, read and fixed on its tab and beside a word on a 
       child.on('exit', (c) => { clearTimeout(timer); resolve(c); });
     });
     assert.equal(code, 0, output);
-    const line = output.split('\n').find((l) => l.startsWith('RESULT '));
-    assert.ok(line, output);
-    const s = JSON.parse(line.slice(7));
+    const s = JSON.parse(fs.readFileSync(path.join(dir, 'result.json'), 'utf8'));
     const last = (step) => s[step].calls.at(-1);
 
     // A card: each word once, by any of its names, and never inside a choice.

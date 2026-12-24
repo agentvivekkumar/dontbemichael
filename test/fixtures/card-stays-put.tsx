@@ -38,6 +38,29 @@ useStore.setState({
 
 const box = (): HTMLElement => document.querySelector<HTMLElement>('#board [role="region"]')!;
 const el = (id: string): HTMLElement | null => document.querySelector<HTMLElement>(`[data-askme-id="${id}"]`);
+/** Wait for what a step is about, not a guessed time: GitHub's machines are slow. */
+const until = async (ok: () => boolean, what: string): Promise<void> => {
+  const end = Date.now() + 8000;
+  while (!ok()) { if (Date.now() > end) throw new Error(`never happened: ${what}`); await wait(20); }
+};
+const frame = (): Promise<void> => new Promise((done, fail) => {
+  const late = setTimeout(() => fail(new Error('the window draws no frames')), 8000);
+  requestAnimationFrame(() => { clearTimeout(late); done(); });
+});
+/** At least `ms`, then until nothing has moved for ten frames: a smooth scroll is over. */
+const still = async (ms: number): Promise<void> => {
+  await wait(ms);
+  const look = (): string => `${box().scrollTop} ${[...document.querySelectorAll('[data-askme-id]')].map((c) => c.getBoundingClientRect().top)}`;
+  const end = Date.now() + 8000;
+  for (let same = 0, last = look(); same < 10;) {
+    if (Date.now() > end) throw new Error('the board never stopped moving');
+    await frame();
+    const now = look();
+    same = now === last ? same + 1 : 0;
+    last = now;
+  }
+};
+const openCard = (): string | undefined => document.querySelector<HTMLElement>('.cth-askme-card.is-open')?.dataset.askmeId;
 const set = (field: HTMLTextAreaElement, v: string): void => {
   Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(field, v);
   field.dispatchEvent(new Event('input', { bubbles: true }));
@@ -45,18 +68,20 @@ const set = (field: HTMLTextAreaElement, v: string): void => {
 (window as unknown as { board: unknown }).board = {
   start: async (kind: 'plain' | 'parts' | 'choice', older: number) => {
     cards = [card('mine', 5, kind === 'parts' ? { parts } : kind === 'choice' ? { options: parts[0].options } : {}), ...Array.from({ length: older }, (_, i) => card(`old${i}`, 60 + i))];
-    refreshNeedsYou(); await wait(1300);
+    refreshNeedsYou();
+    // The board settles on a card one second after it is drawn (SETTLE_MS).
+    await until(() => openCard() === 'mine', 'the first card opens'); await still(1800);
   },
   /** At launch: a second, newer card lands just after the first. */
-  launch: async () => { cards = [card('mine', 5)]; refreshNeedsYou(); await wait(300); cards = [card('newer', 1), ...cards]; refreshNeedsYou(); await wait(1500); },
+  launch: async () => { cards = [card('mine', 5)]; refreshNeedsYou(); await until(() => openCard() === 'mine', 'the first card opens'); cards = [card('newer', 1), ...cards]; refreshNeedsYou(); await until(() => !!el('newer'), 'the second card lands'); await still(1800); },
   type: async (id: string, field: number, words: string) => { const f = [...el(id)!.querySelectorAll('textarea')].at(field)!; f.focus(); set(f, words); await wait(80); },
   pick: async (id: string) => { const b = el(id)!.querySelector<HTMLElement>('.cth-askme-chip, [role="radio"]')!; b.focus(); b.click(); await wait(80); },
   fold: async (id: string) => { el(id)!.querySelector<HTMLElement>('.cth-askme-head')!.click(); await wait(80); },
-  press: async (words: string) => { [...document.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent?.includes(words))?.click(); await wait(700); },
+  press: async (words: string) => { [...document.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent?.includes(words))?.click(); await still(700); },
   scroll: async (top: number) => { box().scrollTop = top; await wait(80); },
-  arrive: async (...ids: string[]) => { cards = [...ids.map((id, i) => card(id, i, {}, i ? 'ryan' : 'kelly')), ...cards]; refreshNeedsYou(); await wait(350); },
-  leave: async (...ids: string[]) => { cards = cards.filter((c) => !ids.includes(c.id)); refreshNeedsYou(); await wait(350); },
-  answeredInChat: async (id: string) => { cards = cards.map((c) => (c.id === id ? { ...c, humanQA: [{ ...c.humanQA[0], a: 'Yes', answeredAt: at(0) }] } : c)); refreshNeedsYou(); await wait(350); },
+  arrive: async (...ids: string[]) => { cards = [...ids.map((id, i) => card(id, i, {}, i ? 'ryan' : 'kelly')), ...cards]; refreshNeedsYou(); await until(() => ids.every((id) => !!el(id)), `${ids} arrive`); await still(350); },
+  leave: async (...ids: string[]) => { cards = cards.filter((c) => !ids.includes(c.id)); refreshNeedsYou(); await until(() => ids.every((id) => !el(id) || !!el(id)!.querySelector('[data-wide-gone]') || !!el(id)!.closest('[data-wide-gone]')), `${ids} leave`); await still(350); },
+  answeredInChat: async (id: string) => { cards = cards.map((c) => (c.id === id ? { ...c, humanQA: [{ ...c.humanQA[0], a: 'Yes', answeredAt: at(0) }] } : c)); refreshNeedsYou(); await still(350); },
   view: async (floorView: string) => { useStore.setState({ floorView } as never); await wait(120); },
   /** What each moment looked like while something slow ran. */
   watch: async (words: string) => { const seen: string[] = []; const t = setInterval(() => seen.push(document.querySelector('[data-wide-gone]') ? 'gone' : 'fine'), 10); await (window as unknown as { board: { press: (w: string) => Promise<void> } }).board.press(words); clearInterval(t); return seen.includes('gone'); },

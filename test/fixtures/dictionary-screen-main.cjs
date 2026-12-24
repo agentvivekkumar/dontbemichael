@@ -12,6 +12,11 @@ app.whenReady().then(async () => {
   const win = new BrowserWindow({ width: 1280, height: 800, useContentSize: true, show: false, webPreferences: { backgroundThrottling: false } });
   win.webContents.on('console-message', (_e, level, message) => { if (level >= 2) process.stderr.write(`[page] ${message}\n`); });
   const run = (js) => win.webContents.executeJavaScript(js);
+  // The page's size, whatever the screen: GitHub's are smaller than 1280 x 800.
+  const size = async (width, height) => {
+    await win.webContents.debugger.sendCommand('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 0, mobile: false });
+    for (let i = 0; await run('innerWidth') !== width; i++) { if (i > 80) throw new Error(`the page never became ${width} wide`); await wait(50); }
+  };
   const steps = {};
   const step = async (name, ...js) => {
     for (const j of js) { await run(`dict.${j}; 0`); await wait(120); }
@@ -21,6 +26,8 @@ app.whenReady().then(async () => {
   };
   try {
     await win.loadFile(path.join(process.argv[2], 'page.html'));
+    win.webContents.debugger.attach('1.3');
+    await size(1280, 800);
     for (let i = 0; i < 80 && (await run('dict.read()')).marks.length < 2; i++) await wait(100);
     // The marked words on a card.
     await step('card');
@@ -68,12 +75,13 @@ app.whenReady().then(async () => {
     await step('backToTerms', "click('Terms', '#tab nav')");
     // Dark, then the smallest window with files open beside it.
     await step('dark', "theme('dark')", "click('Goodwill credit', '#tab [data-dict-list]')");
-    win.setContentSize(1024, 720);
+    await size(1024, 720);
     await step('small', "theme('light')", 'files(5)');
-    win.setContentSize(1280, 800); // the smallest the app allows (MIN_WIN)
+    await size(1280, 800); // the smallest the app allows (MIN_WIN)
     await step('smallLook', "click('Look up a word', '.cth-titlebar-drag')");
     await step('closed', "click('Close the dictionary')");
-    process.stdout.write(`RESULT ${JSON.stringify(steps)}\n`);
+    // A file, not stdout: a long line can be cut off as the app exits.
+    fs.writeFileSync(path.join(process.argv[2], 'result.json'), JSON.stringify(steps));
     app.exit(0);
   } catch (e) { process.stderr.write(`${Object.keys(steps).pop()}: ${String(e && e.stack || e)}`); app.exit(1); }
 });
