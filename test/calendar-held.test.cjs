@@ -3,7 +3,7 @@
  * change, and Approve has the app make it at Google and tell the member. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { mkdtempSync, readFileSync, rmSync } = require('node:fs');
+const { mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { tmpdir } = require('node:os');
 const loadTs = require('./load-ts.cjs');
@@ -204,6 +204,30 @@ test('an event a member deletes takes its waiting cards with it, and leaves the 
     assert.deepEqual(o.told.map((t) => [t.to, t.subject]), [['oscar', 'Calendar event deleted']], 'the one who deleted it knows');
     assert.equal(JSON.parse(readFileSync(join(o.dir, 'calendar-held.json'), 'utf8')).held.length, 2);
   } finally { o.done(); }
+});
+
+test('a corrected request replaces the card it corrects; a different change keeps its own', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cal-covers-'));
+  try {
+    const path = join(dir, 'h.json');
+    const open = () => new CalendarHeldStore({ path, tell: () => assert.fail('nobody is told'), changed: () => {}, make: async () => ({ ok: true }) });
+    const base = { agentId: 'pam', accountId: 'g1', account: 'hello@acme.example', calendarId: 'primary', eventId: 'ev1', title: 'Weekly call', notify: true };
+    const invite = { ...base, kind: 'invite', what: { invite: ['lee@other.example'] } };
+    const notes = { ...base, kind: 'change', what: { description: 'Week 1', invite: ['Lee@other.example'] }, patch: { description: 'Week 1', attendees: [] } };
+    const weekly = { ...base, kind: 'change', what: { description: 'Weekly', invite: ['lee@other.example'], recurrence: ['RRULE:FREQ=WEEKLY'] }, patch: { description: 'Weekly', attendees: [], start: {}, end: {}, recurrence: ['RRULE:FREQ=WEEKLY'] } };
+    const left = (...asks) => { rmSync(path, { force: true }); const s = open(); for (const a of asks) assert.equal(s.hold(a), true); const kept = s.waiting().map(({ id, state, created, ...h }) => h); assert.deepEqual(open().waiting().length, kept.length, 'the same after a restart'); return kept; };
+    assert.deepEqual(left(invite, notes, weekly), [weekly]);
+    assert.deepEqual(left(weekly, { ...base, kind: 'cancel', what: {} }), [{ ...base, kind: 'cancel', what: {} }]);
+    // Anything the new one would lose keeps the old card.
+    const place = { ...base, kind: 'change', what: { location: 'Room 2' }, patch: { location: 'Room 2' } };
+    for (const other of [place, { ...weekly, what: { ...weekly.what, invite: ['ana@other.example'] } }, { ...weekly, notify: false }, { ...weekly, agentId: 'oscar' }, { ...weekly, eventId: 'ev2' }, { ...weekly, accountId: 'g2' }]) assert.equal(left(notes, other).length, 2);
+    assert.equal(left({ ...base, kind: 'cancel', what: {} }, weekly).length, 2, 'a change does not take back a cancel');
+
+    // Two cards already waiting when the app updates.
+    const card = (h, n) => ({ ...h, id: `cal-${n}`, state: 'waiting', created: Date.now() });
+    writeFileSync(path, JSON.stringify({ held: [card(notes, 1), card(weekly, 2)] }));
+    assert.deepEqual(open().waiting().map((h) => h.id), ['cal-2']);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('cancel and invite: Approve deletes with a notice, and adds the held guests to today\'s list', async () => {

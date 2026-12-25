@@ -40,6 +40,16 @@ const same = (a: CalendarHeldInput, b: HeldCalendarChange): boolean =>
   // is its own card, never answered by another's (0.5.9 ship review).
   && JSON.stringify(a.patch ?? null) === JSON.stringify(b.patch ?? null);
 
+/** A member's newer request `b` for the same event does everything its older
+ *  one `a` asked: the same fields and guests, with new values or more. */
+const covers = (b: HeldCalendarChange, a: HeldCalendarChange): boolean => {
+  if (a.agentId !== b.agentId || a.accountId !== b.accountId || a.eventId !== b.eventId || (a.notify && !b.notify)) return false;
+  if (b.kind === 'cancel') return true;
+  if (a.kind === 'cancel') return false;
+  const has = (mine: string[] | undefined, theirs: string[] | undefined): boolean => (theirs ?? []).every((x) => (mine ?? []).some((y) => y.toLowerCase() === x.toLowerCase()));
+  return has(b.what.invite, a.what.invite) && has(b.what.remove, a.what.remove) && has(Object.keys(b.patch ?? {}), Object.keys(a.patch ?? {}));
+};
+
 const quoted = (s: string): string => (s ? `"${s.slice(0, 120)}"` : 'the event');
 
 export class CalendarHeldStore {
@@ -68,6 +78,14 @@ export class CalendarHeldStore {
       if ((e as NodeJS.ErrnoException)?.code !== 'ENOENT') return;
     }
     this.loaded = true;
+    this.dropCovered();
+  }
+
+  /** A corrected request takes the place of the one it corrects (owner,
+   *  2026-12-24): two cards for one event left the old one to be approved by
+   *  mistake. Two different changes keep a card each. */
+  private dropCovered(): void {
+    this.list = this.list.filter((a, i) => a.state !== 'waiting' || !this.list.slice(i + 1).some((b) => covers(b, a)));
   }
 
   private save(): void {
@@ -103,9 +121,11 @@ export class CalendarHeldStore {
       }
       if (this.list.length >= MAX_HELD) return false;
       const h: HeldCalendarChange = { ...input, id: `cal-${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`, state: 'waiting', created: this.now() };
-      this.list.push(h);
+      const before = this.list;
+      this.list = [...before, h];
+      this.dropCovered();
       // Not kept, not shown: the member is told the card could not be made.
-      try { this.save(); } catch (e) { this.list = this.list.filter((x) => x !== h); throw e; }
+      try { this.save(); } catch (e) { this.list = before; throw e; }
       this.deps.changed();
       return true;
     } catch {

@@ -162,7 +162,9 @@ series (`calendar_respond` answers the date it is given).
 **Ask for changes (owner, 2026-12-24).** A held calendar card takes the owner's words, as the email
 and GitHub cards do. The card goes, nothing is made, and the member gets the words with the event's
 id and who is not invited yet, then asks for the change again (`src/main/calendarHeld.ts`). An event
-a member deletes takes its waiting cards with it.
+a member deletes takes its waiting cards with it. A member's newer request for the same event
+replaces its older card when it covers all of it: the same fields and guests, and emails them if the
+old one did. Two different changes keep a card each.
 
 **A changed tool reaches a resumed member (2026-12-24).** Claude Code keeps the copy of a tool a
 conversation first loaded until it is compacted, and loading it again returns the old copy, so after

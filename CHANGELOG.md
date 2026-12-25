@@ -15,7 +15,7 @@ Don't Be Michael keeps its own version line, starting at 0.0.1.
 - **A question you skip comes straight back.** Answer one question of several and Michael starts the team on it, then asks you the rest again at once. The team used to choose when to bring a skipped question back, sometimes weeks later. Now only you put one off: pick "Not yet", or say when to ask.
 - **The team no longer holds questions for later.** Anything you need to decide, approve or do reaches Needs you as soon as it is ready, with its deadline. The first day after this update may bring back a few questions the team had parked.
 - **Calendar cards say when the event is.** A card to invite guests, cancel an event or change one shows its date and time, and a move shows the old and the new. An invite also shows the place and whether there is a Google Meet link. If the event moves while the card waits, Approve shows you the new time first. Cards already waiting when you update get their date and time too.
-- **Ask for changes on a calendar card.** Write what should be different, like "make it weekly" or "start at 5 pm". Nothing is sent to the guests; the team member makes the change and brings you the corrected card.
+- **Ask for changes on a calendar card.** Write what should be different, like "make it weekly" or "start at 5 pm". Nothing is sent to the guests; the team member makes the change and brings you the corrected card, which replaces the old one.
 
 ### Fixed
 - **A new event time shows as Google has it.** When a team member gave a time in another time zone without its offset, the card could show it an hour or more out. An all day event no longer looks a day too long.
