@@ -179,29 +179,60 @@ test('Claude turning ready restarts only the members that could not start, and a
 test('the sign in reader: one read at a time, never joins a read from before a sign in ended, keeps the last known state', async () => {
   // Value: protects=a finished sign in is seen as signed in, overlapping callers share one claude auth status, and a slow read never turns a signed out owner into "could not check"; fails_when=the in-flight slot is never cleared, invalidate stops forcing a fresh read, the last known state is not kept, or non-JSON output stops reading as unknown; why_new=review cycle 3; seam=none (exec and clock injected)
   let now = 0; const runs = [];
-  const reader = setup.makeClaudeAuthReader((_p, done) => runs.push(done), () => now);
+  const reader = setup.makeClaudeAuthReader((_p, done) => runs.push(done), () => now, async () => {});
+  const tick = () => new Promise((r) => setImmediate(r));
+  // Signed out is new here, so it is looked at twice more before it is believed.
+  const out = async (i) => { runs[i](null, '{"loggedIn":false}'); await tick(); };
   const a = reader.read('/c'); const b = reader.read('/c');
   assert.equal(runs.length, 1, 'two callers, one claude auth status');
-  runs[0](null, '{"loggedIn":false}');
+  await out(0); await out(1); await out(2);
+  assert.equal(runs.length, 3);
   assert.deepEqual(await a, { signedIn: false }); assert.deepEqual(await b, { signedIn: false });
   // A read in flight, then the sign in ends: the next caller gets a fresh read after it.
   now = 10; const c = reader.read('/c');
   now = 20; reader.invalidate();
   const d = reader.read('/c');
-  runs[1](null, '{"loggedIn":false}');
+  await out(3);
   assert.deepEqual(await c, { signedIn: false });
   await new Promise((r) => setImmediate(r));
-  assert.equal(runs.length, 3, 'the read asked for after the sign in did not join the older one');
-  runs[2](null, '{"loggedIn":true,"email":"owner@example.com"}');
+  assert.equal(runs.length, 5, 'known signed out is not doubted again, and the read asked for after the sign in did not join the older one');
+  runs[4](null, '{"loggedIn":true,"email":"owner@example.com"}');
   assert.deepEqual(await d, { signedIn: true, email: 'owner@example.com' });
   // Timed out with nothing printed: the last known state.
-  now = 30; const e = reader.read('/c'); runs[3](Object.assign(new Error('timeout'), { killed: true }), '');
+  now = 30; const e = reader.read('/c'); runs[5](Object.assign(new Error('timeout'), { killed: true }), '');
   assert.deepEqual(await e, { signedIn: true, email: 'owner@example.com' });
   // Printed something that is not the JSON: a Claude without the command.
-  now = 40; const f = reader.read('/c'); runs[4](new Error('exit 1'), "error: unknown command 'auth'");
+  now = 40; const f = reader.read('/c'); runs[6](new Error('exit 1'), "error: unknown command 'auth'");
   assert.equal(await f, null);
   // The slot clears after each read.
-  now = 50; reader.read('/c'); assert.equal(runs.length, 6);
+  now = 50; reader.read('/c'); assert.equal(runs.length, 8);
+});
+
+test('one "signed out" while Claude renews its sign in is never believed: no card, and nobody marked as not started', async () => {
+  // Value: protects=an office opened as Claude renews the saved sign in opens as usual; fails_when=a single signed out answer is kept, or a real sign out is not reported after the looks; why_new=owner 2026-12-24 (restart at 6:12:50 pm, the second the sign in was renewed); seam=makeClaudeAuthReader with a fake Claude
+  const reading = (answers) => {
+    const waits = []; let n = 0;
+    const reader = setup.makeClaudeAuthReader((_p, done) => { const a = answers[n++]; if (a === 'timeout') done(Object.assign(new Error('timeout'), { killed: true }), ''); else done(null, JSON.stringify({ loggedIn: a })); }, () => 0, async (ms) => { waits.push(ms); });
+    return { reader, waits, asked: () => n };
+  };
+  let r = reading([false, true]);
+  const both = await Promise.all([r.reader.read('/c'), r.reader.read('/c')]);
+  assert.deepEqual(both, [{ signedIn: true }, { signedIn: true }], 'the card and the first start get the same true answer');
+  assert.deepEqual(r.reader.last(), { signedIn: true });
+  r = reading([false, false, true]);
+  assert.deepEqual(await r.reader.read('/c'), { signedIn: true }); assert.deepEqual(r.waits, [1000, 2000]);
+  // Really signed out: said after the looks, then at once from there on.
+  r = reading([false, false, false, false, true]);
+  assert.deepEqual(await r.reader.read('/c'), { signedIn: false });
+  assert.deepEqual(await r.reader.read('/c'), { signedIn: false });
+  assert.deepEqual(await r.reader.read('/c'), { signedIn: true });
+  assert.equal(r.asked(), 5); assert.equal(r.waits.length, 2);
+  // The later looks could not be read: the first answer stands, as before.
+  r = reading([false, 'timeout', 'timeout']);
+  assert.deepEqual(await r.reader.read('/c'), { signedIn: false });
+  // Signed in costs nothing extra.
+  r = reading([true]);
+  await r.reader.read('/c'); assert.equal(r.asked(), 1); assert.equal(r.waits.length, 0);
 });
 
 test('a key Claude would stop to ask about is never saved, the first start checks sign in, and a closed member leaves the list', () => {

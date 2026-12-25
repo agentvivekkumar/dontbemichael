@@ -18,6 +18,7 @@ Don't Be Michael keeps its own version line, starting at 0.0.1.
 
 ### Fixed
 - **A new event time shows as Google has it.** When a team member gave a time in another time zone without its offset, the card could show it an hour or more out. An all day event no longer looks a day too long.
+- **No false "isn't signed in" when the office opens.** If the office opened just as Claude was renewing its sign in, Needs you could say Michael can't start, for about a minute. The app now checks again before it says so.
 
 ## [0.7.3] (2026-12-24)
 

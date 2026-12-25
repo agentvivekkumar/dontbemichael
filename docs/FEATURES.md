@@ -665,7 +665,8 @@ moving, and brings you only the decisions that need you.
 - A team member whose Claude quits saying it is signed out always brings a card to Needs you with
   Sign in (or Change key), even when Claude's own check says the account is signed in. The member
   starts again on its own after the sign in. When only team members stopped, the other cards on
-  Needs you stay in view (#869).
+  Needs you stay in view (#869). The app says the account is signed out only after checking again,
+  so opening the office while Claude renews its sign in raises no card.
 - When team members reply to each other past the limit of 12 and the app stops the thread, Michael
   now gets the stopped message's text, not only its subject, and its sender is told it did not
   arrive and not to send it again (#870).
