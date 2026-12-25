@@ -73,6 +73,21 @@ app.whenReady().then(async () => {
     await step('heldAdd', "click('Add', '#tab > div > div:nth-child(2)')", "type('Name', 'Site visit', 'side')", "click('Rules', '#tab nav')");
     await step('freeAdd', "click('Cancel', 'side')", "click('Rules', '#tab nav')");
     await step('backToTerms', "click('Terms', '#tab nav')");
+    // Everything that waits on the owner, in one list, with the card's own buttons.
+    await step('waitPill', 'propose()', "raise('batch', 'd-visit', 'd-rule1')");
+    await step('waitList', "click('4 waiting', '#tab')");
+    await step('waitOpen', "click('Site survey', '#tab [data-dict-list]')");
+    await step('waitHeld', "click('Edit', 'side')", "type('Meaning', 'Half typed', 'side')", "click('Warm lead', '#tab [data-dict-list]')", "click('Terms', '#tab nav')");
+    await step('waitRefused', "click('Cancel', 'side')", "fail('unknown')", "click('Approve', 'side')");
+    await step('waitNext', 'fail(null)', "click('Approve', 'side')");
+    await step('waitReject', "key('ArrowDown')", "click('Reject', 'side')", "type('Why not', 'Says the same as the other', 'side')", "click('Reject', 'side')");
+    await step('waitLeave', "click('Terms', '#tab nav')");
+    await step('waitAsked', 'waiting()', "type('Search the dictionary', 'lead', '#tab')");
+    await step('waitDone', "type('Search the dictionary', '', '#tab')", "click('Warm lead', '#tab [data-dict-list]')", "click('Approve', 'side')", "click('Approve', 'side')");
+    // Michael's card for entries decided before he raised it.
+    await step('waitLate', "raise('late', 'd-lead', 'd-rule2')", "click('Terms', '#tab nav')");
+    // One he raised for something the app knows nothing about still asks.
+    await step('waitUnknown', "raise('odd', 'd-none')");
     // Dark, then the smallest window with files open beside it.
     await step('dark', "theme('dark')", "click('Goodwill credit', '#tab [data-dict-list]')");
     await size(1024, 720);

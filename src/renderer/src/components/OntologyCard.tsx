@@ -6,11 +6,13 @@ import { FileText } from './FileChip';
 import { InfoTip } from './InfoTip';
 import { askedAgo } from './askHeadline';
 import { useResolvedGodName } from '@/hooks/useResolvedGodName';
+import { useStore } from '@/store/store';
 import { refreshNeedsYou } from '@/shell/useNeedsYou';
 import { QUESTIONS_PER_PAGE } from './AskAnswerFields';
+import { useKeep } from './unsavedWords';
 import {
   DEFINITION_MAX, NAME_MAX, RULE_MAX, SEED_TYPES, cardPage, itemLine, skipAheadPage, relationSentence, termNamed,
-  type ApprovedItem, type DraftItem, type OntologyEvidence, type OntologyFields, type OntologyKind, type OntologyView
+  type ApprovedItem, type DraftItem, type OntologyDecision, type OntologyEvidence, type OntologyFields, type OntologyKind, type OntologyView
 } from '@shared/ontology';
 
 /**
@@ -20,13 +22,11 @@ import {
  * is picked or focused for the owner, and Enter does nothing until a button is.
  *
  * The app applies each decision at once (ontology:decide). When every
- * candidate on the card is decided, here or elsewhere, the card is answered
- * like any Ask me reply, so Michael closes it.
+ * candidate on the card is decided, here or in the dictionary, the card is
+ * answered like any Ask me reply, so Michael closes it.
  */
 
-type Decision = { how: 'approved' | 'rejected' | 'elsewhere' } | { how: 'merged'; into: string };
-
-export function OntologyCard({ ids, rowKey, taskId, title, q, askedAt, raiserId, raiserName, chipStyle, areaName, hidden = false, ontology, memberName, isMichael, onAnswer }: {
+export function OntologyCard({ ids, rowKey, taskId, title, q, askedAt, raiserId, raiserName, chipStyle, areaName, hidden = false, busy = false, ontology, memberName, isMichael, onAnswer }: {
   /** The candidate ids the card decides: one, or a daily list. */
   ids: string[];
   rowKey: string;
@@ -41,6 +41,8 @@ export function OntologyCard({ ids, rowKey, taskId, title, q, askedAt, raiserId,
   areaName?: string;
   /** Hidden by the board's department filter: kept mounted, drawn nowhere. */
   hidden?: boolean;
+  /** Another card's answer is on its way: this one waits its turn. */
+  busy?: boolean;
   ontology: OntologyView | null;
   memberName: (id: string) => string | undefined;
   /** Whether an id is Michael's, who relays the owner's words. */
@@ -50,7 +52,7 @@ export function OntologyCard({ ids, rowKey, taskId, title, q, askedAt, raiserId,
 }) {
   const { t, i18n } = useTranslation();
   const godName = useResolvedGodName();
-  const [decided, setDecided] = useState<Record<string, Decision>>({});
+  const decided = useStore((s) => s.ontologyDecided);
   // Names seen for each candidate, so one decided elsewhere still reads by name.
   const names = useRef<Record<string, string>>({});
   for (const d of ontology?.drafts ?? []) if (ids.includes(d.id)) names.current[d.id] = d.name;
@@ -59,9 +61,9 @@ export function OntologyCard({ ids, rowKey, taskId, title, q, askedAt, raiserId,
   const loaded = !!ontology;
   const open = (id: string): DraftItem | undefined => ontology?.drafts.find((d) => d.id === id);
   // A candidate no longer among the drafts was decided: here, or elsewhere.
-  const outcome = (id: string): Decision | null => decided[id] ?? (loaded && !open(id) ? { how: 'elsewhere' } : null);
+  const outcome = (id: string): OntologyDecision | null => decided[id] ?? (loaded && !open(id) ? { how: 'elsewhere', name: '' } : null);
   const allDone = loaded && ids.every((id) => outcome(id) !== null);
-  const decidedHere = ids.some((id) => decided[id] && decided[id].how !== 'elsewhere');
+  const known = ids.some((id) => decided[id] && decided[id].how !== 'elsewhere');
 
   // Three to decide at a time, as a card's questions (owner, 2026-12-08: a
   // daily list of 15 was a lot to face). A decided item leaves the card at
@@ -81,9 +83,9 @@ export function OntologyCard({ ids, rowKey, taskId, title, q, askedAt, raiserId,
   const skipAhead = (): void => setPage(skipAheadPage(ids, shown, pending, QUESTIONS_PER_PAGE));
   const doneCount = loaded ? ids.length - pending.length : 0;
 
-  const nameOf = (id: string): string => names.current[id] ?? t('ontology.card.unnamed');
+  const nameOf = (id: string): string => names.current[id] ?? (decided[id]?.name || t('ontology.card.unnamed'));
   const summary = (): string => ids.map((id) => {
-    const o = outcome(id) ?? { how: 'elsewhere' as const };
+    const o = outcome(id) ?? { how: 'elsewhere' as const, name: '' };
     const name = nameOf(id);
     return o.how === 'merged' ? t('ontology.card.answer.merged', { name, into: o.into }) : t(`ontology.card.answer.${o.how}`, { name });
   }).join('\n');
@@ -97,12 +99,14 @@ export function OntologyCard({ ids, rowKey, taskId, title, q, askedAt, raiserId,
     sent.current = false;
     setSendState('failed');
   };
-  // Every candidate decided, at least one on this card: the card is answered.
-  // One decided only elsewhere waits for the owner's Tell button instead.
+  // Every candidate decided, on this card or in the dictionary: the card is
+  // answered, also when Michael raises it after the last one was decided. When
+  // nothing says what was chosen (an id that is not a draft, or a decision
+  // from before the app was reopened) it waits for the owner's Tell button.
   useEffect(() => {
-    if (allDone && decidedHere && !sent.current && sendState === 'idle') void send();
+    if (allDone && known && !busy && !sent.current && sendState === 'idle') void send();
     // send reads the latest state; only these decide when it runs.
-  }, [allDone, decidedHere, sendState]);
+  }, [allDone, known, busy, sendState]);
 
   const ago = askedAgo(askedAt, Date.now(), i18n.language, t('askMe.justNow'));
   return (
@@ -129,7 +133,7 @@ export function OntologyCard({ ids, rowKey, taskId, title, q, askedAt, raiserId,
         const draft = open(id);
         return draft && (
           <CandidateBlock key={id} draft={draft} view={ontology} memberName={memberName} isMichael={isMichael}
-            onDecided={(d) => { setDecided((m) => ({ ...m, [id]: d })); refreshNeedsYou(); }} />
+            onDecided={refreshNeedsYou} />
         );
       })}
       {loaded && ids.length > 1 && !allDone && (
@@ -149,7 +153,7 @@ export function OntologyCard({ ids, rowKey, taskId, title, q, askedAt, raiserId,
           <span role="status" style={{ fontSize: 12, color: 'var(--cth-ink-3)' }}>
             {sendState === 'sending' ? t('askMe.sending') : t('ontology.card.allDone')}
           </span>
-          {(!decidedHere || sendState === 'failed') && sendState !== 'sending' && (
+          {(!known || sendState === 'failed') && sendState !== 'sending' && (
             <PixelButton variant="secondary" size="sm" onClick={() => void send()} style={{ height: 30 }}>
               {t('ontology.card.tellGod', { godName })}
             </PixelButton>
@@ -167,13 +171,16 @@ const pageBtn: CSSProperties = {
   fontFamily: 'var(--cth-font-ui)', fontSize: 12, fontWeight: 600, color: 'var(--cth-ink)'
 };
 
-/** One candidate: what it would add or change, who said it, and the four buttons. */
-function CandidateBlock({ draft, view, memberName, isMichael, onDecided }: {
+/** One candidate: what it would add or change, who said it, and the four
+ *  buttons. On its card, or beside the list in the dictionary (`page`), where
+ *  its words are the heading already. */
+export function CandidateBlock({ draft, view, memberName, isMichael, onDecided, page = false }: {
   draft: DraftItem;
   view: OntologyView;
   memberName: (id: string) => string | undefined;
   isMichael?: (id: string) => boolean;
-  onDecided: (d: Decision) => void;
+  onDecided: () => void;
+  page?: boolean;
 }) {
   const { t } = useTranslation();
   const day = useDay();
@@ -184,6 +191,8 @@ function CandidateBlock({ draft, view, memberName, isMichael, onDecided }: {
   const [into, setInto] = useState('');
   const [values, setValues] = useState<FormValues>(() => formFrom(draft));
   const approved = view.approved;
+  const held = useKeep(mode === 'edit' ? JSON.stringify(values) !== JSON.stringify(formFrom(draft)) : mode === 'reject' && !!why.trim());
+  const note = useStore((s) => s.noteOntologyDecision);
   const target = draft.target ? approved.find((i) => i.id === draft.target) : undefined;
   const terms = approved.filter((i) => i.kind === 'term');
   // "You said this" for the owner's words as you or Michael passed them on; a
@@ -204,22 +213,23 @@ function CandidateBlock({ draft, view, memberName, isMichael, onDecided }: {
     const r = await window.cth.ontologyDecide(draft.id, action, fields, mergeInto).catch(() => null);
     setBusy(false);
     if (r?.ok) {
-      onDecided(action === 'merge' ? { how: 'merged', into: terms.find((x) => x.id === mergeInto)?.name ?? '' } : { how: action === 'approve' ? 'approved' : 'rejected' });
+      note(draft.id, { name: draft.name, ...(action === 'merge' ? { how: 'merged' as const, into: terms.find((x) => x.id === mergeInto)?.name ?? '' } : { how: action === 'approve' ? 'approved' as const : 'rejected' as const }) });
+      onDecided();
       return;
     }
-    if (r?.error === 'gone') { onDecided({ how: 'elsewhere' }); return; }
+    if (r?.error === 'gone') { note(draft.id, { name: draft.name, how: 'elsewhere' }); onDecided(); return; }
     setError(r?.error === 'invalid' ? t('ontology.card.invalid') : t('ontology.card.failed'));
   };
 
   return (
-    <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 'var(--cth-r-lg)', background: 'var(--cth-bg)' }}>
+    <div style={page ? undefined : { marginTop: 10, padding: '10px 12px', borderRadius: 'var(--cth-r-lg)', background: 'var(--cth-bg)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
         <span style={tag}>{t(`ontology.kind.${draft.kind}`)}</span>
         {draft.op !== 'add' && <span style={tag}>{t(`ontology.card.op.${draft.op}`)}</span>}
         {(ownerSaid || citesOwner) && <span style={{ ...tag, background: 'var(--cth-indigo-soft)', color: 'var(--cth-indigo-text)' }}>{t(ownerSaid ? 'ontology.card.youSaid' : 'ontology.card.citesYou')}</span>}
         {draft.conflict && <span style={{ ...tag, background: 'var(--cth-amber-soft)', color: 'var(--cth-amber-text)' }}>{t('ontology.card.conflict')}</span>}
       </div>
-      <ItemWords draft={draft} target={target} approved={approved} />
+      <ItemWords draft={draft} target={target} approved={approved} page={page} />
       {draft.need && (
         <div style={{ marginTop: 6, fontSize: 12, lineHeight: '17px', color: 'var(--cth-ink-2)' }}>
           <span style={{ color: 'var(--cth-ink-3)' }}>{t('ontology.card.needLabel')}</span>{' '}<span dir="auto">{draft.need}</span>
@@ -254,7 +264,7 @@ function CandidateBlock({ draft, view, memberName, isMichael, onDecided }: {
       )}
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 10 }}>
         {mode === 'view' && <>
-          <PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => void decide('approve')}>{t('ontology.card.approve')}</PixelButton>
+          <PixelButton variant={page ? 'primary' : 'secondary'} size="sm" disabled={busy} onClick={() => void decide('approve')}>{t('ontology.card.approve')}</PixelButton>
           {draft.op !== 'retire' && <PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => { setValues(formFrom(draft)); setMode('edit'); }}>{t('ontology.card.edit')}</PixelButton>}
           {canMerge && <PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => { setInto(match?.id ?? ''); setMode('merge'); }}>{t('ontology.card.mergeInto')}</PixelButton>}
           <PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => { setWhy(''); setMode('reject'); }}>{t('ontology.card.reject')}</PixelButton>
@@ -275,18 +285,18 @@ function CandidateBlock({ draft, view, memberName, isMichael, onDecided }: {
           <button type="button" disabled={busy} onClick={() => { setMode('view'); setError(null); }} style={quietLink}>{t('ontology.card.cancel')}</button>
         </>}
       </div>
-      {error && <div role="alert" style={{ marginTop: 6, fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>{error}</div>}
+      {(error || held) && <div role="alert" style={{ marginTop: 6, fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>{error ?? t('ontology.list.saveFirst')}</div>}
     </div>
   );
 }
 
-/** What a candidate would add or change, in plain words. */
-function ItemWords({ draft, target, approved }: { draft: DraftItem; target?: ApprovedItem; approved: ApprovedItem[] }) {
+/** What a candidate would add or change, in plain words; on a page, only what its heading does not say. */
+function ItemWords({ draft, target, approved, page }: { draft: DraftItem; target?: ApprovedItem; approved: ApprovedItem[]; page: boolean }) {
   const { t } = useTranslation();
   if (draft.op === 'retire') {
     return (
       <div style={{ marginTop: 6 }}>
-        <div dir="auto" style={strong}>{target ? itemLine(target, approved) : draft.name}</div>
+        {!page && <div dir="auto" style={strong}>{target ? itemLine(target, approved) : draft.name}</div>}
         <div style={muted}>{t('ontology.card.retireLine')}</div>
       </div>
     );
@@ -302,12 +312,12 @@ function ItemWords({ draft, target, approved }: { draft: DraftItem; target?: App
   if (draft.kind === 'term') {
     return (
       <div style={{ marginTop: 6 }}>
-        <div dir="auto" style={strong}>{draft.name}</div>
+        {!page && <div dir="auto" style={strong}>{draft.name}</div>}
         {draft.definition && <div dir="auto" style={{ marginTop: 2, fontSize: 12.5, lineHeight: '18px', color: 'var(--cth-ink-2)' }}>{draft.definition}</div>}
       </div>
     );
   }
-  return <div dir="auto" style={{ ...strong, marginTop: 6 }}>{draft.kind === 'rule' ? (draft.text || draft.name) : relationSentence(draft, approved)}</div>;
+  return page ? null : <div dir="auto" style={{ ...strong, marginTop: 6 }}>{draft.kind === 'rule' ? (draft.text || draft.name) : relationSentence(draft, approved)}</div>;
 }
 
 // ─── Shared with the dictionary (dictionaryParts.tsx) ──────────────────────

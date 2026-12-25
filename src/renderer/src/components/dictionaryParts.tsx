@@ -1,15 +1,15 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '@/store/store';
-import { refreshOntology, useNeedsYou, useOntology } from '@/shell/useNeedsYou';
-import { openAskIndexes } from '@shared/askMeRouting';
-import { itemLine, ontologyAsk, type ApprovedItem, type OntologyKind, type PastItem } from '@shared/ontology';
+import { refreshOntology, useOntology } from '@/shell/useNeedsYou';
+import { itemLine, type ApprovedItem, type DraftItem, type OntologyItem, type OntologyKind, type PastItem } from '@shared/ontology';
 import { rulesByTerm, termsIn, wordMatcher } from '@shared/ontologyWords';
 import { Icon } from './Icon';
 import { InfoTip } from './InfoTip';
 import { PixelButton } from './PixelButton';
 import { fieldLabel, hint } from './fieldText';
 import { OntologyFieldsForm, fieldsOf, formFrom, formReady, useDay, whoSaid, type FormValues } from './OntologyCard';
+import { useKeep } from './unsavedWords';
 
 /**
  * What the business dictionary's own tab, the meaning beside a marked word and
@@ -36,14 +36,19 @@ export function useDictionary(): Dictionary {
 }
 
 /** An entry as one line: a term's name, a rule's words, a relationship's sentence. */
-export const entryLine = (i: ApprovedItem, named: ApprovedItem[]): string => (i.kind === 'term' ? i.name : itemLine(i, named));
+export const entryLine = (i: OntologyItem, named: ApprovedItem[]): string => (i.kind === 'term' ? i.name : itemLine(i, named));
+
+/** A member's name, on the team now or before. */
+export function useMemberName(): (id: string) => string | undefined {
+  const agents = useStore((s) => s.agents);
+  const restorable = useStore((s) => s.restorableAgents);
+  return (id) => agents.find((a) => a.id === id)?.name ?? restorable.find((a) => a.id === id)?.name;
+}
 
 /** Who said an entry last: "You", or the member's name. */
 export function useWhoSaid(): (e: ApprovedItem['evidence'][number] | undefined) => string {
   const { t } = useTranslation();
-  const agents = useStore((s) => s.agents);
-  const restorable = useStore((s) => s.restorableAgents);
-  const name = (id: string): string | undefined => agents.find((a) => a.id === id)?.name ?? restorable.find((a) => a.id === id)?.name;
+  const name = useMemberName();
   return (e) => (e ? whoSaid(e, name, (k) => t(k)) : '');
 }
 
@@ -67,16 +72,20 @@ export function useDictionaryCall() {
   return { busy, error, run, clear: () => setError(null) };
 }
 
-/** How many drafts wait on the owner; a click opens their card when Michael has raised one. */
-export function WaitingPill({ onOpen }: { onOpen: (taskId: string) => void }) {
+/** The drafts that wait on the owner, without the ones decided a moment ago. */
+export function useWaiting(): DraftItem[] {
+  const view = useOntology();
+  const decided = useStore((s) => s.ontologyDecided);
+  return useMemo(() => (view?.drafts ?? []).filter((d) => !decided[d.id]), [view, decided]);
+}
+
+/** How many drafts wait on the owner; a click opens them in the dictionary. */
+export function WaitingPill({ onOpen }: { onOpen: () => void }) {
   const { t } = useTranslation();
-  const { ontology, tasks } = useNeedsYou();
-  const count = ontology?.drafts.length ?? 0;
+  const count = useWaiting().length;
   if (!count) return null;
-  const cardId = tasks.find((task) => openAskIndexes(task.humanQA).some((i) => ontologyAsk(task.humanQA?.[i] as { kind?: unknown; ontology?: unknown } | undefined)))?.id;
-  if (!cardId) return <span style={pill}>{t('ontology.list.waiting', { count })}</span>;
   return (
-    <button type="button" onClick={() => onOpen(cardId)} aria-label={t('ontology.list.waitingOpen', { count })} style={{ ...pill, border: 'none', cursor: 'pointer' }}>
+    <button type="button" onClick={onOpen} aria-label={t('ontology.list.waitingOpen', { count })} style={{ ...pill, border: 'none', cursor: 'pointer' }}>
       {t('ontology.list.waiting', { count })}
     </button>
   );
@@ -102,26 +111,9 @@ export function CloseX({ onClick }: { onClick: () => void }) {
   );
 }
 
-/** Words typed in an entry's form and not saved: whatever would replace the
- *  form calls leave(), which keeps it and says so (ship review 0.7.3). */
-export function useUnsaved() {
-  const dirty = useRef(false);
-  const [held, setHeld] = useState(false);
-  const leave = (go: () => void): void => { if (dirty.current) setHeld(true); else go(); };
-  return { dirty, held, setHeld, leave };
-}
-export const Unsaved = createContext<ReturnType<typeof useUnsaved> | null>(null);
-
 function useKeepWords(values: FormValues): boolean {
   const [start] = useState(values);
-  const kept = useContext(Unsaved);
-  const changed = JSON.stringify(values) !== JSON.stringify(start);
-  useEffect(() => {
-    if (!kept || !changed) return;
-    kept.dirty.current = true;
-    return () => { kept.dirty.current = false; kept.setHeld(false); };
-  }, [changed]);
-  return !!kept?.held;
+  return useKeep(JSON.stringify(values) !== JSON.stringify(start));
 }
 
 /** Edit an entry in place. */

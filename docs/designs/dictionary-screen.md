@@ -26,7 +26,14 @@ a marked word, or a found entry ─► its meaning beside it: rules, Edit, Don't
 - **Right:** the entry in full: meaning, other words, who said it and their words, its past, the rules
   that use it, its relationships, or for a rule the words in it. Edit, Merge into, Retire.
 - Arrow keys move through the list; Esc closes the entry.
-- Drafts are still decided on their Needs you cards; a pill says how many wait.
+- **Waiting** (owner, 2026-12-25), first on the left while anything waits: every draft at once, terms
+  then rules then relationships, A to Z, so two that say nearly the same sit together. One opens on the
+  right with its card's own Approve, Edit, Merge into and Reject, and after a decision the next one
+  opens. No tick boxes: each is read on its own. The waiting pill, here and in Settings, opens it.
+  The cards still come to Needs you. An entry decided in one place leaves the other, and a card with
+  nothing left closes itself and tells Michael what was chosen, also one he raises after the last
+  decision. The app keeps what was chosen while it is open; a card raised after a restart for entries
+  decided before it still has the Tell button.
 - **Settings** keeps one line: the count, the waiting pill and Open.
 
 ## 2. Words where you work

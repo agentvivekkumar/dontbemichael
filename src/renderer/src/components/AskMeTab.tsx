@@ -681,7 +681,7 @@ export function AskMeTab({ onNewAbove }: {
               key={row.key} ids={ontologyIds} rowKey={row.key} taskId={t.id} title={askTitle(t.title)} q={open.q} askedAt={open.askedAt}
               raiserId={raiser} raiserName={nameFor(raiser)} chipStyle={chipLook(famOf(area))}
               areaName={area ? deptName(area) : undefined} hidden={isHidden}
-              ontology={ontology}
+              busy={sending !== null && sending !== row.key} ontology={ontology}
               memberName={(mid) => agents.find((a) => a.id === mid)?.name ?? restorable.find((a) => a.id === mid)?.name}
               isMichael={(mid) => !!agents.find((a) => a.id === mid)?.isGod}
               onAnswer={(text) => sendAnswer(row, text)}

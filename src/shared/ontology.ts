@@ -80,6 +80,9 @@ export interface DraftItem extends OntologyItem {
   quiet?: boolean;
 }
 
+/** What the owner chose for a draft; "elsewhere" when only that it is gone is known. */
+export type OntologyDecision = { name: string } & ({ how: 'approved' | 'rejected' | 'elsewhere' } | { how: 'merged'; into: string });
+
 export interface PastItem extends OntologyItem {
   approvedAt: string;
   version: number;

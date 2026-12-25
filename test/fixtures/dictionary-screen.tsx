@@ -6,7 +6,8 @@ import { WordsHere } from '../../src/renderer/src/components/DictionaryLookup';
 import { NeedsYouBoard } from '../../src/renderer/src/shell/NeedsYouBoard';
 import { TopBar } from '../../src/renderer/src/shell/TopBar';
 import { useStore } from '../../src/renderer/src/store/store';
-import type { ApprovedItem, OntologyKind, OntologyView } from '../../src/shared/ontology';
+import { refreshNeedsYou } from '../../src/renderer/src/shell/useNeedsYou';
+import type { ApprovedItem, DraftItem, OntologyKind, OntologyView } from '../../src/shared/ontology';
 import '../../src/renderer/src/i18n';
 import '../../src/renderer/src/design/tokens.css';
 import '../../src/renderer/src/design/global.css';
@@ -36,6 +37,10 @@ const view: OntologyView = {
   ],
   drafts: [], history: [], unmarked: []
 };
+const draft = (id: string, kind: OntologyKind, by: string, rest: Partial<DraftItem>): DraftItem => ({
+  id, kind, op: 'add', name: rest.text ?? id, createdAt: ago(1), need: 'Quoting a new job',
+  evidence: ['card-1', 'card-2'].map((ref) => ({ by, source: 'email', ref, quote: 'as the client put it', at: ago(1) })), ...rest
+} as DraftItem);
 const listeners = new Set<() => void>();
 const calls: unknown[][] = [];
 let fail: string | null = null;
@@ -52,6 +57,9 @@ const card = {
   id: 't1', title: 'Juniper Bakery wants $260 back', status: 'waiting', assignee: 'kelly', createdAt: ago(0),
   humanQA: [{ q: 'Our customer paid extra for a rush job and the prices came out wrong. Another client asked too. Send the money back, or give a goodwill credit?', askedAt: ago(0), raisedBy: 'kelly', kind: 'choice', options: [{ label: 'Send the customer the money' }, { label: 'Give a goodwill credit' }] }]
 };
+const raised: Array<{ id: string; humanQA: Array<{ a?: string }> }> = [];
+/** What each dictionary card was answered with. */
+const answers: string[][] = [];
 const quiet = (v: unknown = null) => { const r = Promise.resolve(v); return Object.assign(() => {}, { then: r.then.bind(r), catch: r.catch.bind(r) }); };
 const base: Record<string, unknown> = {
   ontologyGet: () => Promise.resolve(JSON.parse(JSON.stringify(view))),
@@ -65,7 +73,20 @@ const base: Record<string, unknown> = {
     view.approved = view.approved.map((i) => (i.id === into ? { ...i, aliases: [...(i.aliases ?? []), gone.name] } : i));
   }),
   ontologyMark: (id: string, on: boolean) => change('mark', [id, on], () => { view.unmarked = [...(view.unmarked ?? []).filter((x) => x !== id), ...(on ? [] : [id])]; }),
-  hiveTasks: () => Promise.resolve({ tasks: [card] }),
+  ontologyDecide: (id: string, action: string, f?: Record<string, unknown>, into?: string) => (view.drafts.some((d) => d.id === id)
+    ? change('decide', [id, action, f ?? null, into ?? null], () => {
+      const d = view.drafts.find((x) => x.id === id)!;
+      view.drafts = view.drafts.filter((x) => x !== d);
+      if (action === 'approve') view.approved.push(item(`a-${id}`, d.kind, 'kelly', 0, { name: d.name, text: d.text, definition: d.definition, ...f } as Partial<ApprovedItem>));
+    }) : Promise.resolve({ ok: false, error: 'gone' })),
+  hiveTasks: () => Promise.resolve({ tasks: JSON.parse(JSON.stringify([card, ...raised])) }),
+  hivePatchTask: (id: string, p: { humanQA: Array<{ a?: string }> }) => {
+    const task = raised.find((x) => x.id === id);
+    if (!task || task.humanQA[0].a) return Promise.resolve({ ok: true, landed: false });
+    task.humanQA = p.humanQA as never;
+    answers.push([id, p.humanQA[0].a!]);
+    return Promise.resolve({ ok: true, landed: true });
+  },
   getConfig: () => quiet({}),
   hiveRegistry: () => quiet({ agents: { god: { name: 'Morgan' } } })
 };
@@ -100,6 +121,21 @@ const side = (): HTMLElement | null => document.querySelector('#tab aside');
 (window as unknown as { dict: unknown }).dict = {
   theme: (name: string) => document.documentElement.setAttribute('data-cth-theme', name),
   open: (id?: string) => useStore.getState().openDictionary(id),
+  propose: () => {
+    view.drafts = [
+      draft('d-rule2', 'rule', 'ryan', { text: 'Travel costs are never part of a quote.' }),
+      draft('d-visit', 'term', 'kelly', { name: 'Site survey', definition: 'A first look at the place before we quote.' }),
+      draft('d-rule1', 'rule', 'ryan', { text: 'Travel costs are left out of a quote.' }),
+      draft('d-lead', 'term', 'kelly', { name: 'Warm lead', definition: 'Someone who asked for a price.' })
+    ];
+    listeners.forEach((l) => l());
+  },
+  /** Michael raises a dictionary card for these drafts. */
+  raise: (id: string, ...ids: string[]) => {
+    raised.push({ id, title: 'Business dictionary candidates', status: 'waiting', assignee: 'god', createdAt: ago(0), humanQA: [{ q: 'New entries to look at.', askedAt: ago(0), raisedBy: 'god', kind: 'ontology', ontology: ids }] } as never);
+    refreshNeedsYou();
+  },
+  waiting: () => useStore.getState().openDictionary(undefined, true),
   view: (v: string) => useStore.getState().setFloorView(v as never),
   files: (n: number) => { for (let i = 0; i < n; i++) useStore.getState().openFileTab({ id: `/notes/a long file name ${i}.md`, title: `a long file name ${i}.md`, kind: 'text', who: {} } as never); useStore.getState().setFloorView('dictionary'); },
   /** Click the first button with these words, in a part of the page. */
@@ -146,6 +182,10 @@ const side = (): HTMLElement | null => document.querySelector('#tab aside');
       alert: text(document.querySelector('#tab [role="alert"]')) || null,
       focus: (document.activeElement?.getAttribute('aria-label') || text(document.activeElement)).slice(0, 40),
       scrolled: [document.scrollingElement?.scrollTop ?? 0, document.getElementById('root')!.scrollTop, document.body.scrollTop].reduce((a, b) => a + b, 0),
+      pressed: all('#tab nav button[aria-pressed="true"]').map((b) => text(b)),
+      empty: text(document.querySelector('#tab [data-dict-list] > [role="status"]')) || null,
+      cards: all('#board [data-askme-id]').map((c) => c.dataset.askmeId),
+      answers: JSON.parse(JSON.stringify(answers)),
       calls: JSON.parse(JSON.stringify(calls))
     };
   }

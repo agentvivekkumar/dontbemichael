@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { useStore } from '@/store/store';
 import { useDialog } from '@/shell/useDialog';
 import { hint } from './fieldText';
-import { CloseX, EntryForm, Failed, Unsaved, dictLink, entryBody, entryLine, useDictionary, useDictionaryCall, useUnsaved } from './dictionaryParts';
+import { CloseX, EntryForm, Failed, dictLink, entryBody, entryLine, useDictionary, useDictionaryCall } from './dictionaryParts';
+import { Unsaved, useUnsaved } from './unsavedWords';
 
 const WIDTH = 340;
 const RULES_SHOWN = 2;

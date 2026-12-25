@@ -24,6 +24,7 @@ import type { ScheduledMission } from '@shared/missions';
 import type { ModelMove } from '../hooks/modelMoves';
 import { chooseRosterSource } from './rosterSource';
 import { renamePatches, swapName } from '@shared/hireTemplates';
+import type { OntologyDecision } from '@shared/ontology';
 import type { Handoff, JobChangeEntry, JobVersion, PlainWords } from '@shared/jobChange';
 import { canOpen } from '../shell/closingFloor';
 import { cardFileClosedPatch, cardFileShownPatch, fileClosedPatch, fileShownPatch, wideCardStays, type CenterClaim, type WideCard } from '../shell/wideCenter';
@@ -259,10 +260,15 @@ interface State {
   /** The business dictionary's tab (docs/designs/dictionary-screen.md): open
    *  while true, never saved. */
   dictionaryOpen: boolean;
-  /** The entry the tab was last asked to show; each ask has a new seq. */
-  dictionaryAsk: { id: string; seq: number } | null;
-  /** Open (or select) the dictionary's tab, on an entry when given. */
-  openDictionary: (id?: string) => void;
+  /** What the tab was last asked to show, an entry or the ones waiting; each ask has a new seq. */
+  dictionaryAsk: { id?: string; waiting?: boolean; seq: number } | null;
+  /** Open (or select) the dictionary's tab, on an entry or the waiting ones when asked. */
+  openDictionary: (id?: string, waiting?: boolean) => void;
+  /** What the owner decided on each dictionary draft since the app opened, on
+   *  its Needs you card or in the dictionary, so a card with nothing left to
+   *  decide can say what was chosen and close. */
+  ontologyDecided: Record<string, OntologyDecision>;
+  noteOntologyDecision: (id: string, d: OntologyDecision) => void;
   closeDictionary: () => void;
   /** The dictionary word whose meaning shows beside it (WordPop), and which
    *  mark on the page asked, so only that one looks pressed. */
@@ -1107,10 +1113,13 @@ export const useStore = create<State>((set, get) => ({
     : s.caseStudyBusy ? {} : { caseStudyOpen: false, floorView: s.floorView === 'case-study' ? s.lastFixedView : s.floorView })),
   dictionaryOpen: false,
   dictionaryAsk: null,
+  ontologyDecided: {},
+  // "Decided elsewhere" never takes the place of what was really chosen.
+  noteOntologyDecision: (id, d) => set((s) => (d.how === 'elsewhere' && s.ontologyDecided[id] ? {} : { ontologyDecided: { ...s.ontologyDecided, [id]: d } })),
   // From a card's Task detail the tab would open behind that dialog, so it closes.
-  openDictionary: (id) => set((s) => ({
+  openDictionary: (id, waiting) => set((s) => ({
     dictionaryOpen: true, floorView: 'dictionary', taskDetailId: null, wordPop: null,
-    ...(id ? { dictionaryAsk: { id, seq: (s.dictionaryAsk?.seq ?? 0) + 1 } } : {})
+    ...(id || waiting ? { dictionaryAsk: { id, waiting, seq: (s.dictionaryAsk?.seq ?? 0) + 1 } } : {})
   })),
   closeDictionary: () => set((s) => ({ dictionaryOpen: false, dictionaryAsk: null, floorView: s.floorView === 'dictionary' ? s.lastFixedView : s.floorView })),
   wordPop: null,

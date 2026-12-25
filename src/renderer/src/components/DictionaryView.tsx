@@ -2,16 +2,17 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNod
 import { useTranslation } from 'react-i18next';
 import { useStore } from '@/store/store';
 import { refreshOntology, useOntology } from '@/shell/useNeedsYou';
-import type { ApprovedItem, OntologyKind } from '@shared/ontology';
+import type { ApprovedItem, DraftItem, OntologyKind } from '@shared/ontology';
 import { searchItems } from '@shared/ontologyWords';
 import { InfoTip } from './InfoTip';
 import { PixelButton } from './PixelButton';
 import { hint } from './fieldText';
-import { useDay } from './OntologyCard';
+import { CandidateBlock, useDay } from './OntologyCard';
 import {
-  Actions, AddEntry, CloseX, DictionarySearch, Entry, Failed, Unsaved, WaitingPill, dictLink, dictSelect, entryBody, entryLine, oneLine,
-  useDictionary, useDictionaryCall, useUnsaved, useWhoSaid
+  Actions, AddEntry, CloseX, DictionarySearch, Entry, Failed, WaitingPill, dictLink, dictSelect, entryBody, entryLine, oneLine,
+  useDictionary, useDictionaryCall, useMemberName, useWaiting, useWhoSaid
 } from './dictionaryParts';
+import { Unsaved, useUnsaved } from './unsavedWords';
 
 const KINDS: Array<{ kind: OntologyKind; key: 'terms' | 'rules' | 'relations' }> = [
   { kind: 'term', key: 'terms' },
@@ -24,16 +25,23 @@ const MONTH_MS = 30 * 24 * 60 * 60 * 1000;
  * The business dictionary as a whole screen (docs/designs/dictionary-screen.md):
  * filters, one searchable list, and the entry beside it. It is a tab like the
  * case study's, stays mounted while open, and every edit applies at once: the
- * owner is the approver. Drafts are still decided on their Needs you cards.
+ * owner is the approver. Waiting lists every draft at once, with its card's own
+ * buttons; the cards still come to Needs you, and one decided here leaves them.
  */
 export function DictionaryView() {
   const { t } = useTranslation();
   const day = useDay();
   const who = useWhoSaid();
   const dict = useDictionary();
-  const loaded = useOntology() !== null;
+  const view = useOntology();
+  const loaded = view !== null;
+  const drafts = useWaiting();
+  const memberName = useMemberName();
+  const agents = useStore((s) => s.agents);
   const ask = useStore((s) => s.dictionaryAsk);
   const [kind, setKind] = useState<OntologyKind>('term');
+  /** Showing the drafts that wait instead of one kind of entry. */
+  const [waiting, setWaiting] = useState(false);
   const [by, setBy] = useState<string | null>(null);
   const [only, setOnly] = useState<'new' | 'unused' | null>(null);
   const [q, setQ] = useState('');
@@ -60,9 +68,17 @@ export function DictionaryView() {
   const rows = searching ? [...hits] : hits.filter((i) => i.kind === kind);
   if (sort === 'date') rows.sort((a, b) => b.approvedAt.localeCompare(a.approvedAt));
   else if (!searching) rows.sort((a, b) => entryLine(a, named).localeCompare(entryLine(b, named)));
+  // By kind, then by name, so two that say nearly the same sit together.
+  const wait = searchItems(drafts, q, named);
+  if (sort === 'date') wait.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  else wait.sort((a, b) => KINDS.findIndex((k) => k.kind === a.kind) - KINDS.findIndex((k) => k.kind === b.kind) || heading(a, named).localeCompare(heading(b, named)));
+  const listed: Array<{ id: string }> = waiting ? wait : rows;
   const people = [...new Set(items.map(said))].filter(Boolean).sort((a, b) => (a === t('ontology.you') ? -1 : b === t('ontology.you') ? 1 : a.localeCompare(b)));
-  const item = items.find((i) => i.id === sel);
-  const side = !!item || adding;
+  const item = waiting ? undefined : items.find((i) => i.id === sel);
+  const draft = waiting ? drafts.find((d) => d.id === sel) : undefined;
+  const side = !!item || !!draft || adding;
+  const title = draft ? heading(draft, named) : item ? entryLine(item, named) : t('ontology.screen.addTitle');
+  const long = (draft ?? item ?? { kind: 'term' }).kind !== 'term';
   // An entry retired elsewhere since is no longer picked.
   const chosen = items.filter((i) => picked.includes(i.id));
   const twoTerms = chosen.length === 2 && chosen.every((i) => i.kind === 'term');
@@ -77,6 +93,7 @@ export function DictionaryView() {
   /** Show an entry with its row in the list, whatever was filtered before. */
   const show = (id: string, of: OntologyKind): void => {
     setAdding(false);
+    setWaiting(false);
     setSel(id);
     setQ(''); setBy(null); setOnly(null);
     setKind(of);
@@ -86,12 +103,23 @@ export function DictionaryView() {
     const to = items.find((i) => i.id === id);
     if (to) leave(() => show(id, to.kind));
   };
-  // Asked from a marked word or the lookup; the entries may load after it.
+  const showWaiting = (): void => leave(() => { setWaiting(true); setQ(''); setBy(null); setOnly(null); closeSide(); clear(); });
+  /** Decided: it leaves the list, and the one after it opens. */
+  const decidedOne = (id: string): void => {
+    const at = wait.findIndex((d) => d.id === id);
+    setSel((wait[at + 1] ?? wait[at - 1])?.id ?? null);
+    moved.current = true;
+    refreshOntology();
+  };
+  // After the next one is drawn: a frame asked for sooner can come before it.
+  const moved = useRef(false);
+  useEffect(() => { if (moved.current) { moved.current = false; toRow(true); } }, [sel]);
+  // Asked from a marked word, the lookup or Settings; the entries may load after it.
   const asked = useRef(0);
   useEffect(() => {
     if (!ask || asked.current === ask.seq || !loaded) return;
     asked.current = ask.seq;
-    go(ask.id);
+    if (ask.waiting) showWaiting(); else if (ask.id) go(ask.id);
   }, [ask, loaded]);
 
   const clear = (): void => { setPicked([]); setConfirm(null); bulk.clear(); };
@@ -121,11 +149,16 @@ export function DictionaryView() {
     }
     if ((e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || !el.closest('[data-dict-list]')) return;
     e.preventDefault();
-    const at = rows.findIndex((r) => r.id === sel);
-    const next = rows[Math.min(rows.length - 1, Math.max(0, at + (e.key === 'ArrowDown' ? 1 : -1)))];
+    const at = listed.findIndex((r) => r.id === sel);
+    const next = listed[Math.min(listed.length - 1, Math.max(0, at + (e.key === 'ArrowDown' ? 1 : -1)))];
     if (next) leave(() => { setAdding(false); setSel(next.id); toRow(true); });
   };
 
+  // These narrow the approved entries, so they leave Waiting first.
+  const narrow = (go: () => void): void => {
+    const apply = (): void => { setWaiting(false); go(); clear(); };
+    if (waiting) leave(apply); else apply();
+  };
   const filter = (key: string, on: boolean, label: string, count: number, click: () => void): ReactNode => (
     <button key={key} type="button" className="cth-dict-item" aria-pressed={on} onClick={click} style={{
       display: 'flex', alignItems: 'center', gap: 6, width: '100%', padding: '6px 10px', border: 'none', borderRadius: 'var(--cth-r-md)', cursor: 'pointer', textAlign: 'start',
@@ -140,13 +173,14 @@ export function DictionaryView() {
   return (
     <div role="region" aria-label={t('ontology.list.title')} onKeyDown={onKey} style={{ flex: 1, minHeight: 0, display: 'flex', background: 'var(--cth-card)' }}>
       <nav aria-label={t('ontology.screen.filters')} style={{ width: 196, flexShrink: 0, boxSizing: 'border-box', overflowY: 'auto', padding: '16px 10px', borderInlineEnd: '1px solid var(--cth-line)', background: 'var(--cth-card-2)' }}>
-        {KINDS.map((k) => filter(k.kind, !searching && kind === k.kind, t(`ontology.list.${k.key}`), hits.filter((i) => i.kind === k.kind).length, () => leave(() => { setKind(k.kind); setQ(''); if (only === 'unused' && k.kind !== 'term') setOnly(null); closeSide(); clear(); })))}
+        {(drafts.length > 0 || waiting) && <div style={{ marginBottom: 10 }}>{filter('waiting', waiting, t('ontology.list.waitingTab'), wait.length, showWaiting)}</div>}
+        {KINDS.map((k) => filter(k.kind, !waiting && !searching && kind === k.kind, t(`ontology.list.${k.key}`), hits.filter((i) => i.kind === k.kind).length, () => leave(() => { setWaiting(false); setKind(k.kind); setQ(''); if (only === 'unused' && k.kind !== 'term') setOnly(null); closeSide(); clear(); })))}
         {items.length > 0 && <>
           <Head>{t('ontology.screen.narrow')}</Head>
-          {filter('new', only === 'new', t('ontology.screen.isNew'), items.filter(isNew).length, () => { setOnly(only === 'new' ? null : 'new'); clear(); })}
-          {filter('unused', only === 'unused', t('ontology.screen.unused'), items.filter(unused).length, () => { setOnly(only === 'unused' ? null : 'unused'); setKind('term'); clear(); })}
+          {filter('new', only === 'new', t('ontology.screen.isNew'), items.filter(isNew).length, () => narrow(() => setOnly(only === 'new' ? null : 'new')))}
+          {filter('unused', only === 'unused', t('ontology.screen.unused'), items.filter(unused).length, () => narrow(() => { setOnly(only === 'unused' ? null : 'unused'); setKind('term'); }))}
           <Head>{t('ontology.screen.whoSaid')}</Head>
-          {people.map((p) => filter(`by:${p}`, by === p, p, items.filter((i) => said(i) === p).length, () => { setBy(by === p ? null : p); clear(); }))}
+          {people.map((p) => filter(`by:${p}`, by === p, p, items.filter((i) => said(i) === p).length, () => narrow(() => setBy(by === p ? null : p))))}
         </>}
       </nav>
       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
@@ -156,7 +190,7 @@ export function DictionaryView() {
             <DictionarySearch big value={q} onChange={(v) => { setQ(v); clear(); }} label={t('ontology.screen.search')} />
           </div>
           <InfoTip text={t('ontology.list.tip')} />
-          <WaitingPill onOpen={(taskId) => useStore.getState().openNeedsYou({ taskId })} />
+          {!waiting && <WaitingPill onOpen={showWaiting} />}
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginInlineStart: 'auto' }}>
             <select className="cth-input" aria-label={t('ontology.screen.sort')} value={sort} onChange={(e) => setSort(e.target.value === 'date' ? 'date' : 'name')} style={{ ...dictSelect, height: 32 }}>
               <option value="name">{t('ontology.screen.byName')}</option>
@@ -186,7 +220,20 @@ export function DictionaryView() {
           </div>
         )}
         <div ref={list} data-dict-list="" style={{ flex: 1, minHeight: 0, overflowY: 'auto', borderTop: '1px solid var(--cth-line)' }}>
-          {rows.map((i) => {
+          {waiting && wait.map((d) => (
+            <div key={d.id} className="cth-dict-line" data-on={d.id === sel} style={{ borderBottom: '1px solid var(--cth-line)' }}>
+              <button type="button" aria-expanded={d.id === sel} onClick={() => leave(() => { setAdding(false); setSel(d.id === sel ? null : d.id); })} style={{ width: '100%', display: 'flex', alignItems: 'baseline', gap: 16, padding: '10px 18px', border: 'none', background: 'transparent', cursor: 'pointer', textAlign: 'start', fontFamily: 'var(--cth-font-ui)' }}>
+                <span dir="auto" style={{ ...entryBody, ...(d.kind === 'term' ? { fontWeight: 600, width: side ? 140 : 190, flexShrink: 0 } : { flex: 1, minWidth: 0 }) }}>{heading(d, named)}</span>
+                {d.kind === 'term' && <span dir="auto" style={{ ...entryBody, color: 'var(--cth-ink-2)', flex: 1, minWidth: 0, ...(side ? oneLine : {}) }}>{d.definition}</span>}
+                <span style={{ ...hint, flexShrink: 0, ...(side ? {} : { width: 78 }) }}>{t(d.op === 'add' ? `ontology.kind.${d.kind}` : `ontology.card.op.${d.op}`)}</span>
+                {!side && <>
+                  <span dir="auto" style={{ ...hint, width: 62, flexShrink: 0, ...oneLine }}>{who(d.evidence[d.evidence.length - 1])}</span>
+                  <span style={{ ...hint, width: 88, flexShrink: 0, textAlign: 'end' }}>{day(d.createdAt)}</span>
+                </>}
+              </button>
+            </div>
+          ))}
+          {!waiting && rows.map((i) => {
             const on = i.id === sel;
             const uses = rules.get(i.id)?.length ?? 0;
             const line = entryLine(i, named);
@@ -212,18 +259,20 @@ export function DictionaryView() {
               </div>
             );
           })}
-          {!rows.length && <div style={{ ...hint, padding: '18px 20px' }}>{t(!loaded ? 'ontology.card.loading' : searching || by || only ? 'ontology.word.nothing' : 'ontology.list.none')}</div>}
+          {!listed.length && <div role={waiting ? 'status' : undefined} style={{ ...hint, padding: '18px 20px' }}>{t(!loaded ? 'ontology.card.loading' : waiting && !searching ? 'ontology.list.waitingNone' : searching || by || only ? 'ontology.word.nothing' : 'ontology.list.none')}</div>}
         </div>
       </div>
       {side && (
-        <aside aria-label={item ? entryLine(item, named) : t('ontology.screen.addTitle')} style={{ width: 'min(400px, 38%)', flexShrink: 0, boxSizing: 'border-box', overflowY: 'auto', borderInlineStart: '1px solid var(--cth-line)', padding: '18px 22px 24px' }}>
+        <aside aria-label={title} style={{ width: 'min(400px, 38%)', flexShrink: 0, boxSizing: 'border-box', overflowY: 'auto', borderInlineStart: '1px solid var(--cth-line)', padding: '18px 22px 24px' }}>
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginBottom: 10 }}>
-            <h2 dir="auto" style={{ flex: 1, minWidth: 0, margin: 0, overflowWrap: 'anywhere', fontSize: item && item.kind !== 'term' ? 16 : 20, lineHeight: item && item.kind !== 'term' ? '23px' : '26px', fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--cth-ink)' }}>
-              {item ? entryLine(item, named) : t('ontology.screen.addTitle')}
+            <h2 dir="auto" style={{ flex: 1, minWidth: 0, margin: 0, overflowWrap: 'anywhere', fontSize: long ? 16 : 20, lineHeight: long ? '23px' : '26px', fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--cth-ink)' }}>
+              {title}
             </h2>
             <CloseX onClick={closeSide} />
           </div>
-          <Unsaved.Provider value={unsaved}>{item
+          <Unsaved.Provider value={unsaved}>{draft && view
+            ? <CandidateBlock key={draft.id} page draft={draft} view={view} memberName={memberName} isMichael={(id) => !!agents.find((a) => a.id === id)?.isGod} onDecided={() => decidedOne(draft.id)} />
+            : item
             ? <Entry key={item.id} item={item} dict={dict} onOpen={go} onGone={(next) => setSel(next ?? null)} />
             : <AddEntry kind={kind} terms={items.filter((i) => i.kind === 'term')} onDone={(added) => { if (added?.id) show(added.id, added.kind); else setAdding(false); }} />}</Unsaved.Provider>
         </aside>
@@ -231,6 +280,12 @@ export function DictionaryView() {
     </div>
   );
 }
+
+/** A draft in one line: the entry it would add, or the one it would change or retire. */
+const heading = (d: DraftItem, named: ApprovedItem[]): string => {
+  const about = d.op === 'add' ? d : named.find((i) => i.id === d.target);
+  return about ? entryLine(about, named) : d.name;
+};
 
 const Head = ({ children }: { children: ReactNode }) => <div style={{ ...hint, fontWeight: 600, padding: '18px 10px 5px' }}>{children}</div>;
 
