@@ -113,6 +113,18 @@ export class CalendarHeldStore {
     }
   }
 
+  /** A member deleted an event: the cards waiting for it go too, since there is
+   *  nothing left to approve. A whole series takes the cards for its dates. */
+  eventGone(byAgentId: string, accountId: string, eventId: string): void {
+    this.load();
+    const gone = this.list.filter((h) => h.state === 'waiting' && h.accountId === accountId && (h.eventId === eventId || h.eventId.startsWith(`${eventId}_`)));
+    if (!gone.length) return;
+    this.list = this.list.filter((h) => !gone.includes(h));
+    try { this.save(); } catch { /* gone from the list shown; Approve would find no event */ }
+    for (const h of gone) if (h.agentId !== byAgentId) this.deps.tell(h.agentId, 'Calendar event deleted', `${quoted(h.title)} on ${h.account} was deleted, so your change to it no longer waits for the owner. Do not make it again.`);
+    this.deps.changed();
+  }
+
   /** A card held before the event's time was kept, looked up at Google so it
    *  says when too (owner, 2026-12-24). The list shows at once; the time
    *  follows. */

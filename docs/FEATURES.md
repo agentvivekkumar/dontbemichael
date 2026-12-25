@@ -768,7 +768,10 @@ moving, and brings you only the decisions that need you.
 - A held calendar change that asks a new time has Find another time, for when the owner blocked
   the time themselves; the member is told to pick another slot.
 - Every held calendar card has Ask for changes: the owner's own words go to the member, nothing is
-  made or emailed, and the corrected change comes back as a new card.
+  made or emailed, and the corrected change comes back as a new card. A member deleting an event
+  takes its waiting cards away.
+- After an app update, a member that carries on its conversation is told which of the app's own
+  tools changed and what they take now, since Claude Code keeps showing it the old copy.
 - Failure reports and Report a problem carry the office's memory use: the app, the team member
   sessions, their helpers and the computer's memory, measured every five minutes.
 - House rule 13: a member that finds facts that disagree (an email, its notes, a teammate's record,

@@ -40,6 +40,7 @@ function office() {
     make: (h) => google.makeHeldCalendarChange(deps, h)
   });
   deps.hold = (h) => store.hold(h);
+  deps.eventGone = (...a) => store.eventGone(...a);
   return { dir, cfg, deps, store, calls, told, changed: () => changed, at: (start, end, more = {}) => { event = { ...event, start, end, ...more }; }, guests: (list) => { event = { ...event, attendees: list.map((email) => ({ email })) }; }, done: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
@@ -188,6 +189,20 @@ test('a member who lost calendar access since: Approve changes nothing and says 
     assert.equal(res.ok, false);
     assert.match(res.reason, /no longer has calendar access/);
     assert.equal(o.calls.length, before, 'Google was not called');
+  } finally { o.done(); }
+});
+
+test('an event a member deletes takes its waiting cards with it, and leaves the others', async () => {
+  const o = office();
+  try {
+    const ask = { account: 'hello@acme.example', accountId: 'g1', calendarId: 'primary', title: 'Demo', kind: 'invite', what: { invite: ['lee@other.example'] }, notify: true };
+    for (const [agentId, eventId] of [['pam', 'ev1'], ['oscar', 'ev1_20261216T160000Z'], ['pam', 'ev10']]) o.store.hold({ ...ask, agentId, eventId, accountId: o.cfg.google[0].id });
+    o.store.hold({ ...ask, agentId: 'pam', eventId: 'ev1', accountId: 'another' });
+    const r = await google.handleGoogleRequest(o.deps, 'pam', 'calendar_delete_event', { event_id: 'ev1' });
+    assert.equal(r.body.deleted, 'ev1');
+    assert.deepEqual(o.store.waiting().map((h) => [h.accountId === 'another', h.eventId]), [[false, 'ev10'], [true, 'ev1']]);
+    assert.deepEqual(o.told.map((t) => [t.to, t.subject]), [['oscar', 'Calendar event deleted']], 'the one who deleted it knows');
+    assert.equal(JSON.parse(readFileSync(join(o.dir, 'calendar-held.json'), 'utf8')).held.length, 2);
   } finally { o.done(); }
 });
 

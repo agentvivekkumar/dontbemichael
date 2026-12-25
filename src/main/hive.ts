@@ -57,6 +57,7 @@ import { join, dirname, basename, isAbsolute, relative, resolve, sep } from 'nod
 import { homedir, tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { randomBytes, createHash, createHmac } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { readMessageFile, readMessageFileOrWhy, researchDeliveredId, type MessageSkip } from './messageFile';
 import { asText, type Held, type InboundVerdict, type OutboundVerdict, type TrustLayer } from './trustLayer';
 import { CHECKED_ARCHIVE_DIR, CHECKED_FILE, keepText, splitForArchive, type CheckedOutcome, type CheckedRow } from '../shared/checkedRecord';
@@ -105,6 +106,7 @@ import {
   privateOwnerSentDir, privateOwnerStatePath, privateRoot
 } from '../shared/agentPrivatePaths';
 import { HOUSE_RULES_CHANGED_SUBJECT, houseRulesNoticeBody, houseRulesToTell } from '../shared/houseRulesNotice';
+import { TOOLS_CHANGED_SUBJECT, toolsChangedBody, toolsToTell, type AppTool } from '../shared/toolChanges';
 import { DESCRIPTION_RELAYOUT_SUBJECT, cardsToRelayout, descriptionRelayoutBody } from '../shared/descriptionRelayout';
 import { applyGuardFixes, restoreDone, dueReminders, guardSignature, emptyGuardState, guardCards, waitingChecks, type GuardCard, type GuardState } from '../shared/cardGuards';
 import { PAUSE_GAP_MS, notePause, quietNote, quietTick, quietWhat, type PausedSpan, type QuietEpisode, type QuietInput } from '../shared/memberQuiet';
@@ -3843,6 +3845,33 @@ export class HiveManager {
     mkdirSync(dirname(file), { recursive: true });
     this.atomicWriteJson(file, { ...seenAll, [agentId]: keys });
     return tell;
+  }
+
+  /**
+   * As a member starts, tell it which of the app's own tools changed since its
+   * last start (shared/toolChanges.ts). `scripts` is each tool server it starts
+   * with, by name, and its file. Recorded as house rules are: only once the
+   * note is in its inbox. Returns the tools it was told.
+   */
+  tellToolChanges(agentId: string, resumed: boolean, scripts: Record<string, string>): string[] {
+    const home = this.getHome();
+    const agent = this.registry().agents[agentId];
+    if (!home || !this.root() || !agent || agent.isAssistant || !Object.keys(scripts).length) return [];
+    const servers: Record<string, AppTool[]> = {};
+    for (const [server, script] of Object.entries(scripts)) servers[server] = (createRequire(script)(script) as { TOOLS: AppTool[] }).TOOLS;
+    const file = join(privateRoot(home), 'tools-seen.json');
+    let seenAll: Record<string, Record<string, string>> = {};
+    try { seenAll = JSON.parse(readFileSync(file, 'utf8')) as Record<string, Record<string, string>>; } catch { /* first start */ }
+    const { tell, seen } = toolsToTell(servers, seenAll[agentId], resumed, (words) => createHash('sha256').update(words).digest('hex').slice(0, 16));
+    if (tell.length) {
+      try {
+        const msg = this.send({ to: agentId, act: 'inform', subject: TOOLS_CHANGED_SUBJECT, body: toolsChangedBody(tell) }, 'system');
+        if (this.lastRouted?.id !== msg.id || !this.lastRouted.delivered.includes(agentId)) return [];
+      } catch { return []; }
+    }
+    mkdirSync(dirname(file), { recursive: true });
+    this.atomicWriteJson(file, { ...seenAll, [agentId]: seen });
+    return tell.map((t) => t.name);
   }
 
   /** Once per office, as Michael starts: the open cards whose description is

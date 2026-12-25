@@ -75,6 +75,7 @@ test('each pattern and end, and what is refused before Google is called', async 
     const made = async (more) => { const r = await o.ask('calendar_create_event', { ...call, ...more }); return r.status === 200 ? o.calls.at(-1).body.recurrence?.[0] : r.body.error; };
     assert.equal(await made({}), undefined, 'an event that happens once is as before');
     assert.equal(await made({ repeats: 'daily', repeat_count: 5 }), 'RRULE:FREQ=DAILY;COUNT=5');
+    assert.equal(await made({ repeats: 'daily', repeat_count: '5' }), 'RRULE:FREQ=DAILY;COUNT=5', 'a member whose copy of the tool is old may send text');
     assert.equal(await made({ repeats: 'every_2_weeks' }), 'RRULE:FREQ=WEEKLY;INTERVAL=2');
     assert.equal(await made({ repeats: 'monthly' }), 'RRULE:FREQ=MONTHLY');
     assert.equal(await made({ repeats: 'yearly', start: '2026-12-30', end: '2026-12-31', time_zone: undefined, repeat_until: '2030-12-30' }), 'RRULE:FREQ=YEARLY;UNTIL=20301230', 'all day needs no zone');

@@ -161,7 +161,14 @@ series (`calendar_respond` answers the date it is given).
 
 **Ask for changes (owner, 2026-12-24).** A held calendar card takes the owner's words, as the email
 and GitHub cards do. The card goes, nothing is made, and the member gets the words with the event's
-id and who is not invited yet, then asks for the change again (`src/main/calendarHeld.ts`).
+id and who is not invited yet, then asks for the change again (`src/main/calendarHeld.ts`). An event
+a member deletes takes its waiting cards with it.
+
+**A changed tool reaches a resumed member (2026-12-24).** Claude Code keeps the copy of a tool a
+conversation first loaded until it is compacted, and loading it again returns the old copy, so after
+an update a member did not see `repeats`. As a member resumes, the app compares its own tools with
+what that member last had (`tools-seen.json`, app private) and sends the changed ones as they are now
+(`src/shared/toolChanges.ts`). Checked with real sessions in `test/tool-changes-eval.test.cjs`.
 
 Later slices, each its own scope request: Docs and Sheets (sensitive), Contacts (sensitive),
 Gmail send through Google (`gmail.send` is sensitive, not restricted; only worth it if SMTP

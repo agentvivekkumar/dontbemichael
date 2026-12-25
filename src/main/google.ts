@@ -44,6 +44,8 @@ export interface GoogleRequestDeps {
    *  people outside the business from the calendar under Send on approval.
    *  False when it could not be kept. */
   hold?: (h: Omit<HeldCalendarChange, 'id' | 'state' | 'created'>) => boolean;
+  /** An event a member deleted: cards waiting to change it go too. */
+  eventGone?: (agentId: string, accountId: string, eventId: string) => void;
   audit?: (event: Record<string, unknown>) => void;
   /** API bases, for tests. */
   calendarApi?: string;
@@ -173,7 +175,9 @@ const whenOf = (v: unknown): string | undefined => { const w = v as { dateTime?:
 
 /** How the member asked it to repeat. */
 function repeatAsked(b: Record<string, unknown>): { repeats?: Repeats; end?: RepeatEnd; error?: string } {
-  const { repeats, repeat_until: until, repeat_count: count } = b;
+  const { repeats, repeat_until: until } = b;
+  // A member whose copy of the tool is old may send the number as text.
+  const count = typeof b.repeat_count === 'string' && /^\d+$/.test(b.repeat_count) ? Number(b.repeat_count) : b.repeat_count;
   if (repeats !== undefined && !(typeof repeats === 'string' && Object.hasOwn(REPEATS, repeats))) return { error: `repeats must be one of ${Object.keys(REPEATS).join(', ')}.` };
   if (until !== undefined && count !== undefined) return { error: 'Give repeat_until or repeat_count, not both.' };
   if (until !== undefined && !(typeof until === 'string' && isDay(until) && !Number.isNaN(Date.parse(until)))) return { error: 'repeat_until must be a date (2027-03-31), the last day it may fall on.' };
@@ -442,6 +446,7 @@ export async function handleGoogleRequest(deps: GoogleRequestDeps, agentId: stri
             }
           }
           await api(deps, acct.id, `${cal}/calendars/${calendarId}/events/${enc(target)}?sendUpdates=${sendUpdates(body)}`, { method: 'DELETE' });
+          deps.eventGone?.(agentId, acct.id, target);
           return { status: 200, body: { account: acct.email, deleted: target, ...(on.slot !== undefined ? { whole_series: true } : {}), attendees_told: sendUpdates(body) === 'all' } };
         }
         case 'calendar_respond': {

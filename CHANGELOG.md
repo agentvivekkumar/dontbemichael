@@ -20,6 +20,8 @@ Don't Be Michael keeps its own version line, starting at 0.0.1.
 ### Fixed
 - **A new event time shows as Google has it.** When a team member gave a time in another time zone without its offset, the card could show it an hour or more out. An all day event no longer looks a day too long.
 - **No false "isn't signed in" when the office opens.** If the office opened just as Claude was renewing its sign in, Needs you could say Michael can't start, for about a minute. The app now checks again before it says so.
+- **The team uses new tool settings right after an update.** A team member carries on the same conversation after an update, and could go on seeing its old tools for up to a day, so it might say the calendar can't repeat events. The app now tells each member what changed as it starts.
+- **A deleted event takes its cards with it.** When a team member deletes an event, a card still waiting to change it or invite guests goes away too.
 
 ## [0.7.3] (2026-12-24)
 

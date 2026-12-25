@@ -1741,6 +1741,7 @@ function googleRequestDeps(): GoogleRequestDeps {
     tellMichael: (subject, text) => { try { if (hive.enabled()) hive.send({ to: hiveGodId(), act: 'inform', subject: subject.slice(0, 200), body: text }, 'integrations'); } catch (e) { console.error('[google] tell', e); } },
     // Outside guests under Send on approval: the exact change waits on Needs you.
     hold: (h) => calendarHeld.hold(h),
+    eventGone: (agentId, accountId, eventId) => calendarHeld.eventGone(agentId, accountId, eventId),
     audit: (event) => { try { hive.appendLog(event); } catch { /* best-effort */ } }
   };
 }
@@ -4749,6 +4750,8 @@ async function spawnAgentCore(opts: AgentSpawnOptions, owner: Electron.WebConten
   // same token. Revoked in teardownPty with the rest of this PTY's grants.
   // `--mcp-config` takes several values, so it must stay the last argument.
   // md-mail never while SHOW_MAILBOXES is off, even with email saved earlier.
+  // The app's own tool servers it starts with, for tellToolChanges below.
+  const ownToolServers: Record<string, string> = {};
   if (claudeProvider && opts.hive?.id && opts.hive.role !== 'worker' && integrationBroker.running()) {
     const agentId = opts.hive.id;
     const cfg = readConfig();
@@ -4787,6 +4790,8 @@ async function spawnAgentCore(opts: AgentSpawnOptions, owner: Electron.WebConten
         writeFileSync(file, JSON.stringify({ mcpServers }, null, 2), { mode: 0o600 });
         try { unlinkSync(legacyMdMailMcpPath(root, agentId)); } catch { /* none left */ }
         opts.args = [...(opts.args ?? []), '--mcp-config', file];
+        Object.assign(ownToolServers, wantsMail && { 'md-mail': mdMailScriptPath() }, wantsIntegrations && { [INTEGRATIONS_MCP_SERVER]: mdIntegrationsScriptPath() },
+          wantsGit && { [GIT_MCP_SERVER]: mdGitScriptPath() }, wantsWhatsApp && { [WHATSAPP_MCP_SERVER]: mdWhatsAppScriptPath() }, wantsGoogle && { [GOOGLE_MCP_SERVER]: mdGoogleScriptPath() });
       } catch (e) { console.error('[mail] md-mail config:', e); }
     }
   }
@@ -4836,6 +4841,7 @@ async function spawnAgentCore(opts: AgentSpawnOptions, owner: Electron.WebConten
   if (res.ok && opts.hive?.id) tellOfficeOpen(opts.hive.id);
   if (res.ok && opts.hive?.id && hive.enabled()) {
     try { hive.tellHouseRules(opts.hive.id, didResume); } catch (e) { console.error('[house-rules]', e); }
+    try { hive.tellToolChanges(opts.hive.id, didResume, ownToolServers); } catch (e) { console.error('[tool-changes]', e); }
   }
   if (res.ok && opts.hive?.isGod) { standupOnOfficeOpen(); catchUpOwnerAnswers(); }
   // Old card descriptions get the layout once (card-description-layout.md D1).

@@ -116,6 +116,12 @@ const TOOLS = [
   }
 ];
 
+// Loaded by the app, not started: only the list (src/shared/toolChanges.ts).
+if (require.main !== module) {
+  module.exports = { TOOLS };
+  return;
+}
+
 function write(msg) {
   try { process.stdout.write(JSON.stringify(msg) + '\n'); } catch { /* stdout closed: nothing to do */ }
 }
