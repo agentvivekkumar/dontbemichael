@@ -6,13 +6,15 @@ import { useStore } from '@/store/store';
 import { AgentAvatar } from './AgentAvatar';
 import type { MemberLook } from './askMeFilter';
 import { ALWAYS_OPEN, FoldBody, FoldHeader, foldCardClass, foldCardStyle, type FoldControl } from './AskCardFold';
+import { GrowingTextarea } from './GrowingTextarea';
 import { PixelButton } from './PixelButton';
 
 /**
  * A calendar change held for the owner (owner, 2026-12-11): a member whose
  * email is set to Send on approval asked to change, cancel or invite people
  * outside the business to an event. The card shows exactly what changes and
- * whether Google emails the guests; Approve has the app make it at Google.
+ * whether Google emails the guests; Approve has the app make it at Google, and
+ * Ask for changes sends the member the owner's own words.
  */
 export function CalendarHeldCards({ held, refresh, look, hiddenIds, fold }: {
   held: HeldCalendarChange[];
@@ -28,6 +30,11 @@ const isolate = (s: string): string => `⁨${s}⁩`;
 const meta: CSSProperties = { fontSize: 11.5, lineHeight: '17px', color: 'var(--cth-ink-2)', display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '2px 10px' };
 const label: CSSProperties = { color: 'var(--cth-ink-3)' };
 const value: CSSProperties = { overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' };
+const field: CSSProperties = {
+  width: '100%', boxSizing: 'border-box', padding: '6px 8px', border: 'none', outline: 'none',
+  background: 'var(--cth-card)', color: 'var(--cth-ink)', fontFamily: 'var(--cth-font-ui)', fontSize: 12.5, lineHeight: '18px'
+};
+const textButton: CSSProperties = { border: 0, background: 'transparent', padding: 0, cursor: 'pointer', fontFamily: 'var(--cth-font-ui)', fontSize: 12, fontWeight: 600, color: 'var(--cth-indigo-text)' };
 
 const DAY_ONE_SUNDAY = Date.UTC(2023, 0, 1);
 
@@ -102,16 +109,18 @@ export function calendarRange(w: { start?: string; end?: string; timeZone?: stri
 function HeldCard({ h, refresh, look: lk, hide, fold: f }: { h: HeldCalendarChange; refresh: () => void; look?: MemberLook; hide: boolean; fold: FoldControl }) {
   const { t } = useTranslation();
   const name = useStore((s) => s.agents.find((a) => a.id === h.agentId)?.name) ?? h.agentId;
+  const [asking, setAsking] = useState(false);
+  const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const title = t(h.kind === 'cancel' ? 'calendarHeld.cancelTitle' : h.kind === 'invite' ? 'calendarHeld.inviteTitle' : 'calendarHeld.cardTitle', { name });
   const w = h.what;
 
-  const decide = async (decision: 'approve' | 'decline' | 'retime'): Promise<void> => {
+  const decide = async (decision: 'approve' | 'decline' | 'retime' | 'changes'): Promise<void> => {
     setBusy(true);
     setFailed(null);
     try {
-      const res = await window.cth.decideCalendarHeld(h.id, decision);
+      const res = await window.cth.decideCalendarHeld(h.id, decision, decision === 'changes' ? note : undefined);
       if (!res.ok) setFailed(res.reason ? t('calendarHeld.failed', { reason: res.reason }) : t('calendarHeld.failedPlain'));
     } catch {
       setFailed(t('calendarHeld.failedPlain'));
@@ -187,17 +196,30 @@ function HeldCard({ h, refresh, look: lk, hide, fold: f }: { h: HeldCalendarChan
           </div>
         )}
         <div style={{ fontSize: 11.5, lineHeight: '16px', color: 'var(--cth-ink-2)' }}>{h.notify ? t('calendarHeld.notify') : t('calendarHeld.quiet')}</div>
+        {asking && (
+          <GrowingTextarea className="cth-input" autoFocus value={note} onChange={(e) => setNote(e.target.value)} disabled={busy} dir="auto"
+            placeholder={t('calendarHeld.note')} aria-label={t('calendarHeld.note')} style={field} />
+        )}
         {failed && <div role="alert" style={{ fontSize: 11.5, lineHeight: '16px', color: 'var(--cth-coral-text)', overflowWrap: 'anywhere' }}>{failed}</div>}
-        <div style={{ display: 'flex', gap: 7, justifyContent: 'flex-end', alignItems: 'center', flexWrap: 'wrap' }}>
-          {h.link && (
-            <button type="button" onClick={() => { void window.cth.openExternal(h.link!); }}
-              style={{ marginInlineEnd: 'auto', border: 0, background: 'transparent', padding: 0, cursor: 'pointer', fontSize: 12, fontWeight: 600, color: 'var(--cth-indigo-text)' }}>
-              {t('calendarHeld.open')}
-            </button>
+        {(h.link || asksNewTime(h)) && (
+          <div style={{ display: 'flex', gap: '4px 16px', flexWrap: 'wrap' }}>
+            {h.link && <button type="button" onClick={() => { void window.cth.openExternal(h.link!); }} style={textButton}>{t('calendarHeld.open')}</button>}
+            {asksNewTime(h) && !asking && <button type="button" disabled={busy} onClick={() => void decide('retime')} style={textButton}>{t('calendarHeld.retime')}</button>}
+          </div>
+        )}
+        <div style={{ display: 'flex', gap: 7, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+          {asking ? (
+            <>
+              <PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => setAsking(false)}>{t('calendarHeld.cancel')}</PixelButton>
+              <PixelButton variant="primary" size="sm" disabled={busy || !note.trim()} onClick={() => void decide('changes')}>{t('calendarHeld.sendNote')}</PixelButton>
+            </>
+          ) : (
+            <>
+              <PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => void decide('decline')}>{t('calendarHeld.decline')}</PixelButton>
+              <PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => setAsking(true)}>{t('calendarHeld.changes')}</PixelButton>
+              <PixelButton variant="primary" size="sm" disabled={busy} onClick={() => void decide('approve')}>{t('calendarHeld.approve')}</PixelButton>
+            </>
           )}
-          <PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => void decide('decline')}>{t('calendarHeld.decline')}</PixelButton>
-          {asksNewTime(h) && <PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => void decide('retime')}>{t('calendarHeld.retime')}</PixelButton>}
-          <PixelButton variant="primary" size="sm" disabled={busy} onClick={() => void decide('approve')}>{t('calendarHeld.approve')}</PixelButton>
         </div>
       </FoldBody>
     </section>

@@ -27,6 +27,7 @@ export interface CalendarHeldDeps {
 /** Undecided after a day: not made, and the member is told (as GitHub writes). */
 export const CALENDAR_HELD_EXPIRE_MS = 24 * 60 * 60 * 1000;
 const MAX_HELD = 200;
+const NOTE_MAX = 2000;
 /** A card whose event could not be read is tried again after this long. */
 const READ_AGAIN_MS = 5 * 60 * 1000;
 
@@ -148,22 +149,27 @@ export class CalendarHeldStore {
    * Retime (owner, 2026-12-15): the owner took that time themself after the
    * card came up; nothing is made and the member finds another time.
    */
-  async decide(id: string, decision: 'approve' | 'decline' | 'retime'): Promise<{ ok: boolean; reason?: string }> {
+  async decide(id: string, decision: 'approve' | 'decline' | 'retime' | 'changes', note?: string): Promise<{ ok: boolean; reason?: string }> {
     this.load();
     // A change past its day is never made, even before the sweep reaches it.
     if (this.expire()) { try { this.save(); } catch { /* shown again next read */ } this.deps.changed(); }
     const h = this.list.find((x) => x.id === id);
     if (!h || h.state !== 'waiting') return { ok: false };
     if (decision === 'retime' && !asksNewTime(h)) return { ok: false };
+    const n = typeof note === 'string' ? note.trim().slice(0, NOTE_MAX) : '';
+    if (decision === 'changes' && !n) return { ok: false };
     const what = `your change to ${quoted(h.title)} on ${h.account}`;
-    if (decision === 'decline' || decision === 'retime') {
+    if (decision !== 'approve') {
       const before = this.list;
       this.list = this.list.filter((x) => x !== h);
       try { this.save(); } catch {
         this.list = before;
         return { ok: false, reason: 'The decision could not be saved. Try again.' };
       }
-      if (decision === 'retime') this.deps.tell(h.agentId, 'Calendar change needs another time', `The owner did not approve ${what}: that time no longer works for them. Nothing was changed. Check the calendar again for a time that is free now and ask for the change with that time.`);
+      // The owner's own words, and what it takes to act on them in a fresh
+      // session: the event and who was not invited (owner, 2026-12-24).
+      if (decision === 'changes') this.deps.tell(h.agentId, 'Calendar change: changes asked', `The owner asked for changes to ${what} before approving it: ${n}\n\nNothing was changed at Google yet (calendar ${h.calendarId}, event ${h.eventId}${h.what.invite?.length ? `; not invited yet: ${h.what.invite.join(', ')}` : ''}). Do what they ask, then ask for the change again as it should be now${h.what.invite?.length ? ', the invite included' : ''}; what needs their approval comes back to them as a new card.`);
+      else if (decision === 'retime') this.deps.tell(h.agentId, 'Calendar change needs another time', `The owner did not approve ${what}: that time no longer works for them. Nothing was changed. Check the calendar again for a time that is free now and ask for the change with that time.`);
       else this.deps.tell(h.agentId, 'Calendar change not approved', `The owner did not approve ${what}. Nothing was changed. Do not make it another way.`);
       this.deps.changed();
       return { ok: true };

@@ -2190,6 +2190,10 @@
     "open": "Open in Google Calendar",
     "decline": "Don't change",
     "retime": "Find another time",
+    "changes": "Ask for changes",
+    "note": "What should change? For example: make it weekly",
+    "cancel": "Cancel",
+    "sendNote": "Send note",
     "approve": "Approve",
     "failed": "Not changed: {{reason}}",
     "failedPlain": "Couldn't make the change. Try again."

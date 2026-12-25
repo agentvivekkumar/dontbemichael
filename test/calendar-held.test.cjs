@@ -105,6 +105,36 @@ test('Find another time: nothing changes and the member is told to check the cal
   } finally { o.done(); }
 });
 
+test('Ask for changes: "make it weekly" on an invite reaches the member, nothing is made, and the corrected card shows the series', async () => {
+  // Value: protects=the owner can correct a calendar card on the card; fails_when=the note is lost, the event or the guest left out is not named, the invite is sent anyway, or the new ask shows no pattern; why_new=owner 2026-12-24 (a weekly call held as one date, with no way to say so); seam=handleGoogleRequest and the store with a fake Google
+  const o = office();
+  try {
+    o.guests(['hello@acme.example']);
+    const ask = (more) => google.handleGoogleRequest(o.deps, 'pam', 'calendar_update_event', { account: 'hello@acme.example', event_id: 'ev1', attendees: ['hello@acme.example', 'lee@other.example'], notify_attendees: true, ...more });
+    await ask({});
+    const [h] = o.store.waiting();
+    assert.deepEqual(h.what.invite, ['lee@other.example']);
+    for (const empty of [undefined, '', '  \n', 7]) assert.deepEqual(await o.store.decide(h.id, 'changes', empty), { ok: false }, 'nothing said, nothing sent');
+    assert.equal(o.store.waiting().length, 1); assert.equal(o.told.length, 0);
+    assert.deepEqual(await o.store.decide(h.id, 'changes', '  Make it weekly, no end date \n'), { ok: true });
+    assert.equal(o.calls.filter((c) => c.method !== 'GET').length, 0, 'nothing changed at Google');
+    assert.equal(o.store.waiting().length, 0);
+    assert.equal(o.told.length, 1); assert.equal(o.told[0].to, 'pam');
+    const { body } = o.told[0];
+    assert.match(body, /asked for changes to your change to "Intro call" on hello@acme\.example before approving it: Make it weekly, no end date\n/);
+    assert.match(body, /calendar primary, event ev1; not invited yet: lee@other\.example/); assert.match(body, /the invite included/);
+    assert.doesNotMatch(body, /another way|did not approve/);
+    assert.deepEqual(await o.store.decide(h.id, 'changes', 'Again'), { ok: false }, 'sent once');
+    // What the member does with it: one new card, for every date.
+    assert.equal((await ask({ repeats: 'weekly' })).body.waiting_for_owner, true);
+    const [again, ...more] = o.store.waiting();
+    assert.equal(more.length, 0); assert.deepEqual(again.what.invite, ['lee@other.example']); assert.match(String(again.what.recurrence), /FREQ=WEEKLY/);
+    assert.deepEqual(await o.store.decide(again.id, 'approve'), { ok: true });
+    const patch = o.calls.filter((c) => c.method === 'PATCH').pop();
+    assert.match(String(patch.body.recurrence), /FREQ=WEEKLY/); assert.ok(patch.body.attendees.some((a) => a.email === 'lee@other.example'));
+  } finally { o.done(); }
+});
+
 test('Find another time is refused on a card that asks no new time', async () => {
   const o = office();
   try {
@@ -206,15 +236,18 @@ test('the card is on Needs you with Approve and Don\'t change, and its words hav
   const tab = read('src/renderer/src/components/AskMeTab.tsx');
   assert.match(tab, /<CalendarHeldCards held=\{calendarHeld\}/);
   const card = read('src/renderer/src/components/CalendarHeldCards.tsx');
-  assert.match(card, /decideCalendarHeld\(h\.id, decision\)/);
+  assert.match(card, /decideCalendarHeld\(h\.id, decision, decision === 'changes' \? note : undefined\)/);
+  assert.match(card, /disabled=\{busy \|\| !note\.trim\(\)\} onClick=\{\(\) => void decide\('changes'\)\}/, 'an empty note is never sent');
+  assert.match(read('src/preload/index.ts'), /ipcRenderer\.invoke\('calendarHeld:decide', id, decision, note\)/);
   const en = JSON.parse(read('src/renderer/src/i18n/locales/en.json')).calendarHeld;
   assert.equal(en.approve, 'Approve');
   assert.equal(en.decline, 'Don\'t change');
   assert.equal(en.retime, 'Find another time');
-  assert.match(card, /\{asksNewTime\(h\) && <PixelButton [^>]*onClick=\{\(\) => void decide\('retime'\)\}>\{t\('calendarHeld\.retime'\)\}/, 'shown only on a card that asks a new time');
+  assert.equal(en.changes, 'Ask for changes');
+  assert.match(card, /\{asksNewTime\(h\) && !asking && <button [^>]*onClick=\{\(\) => void decide\('retime'\)\} style=\{textButton\}>\{t\('calendarHeld\.retime'\)\}/, 'shown only on a card that asks a new time');
   for (const v of Object.values(en).flatMap((x) => (typeof x === 'string' ? [x] : Object.values(x)))) assert.doesNotMatch(v, /[–—]| - /);
   const main = read('src/main/index.ts');
-  assert.match(main, /ipcMain\.handle\('calendarHeld:decide', async \(evt, id: unknown, decision: unknown\) => \{\n  if \(!fromAppPage\(evt\)/);
+  assert.match(main, /ipcMain\.handle\('calendarHeld:decide', async \(evt, id: unknown, decision: unknown, note: unknown\) => \{\n  if \(!fromAppPage\(evt\)/);
 });
 
 test('Approve on a guest change keeps a guest added or taken off since it was held (ship review)', async () => {
@@ -362,6 +395,7 @@ test('the cards say when: the event\'s time, old and new for a move, all day eve
   const event = { start: '2026-12-30T18:00:00-06:00', end: '2026-12-30T18:30:00-06:00', timeZone: 'America/Chicago', location: 'Room 2', meet: true };
   const invite = text({ kind: 'invite', event, what: { invite: ['lee@other.example'] } });
   assert.match(invite, /\|Event\|Weekly call\|When\|Wed[^|]*30[^|]*6:00 PM to 6:30 PM CST\|Repeats\|No, this date only\|Calendar\|/, 'an event that does not repeat says so');
+  for (const said of [invite, text({ kind: 'cancel', event }), text({ kind: 'change', event, what: { title: 'New name' } })]) assert.match(said, /\|Don(&#x27;|')t change\|Ask for changes\|Approve\|/, 'every calendar card takes the owner\'s words');
   assert.match(invite, /\|Place\|Room 2\|Video\|Google Meet\|Invite\|lee@other\.example\|/);
   assert.match(text({ kind: 'cancel', event }), /\|When\|Wed[^|]*6:00 PM to 6:30 PM CST\|Repeats\|No, this date only\|/);
   assert.doesNotMatch(text({ kind: 'invite', what: { invite: ['lee@other.example'] } }), /\|Repeats\|/, 'an event Google could not be asked about is not guessed');

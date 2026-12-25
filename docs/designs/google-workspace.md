@@ -159,6 +159,10 @@ when no one is emailed. Not covered: several weekdays in one series, "this and f
 (end the series with `repeat_until` and make a new one), and answering an invitation to a whole
 series (`calendar_respond` answers the date it is given).
 
+**Ask for changes (owner, 2026-12-24).** A held calendar card takes the owner's words, as the email
+and GitHub cards do. The card goes, nothing is made, and the member gets the words with the event's
+id and who is not invited yet, then asks for the change again (`src/main/calendarHeld.ts`).
+
 Later slices, each its own scope request: Docs and Sheets (sensitive), Contacts (sensitive),
 Gmail send through Google (`gmail.send` is sensitive, not restricted; only worth it if SMTP
 proves weak). Full Drive and any Gmail reading scope are restricted and stay out (G6).

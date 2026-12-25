@@ -6060,9 +6060,9 @@ ipcMain.handle('github:setRepos', (_evt, agentId: unknown, cap: unknown) => {
   return { ok: true, github };
 });
 ipcMain.handle('calendarHeld:list', () => (SHOW_GOOGLE ? calendarHeld.waiting().filter((h) => memberPresent(h.agentId)) : []));
-ipcMain.handle('calendarHeld:decide', async (evt, id: unknown, decision: unknown) => {
-  if (!fromAppPage(evt) || typeof id !== 'string' || (decision !== 'approve' && decision !== 'decline' && decision !== 'retime')) return { ok: false };
-  try { return await calendarHeld.decide(id, decision); } catch (e) { console.error('[calendar] decide', e); return { ok: false }; }
+ipcMain.handle('calendarHeld:decide', async (evt, id: unknown, decision: unknown, note: unknown) => {
+  if (!fromAppPage(evt) || typeof id !== 'string' || (decision !== 'approve' && decision !== 'decline' && decision !== 'retime' && decision !== 'changes')) return { ok: false };
+  try { return await calendarHeld.decide(id, decision, typeof note === 'string' ? note : undefined); } catch (e) { console.error('[calendar] decide', e); return { ok: false }; }
 });
 ipcMain.handle('githubHeld:list', () => githubHeld.waiting().filter((h) => memberPresent(h.agentId)));
 ipcMain.handle('memberAsks:list', () => memberAsks.waiting().filter((a) => memberPresent(a.agentId)));

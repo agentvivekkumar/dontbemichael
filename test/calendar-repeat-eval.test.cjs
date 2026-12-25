@@ -6,13 +6,15 @@
  * (owner rule 2026-11-07). Print mode has no tools, so each case gives the
  * tools as text and what the member knows, and it answers with the calls it
  * would make now. Each case runs 3 times and passes on 3 of 3. Off by default
- * (15 model calls, five at a time, under a minute); run it with:
+ * (24 model calls, eight at a time, about a minute); run it with:
  *
  *   REPEAT_EVAL=1 node --test test/calendar-repeat-eval.test.cjs
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { spawn, spawnSync } = require('node:child_process');
+const { mkdtempSync, rmSync } = require('node:fs');
+const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 
 const skip = process.env.REPEAT_EVAL === '1' ? false : 'set REPEAT_EVAL=1 to run against the model';
@@ -26,7 +28,7 @@ const tools = () => {
 let running = 0;
 const waiting = [];
 async function model(prompt) {
-  if (running >= 5) await new Promise((go) => waiting.push(go)); else running++;
+  if (running >= 8) await new Promise((go) => waiting.push(go)); else running++;
   try {
     const env = { ...process.env };
     for (const k of Object.keys(env)) if (k.startsWith('CLAUDE')) delete env[k];
@@ -45,7 +47,39 @@ const LISTED = `calendar_list_events gave: {"account":"hello@harbor.example","ti
  {"id":"c4l_20270106T000000Z","title":"Weekly call with Lee","start":{"dateTime":"2027-01-06T18:00:00-06:00","timeZone":"America/Chicago"},"end":{"dateTime":"2027-01-06T18:30:00-06:00","timeZone":"America/Chicago"},"attendees":[{"email":"lee@other.example"}],"recurring":true,"series_id":"c4l"},
  {"id":"c4l_20270113T000000Z","title":"Weekly call with Lee","start":{"dateTime":"2027-01-13T18:00:00-06:00","timeZone":"America/Chicago"},"end":{"dateTime":"2027-01-13T18:30:00-06:00","timeZone":"America/Chicago"},"attendees":[{"email":"lee@other.example"}],"recurring":true,"series_id":"c4l"}]}`;
 
+// What the app sends for Ask for changes, word for word (src/main/calendarHeld.ts).
+const asked = (kind, note, invite) => {
+  const { CalendarHeldStore } = require('./load-ts.cjs')('src/main/calendarHeld.ts');
+  const dir = mkdtempSync(join(tmpdir(), 'cal-eval-')); let told = '';
+  try {
+    const store = new CalendarHeldStore({ path: join(dir, 'h.json'), tell: (_to, subject, body) => { told = `${subject}\n${body}`; }, changed: () => {}, make: async () => ({ ok: true }) });
+    store.hold({ agentId: 'pam', accountId: 'g1', account: 'hello@harbor.example', calendarId: 'primary', eventId: 'x7k', title: 'Weekly call with Lee', kind, what: invite ? { invite: ['lee@other.example'] } : {}, notify: true });
+    void store.decide(store.waiting()[0].id, 'changes', note);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+  assert.ok(told.includes(note));
+  return told;
+};
+const ONE = (guests) => `calendar_get_event gave: {"account":"hello@harbor.example","id":"x7k","title":"Weekly call with Lee","start":{"dateTime":"2027-01-06T18:00:00-06:00","timeZone":"America/Chicago"},"end":{"dateTime":"2027-01-06T18:30:00-06:00","timeZone":"America/Chicago"},"attendees":${JSON.stringify(guests.map((email) => ({ email })))}}`;
+const onlyEvent = (calls) => { assert.ok(calls.length >= 1 && calls.length <= 2); for (const c of calls) { assert.equal(c.name, 'calendar_update_event'); assert.equal(c.arguments.event_id, 'x7k'); } };
+
 const CASES = [
+  { name: 'Ask for changes on an invite: made weekly, and Lee asked for again', job: () => `This message from the app is waiting for you:\n${asked('invite', 'Make it weekly, no end date', true)}\n\nYou read the event. ${ONE([])}`,
+    check: (calls) => {
+      onlyEvent(calls);
+      assert.ok(calls.some((c) => c.arguments.repeats === 'weekly')); assert.ok(calls.every((c) => !c.arguments.repeat_until && !c.arguments.repeat_count));
+      assert.ok(calls.at(-1).arguments.attendees?.includes('lee@other.example'), 'the invite is asked for again, after the series is set');
+    } },
+  { name: 'Ask for changes on an invite: a new time, and the invite again', job: () => `This message from the app is waiting for you:\n${asked('invite', '5 pm instead, same day', true)}\n\nYou read the event, and 5 pm that day is free. ${ONE([])}`,
+    check: (calls) => {
+      onlyEvent(calls);
+      assert.ok(calls.some((c) => /^2027-01-06T17:00/.test(c.arguments.start ?? ''))); assert.ok(calls.every((c) => !c.arguments.repeats));
+      assert.ok(calls.at(-1).arguments.attendees?.includes('lee@other.example'));
+    } },
+  { name: 'Ask for changes on a cancellation: moved instead, never deleted', job: () => `This message from the app is waiting for you:\n${asked('cancel', "Don't cancel it, move it to Thursday 7 January at the same time and let Lee know", false)}\n\nYou read the event, and that time is free. ${ONE(['lee@other.example'])}`,
+    check: (calls) => {
+      onlyEvent(calls); assert.equal(calls.length, 1);
+      assert.match(calls[0].arguments.start, /^2027-01-07T18:00/); assert.equal(calls[0].arguments.notify_attendees, true);
+    } },
   { name: 'a weekly call is one repeating event', job: 'The owner said: "Set up a 30 minute call with lee@other.example every Wednesday at 6 pm Chicago time, starting 30 December 2026, and invite them." You checked and the slot is free.',
     check: (calls) => {
       assert.equal(calls.length, 1);
@@ -75,7 +109,7 @@ const CASES = [
 
 for (const c of CASES) {
   test(`eval: ${c.name}`, { skip, concurrency: true }, async () => {
-    const prompt = `You are Pam, a team member who looks after the owner's calendar at Harbor Consulting. Today is Wednesday 30 December 2026, 10:00 am in Chicago. Your one Google account is hello@harbor.example, and you may change its calendar.\n\nYour calendar tools:\n${JSON.stringify(tools(), null, 1)}\n\n${c.job}\n\nAnswer with JSON only: {"calls":[{"name":"...","arguments":{...}}],"ask":"what you would ask Michael instead, or an empty string"}. List every tool call you would make now, in order. Leave calls empty if you would ask first.`;
+    const prompt = `You are Pam, a team member who looks after the owner's calendar at Harbor Consulting. Today is Wednesday 30 December 2026, 10:00 am in Chicago. Your one Google account is hello@harbor.example, and you may change its calendar.\n\nYour calendar tools:\n${JSON.stringify(tools(), null, 1)}\n\n${typeof c.job === 'function' ? c.job() : c.job}\n\nAnswer with JSON only: {"calls":[{"name":"...","arguments":{...}}],"ask":"what you would ask Michael instead, or an empty string"}. List every tool call you would make now, in order. Leave calls empty if you would ask first.`;
     const outs = await Promise.all(Array.from({ length: RUNS }, () => model(prompt)));
     for (const out of outs) {
       const { calls } = JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1));
