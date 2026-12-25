@@ -1,0 +1,184 @@
+/* Repeating events (owner, 2026-12-24): "why can't repeat events be created
+ * like single events?" A weekly call took one approval per date, because the
+ * calendar tool had no way to say an event repeats. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { mkdtempSync, rmSync } = require('node:fs');
+const { join } = require('node:path');
+const { tmpdir } = require('node:os');
+const loadTs = require('./load-ts.cjs');
+
+const google = loadTs('src/main/google.ts');
+const { CalendarHeldStore } = loadTs('src/main/calendarHeld.ts');
+const { momentOf, moveSeries } = loadTs('src/shared/calendarRepeat.ts');
+
+const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+const zone = 'America/Chicago';
+const at = (dateTime) => ({ dateTime, timeZone: zone });
+
+/** One office, with a weekly Wednesday call at 6 pm since 4 Nov ("ser"), its
+ *  30 Dec date ("ser_1230") and an event that happens once ("one"). */
+function office(sending = 'approval') {
+  const dir = mkdtempSync(join(tmpdir(), 'cal-repeat-'));
+  const cfg = {
+    google: [{ id: 'g1', email: 'hello@acme.example', services: ['calendar'], keyFingerprint: 'fp', status: 'connected', createdAt: 1, updatedAt: 1 }],
+    agentCapabilities: { pam: { google: { g1: { calendar: 'change' } }, email: { enabled: true, mailboxes: ['m1'], send: sending === 'send', sending } } }
+  };
+  const guests = [{ email: 'hello@acme.example', self: true }, { email: 'lee@other.example' }];
+  const events = {
+    ser: { id: 'ser', summary: 'Weekly call', start: at('2026-11-04T18:00:00-06:00'), end: at('2026-11-04T18:30:00-06:00'), recurrence: ['RRULE:FREQ=WEEKLY;WKST=SU;BYDAY=WE'], attendees: guests },
+    ser_1230: { id: 'ser_1230', recurringEventId: 'ser', summary: 'Weekly call', originalStartTime: at('2026-12-30T18:00:00-06:00'), start: at('2026-12-30T18:00:00-06:00'), end: at('2026-12-30T18:30:00-06:00'), attendees: guests },
+    one: { id: 'one', summary: 'Intro', start: at('2026-12-30T09:00:00-06:00'), end: at('2026-12-30T09:30:00-06:00') }
+  };
+  const calls = []; const told = [];
+  const fetchImpl = async (url, init) => {
+    const method = init?.method ?? 'GET'; const body = init?.body ? JSON.parse(init.body) : undefined;
+    const id = decodeURIComponent(/\/events\/([^?]+)/.exec(url)?.[1] ?? '');
+    if (method !== 'GET') calls.push({ method, id, url, body });
+    if (method === 'POST') { events.new = { id: 'new', ...body }; return json(200, events.new); }
+    if (!events[id]) return json(404, { error: { code: 404, message: 'Not Found' } });
+    if (method === 'DELETE') { delete events[id]; return new Response(null, { status: 204 }); }
+    if (method === 'PATCH') events[id] = { ...events[id], ...body };
+    return json(200, events[id]);
+  };
+  const deps = { getConfig: () => cfg, tokens: { get: async () => 'tok', forget: () => {} }, fetchImpl, sleep: async () => {} };
+  const store = new CalendarHeldStore({ path: join(dir, 'held.json'), tell: (to, subject, body) => told.push(body), changed: () => {}, make: (h) => google.makeHeldCalendarChange(deps, h) });
+  deps.hold = (h) => store.hold(h);
+  return { events, calls, told, store, ask: (op, body) => google.handleGoogleRequest(deps, 'pam', op, body), done: () => rmSync(dir, { recursive: true, force: true }) };
+}
+
+const call = { title: 'Weekly call', start: '2026-12-30T18:00:00-06:00', end: '2026-12-30T18:30:00-06:00', time_zone: zone };
+
+test('a weekly call with an outside guest is one event and one approval, for every date', async () => {
+  // Value: protects=one approval covers the series and says so; fails_when=the pattern is dropped, or only one date is held; why_new=owner 2026-12-24; seam=handleGoogleRequest and the store with a fake Google
+  const o = office();
+  try {
+    const r = await o.ask('calendar_create_event', { ...call, repeats: 'weekly', repeat_until: '2027-03-31', attendees: ['lee@other.example'], notify_attendees: true });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.created.whole_series, true);
+    // The last day whole, in the call's zone: daylight time by then.
+    assert.deepEqual(o.calls[0].body.recurrence, ['RRULE:FREQ=WEEKLY;UNTIL=20270401T045959Z']);
+    assert.equal(o.calls[0].body.start.timeZone, zone);
+    const [h] = o.store.waiting();
+    assert.equal(o.store.waiting().length, 1);
+    assert.deepEqual(h.event.recurrence, ['RRULE:FREQ=WEEKLY;UNTIL=20270401T045959Z']);
+    assert.deepEqual(await o.store.decide(h.id, 'approve'), { ok: true });
+    assert.equal(o.calls.at(-1).id, 'new', 'the guest is added to the series itself');
+    assert.match(o.told[0], /the app invited the guests, for every date in the series\./);
+  } finally { o.done(); }
+});
+
+test('each pattern and end, and what is refused before Google is called', async () => {
+  // Value: protects=Google gets exactly the pattern asked for; fails_when=a pattern maps wrong, an end is lost, or a series is made with no zone and drifts when the clocks change; why_new=owner 2026-12-24; seam=handleGoogleRequest with a fake Google
+  const o = office('send');
+  try {
+    const made = async (more) => { const r = await o.ask('calendar_create_event', { ...call, ...more }); return r.status === 200 ? o.calls.at(-1).body.recurrence?.[0] : r.body.error; };
+    assert.equal(await made({}), undefined, 'an event that happens once is as before');
+    assert.equal(await made({ repeats: 'daily', repeat_count: 5 }), 'RRULE:FREQ=DAILY;COUNT=5');
+    assert.equal(await made({ repeats: 'every_2_weeks' }), 'RRULE:FREQ=WEEKLY;INTERVAL=2');
+    assert.equal(await made({ repeats: 'monthly' }), 'RRULE:FREQ=MONTHLY');
+    assert.equal(await made({ repeats: 'yearly', start: '2026-12-30', end: '2026-12-31', time_zone: undefined, repeat_until: '2030-12-30' }), 'RRULE:FREQ=YEARLY;UNTIL=20301230', 'all day needs no zone');
+    const before = o.calls.length;
+    assert.match(await made({ repeats: 'weekly', time_zone: undefined }), /needs time_zone/);
+    assert.match(await made({ repeats: 'weekly', time_zone: 'Central' }), /IANA/);
+    assert.match(await made({ repeats: 'fortnightly' }), /repeats must be one of daily, weekly, every_2_weeks, monthly, yearly/);
+    assert.match(await made({ repeats: 'constructor' }), /repeats must be one of/);
+    assert.match(await made({ repeats: 'weekly', repeat_until: '2026-12-29' }), /before the event's first date/);
+    assert.match(await made({ repeats: 'weekly', repeat_until: '2027-03-31', repeat_count: 4 }), /not both/);
+    assert.match(await made({ repeats: 'weekly', repeat_count: 1 }), /from 2 to 730/);
+    assert.match(await made({ repeat_until: '2027-03-31' }), /Give repeats/);
+    assert.equal(o.calls.length, before, 'nothing was made');
+  } finally { o.done(); }
+});
+
+test('an event that repeats is never changed or deleted until the member says one date or all', async () => {
+  // Value: protects=no series is cancelled by mistake; fails_when=a missing or wrong applies_to reaches Google; why_new=owner 2026-12-24; seam=handleGoogleRequest with a fake Google
+  const o = office('send');
+  try {
+    for (const [op, more] of [['calendar_delete_event', {}], ['calendar_update_event', { title: 'New' }]]) {
+      for (const event_id of ['ser_1230', 'ser']) {
+        const r = await o.ask(op, { event_id, ...more });
+        assert.equal(r.status, 400);
+        assert.match(r.body.error, /This event repeats\. Nothing was (deleted|changed)\. Say which with applies_to/);
+      }
+      assert.match((await o.ask(op, { event_id: 'ser', applies_to: 'one_date', ...more })).body.error, /This id is the whole series/);
+      assert.match((await o.ask(op, { event_id: 'ser_1230', applies_to: 'all', ...more })).body.error, /one_date or whole_series/);
+    }
+    assert.equal(o.calls.length, 0);
+    assert.equal((await o.ask('calendar_delete_event', { event_id: 'ser_1230', applies_to: 'one_date' })).status, 200);
+    assert.deepEqual(o.calls.map((c) => [c.method, c.id]), [['DELETE', 'ser_1230']]);
+    assert.ok(o.events.ser, 'the series stays');
+    assert.equal((await o.ask('calendar_delete_event', { event_id: 'one' })).status, 200, 'an event that happens once asks nothing');
+  } finally { o.done(); }
+});
+
+test('cancelling all dates from one date\'s id: the card holds the series, and Approve cancels it', async () => {
+  // Value: protects=the card and Google act on the same thing; fails_when=the card shows the series but one date is deleted, or the other way; why_new=owner 2026-12-24; seam=handleGoogleRequest and the store with a fake Google
+  const o = office();
+  try {
+    await o.ask('calendar_delete_event', { event_id: 'ser_1230', applies_to: 'whole_series', notify_attendees: true });
+    await o.ask('calendar_delete_event', { event_id: 'ser_1230', applies_to: 'one_date', notify_attendees: true });
+    const [all, one] = o.store.waiting();
+    assert.equal(all.eventId, 'ser'); assert.ok(all.event.recurrence);
+    assert.equal(one.eventId, 'ser_1230'); assert.equal(one.event.oneDate, true); assert.equal(one.event.recurrence, undefined);
+    // Its pattern changed while the card waited: shown first, nothing cancelled.
+    o.events.ser.recurrence = ['RRULE:FREQ=WEEKLY;BYDAY=WE;INTERVAL=2'];
+    assert.equal((await o.store.decide(all.id, 'approve')).ok, false);
+    assert.equal(o.calls.length, 0);
+    // The same pattern with its parts in another order is no change.
+    o.events.ser.recurrence = ['RRULE:INTERVAL=2;FREQ=WEEKLY;BYDAY=WE'];
+    assert.deepEqual(await o.store.decide(all.id, 'approve'), { ok: true });
+    assert.deepEqual(o.calls.map((c) => [c.method, c.id]), [['DELETE', 'ser']]);
+    assert.match(o.told[0], /cancelled the event, for every date in the series\./);
+  } finally { o.done(); }
+});
+
+test('a new time for the whole series moves every date by the same clock time, and keeps its first date', async () => {
+  // Value: protects=earlier dates are not wiped; fails_when=the given date's time is written as the series start (which drops every date before it), or the named weekday is left behind; why_new=owner 2026-12-24; seam=handleGoogleRequest with a fake Google
+  const o = office('send');
+  try {
+    const move = (start, end, more = {}) => o.ask('calendar_update_event', { event_id: 'ser_1230', applies_to: 'whole_series', start, end, ...more });
+    await move('2026-12-30T17:00:00-06:00', '2026-12-30T18:00:00-06:00');
+    assert.equal(o.calls[0].id, 'ser');
+    assert.deepEqual(o.calls[0].body, { start: at('2026-11-04T17:00:00'), end: at('2026-11-04T18:00:00') });
+    o.events.ser.start = at('2026-11-04T18:00:00-06:00'); o.events.ser.end = at('2026-11-04T18:30:00-06:00');
+    await move('2026-12-31T18:00:00-06:00', '2026-12-31T18:30:00-06:00');
+    assert.equal(o.calls[1].body.start.dateTime, '2026-11-05T18:00:00');
+    assert.deepEqual(o.calls[1].body.recurrence, ['RRULE:FREQ=WEEKLY;WKST=SU;BYDAY=TH']);
+    const n = o.calls.length;
+    assert.match((await move('2027-01-20T18:00:00-06:00', '2027-01-20T18:30:00-06:00')).body.error, /a whole repeat or more away/);
+    assert.match((await move('2026-12-30', '2026-12-31')).body.error, /stays all day, or stays timed/);
+    o.events.ser = { ...o.events.ser, start: at('2026-11-04T18:00:00-06:00'), end: at('2026-11-04T18:30:00-06:00'), recurrence: ['RRULE:FREQ=WEEKLY;BYDAY=MO,WE'] };
+    assert.match((await move('2026-12-31T18:00:00-06:00', '2026-12-31T18:30:00-06:00')).body.error, /pattern of its own/);
+    assert.equal(o.calls.length, n, 'none of those reached Google');
+  } finally { o.done(); }
+});
+
+test('clock time holds across a clock change, whatever zone this computer is in', () => {
+  // Value: protects=a series moved in winter is right in summer; fails_when=the shift is done in elapsed time and lands an hour out; why_new=owner 2026-12-24; seam=moveSeries
+  const summer = { start: '2026-07-01T18:00:00-05:00', end: '2026-07-01T18:30:00-05:00', timeZone: zone, recurrence: ['RRULE:FREQ=WEEKLY'] };
+  const m = moveSeries(summer, '2026-12-30T18:00:00-06:00', { start: '2026-12-30T17:00:00-06:00', end: '2026-12-30T17:30:00-06:00' });
+  assert.deepEqual(m, { ok: true, start: '2026-07-01T17:00:00', end: '2026-07-01T17:30:00' });
+  assert.equal(momentOf('2026-12-30T15:00:00', 'America/New_York').toISOString(), '2026-12-30T20:00:00.000Z');
+});
+
+test('one event made to repeat, a series given an end, and what waits for the owner', async () => {
+  // Value: protects=a series can be ended without losing its past, and outside guests never get new dates unseen; fails_when=the end replaces the pattern, the zone Google needs is missing, or a quiet repeat skips the owner; why_new=owner 2026-12-24; seam=handleGoogleRequest with a fake Google
+  const o = office();
+  try {
+    const r = await o.ask('calendar_update_event', { event_id: 'one', repeats: 'weekly', repeat_count: 4 });
+    assert.equal(r.status, 200);
+    assert.deepEqual(o.calls[0].body, { recurrence: ['RRULE:FREQ=WEEKLY;COUNT=4'], start: at('2026-12-30T09:00:00-06:00'), end: at('2026-12-30T09:30:00-06:00') });
+    // The series has an outside guest: held even with no email to them.
+    const end = await o.ask('calendar_update_event', { event_id: 'ser_1230', applies_to: 'whole_series', repeat_until: '2027-01-06' });
+    assert.equal(end.body.waiting_for_owner, true);
+    const [h] = o.store.waiting();
+    assert.equal(h.eventId, 'ser');
+    assert.deepEqual(h.what, { recurrence: ['RRULE:FREQ=WEEKLY;WKST=SU;BYDAY=WE;UNTIL=20270107T055959Z'] }, 'no new time on the card');
+    await o.store.decide(h.id, 'approve');
+    assert.deepEqual(o.calls.at(-1).body, { recurrence: h.what.recurrence });
+    assert.match((await o.ask('calendar_update_event', { event_id: 'ser_1230', applies_to: 'one_date', repeats: 'daily' })).body.error, /belongs to the whole series/);
+    delete o.events.one.recurrence;
+    assert.match((await o.ask('calendar_update_event', { event_id: 'one', repeat_until: '2027-01-06' })).body.error, /does not repeat yet/);
+  } finally { o.done(); }
+});

@@ -159,7 +159,7 @@ export class CalendarHeldStore {
     this.list = this.list.filter((x) => x !== h);
     try { this.save(); } catch { /* made; a stale card would only make it again */ }
     const told = h.notify ? ' Google emailed the guests about it.' : ' The guests were not emailed.';
-    const done = h.kind === 'cancel' ? 'cancelled the event' : h.kind === 'invite' ? 'invited the guests' : 'made the change';
+    const done = (h.kind === 'cancel' ? 'cancelled the event' : h.kind === 'invite' ? 'invited the guests' : 'made the change') + (h.event?.recurrence ? ', for every date in the series' : h.event?.oneDate ? ', for that one date' : '');
     this.deps.tell(h.agentId, 'Calendar change made', `The owner approved ${what}, and the app ${done}.${told} Do not make it again.`);
     this.deps.changed();
     return { ok: true };

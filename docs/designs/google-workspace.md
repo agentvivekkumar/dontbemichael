@@ -150,6 +150,15 @@ First slice (G5):
 | `drive_list_files`, `drive_read_file` (files the app made or the owner picked) | `drive.file` | Read only |
 | `drive_create_file`, `drive_update_file` | `drive.file` | Can change |
 
+**Repeating events (owner, 2026-12-24).** Create and update take `repeats` with `repeat_until` or
+`repeat_count`. An event that repeats is changed or deleted only with `applies_to`: `one_date` or
+`whole_series`; without it nothing reaches Google. A new time for the whole series is given for one
+date and every date moves by the same clock time (`src/shared/calendarRepeat.ts`), so the first
+date and the past ones stay. A repeat on an event with outside guests waits for the owner even
+when no one is emailed. Not covered: several weekdays in one series, "this and following dates"
+(end the series with `repeat_until` and make a new one), and answering an invitation to a whole
+series (`calendar_respond` answers the date it is given).
+
 Later slices, each its own scope request: Docs and Sheets (sensitive), Contacts (sensitive),
 Gmail send through Google (`gmail.send` is sensitive, not restricted; only worth it if SMTP
 proves weak). Full Drive and any Gmail reading scope are restricted and stay out (G6).

@@ -831,6 +831,9 @@ moving, and brings you only the decisions that need you.
   after a day, it is not made. A guest added since it was held stays. The card says when the event
   is, and the old and new time for a move; one that moves while the card waits shows its new time
   before Approve does anything.
+- Calendar events can repeat (daily, weekly, every two weeks, monthly, yearly), as one event with
+  one approval for every date. A change or cancellation of one says whether it is for one date or
+  the whole series, and so does its card.
 - Offered meeting times are the earliest free ones, an email that offers times has a Find earlier
   times link, and a card never asks you what the calendar answers.
 - A card's description leads with who it waits on, then a dated timeline, newest first; Michael

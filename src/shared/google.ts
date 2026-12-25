@@ -236,8 +236,11 @@ export function guestSending(cfg: GoogleAccessConfig, agentId: string): SendingM
 export interface HeldEventNow {
   start?: string; end?: string; timeZone?: string;
   location?: string; meet?: boolean;
-  /** The event is a whole repeating series: `start` is its first date. */
-  repeats?: boolean;
+  /** The event is a whole repeating series: Google's recurrence lines, and
+   *  `start` is its first date. */
+  recurrence?: string[];
+  /** One date of a repeating series. */
+  oneDate?: boolean;
 }
 
 /**
@@ -269,6 +272,8 @@ export interface HeldCalendarChange {
     start?: string; end?: string; timeZone?: string;
     title?: string; location?: string; description?: string;
     invite?: string[]; remove?: string[]; meet?: boolean;
+    /** How it would repeat. */
+    recurrence?: string[];
   };
   /** Google emails the guests about it. */
   notify: boolean;
