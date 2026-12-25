@@ -60,6 +60,7 @@ const card = {
 const raised: Array<{ id: string; humanQA: Array<{ a?: string }> }> = [];
 /** What each dictionary card was answered with. */
 const answers: string[][] = [];
+let held: unknown[] = [];
 const quiet = (v: unknown = null) => { const r = Promise.resolve(v); return Object.assign(() => {}, { then: r.then.bind(r), catch: r.catch.bind(r) }); };
 const base: Record<string, unknown> = {
   ontologyGet: () => Promise.resolve(JSON.parse(JSON.stringify(view))),
@@ -79,6 +80,7 @@ const base: Record<string, unknown> = {
       view.drafts = view.drafts.filter((x) => x !== d);
       if (action === 'approve') view.approved.push(item(`a-${id}`, d.kind, 'kelly', 0, { name: d.name, text: d.text, definition: d.definition, ...f } as Partial<ApprovedItem>));
     }) : Promise.resolve({ ok: false, error: 'gone' })),
+  listCalendarHeld: () => Promise.resolve(held),
   hiveTasks: () => Promise.resolve({ tasks: JSON.parse(JSON.stringify([card, ...raised])) }),
   hivePatchTask: (id: string, p: { humanQA: Array<{ a?: string }> }) => {
     const task = raised.find((x) => x.id === id);
@@ -138,6 +140,13 @@ const side = (): HTMLElement | null => document.querySelector('#tab aside, #tab 
     refreshNeedsYou();
   },
   waiting: () => useStore.getState().openDictionary(undefined, true),
+  /** A calendar card from Ryan, a question from a member in no department and one from the manager. */
+  people: () => {
+    useStore.setState((s) => ({ agents: [...s.agents, { id: 'research', name: 'Pete', description: 'Research: looks things up' }, { id: 'god', name: 'Morgan', isGod: true }] }) as never);
+    held = [{ id: 'h1', agentId: 'ryan', accountId: 'a', account: 'hello@example.com', calendarId: 'primary', eventId: 'e', title: 'Launch call', kind: 'invite', what: { invite: ['sam@example.com'] }, notify: true, state: 'waiting', created: Date.now() }];
+    for (const who of ['research', 'god']) raised.push({ id: `q-${who}`, title: 'A plain question', status: 'waiting', assignee: who, createdAt: ago(0), humanQA: [{ q: 'Is this right?', askedAt: ago(0), raisedBy: who, kind: 'text' }] } as never);
+    refreshNeedsYou();
+  },
   view: (v: string) => useStore.getState().setFloorView(v as never),
   files: (n: number) => { for (let i = 0; i < n; i++) useStore.getState().openFileTab({ id: `/notes/a long file name ${i}.md`, title: `a long file name ${i}.md`, kind: 'text', who: {} } as never); useStore.getState().setFloorView('dictionary'); },
   /** Click the first button with these words, in a part of the page. */
@@ -188,6 +197,8 @@ const side = (): HTMLElement | null => document.querySelector('#tab aside, #tab 
       cardTop: Math.round(document.querySelector('#tab [data-dict-solo] h2')?.getBoundingClientRect().top ?? 0),
       last: text(document.querySelector('#tab [data-dict-last]')) || null,
       nothing: text(document.querySelector('#tab [role="status"]')) || null,
+      who: all('#board .cth-askme-card').map((c) => [c.dataset.askmeId ?? 'calendar', ...all('.cth-askme-head > div:first-child, [data-dept]', c).filter((x) => x.matches('[data-dept]')).map((x) => text(x.parentElement))]),
+      saidBy: all('#tab .cth-dict-line button > span:nth-last-child(2)').map((x) => text(x)),
       cards: all('#board [data-askme-id]').map((c) => c.dataset.askmeId),
       answers: JSON.parse(JSON.stringify(answers)),
       calls: JSON.parse(JSON.stringify(calls))

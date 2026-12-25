@@ -766,9 +766,12 @@ schedule changes, Work style updates, mail proposals, reports) belongs to its me
 department; a Company foundations card to the area its question is about (the bank question
 is Finance; a question several areas share takes the asker's area when it is one of them,
 else the first), and its person chip wears that area's colors. Michael's own cards, engine
-cards and a card whose member is unknown belong to none. The department is in words too:
-the person chip's tooltip and spoken label ("Oscar, Finance"; on a foundations card
-"Finance question, from Dwight"), and the card's label.
+cards and a card whose member is unknown belong to none. The department is in words too,
+after the member's name (owner, 2026-12-25: not every owner knows who "Oscar" is): 11.5 at
+weight 400, `ink-3` after a title ("Oscar wants to send an email Finance"), the chip's own
+text color inside a person chip, and spoken as "Oscar, Finance". A member in no department
+shows their job title. The Dictionary uses the same label (`MemberDept.tsx`). A foundations
+card's chip also has the area in its tooltip ("Finance question, from Dwight").
 
 - Department row: one chip per department with a card on the board, in the order the
   departments first appear, sticky at the top of the board on its own `card` surface (`r-xl`,

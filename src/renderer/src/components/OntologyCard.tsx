@@ -10,6 +10,7 @@ import { useStore } from '@/store/store';
 import { refreshNeedsYou } from '@/shell/useNeedsYou';
 import { QUESTIONS_PER_PAGE } from './AskAnswerFields';
 import { useKeep } from './unsavedWords';
+import { DeptTag, useMemberDept } from './MemberDept';
 import {
   DEFINITION_MAX, NAME_MAX, RULE_MAX, SEED_TYPES, cardPage, itemLine, skipAheadPage, relationSentence, termNamed,
   type ApprovedItem, type DraftItem, type OntologyDecision, type OntologyEvidence, type OntologyFields, type OntologyKind, type OntologyView
@@ -108,6 +109,7 @@ export function OntologyCard({ ids, rowKey, taskId, title, q, askedAt, raiserId,
     // send reads the latest state; only these decide when it runs.
   }, [allDone, known, busy, sendState]);
 
+  const memberDept = useMemberDept();
   const ago = askedAgo(askedAt, Date.now(), i18n.language, t('askMe.justNow'));
   return (
     <section role="group" aria-label={areaName ? `${title}, ${t('askMe.areaQuestion', { dept: areaName })}` : title} data-askme-id={taskId}
@@ -117,7 +119,7 @@ export function OntologyCard({ ids, rowKey, taskId, title, q, askedAt, raiserId,
       <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 6, flexWrap: 'wrap' }}>
         {raiserName && (
           <span style={chipStyle} title={areaName ? t('askMe.areaQuestionFrom', { dept: areaName, name: raiserName }) : undefined}>
-            <AgentAvatar id={raiserId} name={raiserName} size={16} />{raiserName}
+            <AgentAvatar id={raiserId} name={raiserName} size={16} />{raiserName}<DeptTag on dept={memberDept(raiserId)} />
             {areaName && <span className="cth-sr-only">, {t('askMe.areaQuestion', { dept: areaName })}</span>}
           </span>
         )}
@@ -186,6 +188,7 @@ export function CandidateBlock({ draft, view, memberName, isMichael, onDecided, 
 }) {
   const { t } = useTranslation();
   const day = useDay();
+  const memberDept = useMemberDept();
   const [mode, setMode] = useState<'view' | 'edit' | 'merge' | 'reject'>('view');
   const [why, setWhy] = useState('');
   const [busy, setBusy] = useState(false);
@@ -241,7 +244,7 @@ export function CandidateBlock({ draft, view, memberName, isMichael, onDecided, 
       <ul style={{ listStyle: 'none', margin: page ? '14px 0 0' : '8px 0 0', padding: 0, display: 'flex', flexDirection: 'column', gap: page ? 10 : 4 }}>
         {draft.evidence.slice(0, EVIDENCE_SHOWN).map((e, i) => (
           <li key={i} style={{ fontSize: page ? 12.5 : 11.5, lineHeight: page ? '19px' : '16px', color: 'var(--cth-ink-2)' }}>
-            <span style={{ color: 'var(--cth-ink-3)' }}>{t('ontology.card.saidBy', { name: whoSaid(e, memberName, (k) => t(k)), date: day(e.at) })}</span>
+            <span style={{ color: 'var(--cth-ink-3)' }}>{t('ontology.card.saidBy', { name: whoLine(whoSaid(e, memberName, memberDept, (k) => t(k)), (k, o) => t(k, o)), date: day(e.at) })}</span>
             {' '}<InfoTip text={t('ontology.card.refTip', { ref: e.ref })} label={t('ontology.card.refLabel')} />
             <div dir="auto" style={{ marginTop: 1, color: 'var(--cth-ink)' }}>{t('ontology.card.quote', { quote: e.quote })}</div>
           </li>
@@ -338,11 +341,14 @@ export function useDay(): (iso: string | undefined) => string {
   };
 }
 
-/** Who said it: "You" for the owner, else the member's name. */
-export function whoSaid(e: OntologyEvidence, memberName: (id: string) => string | undefined, t: (k: string) => string): string {
-  if (e.source === 'owner' && (e.by === 'owner' || !memberName(e.by))) return t('ontology.you');
-  return memberName(e.by) ?? e.by;
+/** Who said it: "You" for the owner, else the member's name and department. */
+export function whoSaid(e: OntologyEvidence, memberName: (id: string) => string | undefined, memberDept: (id: string) => string | undefined, t: (k: string) => string): { id: string; name: string; dept?: string } {
+  if (e.source === 'owner' && (e.by === 'owner' || !memberName(e.by))) return { id: 'owner', name: t('ontology.you') };
+  return { id: e.by, name: memberName(e.by) ?? e.by, dept: memberDept(e.by) };
 }
+
+/** "Oscar, Finance", or the name alone. */
+export const whoLine = (w: { name: string; dept?: string }, t: (k: string, o: { name: string; dept: string }) => string): string => (w.dept ? t('askMe.personDept', { name: w.name, dept: w.dept }) : w.name);
 
 /** The words an owner edits, as text in fields. */
 export interface FormValues {

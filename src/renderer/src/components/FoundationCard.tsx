@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 
 import { useTranslation } from 'react-i18next';
 import { GrowingTextarea } from './GrowingTextarea';
 import { PixelButton } from './PixelButton';
+import { DeptTag, useMemberDept } from './MemberDept';
 import { AgentAvatar } from './AgentAvatar';
 import { FileText } from './FileChip';
 import { SourceRow } from './SourceRow';
@@ -154,6 +155,7 @@ export function FoundationCard({ id, rowKey, taskId, q, askedAt, raiserId, raise
   const whole = list && putOff.length === 0;
   const listSave: ListSave | undefined = list ? { added, whole } : undefined;
   const saveLabel = !list ? t('foundations.card.save') : putOff.length ? t('foundations.card.saveSoFar') : expired && unchanged ? t('foundations.card.stillAll') : t('foundations.card.saveWhole');
+  const memberDept = useMemberDept();
   const nameOf = (mid: string): string => memberName?.(mid) ?? mid;
   const boxLabel = !list || !known ? t('foundations.card.yourAnswer')
     : known.source === 'owner' || known.source === 'profile' ? t('foundations.card.listSoFar') : t('foundations.card.listSoFarFrom', { name: nameOf(known.by) });
@@ -316,7 +318,7 @@ export function FoundationCard({ id, rowKey, taskId, q, askedAt, raiserId, raise
       <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 6, flexWrap: 'wrap' }}>
         {raiserName && (
           <span style={chipStyle} title={areaName ? t('askMe.areaQuestionFrom', { dept: areaName, name: raiserName }) : undefined}>
-            <AgentAvatar id={raiserId} name={raiserName} size={16} />{raiserName}
+            <AgentAvatar id={raiserId} name={raiserName} size={16} />{raiserName}<DeptTag on dept={memberDept(raiserId)} />
             {areaName && <span className="cth-sr-only">, {t('askMe.areaQuestion', { dept: areaName })}</span>}
           </span>
         )}

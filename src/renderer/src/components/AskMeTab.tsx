@@ -55,6 +55,7 @@ import { foundationDepartment, hiddenKeys, departmentsOnBoard, memberDepartment,
 import { AskMeDepartmentRow } from './AskMeDepartmentRow';
 import { attachmentsFromPaste, type PastedFile } from './pasteAttachments';
 import { withAttachments } from '@shared/ownerRequests';
+import { DeptTag, useMemberDept } from './MemberDept';
 import { CardWideButton, WideMeta, foldActionsStyle, foldCardStyle, type FoldControl, type FoldWide } from './AskCardFold';
 import { WideButton } from '@/shell/PanelChrome';
 import { WideGone, WideSlot } from '@/shell/wideCard';
@@ -393,10 +394,11 @@ export function AskMeTab({ onNewAbove }: {
   const [rowHeight, setRowHeight] = useState(0);
   const onRowHeight = useCallback((px: number) => setRowHeight(px), []);
   // The cards stay white (owner, 2026-11-05: the filter row is what helps); a
-  // member's department goes into the card's label, never color alone.
+  // member's department is in words beside the name (owner, 2026-12-25).
+  const memberDept = useMemberDept();
   const memberLook = (agentId: string): { dept: string } | undefined => {
-    const d = deptOf(agentId);
-    return d ? { dept: deptName(d) } : undefined;
+    const dept = memberDept(agentId);
+    return dept ? { dept } : undefined;
   };
   // The person chip in its department colors, as it always was (DESIGN.md 7.8).
   const chipLook = (f: ReturnType<typeof famOf>): CSSProperties => ({ ...personChip, ...(f ? { background: f.l, boxShadow: `inset 0 0 0 1px ${f.m}` } : {}) });
@@ -691,11 +693,10 @@ export function AskMeTab({ onNewAbove }: {
         const change = jobCards.has(row.key) ? jobChangeAsk(open) : null;
         const changeMember = change ? agents.find((a) => a.id === change.member) : undefined;
         if (change && changeMember) {
-          const area = rowDept(row);
           return (
             <JobChangeAskCard
               key={row.key} rowKey={row.key} member={changeMember} duty={change.duty} q={open.q}
-              hidden={isHidden} fold={foldFor('')(row.key)} dept={area ? deptName(area) : undefined}
+              hidden={isHidden} fold={foldFor('')(row.key)} dept={memberDept(changeMember.id)}
               onAnswer={(text) => sendAnswer(row, text)}
             />
           );
@@ -804,10 +805,10 @@ export function AskMeTab({ onNewAbove }: {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 6, flexWrap: 'wrap' }}>
                   {wideOn && !who && <WideMeta who={godName} at={typeof open.askedAt === 'string' ? open.askedAt : undefined} />}
                   {who && (
-                    <span style={chipLook(fam)} title={dept ? translate('askMe.personDept', { name: who, dept: deptName(dept) }) : undefined}>
+                    <span style={chipLook(fam)}>
                       <AgentAvatar id={assigneeOf(t)} name={who} size={16} />
                       {who}
-                      {dept && <span className="cth-sr-only">, {deptName(dept)}</span>}
+                      <DeptTag on dept={memberDept(assigneeOf(t))} />
                     </span>
                   )}
                   {ago && <span style={{ fontSize: 11, color: 'var(--cth-ink-3)' }}>{ago}</span>}

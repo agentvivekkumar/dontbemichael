@@ -9,6 +9,7 @@ import { PixelButton } from './PixelButton';
 import { hint } from './fieldText';
 import { useDay } from './OntologyCard';
 import { DictionaryApprove } from './DictionaryApprove';
+import { DeptTag } from './MemberDept';
 import {
   Actions, AddEntry, CloseX, DictionarySearch, Entry, Failed, WaitingPill, dictLink, dictSelect, entryBody, entryLine, oneLine,
   useDictionary, useDictionaryCall, useWaiting, useWhoSaid
@@ -55,18 +56,18 @@ export function DictionaryView() {
   useEffect(() => { refreshOntology(); }, []);
 
   const { items, named, rules } = dict;
-  const said = (i: ApprovedItem): string => who(i.evidence[i.evidence.length - 1]);
+  const said = (i: ApprovedItem) => who(i.evidence[i.evidence.length - 1]);
   const since = new Date(Date.now() - MONTH_MS).toISOString();
   const isNew = (i: ApprovedItem): boolean => i.approvedAt >= since;
   const unused = (i: ApprovedItem): boolean => i.kind === 'term' && !rules.get(i.id)?.length;
   const found = useMemo(() => searchItems(items, q, named), [items, named, q]);
-  const hits = found.filter((i) => (!by || said(i) === by) && (only !== 'new' || isNew(i)) && (only !== 'unused' || unused(i)));
+  const hits = found.filter((i) => (!by || said(i).id === by) && (only !== 'new' || isNew(i)) && (only !== 'unused' || unused(i)));
   const searching = q.trim() !== '';
   // A search looks at every kind at once; without one, the list shows one kind.
   const rows = searching ? [...hits] : hits.filter((i) => i.kind === kind);
   if (sort === 'date') rows.sort((a, b) => b.approvedAt.localeCompare(a.approvedAt));
   else if (!searching) rows.sort((a, b) => entryLine(a, named).localeCompare(entryLine(b, named)));
-  const people = [...new Set(items.map(said))].filter(Boolean).sort((a, b) => (a === t('ontology.you') ? -1 : b === t('ontology.you') ? 1 : a.localeCompare(b)));
+  const people = [...new Map(items.map((i) => [said(i).id, said(i)])).values()].filter((p) => p.name).sort((a, b) => (a.id === 'owner' ? -1 : b.id === 'owner' ? 1 : a.line.localeCompare(b.line)));
   const item = waiting ? undefined : items.find((i) => i.id === sel);
   const side = !!item || adding;
   const title = item ? entryLine(item, named) : t('ontology.screen.addTitle');
@@ -141,13 +142,13 @@ export function DictionaryView() {
     const apply = (): void => { setWaiting(false); go(); clear(); };
     if (waiting) leave(apply); else apply();
   };
-  const filter = (key: string, on: boolean, label: string, count: number, click: () => void, mine = false): ReactNode => (
+  const filter = (key: string, on: boolean, label: string, count: number, click: () => void, { mine = false, dept }: { mine?: boolean; dept?: string } = {}): ReactNode => (
     <button key={key} type="button" className="cth-dict-item" aria-pressed={on} onClick={click} style={{
       display: 'flex', alignItems: 'center', gap: 6, width: '100%', padding: '6px 10px', border: 'none', borderRadius: 'var(--cth-r-md)', cursor: 'pointer', textAlign: 'start',
       fontFamily: 'var(--cth-font-ui)', fontSize: 13, lineHeight: '18px',
       background: on ? 'var(--cth-ink)' : 'transparent', color: on ? 'var(--cth-bg)' : 'var(--cth-ink-2)'
     }}>
-      <span dir="auto" style={{ flex: 1, minWidth: 0, ...oneLine }}>{label}</span>
+      <span dir="auto" title={dept ? `${label}, ${dept}` : undefined} style={{ flex: 1, minWidth: 0, ...oneLine }}>{label}<DeptTag dept={dept} on={on} /></span>
       <span style={mine && count ? needsOwner : { fontSize: 12, opacity: 0.75 }}>{count}</span>
     </button>
   );
@@ -155,14 +156,14 @@ export function DictionaryView() {
   return (
     <div role="region" aria-label={t('ontology.list.title')} onKeyDown={onKey} style={{ flex: 1, minHeight: 0, display: 'flex', background: 'var(--cth-card)' }}>
       <nav aria-label={t('ontology.screen.filters')} style={{ width: 196, flexShrink: 0, boxSizing: 'border-box', overflowY: 'auto', padding: '16px 10px', borderInlineEnd: '1px solid var(--cth-line)', background: 'var(--cth-card-2)' }}>
-        {(drafts.length > 0 || waiting) && <div style={{ marginBottom: 10 }}>{filter('waiting', waiting, t('ontology.list.waitingTab'), drafts.length, showWaiting, true)}</div>}
+        {(drafts.length > 0 || waiting) && <div style={{ marginBottom: 10 }}>{filter('waiting', waiting, t('ontology.list.waitingTab'), drafts.length, showWaiting, { mine: true })}</div>}
         {KINDS.map((k) => filter(k.kind, !waiting && !searching && kind === k.kind, t(`ontology.list.${k.key}`), hits.filter((i) => i.kind === k.kind).length, () => leave(() => { setWaiting(false); setKind(k.kind); setQ(''); if (only === 'unused' && k.kind !== 'term') setOnly(null); closeSide(); clear(); })))}
         {items.length > 0 && <>
           <Head>{t('ontology.screen.narrow')}</Head>
           {filter('new', only === 'new', t('ontology.screen.isNew'), items.filter(isNew).length, () => narrow(() => setOnly(only === 'new' ? null : 'new')))}
           {filter('unused', only === 'unused', t('ontology.screen.unused'), items.filter(unused).length, () => narrow(() => { setOnly(only === 'unused' ? null : 'unused'); setKind('term'); }))}
           <Head>{t('ontology.screen.whoSaid')}</Head>
-          {people.map((p) => filter(`by:${p}`, by === p, p, items.filter((i) => said(i) === p).length, () => narrow(() => setBy(by === p ? null : p))))}
+          {people.map((p) => filter(`by:${p.id}`, by === p.id, p.name, items.filter((i) => said(i).id === p.id).length, () => narrow(() => setBy(by === p.id ? null : p.id)), { dept: p.dept }))}
         </>}
       </nav>
       {waiting ? <DictionaryApprove unsaved={unsaved} /> : <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
@@ -221,7 +222,7 @@ export function DictionaryView() {
                   {searching && i.kind !== 'term' && <span style={{ ...hint, flexShrink: 0 }}>{t(`ontology.kind.${i.kind}`)}</span>}
                   {!side && <>
                     <span style={{ ...hint, width: 54, flexShrink: 0 }}>{uses > 0 ? t('ontology.screen.rules', { count: uses }) : ''}</span>
-                    <span dir="auto" style={{ ...hint, width: 62, flexShrink: 0, ...oneLine }}>{said(i)}</span>
+                    <span dir="auto" title={said(i).line} style={{ ...hint, width: 122, flexShrink: 0, ...oneLine }}>{said(i).name}<DeptTag dept={said(i).dept} /></span>
                     <span style={{ ...hint, width: 88, flexShrink: 0, textAlign: 'end' }}>{day(i.approvedAt)}</span>
                   </>}
                 </button>

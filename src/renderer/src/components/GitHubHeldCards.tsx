@@ -4,6 +4,7 @@ import { touchesGitHubFolder, type GitHubFlag, type HeldWrite } from '@shared/gi
 import { useStore } from '@/store/store';
 import { AgentAvatar } from './AgentAvatar';
 import type { MemberLook } from './askMeFilter';
+import { DeptTag } from './MemberDept';
 import { ALWAYS_OPEN, FoldBody, FoldHeader, foldCardClass, foldCardStyle, type FoldControl } from './AskCardFold';
 import { GrowingTextarea } from './GrowingTextarea';
 import { PixelButton } from './PixelButton';
@@ -96,7 +97,7 @@ function HeldCard({ h, refresh, look: lk, hide, fold: f }: { h: HeldWrite; refre
       <FoldHeader open={f.open} toggle={f.toggle} summary={<>{isolate(h.repo)} · {isolate(h.branch)}<br />{t('github.filesCount', { count: h.files.length })}</>} title={
         <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12.5, fontWeight: 600, lineHeight: '17px', color: 'var(--cth-ink)' }}>
           <AgentAvatar id={h.agentId} name={name} size={17} />
-          {title}
+          <span>{title}<DeptTag dept={lk?.dept} /></span>
         </div>
       } />
       <FoldBody open={f.open} pin={f.pin}>

@@ -4,6 +4,7 @@ import { PixelButton } from './PixelButton';
 import { useStore } from '@/store/store';
 import { AgentAvatar } from './AgentAvatar';
 import type { MemberLook } from './askMeFilter';
+import { DeptTag } from './MemberDept';
 import { ALWAYS_OPEN, FoldBody, FoldHeader, foldCardClass, foldCardStyle, type FoldControl } from './AskCardFold';
 import { useResearchName } from '@/shell/research';
 import type { KeptAction, KeptResult, ResearchKept } from '@shared/researchKept';
@@ -67,7 +68,7 @@ export function ResearchKeptCards({ kept, refresh, look, hiddenIds, fold }: {
             <FoldHeader open={f.open} toggle={f.toggle} summary={k.shows ?? k.subject} title={
               <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12.5, fontWeight: 600, lineHeight: '17px', color: 'var(--cth-ink)' }}>
                 <AgentAvatar id={k.from} name={name} size={17} />
-                {title}
+                <span>{title}<DeptTag dept={lk?.dept} /></span>
               </div>
             } />
             <FoldBody open={f.open} pin={f.pin}>

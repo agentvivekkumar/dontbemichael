@@ -162,6 +162,17 @@ test('the board wires the filter, the washes and the focus rules', () => {
   assert.equal(src.includes('ask-me-department-colors.md'), true);
 });
 
+test('every card that names a member in its title says their department too', () => {
+  // Value: protects=an owner who does not know the names can tell who asks (owner, 2026-12-25); fails_when=a card kind drops the department or a wide card says it twice; why_new=new; seam=source pin, the calendar card is drawn for real in dictionary-screen.electron; no_claim=the look
+  for (const f of ['CalendarHeldCards', 'GitHubHeldCards', 'MemberAskCards', 'ResearchKeptCards', 'ScheduleRequestCards', 'JobChangeAskCard']) {
+    assert.match(read(`src/renderer/src/components/${f}.tsx`), /<span>\{.*\}<DeptTag dept=\{(lk\?\.)?dept\} \/><\/span>/, f);
+  }
+  for (const f of ['WorkStyleUpdateCards', 'MailProposalCards', 'WhatsAppSuggestionCard']) {
+    assert.match(read(`src/renderer/src/components/${f}.tsx`), /<span>\{.*\}\{!wide && <DeptTag dept=\{lk\?\.dept\} \/>\}<\/span>/, f);
+  }
+  for (const f of ['OntologyCard', 'FoundationCard']) assert.match(read(`src/renderer/src/components/${f}.tsx`), /\{raiserName\}<DeptTag on dept=\{memberDept\(raiserId\)\} \/>/, f);
+});
+
 test('hidden list cards stay mounted and draw nothing, whatever their own layout', () => {
   // Value: protects=eng W1: inline display flex beats the hidden attribute; fails_when=a card kind goes back to the hidden attribute or drops the none branch; why_new=new; seam=source pin; no_claim=real rendering
   for (const f of ['ScheduleRequestCards', 'WorkStyleUpdateCards', 'MailProposalCards']) {

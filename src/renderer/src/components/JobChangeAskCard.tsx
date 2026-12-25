@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { PixelButton } from './PixelButton';
 import { AgentAvatar } from './AgentAvatar';
 import { askHeadline } from './askHeadline';
+import { DeptTag } from './MemberDept';
 import { FoldBody, FoldHeader, foldCardClass, foldCardStyle, type FoldControl } from './AskCardFold';
 import { JobChangeReview, type ReviseOk } from './JobChangeReview';
 import { jobLinesView } from './WorkStyleUpdateCards';
@@ -72,7 +73,7 @@ export function JobChangeAskCard({ rowKey, member, duty, q, hidden, fold, dept, 
       <FoldHeader open={fold.open} toggle={fold.toggle} summary={askHeadline(q)} title={
         <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12.5, fontWeight: 600, lineHeight: '17px', color: 'var(--cth-ink)' }}>
           <AgentAvatar id={member.id} name={name} size={17} />
-          {title}
+          <span>{title}<DeptTag dept={dept} /></span>
         </div>
       } />
       <FoldBody open={fold.open} pin={fold.pin}>

@@ -8,7 +8,8 @@ import { Icon } from './Icon';
 import { InfoTip } from './InfoTip';
 import { PixelButton } from './PixelButton';
 import { fieldLabel, hint } from './fieldText';
-import { OntologyFieldsForm, fieldsOf, formFrom, formReady, useDay, whoSaid, type FormValues } from './OntologyCard';
+import { OntologyFieldsForm, fieldsOf, formFrom, formReady, useDay, whoLine, whoSaid, type FormValues } from './OntologyCard';
+import { useMemberDept } from './MemberDept';
 import { useKeep } from './unsavedWords';
 
 /**
@@ -45,11 +46,15 @@ export function useMemberName(): (id: string) => string | undefined {
   return (id) => agents.find((a) => a.id === id)?.name ?? restorable.find((a) => a.id === id)?.name;
 }
 
-/** Who said an entry last: "You", or the member's name. */
-export function useWhoSaid(): (e: ApprovedItem['evidence'][number] | undefined) => string {
+/** Who said an entry last: "You", or the member's name and department; `line` is both as text. */
+export function useWhoSaid(): (e: ApprovedItem['evidence'][number] | undefined) => { id: string; name: string; dept?: string; line: string } {
   const { t } = useTranslation();
   const name = useMemberName();
-  return (e) => (e ? whoSaid(e, name, (k) => t(k)) : '');
+  const dept = useMemberDept();
+  return (e) => {
+    const w = e ? whoSaid(e, name, dept, (k) => t(k)) : { id: '', name: '' };
+    return { ...w, line: whoLine(w, (k, o) => t(k, o)) };
+  };
 }
 
 type Result = { ok: boolean; id?: string; error?: string } | null;
@@ -193,7 +198,7 @@ export function Entry({ item, dict, onOpen, onGone }: { item: ApprovedItem; dict
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {term && item.definition && <div dir="auto" style={{ ...entryBody, fontSize: 14, lineHeight: '22px', color: 'var(--cth-ink-2)' }}>{item.definition}</div>}
       {!!item.aliases?.length && <div style={hint}>{t('ontology.word.also', { words: item.aliases.join(', ') })}</div>}
-      {item.evidence.slice(-3).reverse().map((e, i) => <div key={i} style={hint}>{t('ontology.list.saidBy', { name: who(e), date: day(e.at), quote: e.quote })}</div>)}
+      {item.evidence.slice(-3).reverse().map((e, i) => <div key={i} style={hint}>{t('ontology.list.saidBy', { name: who(e).line, date: day(e.at), quote: e.quote })}</div>)}
       {term && item.foundation && <div style={hint}>{t('ontology.list.ourValue')}</div>}
       {mode === 'view' && (
         <Actions top={2}>

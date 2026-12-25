@@ -113,7 +113,12 @@ test('the dictionary is found, read and fixed on its tab and beside a word on a 
     assert.equal(s.list.side, null);
     assert.equal(s.list.rows.length, 65);
     assert.deepEqual(s.list.rows.slice(0, 5), ['Customer', 'Goodwill credit', 'Handover pack', 'Launch week', 'Rush job']);
-    assert.ok(['Terms65', 'Rules5', 'Relationships1', 'New this month3', 'In no rule61', 'You4', 'Kelly4', 'Ryan63'].every((f) => s.list.filters.includes(f)), s.list.filters.join(', '));
+    assert.ok(['Terms65', 'Rules5', 'Relationships1', 'New this month3', 'In no rule61', 'You4', 'Kelly, Support4', 'Ryan, Marketing63'].every((f) => s.list.filters.includes(f)), s.list.filters.join(', '));
+    assert.deepEqual(s.list.saidBy.slice(0, 3), ['You', 'Kelly, Support', 'Ryan, Marketing'], 'a name says its department');
+    assert.match(s.waitList.side.text, /Kelly, Support, /);
+    assert.deepEqual(s.people.who.map((c) => c.slice(0, 2)), [
+      ['calendar', 'Ryan wants to invite guests, Marketing'], ['q-research', 'PPete, Research'], ['q-god'], ['odd'], ['t1', 'KKelly, Support']
+    ], 'every card says who is asking: a member in no department by job title, the manager by name alone');
     assert.equal(s.search.rows[0], 'Goodwill credit', 'the term itself first');
     assert.equal(s.search.rows.length, 3, 'with the rules that name it');
     assert.equal(s.unused.rows.includes('Launch week'), true);

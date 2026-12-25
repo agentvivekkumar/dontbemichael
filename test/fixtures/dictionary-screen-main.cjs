@@ -94,6 +94,10 @@ app.whenReady().then(async () => {
     await step('waitLate', "raise('late', 'd-lead', 'd-rule2')", "click('Terms', '#tab nav')");
     // One he raised for something the app knows nothing about still asks.
     await step('waitUnknown', "raise('odd', 'd-none')");
+    // Every card says which department is asking.
+    await step('people', 'people()', "view('office')");
+    await step('peopleDark', "theme('dark')");
+    await step('peopleBack', "theme('light')", "view('dictionary')");
     // Dark, then the smallest window with files open beside it.
     await step('dark', "theme('dark')", "click('Goodwill credit', '#tab [data-dict-list]')");
     await size(1024, 720);

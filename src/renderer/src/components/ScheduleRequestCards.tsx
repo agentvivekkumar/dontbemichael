@@ -5,6 +5,7 @@ import { PixelButton } from './PixelButton';
 import { useStore } from '@/store/store';
 import { AgentAvatar } from './AgentAvatar';
 import type { MemberLook } from './askMeFilter';
+import { DeptTag } from './MemberDept';
 import { ALWAYS_OPEN, FoldBody, FoldHeader, foldCardClass, foldCardStyle, type FoldControl } from './AskCardFold';
 import { useMissions, whenText } from './triggers/ScheduleList';
 import { useResolvedGodName } from '@/hooks/useResolvedGodName';
@@ -83,7 +84,7 @@ export function ScheduleRequestCards({ requests, refresh, look, hiddenIds, fold 
             <FoldHeader open={f.open} toggle={f.toggle} summary={describe(req, target, t)} title={
               <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12.5, fontWeight: 600, lineHeight: '17px', color: 'var(--cth-ink)' }}>
                 <AgentAvatar id={req.agentId} name={name} size={17} />
-                {t('askMe.scheduleTitle', { name })}
+                <span>{t('askMe.scheduleTitle', { name })}<DeptTag dept={lk?.dept} /></span>
               </div>
             } />
             <FoldBody open={f.open} pin={f.pin}>

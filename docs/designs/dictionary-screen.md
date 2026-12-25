@@ -23,6 +23,8 @@ a marked word, or a found entry ─► its meaning beside it: rules, Edit, Don't
 - **Middle:** search over every kind at once (names, other words and meanings; a term's own name
   first), A to Z or Newest first, and Add. Tick boxes: two terms can be merged ("Which name stays?"),
   and any number retired after a confirm.
+- **Names** carry their department, "Oscar Finance", wherever the screen says who said it
+  (owner, 2026-12-25).
 - **Right:** the entry in full: meaning, other words, who said it and their words, its past, the rules
   that use it, its relationships, or for a rule the words in it. Edit, Merge into, Retire.
 - Arrow keys move through the list; Esc closes the entry.
