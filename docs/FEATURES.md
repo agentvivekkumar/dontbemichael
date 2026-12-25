@@ -834,7 +834,7 @@ moving, and brings you only the decisions that need you.
   before Approve does anything.
 - Calendar events can repeat (daily, weekly, every two weeks, monthly, yearly), as one event with
   one approval for every date. A change or cancellation of one says whether it is for one date or
-  the whole series, and so does its card.
+  the whole series, and so does its card. A card for an event that doesn't repeat says that too.
 - Offered meeting times are the earliest free ones, an email that offers times has a Find earlier
   times link, and a card never asks you what the calendar answers.
 - A card's description leads with who it waits on, then a dated timeline, newest first; Michael

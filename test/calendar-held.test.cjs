@@ -361,9 +361,10 @@ test('the cards say when: the event\'s time, old and new for a move, all day eve
   const text = (h) => renderToStaticMarkup(createElement(CalendarHeldCards, { held: [{ ...base, ...h }], refresh() {} })).replace(/<[^>]+>/g, '|').replace(/\|+/g, '|').replace(/[\u202f\u00a0]/g, ' ');
   const event = { start: '2026-12-30T18:00:00-06:00', end: '2026-12-30T18:30:00-06:00', timeZone: 'America/Chicago', location: 'Room 2', meet: true };
   const invite = text({ kind: 'invite', event, what: { invite: ['lee@other.example'] } });
-  assert.match(invite, /\|Event\|Weekly call\|When\|Wed[^|]*30[^|]*6:00 PM to 6:30 PM CST\|Calendar\|/);
+  assert.match(invite, /\|Event\|Weekly call\|When\|Wed[^|]*30[^|]*6:00 PM to 6:30 PM CST\|Repeats\|No, this date only\|Calendar\|/, 'an event that does not repeat says so');
   assert.match(invite, /\|Place\|Room 2\|Video\|Google Meet\|Invite\|lee@other\.example\|/);
-  assert.match(text({ kind: 'cancel', event }), /\|When\|Wed[^|]*6:00 PM to 6:30 PM CST\|/);
+  assert.match(text({ kind: 'cancel', event }), /\|When\|Wed[^|]*6:00 PM to 6:30 PM CST\|Repeats\|No, this date only\|/);
+  assert.doesNotMatch(text({ kind: 'invite', what: { invite: ['lee@other.example'] } }), /\|Repeats\|/, 'an event Google could not be asked about is not guessed');
   const weekly = { ...event, recurrence: ['RRULE:FREQ=WEEKLY'] };
   const all = text({ kind: 'cancel', event: weekly });
   assert.match(all, /\|First date\|Wed[^|]*6:30 PM CST\|Repeats\|Every Wednesday, no end date\|/);
@@ -371,6 +372,7 @@ test('the cards say when: the event\'s time, old and new for a move, all day eve
   const one = text({ kind: 'cancel', event: { ...event, oneDate: true } });
   assert.match(one, /\|When\|Wed[^|]*\|Repeats\|Only this date of the series\|/);
   assert.match(one, /\|Cancels this date only\|/);
+  for (const said of [all, one]) assert.equal(said.split('|Repeats|').length, 2, 'said once'); assert.doesNotMatch(all + one, /No, this date only/);
   const thu = text({ kind: 'change', event: weekly, what: { start: '2026-12-31T15:00:00', end: '2026-12-31T15:30:00', timeZone: 'America/Chicago' } });
   assert.match(thu, /\|Old time\|Wed[^|]*\|New time\|Thu[^|]*3:00 PM to 3:30 PM CST\|Old pattern\|Every Wednesday, no end date\|New pattern\|Every Thursday, no end date\|/);
   assert.match(text({ kind: 'change', event, what: { recurrence: ['RRULE:FREQ=WEEKLY;INTERVAL=2;UNTIL=20270401T045959Z'] } }), /\|First date\|Wed[^|]*\|Repeats\|Every 2 weeks on Wednesday, until Mar 31, 2027\|/, 'the last day in the event\'s zone, not the next one in UTC');
@@ -378,7 +380,7 @@ test('the cards say when: the event\'s time, old and new for a move, all day eve
   assert.match(text({ kind: 'cancel', event: { ...event, recurrence: ['RRULE:FREQ=MONTHLY;BYDAY=5WE'] } }), /\|Repeats\|On a pattern of its own\|/);
   assert.match(text({ kind: 'change', event, what: { title: 'New name' } }), /\|When\|Wed[^|]*6:00 PM[^|]*\|.*\|New title\|New name\|/);
   const moved = text({ kind: 'change', event, what: { start: '2026-12-31T15:00:00', end: '2026-12-31T15:30:00', timeZone: 'America/New_York' } });
-  assert.match(moved, /\|Old time\|Wed[^|]*6:00 PM[^|]*\|New time\|Thu[^|]*31[^|]*3:00 PM to 3:30 PM EST\|/);
+  assert.match(moved, /\|Old time\|Wed[^|]*6:00 PM[^|]*\|New time\|Thu[^|]*31[^|]*3:00 PM to 3:30 PM EST\|Repeats\|No, this date only\|/);
   assert.doesNotMatch(moved, /\|When\|/);
   const day = text({ kind: 'cancel', event: { start: '2026-12-30', end: '2026-12-31' } });
   assert.match(day, /\|When\|Wed[^|]*30(, 2026)?\|/);

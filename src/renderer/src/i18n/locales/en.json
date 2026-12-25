@@ -2156,6 +2156,7 @@
     "wasRepeats": "Old pattern",
     "newRepeats": "New pattern",
     "oneDate": "Only this date of the series",
+    "noRepeat": "No, this date only",
     "ownPattern": "On a pattern of its own",
     "every": {
       "day": "Every day",

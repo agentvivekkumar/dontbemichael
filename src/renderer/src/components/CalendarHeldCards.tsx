@@ -135,7 +135,10 @@ function HeldCard({ h, refresh, look: lk, hide, fold: f }: { h: HeldCalendarChan
     ...(next ? [[t('calendarHeld.when'), next] as [string, string]] : []),
     ...(pattern && pattern !== nextPattern ? [[t('calendarHeld.wasRepeats'), pattern] as [string, string]] : []),
     ...(nextPattern ? [[t(pattern && pattern !== nextPattern ? 'calendarHeld.newRepeats' : 'calendarHeld.repeats'), nextPattern] as [string, string]] : []),
-    ...(ev.oneDate ? [[t('calendarHeld.repeats'), t('calendarHeld.oneDate')] as [string, string]] : [])
+    ...(ev.oneDate ? [[t('calendarHeld.repeats'), t('calendarHeld.oneDate')] as [string, string]] : []),
+    // Said either way: a missing line read as "maybe it does" (owner,
+    // 2026-12-24). Not said when Google could not be asked.
+    ...(ev.start && !nextPattern && !ev.oneDate ? [[t('calendarHeld.repeats'), t('calendarHeld.noRepeat')] as [string, string]] : [])
   ];
   const rows: Array<[string, string]> = [
     // An invited guest sees where it is too.

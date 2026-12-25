@@ -9,7 +9,7 @@ Don't Be Michael keeps its own version line, starting at 0.0.1.
 ## [Unreleased]
 
 ### Added
-- **Repeating calendar events.** Ask for a weekly call and the team books it as one event that repeats: daily, weekly, every two weeks, monthly or yearly, with an end date, a number of times or no end. You approve the guests once for every date, and the card shows the pattern. The team can also make an event repeat, or change or cancel one date or the whole series.
+- **Repeating calendar events.** Ask for a weekly call and the team books it as one event that repeats: daily, weekly, every two weeks, monthly or yearly, with an end date, a number of times or no end. You approve the guests once for every date, and the card shows the pattern, or says the event doesn't repeat. The team can also make an event repeat, or change or cancel one date or the whole series.
 
 ### Changed
 - **A question you skip comes straight back.** Answer one question of several and Michael starts the team on it, then asks you the rest again at once. The team used to choose when to bring a skipped question back, sometimes weeks later. Now only you put one off: pick "Not yet", or say when to ask.
