@@ -189,7 +189,7 @@ import { ReplyChecker } from './replyCheck';
 import { GMAIL_SCOPE, GOOGLE_SERVICES, gmailScopes, hasGoogleTools, scopesFor, secretRefForGoogle, type GoogleAccount, type GoogleLevel, type GoogleService } from '../shared/google';
 import { TodayCalendar } from './todayCalendar';
 import { todayGetArgs } from '../shared/todayEvents';
-import { KEY_REFUSED_REASON, OTHER_BUILD_REASON, checkKeyFingerprints, handleGoogleRequest, readTodayEvents, makeHeldCalendarChange, markGoogleNeedsAttention, removeGoogleAccount, saveGoogleSignIn, setGoogleCapability, type GoogleAdminDeps, type GoogleRequestDeps } from './google';
+import { KEY_REFUSED_REASON, OTHER_BUILD_REASON, checkKeyFingerprints, handleGoogleRequest, readTodayEvents, makeHeldCalendarChange, readHeldEvent, markGoogleNeedsAttention, removeGoogleAccount, saveGoogleSignIn, setGoogleCapability, type GoogleAdminDeps, type GoogleRequestDeps } from './google';
 import { CalendarHeldStore } from './calendarHeld';
 import { GoogleAuthError, GoogleTokens, googleClientFrom, keyFingerprint, revokeToken, signIn as googleSignIn } from './googleAuth';
 import { hasWhatsAppTools, secretRefForWhatsApp, whatsappChatLink, whatsappHolder, windowOpen } from '../shared/whatsapp';
@@ -1758,7 +1758,8 @@ const calendarHeld = new CalendarHeldStore({
   path: officeDataPath('calendar-held.json'),
   tell: (to, subject, body) => { try { if (hive.enabled()) hive.send({ to, act: 'inform', subject, body }, 'system'); } catch (e) { console.error('[calendar] tell', e); } },
   changed: () => { try { liveWebContents()?.send('calendarHeld:updated'); } catch { /* window gone */ } },
-  make: (h) => makeHeldCalendarChange(googleRequestDeps(), h)
+  make: (h) => makeHeldCalendarChange(googleRequestDeps(), h),
+  read: (h) => readHeldEvent(googleRequestDeps(), h)
 });
 
 /** The token of the GitHub connection (an MCP server at GitHub's address) this

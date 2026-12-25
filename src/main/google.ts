@@ -518,6 +518,16 @@ function hold(deps: GoogleRequestDeps, h: Omit<HeldCalendarChange, 'id' | 'state
   try { return deps.hold?.(h) === true; } catch { return false; }
 }
 
+/** How a held change's event stands now, for a card held without it. Only
+ *  while the member still has the calendar; undefined when it says no time. */
+export async function readHeldEvent(deps: GoogleRequestDeps, h: HeldCalendarChange): Promise<HeldEventNow | undefined> {
+  const d = googleAccess(deps.getConfig(), h.agentId, 'calendar_get_event', h.account);
+  if (!d.ok || d.account?.id !== h.accountId) return undefined;
+  const e = await api(deps, h.accountId, `${deps.calendarApi ?? CALENDAR_API}/calendars/${enc(h.calendarId)}/events/${enc(h.eventId)}`) as GEvent;
+  const now = eventNow(e);
+  return now.start && e.status !== 'cancelled' ? now : undefined;
+}
+
 /**
  * Makes a held calendar change the owner approved, exactly as the tool
  * checked it. The member must still hold calendar change on the account.

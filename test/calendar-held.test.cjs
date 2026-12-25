@@ -387,3 +387,36 @@ test('the cards say when: the event\'s time, old and new for a move, all day eve
   assert.doesNotMatch(text({ kind: 'invite', what: { invite: ['lee@other.example'] } }), /\|When\|/);
   assert.match(text({ kind: 'cancel', event: { start: '2026-13-45', end: '2026-13-46' } }), /2026-13-45/);
 });
+
+test('a card held before times were kept looks its event up at Google, and says when', async () => {
+  // Value: protects=a card already waiting at an update says when, too; fails_when=it stays without a time until it expires, Google is asked again on every look, or a card decided meanwhile comes back; why_new=owner 2026-12-24 (Brad's card after the update); seam=the store and readHeldEvent with a fake Google
+  const o = office();
+  try {
+    const old = { id: 'cal-old', agentId: 'pam', accountId: 'g1', account: 'hello@acme.example', calendarId: 'primary', eventId: 'ev1', title: 'Intro call', kind: 'invite', what: { invite: ['lee@other.example'] }, notify: true, state: 'waiting', created: Date.now() };
+    const path = join(o.dir, 'old.json');
+    require('node:fs').writeFileSync(path, JSON.stringify({ held: [old] }));
+    let now = Date.now(); let changed = 0; let reads = 0; let answer = async (h) => google.readHeldEvent(o.deps, h);
+    const open = () => new CalendarHeldStore({ path, tell: () => {}, changed: () => { changed++; }, now: () => now, make: async () => ({ ok: true }), read: (h) => { reads++; return answer(h); } });
+    const settle = () => new Promise((r) => setTimeout(r, 20));
+    // Google can't be reached: the card shows as it was, and is not asked for on every look.
+    const real = answer; answer = async () => { throw new Error('offline'); };
+    const store = open();
+    assert.equal(store.waiting()[0].event, undefined); await settle(); store.waiting(); await settle();
+    assert.equal(reads, 1); assert.equal(changed, 0);
+    // Five minutes on it is: Needs you is told, and it is kept.
+    answer = real; now += 5 * 60 * 1000; store.waiting(); await settle();
+    assert.equal(changed, 1);
+    assert.deepEqual(store.waiting()[0].event, { start: '2026-12-10T09:00:00-06:00', end: '2026-12-10T09:30:00-06:00', timeZone: 'America/Chicago', meet: true });
+    assert.equal(JSON.parse(readFileSync(path, 'utf8')).held[0].event.start, '2026-12-10T09:00:00-06:00');
+    now += 60 * 60 * 1000; store.waiting(); await settle(); assert.equal(reads, 2, 'a card with its time is not looked up');
+    // Decided while Google answers: it stays gone.
+    require('node:fs').writeFileSync(path, JSON.stringify({ held: [old] }));
+    let give; answer = () => new Promise((r) => { give = r; });
+    const other = open(); other.waiting(); await other.decide('cal-old', 'decline'); give({ start: '2026-12-10' }); await settle();
+    assert.equal(other.waiting().length, 0);
+    assert.equal(JSON.parse(readFileSync(path, 'utf8')).held.length, 0);
+    // A member who lost the calendar: Google is not asked.
+    o.cfg.agentCapabilities.pam.google = {}; const n = o.calls.length;
+    assert.equal(await google.readHeldEvent(o.deps, old), undefined); assert.equal(o.calls.length, n);
+  } finally { o.done(); }
+});

@@ -19,12 +19,16 @@ export interface CalendarHeldDeps {
   /** Makes the change at Google. When the event moved since the card came up,
    *  nothing is made and `event` is how it stands now, for the card. */
   make(h: HeldCalendarChange): Promise<{ ok: true } | { ok: false; reason: string; event?: HeldEventNow }>;
+  /** How the event stands at Google, for a card held without it. */
+  read?(h: HeldCalendarChange): Promise<HeldEventNow | undefined>;
   now?: () => number;
 }
 
 /** Undecided after a day: not made, and the member is told (as GitHub writes). */
 export const CALENDAR_HELD_EXPIRE_MS = 24 * 60 * 60 * 1000;
 const MAX_HELD = 200;
+/** A card whose event could not be read is tried again after this long. */
+const READ_AGAIN_MS = 5 * 60 * 1000;
 
 export type CalendarHeldInput = Omit<HeldCalendarChange, 'id' | 'state' | 'created'>;
 
@@ -40,6 +44,8 @@ const quoted = (s: string): string => (s ? `"${s.slice(0, 120)}"` : 'the event')
 export class CalendarHeldStore {
   private list: HeldCalendarChange[] = [];
   private loaded = false;
+  /** When each card with no event was last looked up. */
+  private readonly lookedUp = new Map<string, number>();
   constructor(private readonly deps: CalendarHeldDeps) {}
 
   private now(): number { return this.deps.now?.() ?? Date.now(); }
@@ -106,10 +112,25 @@ export class CalendarHeldStore {
     }
   }
 
+  /** A card held before the event's time was kept, looked up at Google so it
+   *  says when too (owner, 2026-12-24). The list shows at once; the time
+   *  follows. */
+  private async lookUp(h: HeldCalendarChange): Promise<void> {
+    this.lookedUp.set(h.id, this.now());
+    let event: HeldEventNow | undefined;
+    try { event = await this.deps.read?.({ ...h, what: { ...h.what } }); } catch { return; /* tried again later */ }
+    // Decided, or given its time, while Google answered.
+    if (!event || h.event || h.state !== 'waiting' || !this.list.includes(h)) return;
+    h.event = event;
+    try { this.save(); } catch { /* shown; looked up again next start */ }
+    this.deps.changed();
+  }
+
   /** The changes waiting for the owner. */
   waiting(): HeldCalendarChange[] {
     this.load();
     if (this.expire()) { try { this.save(); } catch { /* shown again next read */ } }
+    if (this.deps.read) for (const h of this.list) if (!h.event && this.now() - (this.lookedUp.get(h.id) ?? -Infinity) >= READ_AGAIN_MS) void this.lookUp(h);
     return this.list.map((h) => ({ ...h, what: { ...h.what } }));
   }
 
