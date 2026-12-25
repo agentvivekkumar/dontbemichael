@@ -9,7 +9,7 @@ Don't Be Michael keeps its own version line, starting at 0.0.1.
 ## [Unreleased]
 
 ### Added
-- **Approve dictionary entries on the Dictionary screen.** To approve, with a red count, shows every entry that needs your approval one at a time, with the same buttons as its card. The next one comes after each decision, and Skip for now leaves one for later. The cards still come to Needs you, and one with nothing left to decide closes itself.
+- **Approve dictionary entries on the Dictionary screen.** To approve, with a red count, shows every entry that needs your approval one at a time, with the same buttons as its card. Each decision shows clearly on the entry before the next one slides in, and Skip for now leaves one for later. The cards still come to Needs you, and one with nothing left to decide closes itself.
 - **Repeating calendar events.** Ask for a weekly call and the team books it as one event that repeats: daily, weekly, every two weeks, monthly or yearly, with an end date, a number of times or no end. You approve the guests once for every date, and the card shows the pattern, or says the event doesn't repeat. The team can also make an event repeat, or change or cancel one date or the whole series.
 
 ### Changed

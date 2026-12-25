@@ -30,9 +30,11 @@ a marked word, or a found entry ─► its meaning beside it: rules, Edit, Don't
   else), first on the left with the red count of Needs you while anything needs approval. One entry at a
   time (owner picked this from five drawings): "1 of 17 to approve", the entry with its card's own
   Approve, Edit, Merge into and Reject, then what comes next and Skip for now. Terms, then rules, then
-  relationships, A to Z, so two that say nearly the same follow each other. A decision or a skip brings
-  the next; skipped ones come round again at the end. One that arrives meanwhile never replaces the one
-  being read, and the second click of a double click decides nothing. How far the owner got is kept only
+  relationships, A to Z, so two that say nearly the same follow each other. A decision
+  shows for 0.8 seconds where the buttons were (Approved in green, Rejected in gray) with a ring round
+  the card, then the next slides in and a line over it keeps saying what was done (owner, 2026-12-25: a
+  blink hid it). A skip goes straight on; skipped ones come round again at the end. One that arrives
+  meanwhile never replaces the one being read, and a double click decides only one. How far the owner got is kept only
   while it is on screen. The "17 to approve" pill, here and in Settings, opens it.
   The cards still come to Needs you. An entry decided in one place leaves the other, and a card with
   nothing left closes itself and tells Michael what was chosen, also one he raises after the last

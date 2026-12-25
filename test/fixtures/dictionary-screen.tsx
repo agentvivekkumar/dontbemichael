@@ -185,6 +185,8 @@ const side = (): HTMLElement | null => document.querySelector('#tab aside, #tab 
       focus: (document.activeElement?.getAttribute('aria-label') || text(document.activeElement)).slice(0, 40),
       scrolled: [document.scrollingElement?.scrollTop ?? 0, document.getElementById('root')!.scrollTop, document.body.scrollTop].reduce((a, b) => a + b, 0),
       pressed: all('#tab nav button[aria-pressed="true"]').map((b) => text(b)),
+      cardTop: Math.round(document.querySelector('#tab [data-dict-solo] h2')?.getBoundingClientRect().top ?? 0),
+      last: text(document.querySelector('#tab [data-dict-last]')) || null,
       nothing: text(document.querySelector('#tab [role="status"]')) || null,
       cards: all('#board [data-askme-id]').map((c) => c.dataset.askmeId),
       answers: JSON.parse(JSON.stringify(answers)),

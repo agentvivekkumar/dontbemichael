@@ -154,7 +154,13 @@ test('the dictionary is found, read and fixed on its tab and beside a word on a 
     assert.deepEqual(s.waitHeld.pressed, ['To approve4']);
     assert.match(s.waitRefused.alert, /Not saved/);
     assert.equal(s.waitRefused.side.title, 'Site survey', 'a refused one stays');
-    assert.deepEqual(last('waitNext'), ['decide', 'd-visit', 'approve', null, null], 'a double click decides only the one that was read');
+    assert.deepEqual(last('waitNod'), ['decide', 'd-visit', 'approve', null, null]);
+    assert.equal(s.waitNod.side.title, 'Site survey', 'the one decided stays a moment');
+    assert.match(s.waitNod.side.text, /1 of 4 to approve[^]*Approved/, 'and says so where the buttons were');
+    assert.doesNotMatch(s.waitNod.side.text, /Approve\s|Edit|Reject/, 'so a second click decides nothing');
+    assert.deepEqual(last('waitNext'), last('waitNod'));
+    assert.deepEqual([s.waitNod.cardTop, s.waitNext.cardTop], [s.waitList.cardTop, s.waitList.cardTop], 'the card never jumps');
+    assert.match(s.waitNext.side.text, /Approved: Site survey/, 'what was done stays over the next one');
     assert.equal(s.waitNext.side.title, 'Warm lead', 'the next one comes');
     assert.match(s.waitNext.side.text, /2 of 4 to approve/);
     assert.ok(s.waitNext.filters.includes('Terms64') && s.waitNext.filters.includes('To approve3'));
@@ -164,8 +170,10 @@ test('the dictionary is found, read and fixed on its tab and beside a word on a 
     assert.equal(s.waitSkip.focus, 'Travel costs are left out of a quote.', 'and the keyboard goes on from it');
     assert.match(s.waitSkip.side.text, /3 of 4 to approve[^]*Next: Travel costs are never part of a quote\./, 'near twins follow each other');
     assert.deepEqual(last('waitReject'), ['decide', 'd-rule1', 'reject', { why: 'Says the same as the other' }, null]);
-    assert.equal(s.waitReject.side.title, 'Travel costs are never part of a quote.');
-    assert.match(s.waitReject.side.text, /4 of 4 to approve[^]*Next: Warm lead/, 'the skipped one comes round again');
+    assert.equal(s.waitReject.side.title, 'Travel costs are left out of a quote.');
+    assert.match(s.waitReject.side.text, /Rejected/);
+    assert.equal(s.waitRejected.side.title, 'Travel costs are never part of a quote.');
+    assert.match(s.waitRejected.side.text, /4 of 4 to approve[^]*Next: Warm lead/, 'the skipped one comes round again');
     assert.deepEqual(s.waitReject.answers, [['batch', 'Approved: Site survey\nRejected: Travel costs are left out of a quote.']], 'its card closes by itself and says what was chosen');
     assert.equal(s.waitReject.cards.includes('batch'), false);
     assert.equal(s.waitArrive.side.title, 'Travel costs are never part of a quote.', 'a new one never takes the place of the one being read');
@@ -175,6 +183,7 @@ test('the dictionary is found, read and fixed on its tab and beside a word on a 
     assert.deepEqual([s.waitAsked, s.waitOne, s.waitTwo].map((x) => x.side.title), ['After hours', 'Warm lead', 'Travel costs are never part of a quote.']);
     assert.doesNotMatch(s.waitTwo.side.text, /Skip for now/, 'the last one has nothing to skip to');
     assert.equal(s.waitDone.nothing, 'Nothing to approve.');
+    assert.equal(s.waitDone.last, 'Approved: Travel costs are never part of a quote.');
     assert.equal(s.waitDone.side, null);
     assert.deepEqual(s.waitLate.answers.at(-1), ['late', 'Approved: Warm lead\nApproved: Travel costs are never part of a quote.'], 'a card raised after the last decision closes too');
     assert.equal(s.waitLate.filters.some((f) => /^To approve/.test(f)), false);

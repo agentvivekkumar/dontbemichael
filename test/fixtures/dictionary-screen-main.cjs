@@ -78,15 +78,18 @@ app.whenReady().then(async () => {
     await step('waitList', "click('4 to approve', '#tab')");
     await step('waitHeld', "click('Edit', 'side')", "type('Meaning', 'Half typed', 'side')", "click('Skip for now', 'side')", "click('Terms', '#tab nav')");
     await step('waitRefused', "click('Cancel', 'side')", "fail('unknown')", "click('Approve', 'side')");
-    // The second click of a double click lands on the next one.
-    await step('waitNext', 'fail(null)', "click('Approve', 'side')", "click('Approve', 'side')");
+    // What was chosen shows where the buttons were, then the next one comes.
+    await step('waitNod', 'fail(null)', "click('Approve', 'side')");
+    await wait(900);
+    await step('waitNext');
     await step('waitSkip', "click('Skip for now', 'side')");
-    await wait(400);
     await step('waitReject', "click('Reject', 'side')", "type('Why not', 'Says the same as the other', 'side')", "click('Reject', 'side')");
+    await wait(900);
+    await step('waitRejected');
     await step('waitArrive', 'arrive()');
     await step('waitLeave', "click('Terms', '#tab nav')");
     await step('waitAsked', 'waiting()');
-    for (const name of ['waitOne', 'waitTwo', 'waitDone']) { await wait(400); await step(name, "click('Approve', 'side')"); }
+    for (const name of ['waitOne', 'waitTwo', 'waitDone']) { await run("dict.click('Approve', 'side'); 0"); await wait(1100); await step(name); }
     // Michael's card for entries decided before he raised it.
     await step('waitLate', "raise('late', 'd-lead', 'd-rule2')", "click('Terms', '#tab nav')");
     // One he raised for something the app knows nothing about still asks.

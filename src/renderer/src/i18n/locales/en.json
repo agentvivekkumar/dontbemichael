@@ -3612,6 +3612,12 @@
       "approveAt": "{{place}} of {{total}} to approve",
       "approveNext": "Next: {{name}}",
       "approveSkip": "Skip for now",
+      "approveNod": {
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "merged": "Merged into {{into}}",
+        "elsewhere": "Already decided"
+      },
       "terms": "Terms",
       "relations": "Relationships",
       "rules": "Rules",

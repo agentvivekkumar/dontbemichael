@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PixelButton } from './PixelButton';
 import { AgentAvatar } from './AgentAvatar';
@@ -174,13 +174,15 @@ const pageBtn: CSSProperties = {
 /** One candidate: what it would add or change, who said it, and the four
  *  buttons. On its card, or beside the list in the dictionary (`page`), where
  *  its words are the heading already. */
-export function CandidateBlock({ draft, view, memberName, isMichael, onDecided, page = false }: {
+export function CandidateBlock({ draft, view, memberName, isMichael, onDecided, page = false, result }: {
   draft: DraftItem;
   view: OntologyView;
   memberName: (id: string) => string | undefined;
   isMichael?: (id: string) => boolean;
   onDecided: () => void;
   page?: boolean;
+  /** Decided: what was chosen, in place of the buttons. */
+  result?: ReactNode;
 }) {
   const { t } = useTranslation();
   const day = useDay();
@@ -191,10 +193,8 @@ export function CandidateBlock({ draft, view, memberName, isMichael, onDecided, 
   const [into, setInto] = useState('');
   const [values, setValues] = useState<FormValues>(() => formFrom(draft));
   const approved = view.approved;
-  const held = useKeep(mode === 'edit' ? JSON.stringify(values) !== JSON.stringify(formFrom(draft)) : mode === 'reject' && !!why.trim());
+  const held = useKeep(result ? false : mode === 'edit' ? JSON.stringify(values) !== JSON.stringify(formFrom(draft)) : mode === 'reject' && !!why.trim());
   const note = useStore((s) => s.noteOntologyDecision);
-  // On a page the next one takes this one's place: a double click must not decide it unread.
-  const shown = useRef(Date.now());
   const target = draft.target ? approved.find((i) => i.id === draft.target) : undefined;
   const terms = approved.filter((i) => i.kind === 'term');
   // "You said this" for the owner's words as you or Michael passed them on; a
@@ -209,7 +209,7 @@ export function CandidateBlock({ draft, view, memberName, isMichael, onDecided, 
     ? terms.find((term) => [draft.name, ...(draft.aliases ?? [])].some((n) => termNamed(term, n))) : undefined;
 
   const decide = async (action: 'approve' | 'reject' | 'merge', fields?: Record<string, unknown>, mergeInto?: string): Promise<void> => {
-    if (busy || (page && Date.now() - shown.current < 400)) return;
+    if (busy) return;
     setBusy(true);
     setError(null);
     const r = await window.cth.ontologyDecide(draft.id, action, fields, mergeInto).catch(() => null);
@@ -253,10 +253,10 @@ export function CandidateBlock({ draft, view, memberName, isMichael, onDecided, 
       {oneSource && <div style={muted}>{t('ontology.card.oneSource')}</div>}
       {mode === 'edit' && (
         <div style={{ marginTop: 10 }}>
-          <OntologyFieldsForm kind={draft.kind} values={values} onChange={setValues} disabled={busy} />
+          <OntologyFieldsForm kind={draft.kind} values={values} onChange={setValues} disabled={busy || !!result} />
         </div>
       )}
-      {mode === 'merge' && (
+      {mode === 'merge' && !result && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
           <select className="cth-input" value={into} disabled={busy} onChange={(e) => setInto(e.target.value)} aria-label={t('ontology.card.pickTerm')} style={selectStyle}>
             <option value="">{t('ontology.card.pickTerm')}</option>
@@ -265,6 +265,7 @@ export function CandidateBlock({ draft, view, memberName, isMichael, onDecided, 
         </div>
       )}
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: page ? 'auto' : 10, paddingTop: page ? 24 : 0 }}>
+        {result ?? <>
         {mode === 'view' && <>
           <PixelButton variant={page ? 'primary' : 'secondary'} size={page ? 'lg' : 'sm'} disabled={busy} onClick={() => void decide('approve')}>{t('ontology.card.approve')}</PixelButton>
           {draft.op !== 'retire' && <PixelButton variant="secondary" size={page ? 'lg' : 'sm'} disabled={busy} onClick={() => { setValues(formFrom(draft)); setMode('edit'); }}>{t('ontology.card.edit')}</PixelButton>}
@@ -285,6 +286,7 @@ export function CandidateBlock({ draft, view, memberName, isMichael, onDecided, 
         {mode === 'merge' && <>
           <PixelButton variant="secondary" size={page ? 'lg' : 'sm'} disabled={busy || !into} onClick={() => void decide('merge', undefined, into)}>{t('ontology.card.merge')}</PixelButton>
           <button type="button" disabled={busy} onClick={() => { setMode('view'); setError(null); }} style={quietLink}>{t('ontology.card.cancel')}</button>
+        </>}
         </>}
       </div>
       {(error || held) && <div role="alert" style={{ marginTop: 6, fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>{error ?? t('ontology.list.saveFirst')}</div>}
