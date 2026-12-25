@@ -918,8 +918,9 @@ moving, and brings you only the decisions that need you.
   "From the owner" folder, and Michael sends them on with the work. Keys, login files and the
   app's private files are never copied.
 - The team fills the business dictionary: the message rules show the format, Michael points
-  members to it and never puts the app's own workings on Needs you, and an office the first ask
-  left empty is asked once more.
+  members to it and never puts the app's own workings on Needs you. An office asked before is
+  asked once more, only the members with no entry on record, and a message the app can't read
+  gets the format back instead of being dropped.
 - A busy member's floor card reads "No details yet"; Needs you's answer box says a question goes
   there too; a Michael whose engine never started gets his own card with Start again.
 

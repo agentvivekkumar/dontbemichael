@@ -46,6 +46,13 @@ As built, where it differs from the plan above:
   Michael told them to hold and told the owner the instructions were missing. Owner 2026-12-07:
   an office whose first ask left the dictionary empty is asked once more (round 2), Michael
   withdraws any such card, and he never puts the app's own workings on Needs you.
+  Owner 2026-12-25 (round 3): in one office nine of ten members guessed a format on 2026-12-06 and
+  the app dropped about 120 entries as plain replies; the tenth got in, so round 2 skipped the
+  office. Now a round asks only the members with no entry on record (approved, draft, past or
+  turned down), and tells them their own copy is in `outbox/.sent`. A message to `ontology` with
+  no entry the app can read gets the format back, naming the message and the copy, three times a
+  day at most for each member; after that it is only logged (`no-entry`). Checked with the real
+  model: `test/dictionary-ask-again-eval.test.cjs`.
 - **The app's own names stay out (owner, 2026-12-08).** "Needs you" reached the owner as a term:
   the office writes about the app, so its release notes and customer replies passed the checks.
   The second check now says the names of the app's own screens and parts (Needs you,

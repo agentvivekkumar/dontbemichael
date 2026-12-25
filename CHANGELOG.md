@@ -22,6 +22,7 @@ Don't Be Michael keeps its own version line, starting at 0.0.1.
 - **No false "isn't signed in" when the office opens.** If the office opened just as Claude was renewing its sign in, Needs you could say Michael can't start, for about a minute. The app now checks again before it says so.
 - **The team uses new tool settings right after an update.** A team member carries on the same conversation after an update, and could go on seeing its old tools for up to a day, so it might say the calendar can't repeat events. The app now tells each member what changed as it starts.
 - **A deleted event takes its cards with it.** When a team member deletes an event, a card still waiting to change it or invite guests goes away too.
+- **The business dictionary no longer loses what the team sends.** When the dictionary first arrived, some team members guessed how to send their entries and the app dropped them without a word, so an older business could be left with only a few. The app now answers with the right format and says which message it was. After this update, Michael asks once more, only the team members with nothing in the dictionary yet.
 
 ## [0.7.3] (2026-12-24)
 

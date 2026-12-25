@@ -4571,16 +4571,21 @@ export class HiveManager {
           }
           // The business dictionary (office-ontology.md): a candidate term, rule
           // or relationship for the app's one writer, never mail. Research sends
-          // none; a plain reply to `ontology` is dropped quietly below.
+          // none. A message with no entry the app can read gets the format back,
+          // never a silent drop (owner 2026-12-25: about 120 entries were lost).
           const ontology = (partial as { ontology?: unknown }).ontology;
-          if (msg.to === 'ontology' && ontology !== undefined && this.ontologyHandler && !research) {
+          if (msg.to === 'ontology' && this.ontologyHandler && !research) {
             if (!journal?.delivered) {
               let reply: string | null;
               try { reply = this.ontologyHandler(id, ontology); } catch (e) {
                 reply = 'Not saved: the app hit an error. Try again later.';
                 console.error('[hive] ontology', e);
               }
-              this.appendLog({ kind: 'ontology', from: id, id: msg.id });
+              // Which message it was, and where the member's own copy is: a member
+              // that no longer remembers it takes the answer for someone else's.
+              const noEntry = !ontology || typeof ontology !== 'object' || Array.isArray(ontology);
+              if (reply && noEntry) reply = `About the message you sent, "${(msg.subject || 'no subject').slice(0, 120)}" (your copy: ${join(outbox, '.sent', f)}). ${reply}`;
+              this.appendLog({ kind: 'ontology', from: id, id: msg.id, ...(noEntry ? { reason: 'no-entry' } : {}) });
               if (reply) this.routeMessage(this.normalize({ to: id, act: 'inform', subject: 'Business dictionary', body: reply }, 'ontology'));
               record(true);
             }

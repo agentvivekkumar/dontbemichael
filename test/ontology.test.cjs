@@ -331,7 +331,7 @@ test('the first fill asks Michael once, with the five checks; nothing asks to de
   assert.match(fill[0].body, /a kind of thing, not one particular message or step or a screen of this app/);
   assert.match(fill[0].body, /starts "Business dictionary:"/, 'tells members where the checks are');
   assert.match(fill[0].body, /PROTOCOL\.md/);
-  assert.equal(w.read().firstFillRound, 2, 'a fresh office is never asked again');
+  assert.equal(w.read().firstFillRound, 3, 'a fresh office is never asked again');
   assert.equal(told.filter((m) => m.subject === 'Business dictionary: ask the team again').length, 0);
   assert.equal(told.filter((m) => m.subject === 'Business dictionary: terms to define').length, 0);
   assert.doesNotMatch(read('src/main/ontology.ts'), /terms to define/);
@@ -340,8 +340,8 @@ test('the first fill asks Michael once, with the five checks; nothing asks to de
   assert.equal(blocked.told.length, 0, 'waits for the hive');
 });
 
-test('a first fill that left the dictionary empty goes out once more, pointing to the checks; one that brought items does not (owner 2026-12-07)', (t) => {
-  // Value: protects=offices where the members could not find the four checks and were told to hold; fails_when=they stay holding forever, the re-ask repeats each launch, or an office that already has items is asked again; why_new=owner, 2026-12-07 (Michael told the owner the instructions were missing); seam=members stubbed
+test('the team is asked once more, only the members with no entry on record, pointing to the checks and their own copies (owner 2026-12-07, 2026-12-25)', (t) => {
+  // Value: protects=members who held, or whose entries the app dropped, when PROTOCOL.md showed no format; fails_when=one member's entry keeps the rest from being asked, a member already heard is asked again, or the ask repeats each launch; why_new=owner, 2026-12-07 and 2026-12-25 (one of ten got in, so the office was skipped); seam=members stubbed
   const seeded = (t, extra) => {
     const r = writer(t, { members: () => ['ryan', 'oscar'] });
     fs.mkdirSync(path.join(r.home, 'private'), { recursive: true });
@@ -364,10 +364,39 @@ test('a first fill that left the dictionary empty goes out once more, pointing t
   const reread = new Ontology({ home: () => empty.home, now: () => Date.parse('2026-12-07T10:00:00'), publish: () => 'doc', nameOf: (id) => id, godId: () => 'god', tell: (to, subject) => empty.told.push({ to, subject }), canTell: () => true, members: () => ['ryan'], publishDelayMs: 60_000 });
   reread.seed();
   assert.equal(empty.told.filter((m) => m.subject === 'Business dictionary: ask the team again').length, 1, 'a restart does not ask again');
-  const full = seeded(t, { rejected: [{ key: 'lead', name: 'Lead', at: '2026-12-06T23:20:00Z', by: ['ryan'] }] });
-  full.w.seed();
-  assert.equal(full.told.length, 0, 'an office the first fill brought items to is left alone');
-  assert.equal(full.w.read().firstFillRound, 2);
+  assert.match(again[0].body, /outbox\/\.sent/, 'members are told where their own copy is');
+  // The office that was skipped: one member got in, round 2 already passed.
+  const ev = (by) => [{ by, source: 'member', ref: 'card-1', quote: 'q', at: '2026-12-06T23:20:00Z' }];
+  const ryanIn = { approved: [{ id: 'a1', kind: 'rule', name: 'R', text: 'A rule.', evidence: ev('ryan'), approvedAt: '2026-12-06T23:30:00Z', version: 1 }], firstFillRound: 2 };
+  const some = seeded(t, ryanIn);
+  some.w.seed();
+  some.w.seed();
+  assert.equal(some.told.length, 1, 'once');
+  assert.match(some.told[0].body, /from these team members: Oscar\./);
+  assert.doesNotMatch(some.told[0].body, /Ryan/, 'a member already heard is left alone');
+  assert.equal(some.w.read().approved.length, 1, 'what is there stays');
+  const all = seeded(t, { ...ryanIn, rejected: [{ key: 'lead', name: 'Lead', at: '2026-12-06T23:20:00Z', by: ['oscar'] }] });
+  all.w.seed();
+  assert.equal(all.told.length, 0, 'everyone was heard, a turned down entry included');
+  assert.equal(all.w.read().firstFillRound, 3);
+});
+
+test('a message the dictionary cannot read gets the format back, never a silent drop, and never all day (owner 2026-12-25)', (t) => {
+  // Value: protects=a member learning its entries were not saved; fails_when=a guessed format is dropped quietly, or two sides answer each other without end; why_new=owner, 2026-12-25 (nine members lost about 120 entries); seam=none
+  const { w, advance } = writer(t);
+  for (const bad of [undefined, [{ kind: 'term', name: 'Deal' }], 'Deal: a sale']) {
+    const reply = w.handle('ryan', bad);
+    assert.match(reply, /^Nothing saved/);
+    assert.match(reply, /one message per entry/i);
+    // The format it shows is one the app takes.
+    const shown = JSON.parse(reply.slice(reply.indexOf('{"to"'), reply.indexOf('}}') + 2));
+    assert.equal(shown.to, 'ontology');
+    assert.match(w.handle(`x${typeof bad}${Array.isArray(bad)}`, shown.ontology), /^Kept as a draft|^Added to the draft/);
+  }
+  assert.equal(w.handle('ryan', undefined), null, 'the fourth in a day is only logged');
+  assert.match(w.handle('oscar', undefined), /^Nothing saved/, 'counted for each member');
+  advance(24 * 3_600_000);
+  assert.match(w.handle('ryan', undefined), /^Nothing saved/, 'and each day');
 });
 
 test('members are pointed to the dictionary format: PROTOCOL.md shows it, and Michael never tells the owner it is missing (owner 2026-12-07)', () => {
@@ -526,8 +555,8 @@ test('a broken file is kept beside it and reads as empty; no empty copy goes out
   }
 });
 
-test('the hive route hands a candidate to the writer as the sender, replies, never mails, and drops plain replies', async (t) => {
-  // Value: protects=the route; fails_when=a candidate is mailed to Michael, Research reaches the writer, or a plain reply bounces; why_new=new feature; seam=none
+test('the hive route hands every message to the writer as the sender, replies, and never mails', async (t) => {
+  // Value: protects=the route; fails_when=a candidate is mailed to Michael, Research reaches the writer, or a message without an entry vanishes without a word; why_new=new feature, owner 2026-12-25; seam=none
   const home = tmp(t, 'md-onto-hive-');
   const hive = new HiveManager(() => home);
   await hive.ensureAgent({ id: 'god', name: 'Michael', provider: 'claude', cwd: home, isGod: true });
@@ -535,19 +564,27 @@ test('the hive route hands a candidate to the writer as the sender, replies, nev
   const outbox = (id) => path.join(home, 'hive', 'agents', id, 'outbox');
   const drop = (id, msg) => fs.writeFileSync(path.join(outbox(id), `m-${Date.now()}-${Math.random()}.json`), JSON.stringify(msg));
   const calls = [];
-  hive.onOntology((actor, payload) => { calls.push({ actor, payload }); return 'Sent.'; });
+  hive.onOntology((actor, payload) => { calls.push({ actor, payload }); return payload === undefined && calls.length > 2 ? null : 'Sent.'; });
   drop('ryan', { to: 'ontology', from: 'god', act: 'inform', subject: 'o', body: '', ontology: { op: 'add', kind: 'term', name: 'Deal' } });
   hive.routeOnce();
   assert.deepEqual(calls, [{ actor: 'ryan', payload: { op: 'add', kind: 'term', name: 'Deal' } }]);
   assert.equal(hive.inbox('ryan')[0].from, 'ontology');
   assert.equal(hive.inbox('ryan')[0].body, 'Sent.');
   assert.equal(hive.inbox('god').length, 0, 'never mail');
+  drop('ryan', { to: 'ontology', act: 'inform', subject: 'HR terms', body: 'ten of them', entries: [{ kind: 'term', term: 'Deal' }] });
+  hive.routeOnce();
+  assert.deepEqual(calls.at(-1), { actor: 'ryan', payload: undefined }, 'a guessed format reaches the writer, which answers it');
+  assert.equal(hive.inbox('ryan').length, 2, 'the member is told');
+  const note = hive.inbox('ryan').find((m) => m.body !== 'Sent.').body;
+  assert.match(note, /^About the message you sent, "HR terms" \(your copy: /, 'which message it was');
+  assert.match(fs.readFileSync(note.match(/your copy: (.+?)\)\. /)[1], 'utf8'), /"entries"/, 'and the copy is there to read');
   drop('ryan', { to: 'ontology', act: 'inform', subject: 'Thanks', body: 'ok' });
   hive.routeOnce();
-  assert.equal(hive.inbox('ryan').length, 1, 'no bounce');
+  assert.equal(hive.inbox('ryan').length, 2, 'no answer when the writer gives none');
   assert.equal(hive.inbox('god').length, 0);
+  assert.equal(fs.readFileSync(path.join(home, 'hive', 'log.jsonl'), 'utf8').split('\n').filter((l) => l.includes('"no-entry"')).length, 2, 'both are in the log');
   const src = read('src/main/hive.ts');
-  assert.match(src, /msg\.to === 'ontology' && ontology !== undefined && this\.ontologyHandler && !research/);
+  assert.match(src, /msg\.to === 'ontology' && this\.ontologyHandler && !research/);
   assert.match(src, /PRIVACY_CHECK_SENDER\]\.includes\(to\) \|\| to === 'ontology'/, 'Research\'s message to it is dropped');
 });
 

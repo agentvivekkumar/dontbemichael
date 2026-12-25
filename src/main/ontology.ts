@@ -88,8 +88,15 @@ export type OntologyError = 'no-office' | 'unknown' | 'invalid' | 'gone';
 const questionText = (id: string): string | undefined => (isFoundationId(id) ? FOUNDATION_QUESTIONS[id].text : undefined);
 const OWNER_REF = 'owner:dictionary';
 
-/** Bumped when the first fill must go out again to offices it left empty. */
-const FIRST_FILL_ROUND = 2;
+/** Bumped when the team must be asked again: 2, offices the first ask left
+ *  empty; 3, members with no entry on record (2026-12-25: on the first ask nine
+ *  of ten guessed the format, and the app dropped what they sent). */
+const FIRST_FILL_ROUND = 3;
+
+/** A message to `ontology` the app can't read as one entry gets the format back. */
+const ENTRY_FORMAT = 'Nothing saved: the app found no entry it can read in your message. Send one message per entry, each with its own "ontology" field, exactly like this: {"to": "ontology", "act": "inform", "subject": "one line", "body": "one line", "ontology": {"op": "add", "kind": "term", "name": "<the word>", "definition": "<what it means here, one sentence>", "type": "<its type>", "need": "<the task, decision, rule or question that needs it>", "quote": "<the words that showed it, under 200 characters>", "ref": "<message id, card id, file path or document id>"}}. A rule has "kind": "rule" and "text" in place of "name" and "definition". If that message held terms or rules, they are lost until you send them again: take them from your copy and send those that pass the five checks in your instructions. If it held none, such as a thank you, do nothing; no reply is needed.';
+/** How often a day one member gets it, so two sides never answer each other all day. */
+const FORMAT_PER_DAY = 3;
 
 export class Ontology {
   private cache: { home: string; rec: OntologyRecord } | null = null;
@@ -97,6 +104,7 @@ export class Ontology {
    *  is written over it until a read works again (ship review). */
   private unreadable = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private formatSent = new Map<string, { day: string; count: number }>();
 
   constructor(private readonly d: OntologyDeps) {}
 
@@ -203,11 +211,13 @@ export class Ontology {
 
   // ─── Members and Michael ─────────────────────────────────────────────────
 
-  /** A message to `ontology`. Returns the reply for the sender. */
+  /** A message to `ontology`. Returns the reply for the sender; null only for
+   *  one more message without an entry, once the format went out enough today. */
   handle(from: string, payload: unknown): string | null {
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return this.formatFor(from);
     if (!this.file()) return 'The business dictionary is not open. Try again later.';
     if (this.unreadableNow()) return 'Nothing saved: the business dictionary could not be read just now. Send it again later.';
-    const p = (payload && typeof payload === 'object' ? payload : {}) as OntologyPayload;
+    const p = payload as OntologyPayload;
     const op = typeof p.op === 'string' ? p.op : 'add';
     if (!['add', 'refine', 'change', 'retire'].includes(op)) return `Nothing saved: "op" is one of add, refine, change or retire.`;
     const quote = line(p.quote, QUOTE_MAX);
@@ -220,6 +230,15 @@ export class Ontology {
     if (!need) return 'Not saved: name the need first. Send "need": the recurring task, decision, rule or question in this office that you or a teammate would get wrong without this. If you cannot name one, it does not belong in the business dictionary.';
     if (op === 'change' || op === 'retire') return this.changeApproved(op, p, ev, need);
     return this.add(p, ev, need);
+  }
+
+  private formatFor(from: string): string | null {
+    const day = localDay(this.now());
+    const last = this.formatSent.get(from);
+    const count = last?.day === day ? last.count : 0;
+    if (count >= FORMAT_PER_DAY) return null;
+    this.formatSent.set(from, { day, count: count + 1 });
+    return ENTRY_FORMAT;
   }
 
   /** The owner's words only when the app's own list shows that owner message
@@ -438,18 +457,19 @@ export class Ontology {
   }
 
   /** Once, after the dictionary ships: Michael asks each member for what it
-   *  already knows (open question 3). Offices asked before the members were
-   *  pointed to the checks got nothing back (the members looked in
-   *  PROTOCOL.md, found no format and were told to hold): when that ask left
-   *  the dictionary empty, it goes out once more (round 2, owner 2026-12-07). */
+   *  already knows (open question 3). An office asked before is asked once more
+   *  per round, only the members with no entry on record: on the first ask
+   *  PROTOCOL.md showed no format, so members held (owner 2026-12-07) or
+   *  guessed one the app dropped without a word (owner 2026-12-25). */
   private firstFill(): void {
     const rec = this.read();
     if ((rec.firstFillRound ?? 0) >= FIRST_FILL_ROUND) return;
     const again = !!rec.firstFillAt;
-    const empty = !rec.approved.length && !rec.drafts.length && !rec.history.length && !rec.rejected.length && !rec.held.length;
-    if (again && !empty) { this.save({ ...rec, firstFillRound: FIRST_FILL_ROUND }); return; }
-    const members = this.d.members?.() ?? [];
-    if (!members.length) return;
+    const team = this.d.members?.() ?? [];
+    if (!team.length) return;
+    const heard = new Set([...rec.approved, ...rec.drafts, ...rec.history].flatMap((i) => i.evidence.map((e) => e.by)).concat(rec.rejected.flatMap((r) => r.by)));
+    const members = again ? team.filter((m) => !heard.has(m)) : team;
+    if (!members.length) { this.save({ ...rec, firstFillRound: FIRST_FILL_ROUND }); return; }
     this.save({ ...rec, firstFillAt: again ? rec.firstFillAt : this.iso(), firstFillRound: FIRST_FILL_ROUND });
     const names = members.map((m) => this.nameOf(m)).join(', ');
     const where = 'the five checks (a value goes to the foundations; a kind of thing, not one particular message or step or a screen of this app; a named need; ours, not generic; seen in the work) and the message format are in the paragraph of their instructions that starts "Business dictionary:", and PROTOCOL.md shows the format under "Messages the app answers"';
@@ -457,7 +477,7 @@ export class Ontology {
       this.toMichael('Business dictionary: first fill', `The office now keeps a business dictionary: what words mean in this business, how they relate, and the rules that hold, each approved by the owner. Ask each team member once (${names}) to send "ontology" the terms and rules their work already relies on, from their own memory and files, and only those that pass the five checks, each with its need, quote and source. Tell them where: ${where}. One message to each; no reply is needed. The app sends the candidates to you as they come.`);
       return;
     }
-    this.toMichael('Business dictionary: ask the team again', `When the team was asked for its business dictionary terms, nothing came back: the members could not find the checks or the message format, and were told to hold. Both were there all along: ${where}. Ask each team member once more (${names}) to send "ontology" the terms and rules their work already relies on that pass the five checks, each with its need, quote and source, and to drop any note that says to wait for the app. One message to each; no reply is needed. If you raised a card telling the owner the instructions were missing, withdraw it with "dismissedAt" and "dismissedReason": nothing was missing.`);
+    this.toMichael('Business dictionary: ask the team again', `The business dictionary has no entry from these team members: ${names}. In the first days of the dictionary the message format was not written down: some members were told to hold, and others guessed a format the app could not read, so anything they sent then may have been lost without a word. The format is written down now: ${where}. Ask each of them once more to send "ontology" the terms and rules their work already relies on that pass the five checks, one entry per message, each with its need, quote and source. Tell them that anything they sent before may have been lost, that their own copy of it is in outbox/.sent in their folder, to check each entry still holds before sending it again, and to drop any note that says to wait for the app. One message to each; no reply is needed. If you raised a card telling the owner the instructions were missing, withdraw it with "dismissedAt" and "dismissedReason": nothing is missing now.`);
   }
 
   // ─── The owner ───────────────────────────────────────────────────────────
