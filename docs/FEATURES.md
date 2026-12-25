@@ -283,8 +283,8 @@ moving, and brings you only the decisions that need you.
   merge or retire items on its own screen: search everything at once, see which rules use a word and
   who said it, and tidy several at a time. Known words are underlined on your cards and in Michael's
   replies; click one for what it means here, or look any word up from the book button in the top bar. Your own values (such as your financial year) stay in
-  Company foundations; the dictionary says what the words mean. Everything that waits for your
-  approval is also in one list on its screen, under Waiting.
+  Company foundations; the dictionary says what the words mean. Everything that needs your
+  approval is also on its screen, under To approve, one at a time.
 
 ### 6. You stay in charge
 - Your team works without asking about commands, and stops for you only when work could be lost for

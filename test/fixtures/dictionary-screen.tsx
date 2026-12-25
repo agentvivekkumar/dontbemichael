@@ -117,7 +117,7 @@ const typeIn = (el: HTMLInputElement | HTMLTextAreaElement, value: string): void
 };
 const pop = (): HTMLElement | null => document.querySelector('body > [role="dialog"]');
 const look = (): HTMLElement | null => document.querySelector('.cth-titlebar-drag [role="dialog"]');
-const side = (): HTMLElement | null => document.querySelector('#tab aside');
+const side = (): HTMLElement | null => document.querySelector('#tab aside, #tab [data-dict-solo]');
 (window as unknown as { dict: unknown }).dict = {
   theme: (name: string) => document.documentElement.setAttribute('data-cth-theme', name),
   open: (id?: string) => useStore.getState().openDictionary(id),
@@ -130,6 +130,8 @@ const side = (): HTMLElement | null => document.querySelector('#tab aside');
     ];
     listeners.forEach((l) => l());
   },
+  /** One more is proposed, first by name, while the owner reads another. */
+  arrive: () => { view.drafts.push(draft('d-early', 'term', 'kelly', { name: 'After hours', definition: 'Later than six.' })); listeners.forEach((l) => l()); },
   /** Michael raises a dictionary card for these drafts. */
   raise: (id: string, ...ids: string[]) => {
     raised.push({ id, title: 'Business dictionary candidates', status: 'waiting', assignee: 'god', createdAt: ago(0), humanQA: [{ q: 'New entries to look at.', askedAt: ago(0), raisedBy: 'god', kind: 'ontology', ontology: ids }] } as never);
@@ -183,7 +185,7 @@ const side = (): HTMLElement | null => document.querySelector('#tab aside');
       focus: (document.activeElement?.getAttribute('aria-label') || text(document.activeElement)).slice(0, 40),
       scrolled: [document.scrollingElement?.scrollTop ?? 0, document.getElementById('root')!.scrollTop, document.body.scrollTop].reduce((a, b) => a + b, 0),
       pressed: all('#tab nav button[aria-pressed="true"]').map((b) => text(b)),
-      empty: text(document.querySelector('#tab [data-dict-list] > [role="status"]')) || null,
+      nothing: text(document.querySelector('#tab [role="status"]')) || null,
       cards: all('#board [data-askme-id]').map((c) => c.dataset.askmeId),
       answers: JSON.parse(JSON.stringify(answers)),
       calls: JSON.parse(JSON.stringify(calls))

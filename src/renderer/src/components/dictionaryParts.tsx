@@ -79,7 +79,7 @@ export function useWaiting(): DraftItem[] {
   return useMemo(() => (view?.drafts ?? []).filter((d) => !decided[d.id]), [view, decided]);
 }
 
-/** How many drafts wait on the owner; a click opens them in the dictionary. */
+/** How many drafts need the owner's approval; a click opens them in the dictionary. */
 export function WaitingPill({ onOpen }: { onOpen: () => void }) {
   const { t } = useTranslation();
   const count = useWaiting().length;
@@ -277,5 +277,5 @@ export const dictSelect: CSSProperties = {
 const pill: CSSProperties = {
   /* style-guard: micro */
   display: 'inline-flex', alignItems: 'center', fontFamily: 'var(--cth-font-ui)', fontSize: 11, fontWeight: 600, letterSpacing: 0, whiteSpace: 'nowrap',
-  padding: '1px 8px', borderRadius: 'var(--cth-r-pill)', background: 'var(--cth-amber-soft)', color: 'var(--cth-amber-text)'
+  padding: '1px 8px', borderRadius: 'var(--cth-r-pill)', background: 'var(--cth-coral-soft)', color: 'var(--cth-coral-text)'
 };

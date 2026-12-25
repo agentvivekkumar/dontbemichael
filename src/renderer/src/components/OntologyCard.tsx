@@ -193,6 +193,8 @@ export function CandidateBlock({ draft, view, memberName, isMichael, onDecided, 
   const approved = view.approved;
   const held = useKeep(mode === 'edit' ? JSON.stringify(values) !== JSON.stringify(formFrom(draft)) : mode === 'reject' && !!why.trim());
   const note = useStore((s) => s.noteOntologyDecision);
+  // On a page the next one takes this one's place: a double click must not decide it unread.
+  const shown = useRef(Date.now());
   const target = draft.target ? approved.find((i) => i.id === draft.target) : undefined;
   const terms = approved.filter((i) => i.kind === 'term');
   // "You said this" for the owner's words as you or Michael passed them on; a
@@ -207,7 +209,7 @@ export function CandidateBlock({ draft, view, memberName, isMichael, onDecided, 
     ? terms.find((term) => [draft.name, ...(draft.aliases ?? [])].some((n) => termNamed(term, n))) : undefined;
 
   const decide = async (action: 'approve' | 'reject' | 'merge', fields?: Record<string, unknown>, mergeInto?: string): Promise<void> => {
-    if (busy) return;
+    if (busy || (page && Date.now() - shown.current < 400)) return;
     setBusy(true);
     setError(null);
     const r = await window.cth.ontologyDecide(draft.id, action, fields, mergeInto).catch(() => null);
@@ -222,7 +224,7 @@ export function CandidateBlock({ draft, view, memberName, isMichael, onDecided, 
   };
 
   return (
-    <div style={page ? undefined : { marginTop: 10, padding: '10px 12px', borderRadius: 'var(--cth-r-lg)', background: 'var(--cth-bg)' }}>
+    <div style={page ? { flex: 1, display: 'flex', flexDirection: 'column' } : { marginTop: 10, padding: '10px 12px', borderRadius: 'var(--cth-r-lg)', background: 'var(--cth-bg)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
         <span style={tag}>{t(`ontology.kind.${draft.kind}`)}</span>
         {draft.op !== 'add' && <span style={tag}>{t(`ontology.card.op.${draft.op}`)}</span>}
@@ -231,14 +233,14 @@ export function CandidateBlock({ draft, view, memberName, isMichael, onDecided, 
       </div>
       <ItemWords draft={draft} target={target} approved={approved} page={page} />
       {draft.need && (
-        <div style={{ marginTop: 6, fontSize: 12, lineHeight: '17px', color: 'var(--cth-ink-2)' }}>
+        <div style={{ marginTop: page ? 14 : 6, fontSize: page ? 12.5 : 12, lineHeight: page ? '19px' : '17px', color: 'var(--cth-ink-2)' }}>
           <span style={{ color: 'var(--cth-ink-3)' }}>{t('ontology.card.needLabel')}</span>{' '}<span dir="auto">{draft.need}</span>
         </div>
       )}
       {match && <div style={muted}>{t('ontology.card.mayMatch', { name: match.name })}</div>}
-      <ul style={{ listStyle: 'none', margin: '8px 0 0', padding: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
+      <ul style={{ listStyle: 'none', margin: page ? '14px 0 0' : '8px 0 0', padding: 0, display: 'flex', flexDirection: 'column', gap: page ? 10 : 4 }}>
         {draft.evidence.slice(0, EVIDENCE_SHOWN).map((e, i) => (
-          <li key={i} style={{ fontSize: 11.5, lineHeight: '16px', color: 'var(--cth-ink-2)' }}>
+          <li key={i} style={{ fontSize: page ? 12.5 : 11.5, lineHeight: page ? '19px' : '16px', color: 'var(--cth-ink-2)' }}>
             <span style={{ color: 'var(--cth-ink-3)' }}>{t('ontology.card.saidBy', { name: whoSaid(e, memberName, (k) => t(k)), date: day(e.at) })}</span>
             {' '}<InfoTip text={t('ontology.card.refTip', { ref: e.ref })} label={t('ontology.card.refLabel')} />
             <div dir="auto" style={{ marginTop: 1, color: 'var(--cth-ink)' }}>{t('ontology.card.quote', { quote: e.quote })}</div>
@@ -262,26 +264,26 @@ export function CandidateBlock({ draft, view, memberName, isMichael, onDecided, 
           </select>
         </div>
       )}
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 10 }}>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: page ? 'auto' : 10, paddingTop: page ? 24 : 0 }}>
         {mode === 'view' && <>
-          <PixelButton variant={page ? 'primary' : 'secondary'} size="sm" disabled={busy} onClick={() => void decide('approve')}>{t('ontology.card.approve')}</PixelButton>
-          {draft.op !== 'retire' && <PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => { setValues(formFrom(draft)); setMode('edit'); }}>{t('ontology.card.edit')}</PixelButton>}
-          {canMerge && <PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => { setInto(match?.id ?? ''); setMode('merge'); }}>{t('ontology.card.mergeInto')}</PixelButton>}
-          <PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => { setWhy(''); setMode('reject'); }}>{t('ontology.card.reject')}</PixelButton>
+          <PixelButton variant={page ? 'primary' : 'secondary'} size={page ? 'lg' : 'sm'} disabled={busy} onClick={() => void decide('approve')}>{t('ontology.card.approve')}</PixelButton>
+          {draft.op !== 'retire' && <PixelButton variant="secondary" size={page ? 'lg' : 'sm'} disabled={busy} onClick={() => { setValues(formFrom(draft)); setMode('edit'); }}>{t('ontology.card.edit')}</PixelButton>}
+          {canMerge && <PixelButton variant="secondary" size={page ? 'lg' : 'sm'} disabled={busy} onClick={() => { setInto(match?.id ?? ''); setMode('merge'); }}>{t('ontology.card.mergeInto')}</PixelButton>}
+          <PixelButton variant="secondary" size={page ? 'lg' : 'sm'} disabled={busy} onClick={() => { setWhy(''); setMode('reject'); }}>{t('ontology.card.reject')}</PixelButton>
         </>}
         {mode === 'reject' && <>
           <input className="cth-input" value={why} disabled={busy} maxLength={200} onChange={(e) => setWhy(e.target.value)}
             placeholder={t('ontology.card.whyPlaceholder')} aria-label={t('ontology.card.whyLabel')} style={{ ...selectStyle, flex: '1 1 220px', minWidth: 0 }} />
           <InfoTip text={t('ontology.card.whyTip')} label={t('ontology.card.whyLabel')} />
-          <PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => void decide('reject', why.trim() ? { why: why.trim() } : undefined)}>{t('ontology.card.reject')}</PixelButton>
+          <PixelButton variant="secondary" size={page ? 'lg' : 'sm'} disabled={busy} onClick={() => void decide('reject', why.trim() ? { why: why.trim() } : undefined)}>{t('ontology.card.reject')}</PixelButton>
           <button type="button" disabled={busy} onClick={() => { setMode('view'); setError(null); }} style={quietLink}>{t('ontology.card.cancel')}</button>
         </>}
         {mode === 'edit' && <>
-          <PixelButton variant="secondary" size="sm" disabled={busy || !formReady(draft.kind, values)} onClick={() => void decide('approve', fieldsOf(draft.kind, values))}>{t('ontology.card.saveApprove')}</PixelButton>
+          <PixelButton variant="secondary" size={page ? 'lg' : 'sm'} disabled={busy || !formReady(draft.kind, values)} onClick={() => void decide('approve', fieldsOf(draft.kind, values))}>{t('ontology.card.saveApprove')}</PixelButton>
           <button type="button" disabled={busy} onClick={() => { setMode('view'); setError(null); }} style={quietLink}>{t('ontology.card.cancel')}</button>
         </>}
         {mode === 'merge' && <>
-          <PixelButton variant="secondary" size="sm" disabled={busy || !into} onClick={() => void decide('merge', undefined, into)}>{t('ontology.card.merge')}</PixelButton>
+          <PixelButton variant="secondary" size={page ? 'lg' : 'sm'} disabled={busy || !into} onClick={() => void decide('merge', undefined, into)}>{t('ontology.card.merge')}</PixelButton>
           <button type="button" disabled={busy} onClick={() => { setMode('view'); setError(null); }} style={quietLink}>{t('ontology.card.cancel')}</button>
         </>}
       </div>
@@ -313,7 +315,7 @@ function ItemWords({ draft, target, approved, page }: { draft: DraftItem; target
     return (
       <div style={{ marginTop: 6 }}>
         {!page && <div dir="auto" style={strong}>{draft.name}</div>}
-        {draft.definition && <div dir="auto" style={{ marginTop: 2, fontSize: 12.5, lineHeight: '18px', color: 'var(--cth-ink-2)' }}>{draft.definition}</div>}
+        {draft.definition && <div dir="auto" style={{ marginTop: page ? 6 : 2, fontSize: page ? 16 : 12.5, lineHeight: page ? '26px' : '18px', color: page ? 'var(--cth-ink)' : 'var(--cth-ink-2)' }}>{draft.definition}</div>}
       </div>
     );
   }

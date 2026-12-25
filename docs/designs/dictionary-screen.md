@@ -26,15 +26,19 @@ a marked word, or a found entry ─► its meaning beside it: rules, Edit, Don't
 - **Right:** the entry in full: meaning, other words, who said it and their words, its past, the rules
   that use it, its relationships, or for a rule the words in it. Edit, Merge into, Retire.
 - Arrow keys move through the list; Esc closes the entry.
-- **Waiting** (owner, 2026-12-25), first on the left while anything waits: every draft at once, terms
-  then rules then relationships, A to Z, so two that say nearly the same sit together. One opens on the
-  right with its card's own Approve, Edit, Merge into and Reject, and after a decision the next one
-  opens. No tick boxes: each is read on its own. The waiting pill, here and in Settings, opens it.
+- **To approve** (owner, 2026-12-25; first called Waiting, which on the Tasks board means held on someone
+  else), first on the left with the red count of Needs you while anything needs approval. One entry at a
+  time (owner picked this from five drawings): "1 of 17 to approve", the entry with its card's own
+  Approve, Edit, Merge into and Reject, then what comes next and Skip for now. Terms, then rules, then
+  relationships, A to Z, so two that say nearly the same follow each other. A decision or a skip brings
+  the next; skipped ones come round again at the end. One that arrives meanwhile never replaces the one
+  being read, and the second click of a double click decides nothing. How far the owner got is kept only
+  while it is on screen. The "17 to approve" pill, here and in Settings, opens it.
   The cards still come to Needs you. An entry decided in one place leaves the other, and a card with
   nothing left closes itself and tells Michael what was chosen, also one he raises after the last
   decision. The app keeps what was chosen while it is open; a card raised after a restart for entries
   decided before it still has the Tell button.
-- **Settings** keeps one line: the count, the waiting pill and Open.
+- **Settings** keeps one line: the count, the "to approve" pill and Open.
 
 ## 2. Words where you work
 
