@@ -263,6 +263,7 @@ test('the easy screens: by what happens, as house rules and as a handbook', { ti
     const doc = last('bookSaved')[1];
     assert.equal(doc.chapters.flatMap((c) => c.entries).length, 71);
     assert.ok(s.bookSaved.status.includes('Saved'));
+    assert.ok(!s.bookFailed.status.includes('Saved') && !s.bookClosed.status.includes('Saved'), 'a failed or closed save never says Saved');
     assert.deepEqual(way('all').on, ['All 71 entries']);
     for (const [name, step] of Object.entries(s)) {
       assert.equal(step.scrolled, 0, `${name}: the window itself never scrolls`);

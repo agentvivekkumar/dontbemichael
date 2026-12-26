@@ -198,11 +198,14 @@ test('an event a member deletes takes its waiting cards with it, and leaves the 
     const ask = { account: 'hello@acme.example', accountId: 'g1', calendarId: 'primary', title: 'Demo', kind: 'invite', what: { invite: ['lee@other.example'] }, notify: true };
     for (const [agentId, eventId] of [['pam', 'ev1'], ['oscar', 'ev1_20261216T160000Z'], ['pam', 'ev10']]) o.store.hold({ ...ask, agentId, eventId, accountId: o.cfg.google[0].id });
     o.store.hold({ ...ask, agentId: 'pam', eventId: 'ev1', accountId: 'another' });
+    // The same event on another calendar of the account is still there; "primary" is the account's own.
+    o.store.hold({ ...ask, agentId: 'pam', eventId: 'ev1', accountId: 'g1', calendarId: 'team@group.example' });
+    o.store.hold({ ...ask, agentId: 'pam', eventId: 'ev1', accountId: 'g1', calendarId: 'Hello@acme.example', what: { invite: ['ana@other.example'] } });
     const r = await google.handleGoogleRequest(o.deps, 'pam', 'calendar_delete_event', { event_id: 'ev1' });
     assert.equal(r.body.deleted, 'ev1');
-    assert.deepEqual(o.store.waiting().map((h) => [h.accountId === 'another', h.eventId]), [[false, 'ev10'], [true, 'ev1']]);
+    assert.deepEqual(o.store.waiting().map((h) => [h.accountId, h.calendarId, h.eventId]), [['g1', 'primary', 'ev10'], ['another', 'primary', 'ev1'], ['g1', 'team@group.example', 'ev1']]);
     assert.deepEqual(o.told.map((t) => [t.to, t.subject]), [['oscar', 'Calendar event deleted']], 'the one who deleted it knows');
-    assert.equal(JSON.parse(readFileSync(join(o.dir, 'calendar-held.json'), 'utf8')).held.length, 2);
+    assert.equal(JSON.parse(readFileSync(join(o.dir, 'calendar-held.json'), 'utf8')).held.length, 3);
   } finally { o.done(); }
 });
 
@@ -220,7 +223,7 @@ test('a corrected request replaces the card it corrects; a different change keep
     assert.deepEqual(left(weekly, { ...base, kind: 'cancel', what: {} }), [{ ...base, kind: 'cancel', what: {} }]);
     // Anything the new one would lose keeps the old card.
     const place = { ...base, kind: 'change', what: { location: 'Room 2' }, patch: { location: 'Room 2' } };
-    for (const other of [place, { ...weekly, what: { ...weekly.what, invite: ['ana@other.example'] } }, { ...weekly, notify: false }, { ...weekly, agentId: 'oscar' }, { ...weekly, eventId: 'ev2' }, { ...weekly, accountId: 'g2' }]) assert.equal(left(notes, other).length, 2);
+    for (const other of [place, { ...weekly, what: { ...weekly.what, invite: ['ana@other.example'] } }, { ...weekly, notify: false }, { ...weekly, agentId: 'oscar' }, { ...weekly, eventId: 'ev2' }, { ...weekly, accountId: 'g2' }, { ...weekly, calendarId: 'team@group.example' }]) assert.equal(left(notes, other).length, 2);
     assert.equal(left({ ...base, kind: 'cancel', what: {} }, weekly).length, 2, 'a change does not take back a cancel');
 
     // Two cards already waiting when the app updates.
@@ -286,7 +289,11 @@ test('the card is on Needs you with Approve and Don\'t change, and its words hav
   assert.match(card, /\{asksNewTime\(h\) && !asking && <button [^>]*onClick=\{\(\) => void decide\('retime'\)\} style=\{textButton\}>\{t\('calendarHeld\.retime'\)\}/, 'shown only on a card that asks a new time');
   for (const v of Object.values(en).flatMap((x) => (typeof x === 'string' ? [x] : Object.values(x)))) assert.doesNotMatch(v, /[–—]| - /);
   const main = read('src/main/index.ts');
-  assert.match(main, /ipcMain\.handle\('calendarHeld:decide', async \(evt, id: unknown, decision: unknown, note: unknown\) => \{\n  if \(!fromAppPage\(evt\)/);
+  assert.match(main, /ipcMain\.handle\('calendarHeld:decide', async \(evt, id: unknown, decision: unknown, note: unknown\) => \{\n  if \(!fromAppPage\(evt\)[^\n]*decision !== 'changes'\)\) return \{ ok: false \};\n  try \{ return await calendarHeld\.decide\(id, decision, typeof note === 'string' \? note : undefined\)/);
+  // Optional to the parts that use them, so one lost would fail without a word.
+  assert.match(main, /eventGone: \(agentId, accountId, calendarId, eventId\) => calendarHeld\.eventGone\(agentId, accountId, calendarId, eventId\)/);
+  assert.match(main, /read: \(h\) => readHeldEvent\(/);
+  assert.match(main, /daysWorked: \(/);
 });
 
 test('Approve on a guest change keeps a guest added or taken off since it was held (ship review)', async () => {
@@ -398,6 +405,21 @@ test('Approve never acts on a time the card did not show: a moved event comes ba
     o.at({ dateTime: '2026-12-11T15:00:00Z' }, { dateTime: '2026-12-11T15:30:00Z' });
     assert.deepEqual(await o.store.decide(h.id, 'approve'), { ok: true });
     assert.equal(o.calls.filter((c) => c.method === 'DELETE').length, 1);
+  } finally { o.done(); }
+});
+
+test('an invite and a change also wait when the event moved, and nobody is emailed', async () => {
+  // Value: protects=guests are never emailed about a time the owner did not see; fails_when=the time check covers cancellations only; why_new=0.7.4 ship review; seam=handleGoogleRequest and the store with a fake Google
+  const o = office();
+  try {
+    await google.handleGoogleRequest(o.deps, 'pam', 'calendar_update_event', { event_id: 'ev1', location: 'Room 2', notify_attendees: true });
+    const base = { agentId: 'pam', accountId: 'g1', account: 'hello@acme.example', calendarId: 'primary', eventId: 'ev1', title: 'Intro call', kind: 'invite', what: { invite: ['lee@other.example'] }, notify: true };
+    o.store.hold({ ...base, event: o.store.waiting()[0].event });
+    assert.deepEqual(o.store.waiting().map((h) => h.kind), ['change', 'invite']);
+    o.at({ dateTime: '2026-12-11T09:00:00-06:00' }, { dateTime: '2026-12-11T09:30:00-06:00' });
+    for (const h of o.store.waiting()) assert.match((await o.store.decide(h.id, 'approve')).reason, /The event moved after this card came up/);
+    assert.equal(o.calls.filter((c) => c.method === 'PATCH').length, 0);
+    assert.deepEqual(o.store.waiting().map((h) => h.event.start), ['2026-12-11T09:00:00-06:00', '2026-12-11T09:00:00-06:00']);
   } finally { o.done(); }
 });
 

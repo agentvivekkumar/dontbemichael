@@ -24,6 +24,17 @@ app.whenReady().then(async () => {
     steps[name] = { ...await run('dict.read()'), way: await run('dict.way()') };
     if (process.env.DICT_SHOTS) fs.writeFileSync(path.join(process.env.DICT_SHOTS, `${name}.png`), (await win.webContents.capturePage()).toPNG());
   };
+  // A decision has been shown and the next entry is up, however slow the machine.
+  let said = null;
+  const nextUp = async () => {
+    for (let i = 0; ; i++) {
+      const now = await run("document.querySelector('[data-dict-last]')?.textContent ?? null");
+      if (now && now !== said) { said = now; break; }
+      if (i > 200) throw new Error(`no entry followed "${said}"`);
+      await wait(50);
+    }
+    await wait(300);
+  };
   try {
     await win.loadFile(path.join(process.argv[2], 'page.html'));
     win.webContents.debugger.attach('1.3');
@@ -35,14 +46,14 @@ app.whenReady().then(async () => {
       await step('book', "click('Handbook', '#tab .cth-dict-ways')");
       await step('first', "click('Read', '#tab .cth-dict-ready')");
       await step('nod', "click('Approve', 'side')");
-      await wait(900);
+      await nextUp();
       await step('raised', "second('o-ready')");
       await step('rejected', "click('Reject', 'side')", "type('Why not', 'Everyone says it', 'side')", "click('Reject', 'side')");
-      await wait(900);
+      await nextUp();
       await step('last');
       await step('dark', "theme('dark')");
       await step('light', "theme('light')", "click('Approve', 'side')");
-      await wait(1100);
+      await nextUp();
       await step('done');
       await step('left', "click('Terms', '#tab nav')");
       fs.writeFileSync(path.join(process.argv[2], 'result.json'), JSON.stringify(steps));
@@ -72,7 +83,9 @@ app.whenReady().then(async () => {
       await step('book', go('Handbook'));
       await step('bookMoney', "click('Money', '#tab .cth-dict-book nav')");
       await step('bookEntry', "click('Goodwill credit', '#tab .cth-dict-right')");
-      await step('bookSaved', "click('Close', 'side')", "click('Save as PDF', '#tab')");
+      await step('bookFailed', "click('Close', 'side')", 'saveAs({ ok: false })', "click('Save as PDF', '#tab')");
+      await step('bookClosed', 'saveAs({ ok: true, saved: false })', "click('Save as PDF', '#tab')");
+      await step('bookSaved', 'saveAs({ ok: true, saved: true })', "click('Save as PDF', '#tab')");
       await step('all', go('All 71 entries'));
       for (const [name, tab] of [['darkWhen', 'What happens when'], ['darkRules', 'House rules'], ['darkBook', 'Handbook']]) await step(name, "theme('dark')", go(tab));
       await size(1024, 720);
@@ -133,16 +146,16 @@ app.whenReady().then(async () => {
     await step('waitRefused', "click('Cancel', 'side')", "fail('unknown')", "click('Approve', 'side')");
     // What was chosen shows where the buttons were, then the next one comes.
     await step('waitNod', 'fail(null)', "click('Approve', 'side')");
-    await wait(900);
+    await nextUp();
     await step('waitNext');
     await step('waitSkip', "click('Skip for now', 'side')");
     await step('waitReject', "click('Reject', 'side')", "type('Why not', 'Says the same as the other', 'side')", "click('Reject', 'side')");
-    await wait(900);
+    await nextUp();
     await step('waitRejected');
     await step('waitArrive', 'arrive()');
     await step('waitLeave', "click('Terms', '#tab nav')");
     await step('waitAsked', 'waiting()');
-    for (const name of ['waitOne', 'waitTwo', 'waitDone']) { await run("dict.click('Approve', 'side'); 0"); await wait(1100); await step(name); }
+    for (const name of ['waitOne', 'waitTwo', 'waitDone']) { await run("dict.click('Approve', 'side'); 0"); await nextUp(); await step(name); }
     // Michael's card for entries decided before he raised it.
     await step('waitLate', "raise('late', 'd-lead', 'd-rule2')", "click('Terms', '#tab nav')");
     // One he raised for something the app knows nothing about still asks.

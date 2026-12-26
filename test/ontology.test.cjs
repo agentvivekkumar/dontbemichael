@@ -825,7 +825,7 @@ const PLAIN = { short: 'Someone paid a fixed fee each month', topic: 'customers'
 
 test('short lines for approved entries: asked of Michael once, checked by the owner, never in what the team follows', (t) => {
   // Value: protects=an office of any age gets the easy screens, and nothing unapproved shows or reaches the team (owner 2026-12-25); fails_when=an older office is never asked, is asked each beat, lines show before the owner's check, a check over changed words is saved, or the team's copy or an entry's version moves; why_new=new field with its own writer path; seam=none
-  const { w, told, advance } = writer(t);
+  const { w, home, told, advance } = writer(t);
   w.ownerAdd('term', { name: 'Retainer client', definition: 'A customer billed a fixed monthly fee' });
   w.ownerAdd('rule', { text: 'Emails are archived, never deleted.' });
   w.ownerAdd('term', { name: 'Project', definition: 'Work after a deal is won' });
@@ -870,10 +870,21 @@ test('short lines for approved entries: asked of Michael once, checked by the ow
   // New words, old lines: they go, and Michael is asked for new ones.
   w.ownerEdit(got.id, { definition: 'A customer on a yearly plan' });
   assert.equal(w.read().approved.find((i) => i.id === got.id).plain, undefined);
-  // Kept over a restart, and asked again a day later, three times at most.
+  // Kept over a restart: lines approved, lines waiting for the owner, and how often Michael was asked.
+  send([{ id: id('Project'), ...PLAIN, short: 'Work we were hired to do' }]);
+  w.ownerPlain(rows());
+  send([{ id: got.id, ...PLAIN, short: 'Pays once a year' }]);
+  const lines = (x) => x.read().approved.map((i) => [i.id, i.plain, i.plainDraft, i.plainAskedAt, i.plainAsks]);
+  assert.ok(lines(w).some((l) => l[1]) && lines(w).some((l) => l[2]));
+  const reopened = () => lines(new Ontology({ home: () => home, now: () => 0, publish: () => 'd', nameOf: (x) => x, godId: () => 'god', ownerSaid: () => false, tell: () => {}, canTell: () => true, members: () => [], publishDelayMs: 1 }));
+  assert.deepEqual(reopened(), lines(w));
+  w.ownerEdit(got.id, { definition: 'A customer who pays yearly' });
+  // Asked again a day later, three times at most.
   const asks = () => told.filter((x) => /short lines to write/.test(x.subject)).length;
   for (let i = 0; i < 8; i++) { advance(25 * 60 * 60_000); w.tick(); }
   assert.equal(asks(), 4, 'the first, then three for the ones still without');
+  assert.ok(lines(w).some((l) => l[3] && l[4] === 3));
+  assert.deepEqual(reopened(), lines(w), 'and a restart does not start the count again');
 });
 
 test('a new entry comes to the owner with its short lines, approved together', (t) => {

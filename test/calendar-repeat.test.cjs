@@ -183,3 +183,45 @@ test('one event made to repeat, a series given an end, and what waits for the ow
     assert.match((await o.ask('calendar_update_event', { event_id: 'one', repeat_until: '2027-01-06' })).body.error, /does not repeat yet/);
   } finally { o.done(); }
 });
+
+test('a moved series takes its skipped dates and its last day along, so no date comes back and none is lost', async () => {
+  // Value: protects=guests never get a date that was taken out, or lose the last one; fails_when=EXDATE, RDATE or UNTIL keep the old time after a move, or a line that can't be read is sent on; why_new=0.7.4 ship review; seam=handleGoogleRequest with a fake Google
+  const o = office('send');
+  try {
+    const rule = 'RRULE:FREQ=WEEKLY;UNTIL=20270401T045959Z;BYDAY=WE';
+    const set = (recurrence) => { o.events.ser = { ...o.events.ser, start: at('2026-11-04T18:00:00-06:00'), end: at('2026-11-04T18:30:00-06:00'), recurrence }; };
+    const move = async (id, day, from, to, more = {}) => { const n = o.calls.length; const r = await o.ask('calendar_update_event', { event_id: id, applies_to: 'whole_series', start: `${day}T${from}:00-06:00`, end: `${day}T${to}:00-06:00`, ...more }); assert.equal(o.calls.length, n + (r.status === 200 ? 1 : 0)); return r.status === 200 ? o.calls.at(-1).body.recurrence : r.body.error; };
+    // An hour earlier: the skipped date follows, the last day is as it was.
+    set([rule, `EXDATE;TZID=${zone}:20261125T180000,20261223T180000`]);
+    assert.deepEqual(await move('ser_1230', '2026-12-30', '17:00', '17:30'), [rule, `EXDATE;TZID=${zone}:20261125T170000,20261223T170000`]);
+    // A day later, by the series' own id: a Wednesday that ended 31 March ends Thursday 1 April.
+    set([rule, 'EXDATE:20261126T000000Z']);
+    assert.deepEqual(await move('ser', '2026-11-05', '18:00', '18:30'), ['RRULE:FREQ=WEEKLY;UNTIL=20270402T045959Z;BYDAY=TH', `EXDATE;TZID=${zone}:20261126T180000`]);
+    // An end written as the last date's own start: moving later must not cut it off.
+    set(['RRULE:FREQ=WEEKLY;UNTIL=20270331T230000Z;BYDAY=WE']);
+    assert.deepEqual(await move('ser_1230', '2026-12-30', '19:00', '19:30'), ['RRULE:FREQ=WEEKLY;UNTIL=20270401T045959Z;BYDAY=WE']);
+    // An end earlier in the day than the call never counted that day, and still doesn't.
+    set(['RRULE:FREQ=WEEKLY;UNTIL=20270331T150000Z;BYDAY=WE']);
+    assert.deepEqual(await move('ser_1230', '2026-12-30', '09:00', '09:30'), ['RRULE:FREQ=WEEKLY;UNTIL=20270331T045959Z;BYDAY=WE']);
+    // A new pattern keeps the skipped dates, at the new time.
+    set([rule, `EXDATE;TZID=${zone}:20261223T180000`]);
+    assert.deepEqual(await move('ser_1230', '2026-12-30', '17:00', '17:30', { repeats: 'every_2_weeks' }), ['RRULE:FREQ=WEEKLY;INTERVAL=2', `EXDATE;TZID=${zone}:20261223T170000`]);
+    set([rule, 'RDATE;VALUE=PERIOD:20261224T180000/PT30M']);
+    assert.match(await move('ser_1230', '2026-12-30', '17:00', '17:30'), /pattern of its own/, 'not sent on half moved');
+  } finally { o.done(); }
+  // Another zone, and an all day series.
+  const m = moveSeries({ start: '2026-11-04T18:00:00-06:00', end: '2026-11-04T18:30:00-06:00', timeZone: zone, recurrence: [`RRULE:FREQ=WEEKLY;UNTIL=20270401T045959Z`, 'EXDATE:20261126T000000Z'] }, '2026-12-30T18:00:00-06:00', { start: '2026-12-30T18:00:00', end: '2026-12-30T18:30:00', timeZone: 'America/New_York' });
+  assert.deepEqual(m.recurrence, ['RRULE:FREQ=WEEKLY;UNTIL=20270401T035959Z', 'EXDATE;TZID=America/New_York:20261125T180000']);
+  const day = moveSeries({ start: '2026-11-04', end: '2026-11-05', recurrence: ['RRULE:FREQ=WEEKLY;UNTIL=20270331', 'EXDATE;VALUE=DATE:20261125'] }, '2026-12-30', { start: '2026-12-31', end: '2027-01-01' });
+  assert.deepEqual(day, { ok: true, start: '2026-11-05', end: '2026-11-06', recurrence: ['RRULE:FREQ=WEEKLY;UNTIL=20270401', 'EXDATE;VALUE=DATE:20261126'] });
+});
+
+test('a change to one date reaches that date only', async () => {
+  // Value: protects=the other dates and their guests; fails_when=one_date is sent to the series; why_new=owner 2026-12-24, only delete was covered; seam=handleGoogleRequest with a fake Google
+  const o = office('send');
+  try {
+    assert.equal((await o.ask('calendar_update_event', { event_id: 'ser_1230', applies_to: 'one_date', start: '2026-12-31T10:00:00-06:00', end: '2026-12-31T10:30:00-06:00' })).status, 200);
+    assert.deepEqual(o.calls.map((c) => [c.method, c.id]), [['PATCH', 'ser_1230']]);
+    assert.equal(o.calls[0].body.recurrence, undefined);
+  } finally { o.done(); }
+});

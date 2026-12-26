@@ -40,10 +40,15 @@ const same = (a: CalendarHeldInput, b: HeldCalendarChange): boolean =>
   // is its own card, never answered by another's (0.5.9 ship review).
   && JSON.stringify(a.patch ?? null) === JSON.stringify(b.patch ?? null);
 
+/** One event can be on two calendars of an account under one id, and changing
+ *  one is not changing the other (0.7.4 ship review). "primary" is the
+ *  account's own calendar, whose id is its address. */
+const onCalendar = (calendarId: string, account: string): string => (calendarId === 'primary' ? account : calendarId).toLowerCase();
+
 /** A member's newer request `b` for the same event does everything its older
  *  one `a` asked: the same fields and guests, with new values or more. */
 const covers = (b: HeldCalendarChange, a: HeldCalendarChange): boolean => {
-  if (a.agentId !== b.agentId || a.accountId !== b.accountId || a.eventId !== b.eventId || (a.notify && !b.notify)) return false;
+  if (a.agentId !== b.agentId || a.accountId !== b.accountId || a.eventId !== b.eventId || onCalendar(a.calendarId, a.account) !== onCalendar(b.calendarId, b.account) || (a.notify && !b.notify)) return false;
   if (b.kind === 'cancel') return true;
   if (a.kind === 'cancel') return false;
   const has = (mine: string[] | undefined, theirs: string[] | undefined): boolean => (theirs ?? []).every((x) => (mine ?? []).some((y) => y.toLowerCase() === x.toLowerCase()));
@@ -135,9 +140,9 @@ export class CalendarHeldStore {
 
   /** A member deleted an event: the cards waiting for it go too, since there is
    *  nothing left to approve. A whole series takes the cards for its dates. */
-  eventGone(byAgentId: string, accountId: string, eventId: string): void {
+  eventGone(byAgentId: string, accountId: string, calendarId: string, eventId: string): void {
     this.load();
-    const gone = this.list.filter((h) => h.state === 'waiting' && h.accountId === accountId && (h.eventId === eventId || h.eventId.startsWith(`${eventId}_`)));
+    const gone = this.list.filter((h) => h.state === 'waiting' && h.accountId === accountId && onCalendar(h.calendarId, h.account) === onCalendar(calendarId, h.account) && (h.eventId === eventId || h.eventId.startsWith(`${eventId}_`)));
     if (!gone.length) return;
     this.list = this.list.filter((h) => !gone.includes(h));
     try { this.save(); } catch { /* gone from the list shown; Approve would find no event */ }

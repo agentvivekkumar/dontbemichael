@@ -45,7 +45,7 @@ export interface GoogleRequestDeps {
    *  False when it could not be kept. */
   hold?: (h: Omit<HeldCalendarChange, 'id' | 'state' | 'created'>) => boolean;
   /** An event a member deleted: cards waiting to change it go too. */
-  eventGone?: (agentId: string, accountId: string, eventId: string) => void;
+  eventGone?: (agentId: string, accountId: string, calendarId: string, eventId: string) => void;
   audit?: (event: Record<string, unknown>) => void;
   /** API bases, for tests. */
   calendarApi?: string;
@@ -217,7 +217,7 @@ async function targetOf(read: (id: string) => Promise<GEvent>, id: string, b: Re
 const MOVE_REFUSED = {
   kind: 'A series stays all day, or stays timed. Nothing was changed. Make a new event for the other kind.',
   far: 'For whole_series, start and end are the new time of the date whose event_id you gave, and that time is a whole repeat or more away from it. Nothing was changed. Read the event and give its new time.',
-  pattern: 'This series repeats on a pattern of its own, so its day can\'t be moved here. Nothing was changed. The owner can move it in Google Calendar; tell Michael.'
+  pattern: 'This series repeats on a pattern of its own, so it can\'t be moved here. Nothing was changed. The owner can move it in Google Calendar; tell Michael.'
 } as const;
 
 /** Puts a change to how an event repeats, or to when a whole series is, into
@@ -233,7 +233,7 @@ function seriesBody(p: Record<string, unknown>, b: Record<string, unknown>, cur:
   let lines = cur.recurrence;
   if (slot !== undefined && (p.start || p.end)) {
     if (!isDay(start0) && (!tz || !validZone(tz))) return repeatProblem(undefined, start0, tz);
-    const m = moveSeries({ start: start0, end: end0, timeZone: cur.start?.timeZone, recurrence: repeats ? [`RRULE:${REPEATS[repeats]}`] : lines ?? [] }, slot, { start: whenOf(p.start), end: whenOf(p.end), timeZone: asked });
+    const m = moveSeries({ start: start0, end: end0, timeZone: cur.start?.timeZone, recurrence: repeats ? [`RRULE:${REPEATS[repeats]}`, ...(lines ?? []).filter((l) => /^EXDATE/i.test(l))] : lines ?? [] }, slot, { start: whenOf(p.start), end: whenOf(p.end), timeZone: asked });
     if (!m.ok) return MOVE_REFUSED[m.why];
     if (m.start) p.start = at(m.start);
     if (m.end) p.end = at(m.end);
@@ -446,7 +446,7 @@ export async function handleGoogleRequest(deps: GoogleRequestDeps, agentId: stri
             }
           }
           await api(deps, acct.id, `${cal}/calendars/${calendarId}/events/${enc(target)}?sendUpdates=${sendUpdates(body)}`, { method: 'DELETE' });
-          deps.eventGone?.(agentId, acct.id, target);
+          deps.eventGone?.(agentId, acct.id, calRaw, target);
           return { status: 200, body: { account: acct.email, deleted: target, ...(on.slot !== undefined ? { whole_series: true } : {}), attendees_told: sendUpdates(body) === 'all' } };
         }
         case 'calendar_respond': {

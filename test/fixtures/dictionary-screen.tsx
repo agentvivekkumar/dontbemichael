@@ -73,7 +73,7 @@ const base: Record<string, unknown> = {
     view.approved = view.approved.map((i) => { const r = rows.find((x) => x.id === i.id); return r ? { ...i, plain: r.plain, plainDraft: undefined } : i; });
     return { count: rows.length } as never;
   }),
-  ontologyHandbook: (doc: unknown) => { calls.push(['handbook', doc]); return Promise.resolve({ ok: true, saved: true }); },
+  ontologyHandbook: (doc: unknown) => { calls.push(['handbook', doc]); return Promise.resolve(saveAnswer); },
   ontologyRetire: (id: string) => (view.approved.some((i) => i.id === id) ? change('retire', [id], () => drop(id)) : Promise.resolve({ ok: false, error: 'gone' })),
   ontologyMerge: (from: string, into: string) => change('merge', [from, into], () => {
     const gone = view.approved.find((i) => i.id === from)!;
@@ -127,6 +127,7 @@ const typeIn = (el: HTMLInputElement | HTMLTextAreaElement, value: string): void
 };
 const pop = (): HTMLElement | null => document.querySelector('body > [role="dialog"]');
 const look = (): HTMLElement | null => document.querySelector('.cth-titlebar-drag [role="dialog"]');
+let saveAnswer: { ok: boolean; saved?: boolean } = { ok: true, saved: true };
 const side = (): HTMLElement | null => document.querySelector('#tab aside, #tab [data-dict-solo]');
 (window as unknown as { dict: unknown }).dict = {
   theme: (name: 'light' | 'dark') => setAppTheme(name),
@@ -198,9 +199,11 @@ const side = (): HTMLElement | null => document.querySelector('#tab aside, #tab 
   waiting: () => useStore.getState().openDictionary(undefined, true),
   /** A calendar card from Ryan, a question from a member in no department and one from the manager. */
   people: () => {
+    const now = Date.now();
     useStore.setState((s) => ({ agents: [...s.agents, { id: 'research', name: 'Pete', description: 'Research: looks things up' }, { id: 'god', name: 'Morgan', isGod: true }] }) as never);
     held = [{ id: 'h1', agentId: 'ryan', accountId: 'a', account: 'hello@example.com', calendarId: 'primary', eventId: 'e', title: 'Launch call', kind: 'invite', what: { invite: ['sam@example.com'] }, notify: true, state: 'waiting', created: Date.now() }];
-    for (const who of ['research', 'god']) raised.push({ id: `q-${who}`, title: 'A plain question', status: 'waiting', assignee: who, createdAt: ago(0), humanQA: [{ q: 'Is this right?', askedAt: ago(0), raisedBy: who, kind: 'text' }] } as never);
+    // Newest first on Needs you: each has its own moment, so their order never depends on the clock.
+    for (const [who, ms] of [['research', 0], ['god', 20]] as const) raised.push({ id: `q-${who}`, title: 'A plain question', status: 'waiting', assignee: who, createdAt: new Date(now - ms).toISOString(), humanQA: [{ q: 'Is this right?', askedAt: new Date(now - ms).toISOString(), raisedBy: who, kind: 'text' }] } as never);
     refreshNeedsYou();
   },
   view: (v: string) => useStore.getState().setFloorView(v as never),
@@ -214,6 +217,8 @@ const side = (): HTMLElement | null => document.querySelector('#tab aside, #tab 
     b.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
     b.click();
   },
+  /** What the app answers the next Save as PDF. */
+  saveAs: (r: typeof saveAnswer) => { saveAnswer = r; },
   /** A press on the empty page, outside anything open. */
   outside: () => { document.querySelector('#email')!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); },
   tick: (name: string) => all<HTMLInputElement>('#tab input[type="checkbox"]').find((x) => x.getAttribute('aria-label') === `Pick ${name}`)!.click(),

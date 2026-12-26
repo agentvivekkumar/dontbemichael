@@ -64,8 +64,12 @@ test('a member is told in its inbox as it resumes, recorded once delivered', asy
     assert.deepEqual(hive.tellToolChanges('nick', false, google), []);
     assert.deepEqual(hive.tellToolChanges('nick', true, google), []);
     assert.deepEqual(hive.tellToolChanges('pam', true, {}), [], 'no tools of ours');
-    assert.equal(hive.tellToolChanges('pam', true, google).length, 3);
     const box = path.join(hive.root(), 'agents', 'pam', 'inbox');
+    fs.renameSync(box, `${box}.away`);
+    fs.writeFileSync(box, '');
+    assert.deepEqual(hive.tellToolChanges('pam', true, google), [], 'nothing was delivered');
+    fs.rmSync(box); fs.renameSync(`${box}.away`, box);
+    assert.equal(hive.tellToolChanges('pam', true, google).length, 3, 'so it is told at the next start');
     const got = fs.readdirSync(box).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(fs.readFileSync(path.join(box, f), 'utf8')));
     assert.deepEqual(got.map((m) => m.subject), [T.TOOLS_CHANGED_SUBJECT]);
     assert.match(got[0].body, /repeats/);
@@ -76,5 +80,7 @@ test('a member is told in its inbox as it resumes, recorded once delivered', asy
 test('every member start runs the check with its real resume flag and tool servers', () => {
   const main = fs.readFileSync(path.join(ROOT, 'src/main/index.ts'), 'utf8');
   assert.match(main, /hive\.tellToolChanges\(opts\.hive\.id, didResume, ownToolServers\)/);
-  assert.match(main, /wantsGoogle && \{ \[GOOGLE_MCP_SERVER\]: mdGoogleScriptPath\(\) \}/);
+  // Each server of the app's own: one left out would never be checked.
+  const own = main.match(/Object\.assign\(ownToolServers,[^;]+;/)[0];
+  for (const name of ['mdMail', 'mdIntegrations', 'mdGit', 'mdWhatsApp', 'mdGoogle']) assert.ok(own.includes(`${name}ScriptPath()`), name);
 });

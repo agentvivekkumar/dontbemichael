@@ -216,6 +216,14 @@ test('the owner\'s words count from a message to Michael or another card, never 
   assert.ok(stillOpen(signups, { ...later, said: 'the EU question can wait' }, { cards }));
 });
 
+test('a card the owner closed after answering brings nothing back', () => {
+  // Value: protects=the owner is not asked about work they closed; fails_when=closing counts for an agent, or for an answer given after it; why_new=0.7.4 ship review; seam=none
+  const left = (closed) => L.leftoversToDecide([{ id: 'c1', title: 'Sign ups', status: 'done', humanQA: [signups], ...closed }], 0, rule()).length;
+  assert.equal(left({ closedBy: 'owner', closedAt: '2026-12-24T15:40:00.000Z' }), 0);
+  assert.equal(left({ closedBy: 'owner', closedAt: '2026-12-24T15:00:00.000Z' }), 1);
+  assert.equal(left({ closedBy: 'god', closedAt: '2026-12-24T15:40:00.000Z' }), 1);
+});
+
 test('"now" counts only when the question is really back, by its place and not its time', () => {
   // Value: protects=a skipped question is asked again, not only said to be; fails_when=a report, a withdrawn or an old question counts, or a wrong askedAt hides a real one; why_new=owner 2026-12-24 (two "now" questions waited days); seam=none
   const now = { decision: 'now' };

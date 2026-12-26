@@ -102,6 +102,55 @@ export const withRepeatEnd = (lines: readonly string[], end: RepeatEnd, start: s
 export const dayIn = (v: string, timeZone?: string): string => clockText(clockOf(v, timeZone), true);
 export const weekdayIn = (v: string, timeZone?: string): number => new Date(clockOf(v, timeZone)).getUTCDay();
 
+/**
+ * The recurrence lines of a series whose dates move by `by` of clock time.
+ * Google keeps a skipped date (EXDATE), an added one (RDATE) and the last day
+ * as moments of their own: left behind, a skipped date comes back for the
+ * guests and the last one is lost (0.7.4 ship review). Null when a line can't
+ * be read, so it is never sent on half moved.
+ */
+function moveLines(lines: readonly string[], first: number, by: number, day: boolean, from?: string, to?: string): string[] | null {
+  if (by === 0 && from === to) return [...lines];
+  const compact = (v: string): string => v.replace(/[-:]/g, '');
+  const days = Date.parse(clockText(first + by, true)) - Date.parse(clockText(first, true));
+  const clockIn = (v: string, zone?: string): number | null => {
+    const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z?))?$/i.exec(v.trim());
+    if (!m) return null;
+    const at = m[4] ? clockOf(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}${m[7].toUpperCase()}`, zone) : Date.parse(`${m[1]}-${m[2]}-${m[3]}T00:00:00Z`);
+    return Number.isNaN(at) ? null : at;
+  };
+  const out: string[] = [];
+  for (const l of lines) {
+    const dates = /^(EXDATE|RDATE)((?:;[^:]*)?):(.*)$/i.exec(l);
+    if (dates) {
+      const own = /;TZID=([^;]+)/i.exec(dates[2])?.[1];
+      if (own && !validZone(own)) return null;
+      const moved: string[] = [];
+      for (const v of dates[3].split(',')) {
+        const timed = /T/i.test(v);
+        const at = clockIn(v, own ?? from);
+        if (at === null || timed === day) return null;
+        // Read in the zone it is written in, moved in the series' own.
+        const clock = timed && own && from && own !== from ? clockAt(momentOf(clockText(at, false), own).getTime(), from) : at;
+        moved.push(compact(clockText(clock + by, day)));
+      }
+      out.push(`${dates[1]}${day ? ';VALUE=DATE' : to ? `;TZID=${to}` : ''}:${moved.join(',')}`);
+      continue;
+    }
+    const until = isRule(l) ? partsOf(l).find(([k]) => k === 'UNTIL')?.[1] : undefined;
+    if (until === undefined) { out.push(l); continue; }
+    const at = clockIn(until, from);
+    if (at === null) return null;
+    // The last day a date can fall on, then the same number of days on.
+    const midnight = Date.parse(clockText(at, true));
+    const last = midnight - (/T/i.test(until) && at - midnight < first - Date.parse(clockText(first, true)) ? DAY_MS : 0);
+    if (!days && last === midnight && from === to && (day || !/T/i.test(until) || at - midnight >= first + by - Date.parse(clockText(first + by, true)))) { out.push(l); continue; }
+    const [[, end]] = endPart({ until: clockText(last + days, true) }, day ? clockText(first, true) : '', to);
+    out.push(lineOf(partsOf(l).map(([k, v]) => [k, k === 'UNTIL' ? end : v])));
+  }
+  return out;
+}
+
 export type SeriesMove =
   | { ok: true; start?: string; end?: string; recurrence?: string[] }
   | { ok: false; why: 'kind' | 'far' | 'pattern' };
@@ -130,11 +179,15 @@ export function moveSeries(series: { start: string; end: string; timeZone?: stri
     ...(given.start !== undefined ? { start: clockText(first + by, day) } : {}),
     ...(given.end !== undefined ? { end: clockText(last + endBy, day) } : {})
   };
-  if (clockText(first, true) === clockText(first + by, true)) return out;
+  const newZone = given.start !== undefined ? zone : series.timeZone;
+  const lines = moveLines(series.recurrence, first, by, day, series.timeZone, newZone);
+  if (!lines) return { ok: false, why: 'pattern' };
+  const moved = (next: string[]): SeriesMove => (next.some((l, i) => l !== series.recurrence[i]) ? { ...out, recurrence: next } : out);
+  if (clockText(first, true) === clockText(first + by, true)) return moved(lines);
   // Another day: a pattern that names its day has to name the new one.
   if (!rule || rule.other || rule.days.length > 1) return { ok: false, why: 'pattern' };
-  if (!rule.days.length) return out;
+  if (!rule.days.length) return moved(lines);
   if (rule.freq !== 'WEEKLY' || rule.days[0] !== WEEKDAYS[new Date(first).getUTCDay()]) return { ok: false, why: 'pattern' };
   const to = WEEKDAYS[new Date(first + by).getUTCDay()];
-  return { ...out, recurrence: series.recurrence.map((l) => (isRule(l) ? lineOf(partsOf(l).map(([k, v]) => [k, k === 'BYDAY' ? to : v])) : l)) };
+  return moved(lines.map((l) => (isRule(l) ? lineOf(partsOf(l).map(([k, v]) => [k, k === 'BYDAY' ? to : v])) : l)));
 }

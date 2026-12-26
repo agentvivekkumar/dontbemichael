@@ -1743,7 +1743,7 @@ function googleRequestDeps(): GoogleRequestDeps {
     tellMichael: (subject, text) => { try { if (hive.enabled()) hive.send({ to: hiveGodId(), act: 'inform', subject: subject.slice(0, 200), body: text }, 'integrations'); } catch (e) { console.error('[google] tell', e); } },
     // Outside guests under Send on approval: the exact change waits on Needs you.
     hold: (h) => calendarHeld.hold(h),
-    eventGone: (agentId, accountId, eventId) => calendarHeld.eventGone(agentId, accountId, eventId),
+    eventGone: (agentId, accountId, calendarId, eventId) => calendarHeld.eventGone(agentId, accountId, calendarId, eventId),
     audit: (event) => { try { hive.appendLog(event); } catch { /* best-effort */ } }
   };
 }
