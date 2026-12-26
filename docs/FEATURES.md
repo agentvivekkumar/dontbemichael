@@ -285,9 +285,9 @@ moving, and brings you only the decisions that need you.
   replies; click one for what it means here, or look any word up from the book button in the top bar. Your own values (such as your financial year) stay in
   Company foundations; the dictionary says what the words mean. Everything that needs your
   approval is also on its screen, under To approve, one at a time.
-  Four easier ways to read it: What happens when, House rules, Quick cards (one yes or no question at
-  a time) and a Handbook in chapters that saves as a PDF. Michael writes the short lines for them and
-  you approve them; the words the team follows stay the same.
+  Three easier ways to read it: What happens when, House rules and a Handbook in chapters that saves
+  as a PDF. Michael writes the short lines for them and you approve them; the words the team follows
+  stay the same.
   Once a few terms are approved, the team is asked once whether any of them are related.
 
 ### 6. You stay in charge

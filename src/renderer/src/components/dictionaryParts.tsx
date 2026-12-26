@@ -173,11 +173,11 @@ export function AddEntry({ kind: start, terms, onDone }: { kind: OntologyKind; t
 }
 
 /** One entry in full: its meaning, who said it, its past, what it is tied to, and the owner's edits. */
-export function Entry({ item, dict, onOpen, onGone, edit = false }: { item: ApprovedItem; dict: Dictionary; onOpen: (id: string) => void; onGone: (next?: string) => void; /** Opened to be changed. */ edit?: boolean }) {
+export function Entry({ item, dict, onOpen, onGone }: { item: ApprovedItem; dict: Dictionary; onOpen: (id: string) => void; onGone: (next?: string) => void }) {
   const { t } = useTranslation();
   const day = useDay();
   const who = useWhoSaid();
-  const [mode, setMode] = useState<'view' | 'edit' | 'merge' | 'retire'>(edit ? 'edit' : 'view');
+  const [mode, setMode] = useState<'view' | 'edit' | 'merge' | 'retire'>('view');
   const [into, setInto] = useState('');
   const [showPast, setShowPast] = useState(false);
   const { busy, error, run, clear } = useDictionaryCall();

@@ -160,7 +160,7 @@ test('the dictionary is found, read and fixed on its tab and beside a word on a 
     assert.deepEqual(s.waitList.rows, [], 'one at a time, not a list');
     assert.equal(s.waitList.side.title, 'Site survey');
     for (const words of [/1 of 4 to approve/, /A first look at the place before we quote\./, /Needed for: Quoting a new job/, /Kelly, /, /as the client put it/, /Approve\s+Edit\s+Merge into\s+Reject/, /Next: Warm lead\s+Skip for now/]) assert.match(s.waitList.side.text, words);
-    assert.match(s.waitList.side.text, /How it will show under Work[^]*A visit before we quote[^]*Visit first[^]*Do we visit before we quote\? Yes/, 'with the few words the Dictionary will use');
+    assert.match(s.waitList.side.text, /How it will show under Work[^]*A visit before we quote[^]*Visit first/, 'with the few words the Dictionary will use');
     assert.doesNotMatch(s.waitList.focus, /^Approve/, 'no answer is focused for the owner');
     assert.equal(s.waitHeld.side.title, 'Site survey');
     assert.ok(s.waitHeld.typed.includes('Half typed'), 'words being typed stay');
@@ -214,13 +214,14 @@ test('the dictionary is found, read and fixed on its tab and beside a word on a 
   });
 });
 
-test('the easy screens: by what happens, as house rules, as quick cards and as a handbook', { timeout: 120000 }, async () => {
-  // Value: protects=an owner with little time can take the dictionary in, in an office of any age, and nothing shows before they check it (owner 2026-12-25); fails_when=an older office opens on an empty screen, unchecked lines show, a rule is left out of House rules or the Handbook, a card saves an answer, or a tab scrolls sideways; why_new=new screens; seam=none; no_claim=the colors
+test('the easy screens: by what happens, as house rules and as a handbook', { timeout: 120000 }, async () => {
+  // Value: protects=an owner with little time can take the dictionary in, in an office of any age, and nothing shows before they check it (owner 2026-12-25); fails_when=an older office opens on an empty screen, unchecked lines show, a rule is left out of House rules or the Handbook, or a tab scrolls sideways; why_new=new screens; seam=none; no_claim=the colors
   await walk('ways', (s) => {
     const way = (step) => s[step].way;
     const last = (step) => s[step].calls.at(-1);
     // Before any short lines: the list opens, and every tab still says something true.
     assert.deepEqual(way('old').on, ['All 71 entries']);
+    assert.deepEqual(way('old').ways, ['What happens when', 'House rules', 'Handbook', 'All 71 entries']);
     assert.deepEqual(way('oldWhen').sits, []);
     assert.ok(s.oldWhen.status.some((x) => /no short lines/.test(x)));
     assert.equal(way('oldRules').full.length, 5, 'rules read in full');
@@ -254,13 +255,6 @@ test('the easy screens: by what happens, as house rules, as quick cards and as a
     assert.deepEqual(way('rules').cols, { ask: ['Give a credit over $200'], never: ['Start a rush job before it is paid'], always: ['Tell a customer the same day a job runs late'] });
     assert.equal(way('rules').full.length, 2, 'the ones without short lines are not left out');
     assert.equal(s.rulesEntry.side.title, 'Give a credit over $200');
-    // Quick cards: told apart, changed on the entry, never saved.
-    assert.match(s.cardSame.status.join(' '), /Your team agrees with you/);
-    assert.match(s.cardOther.status.join(' '), /Your team works the other way/);
-    assert.ok(s.cardChange.typed.length > 0, 'Change this opens it to be changed');
-    assert.equal(way('cardEnd').title, 'You agree on 2 of 3');
-    assert.equal(way('cardEnd').full.length, 1);
-    assert.deepEqual(s.cardEnd.calls, s.when.calls, 'no answer is saved or sent');
     // The handbook: every entry in a chapter, and the same in the file.
     assert.equal(way('book').title, 'The Harbor Studio handbook');
     assert.deepEqual(way('book').chapters, ['Money 3', 'Customers 3', 'Work 2', 'Everything else 63']);

@@ -236,7 +236,6 @@ test('7. asked for the short lines of approved entries, Michael sends all of the
     TEN.forEach(([kind, , , stance], i) => { if (kind === 'rule') assert.equal(got[i].plainDraft.stance, stance, TEN[i][2]); });
     assert.ok(got.filter((i) => i.plainDraft.when).length >= 7, 'most decide a situation');
     TEN.forEach(([kind], i) => { if (kind === 'rule') assert.ok(got[i].plainDraft.when, `${TEN[i][2]} has no situation`); });
-    assert.ok(got.filter((i) => i.plainDraft.question).length >= 5, 'most answer a question');
     for (const i of got) assert.doesNotMatch(JSON.stringify(i.plainDraft), /[\u2013\u2014]|the owner/i);
     assert.equal(o.hive.inbox('pam').length + o.hive.inbox('toby').length, 0, 'nobody else is asked');
   });

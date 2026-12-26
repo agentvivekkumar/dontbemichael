@@ -1,9 +1,9 @@
 /**
  * How a dictionary entry shows on the owner's easy screens
- * (docs/designs/dictionary-screen.md, section 6): a short line, a topic, the
- * situation it decides and a yes or no question. The approved words are what
- * the team follows; these only show them, so they are never in the copy agents
- * read and changing them makes no new version.
+ * (docs/designs/dictionary-screen.md, section 6): a short line, a topic and the
+ * situation it decides. The approved words are what the team follows; these
+ * only show them, so they are never in the copy agents read and changing them
+ * makes no new version.
  *
  *   a new entry's card ─► Michael writes them on the draft ─► the owner approves both
  *   an approved entry without them ─► Michael writes them ─► plainDraft
@@ -27,16 +27,12 @@ export interface EntryPlain {
   /** A situation it decides, and what the team does then. Both or neither. */
   when?: string;
   then?: string;
-  /** A yes or no question the approved words answer. Both or neither. */
-  question?: string;
-  answer?: 'yes' | 'no';
 }
 
 export const SHORT_MAX = 90;
 export const RULE_SHORT_MAX = 60;
 export const WHEN_MAX = 90;
 export const THEN_MAX = 40;
-export const QUESTION_MAX = 140;
 export const shortMax = (kind: OntologyKind): number => (kind === 'rule' ? RULE_SHORT_MAX : SHORT_MAX);
 
 /** What Michael sent, read strictly: what is wrong is said, never cut mid word. */
@@ -44,9 +40,9 @@ export function readPlain(kind: OntologyKind, v: unknown): { plain: EntryPlain }
   if (kind === 'relation') return { problem: 'a relationship needs no short lines' };
   const o = (v && typeof v === 'object' && !Array.isArray(v) ? v : {}) as Record<string, unknown>;
   const text = (k: string): string => line(o[k], 1000);
-  const short = text('short'), when = text('when'), then = text('then'), question = text('question');
+  const short = text('short'), when = text('when'), then = text('then');
   if (!short) return { problem: '"short" is missing' };
-  for (const [k, s, max] of [['short', short, shortMax(kind)], ['when', when, WHEN_MAX], ['then', then, THEN_MAX], ['question', question, QUESTION_MAX]] as const) {
+  for (const [k, s, max] of [['short', short, shortMax(kind)], ['when', when, WHEN_MAX], ['then', then, THEN_MAX]] as const) {
     if (s.length > max) return { problem: `"${k}" is ${s.length} characters; the most is ${max}` };
   }
   const topic = PLAIN_TOPICS.find((t) => t === text('topic').toLowerCase());
@@ -54,14 +50,10 @@ export function readPlain(kind: OntologyKind, v: unknown): { plain: EntryPlain }
   const stance = PLAIN_STANCES.find((s) => s === text('stance').toLowerCase());
   if (!stance && (kind === 'rule' || when)) return { problem: '"stance" is one of ask, never, always' };
   if (!when !== !then) return { problem: '"when" and "then" go together' };
-  const said = text('answer').toLowerCase();
-  const answer = said === 'yes' || said === 'no' ? said : undefined;
-  if (question && !answer) return { problem: '"answer" is yes or no' };
   return { plain: {
     short, topic,
     ...(stance && (kind === 'rule' || when) ? { stance } : {}),
-    ...(when ? { when, then } : {}),
-    ...(question ? { question, answer } : {})
+    ...(when ? { when, then } : {})
   } };
 }
 
@@ -72,7 +64,7 @@ export function cleanPlain(kind: OntologyKind, v: unknown): EntryPlain | undefin
 }
 
 /** What the short lines are, for the app's requests to Michael. */
-export const PLAIN_FIELDS = `"short": for a term, what it means in everyday words, up to ${SHORT_MAX} characters; for a rule, only the thing itself, as a phrase that starts with a verb and reads on from "They ask you first", "They never do" or "They always do", such as "Delete an email", up to ${RULE_SHORT_MAX}. "topic": one of ${PLAIN_TOPICS.join(', ')} (inbox is email and the calendar, work is what we do for customers, public is what we say in public, safety is passwords, security and live systems). "stance": "ask" when the team asks the owner first, "never" or "always"; every rule needs it, a term only with "when". "when" and "then": the moment someone here meets it, up to ${WHEN_MAX}, and what the team does then, up to ${THEN_MAX}, such as "A stranger emails to sell us something" and "No reply", or "An email looks like clutter" and "Archived, never deleted". The owner looks entries up this way first, so every rule gets one, and so does every term whose meaning changes what is done or how something is counted; leave both out only for a term that decides nothing. "question" and "answer": a question to the owner about what the team does that the entry's own words answer, up to ${QUESTION_MAX}, and "yes" or "no", such as "A stranger emails to sell you software. Does your team reply?" and "no"; leave both out when none fits. The owner reads all of it: call the owner "you" and never "the owner", and the team "your team" or nothing, such as "Ask you first". Say nothing the entry itself does not say, in plain words, with no dashes.`;
+export const PLAIN_FIELDS = `"short": for a term, what it means in everyday words, up to ${SHORT_MAX} characters; for a rule, only the thing itself, as a phrase that starts with a verb and reads on from "They ask you first", "They never do" or "They always do", such as "Delete an email", up to ${RULE_SHORT_MAX}. "topic": one of ${PLAIN_TOPICS.join(', ')} (inbox is email and the calendar, work is what we do for customers, public is what we say in public, safety is passwords, security and live systems). "stance": "ask" when the team asks the owner first, "never" or "always"; every rule needs it, a term only with "when". "when" and "then": the moment someone here meets it, up to ${WHEN_MAX}, and what the team does then, up to ${THEN_MAX}, such as "A stranger emails to sell us something" and "No reply", or "An email looks like clutter" and "Archived, never deleted". The owner looks entries up this way first, so every rule gets one, and so does every term whose meaning changes what is done or how something is counted; leave both out only for a term that decides nothing. The owner reads all of it: call the owner "you" and never "the owner", and the team "your team" or nothing, such as "Ask you first". Say nothing the entry itself does not say, in plain words, with no dashes.`;
 
 /** Approved entries whose short lines wait for the owner's one check. */
 export const toCheck = (items: ApprovedItem[]): ApprovedItem[] => items.filter((i) => !!i.plainDraft && !i.plain);
@@ -95,15 +87,6 @@ export function chapters(items: ApprovedItem[]): Chapter[] {
     topic,
     items: items.filter((i) => topicOf(i) === topic).sort((a, b) => rank[a.kind] - rank[b.kind] || plainTitle(a, items).localeCompare(plainTitle(b, items)))
   })).filter((c) => c.items.length > 0);
-}
-
-/** One round of quick cards, in an order of its own each time. */
-export const CARDS_PER_ROUND = 8;
-export function cardRound(items: ApprovedItem[], seen: string[], random: () => number = Math.random): string[] {
-  const all = items.filter((i) => i.plain?.question).map((i) => i.id);
-  const mix = (ids: string[]): string[] => ids.map((id) => ({ id, at: random() })).sort((a, b) => a.at - b.at).map((x) => x.id);
-  // The ones not seen yet first, then round again.
-  return [...mix(all.filter((id) => !seen.includes(id))), ...mix(all.filter((id) => seen.includes(id)))].slice(0, CARDS_PER_ROUND);
 }
 
 // ─── The handbook as a file ────────────────────────────────────────────────

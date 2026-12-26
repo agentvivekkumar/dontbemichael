@@ -5,7 +5,7 @@ import { departmentInk, type DepartmentName } from '@/design/tokens';
 import { family } from '@/scene/studio/theme';
 import type { OntologyFields, OntologyKind } from '@shared/ontology';
 import {
-  PLAIN_STANCES, PLAIN_TOPICS, QUESTION_MAX, THEN_MAX, WHEN_MAX, cleanPlain, shortMax,
+  PLAIN_STANCES, PLAIN_TOPICS, THEN_MAX, WHEN_MAX, cleanPlain, shortMax,
   type EntryPlain, type PlainStance, type PlainTopic
 } from '@shared/ontologyPlain';
 import { Icon, type IconName } from './Icon';
@@ -73,13 +73,13 @@ export function WhenThen({ plain }: { plain: EntryPlain }) {
 
 // ─── Typing them ─────────────────────────────────────────────────────────
 
-export type PlainForm = Record<'short' | 'topic' | 'stance' | 'when' | 'then' | 'question' | 'answer', string>;
+export type PlainForm = Record<'short' | 'topic' | 'stance' | 'when' | 'then', string>;
 export const plainForm = (p?: EntryPlain): PlainForm => ({
-  short: p?.short ?? '', topic: p?.topic ?? 'other', stance: p?.stance ?? 'always', when: p?.when ?? '', then: p?.then ?? '', question: p?.question ?? '', answer: p?.answer ?? 'yes'
+  short: p?.short ?? '', topic: p?.topic ?? 'other', stance: p?.stance ?? 'always', when: p?.when ?? '', then: p?.then ?? ''
 });
 /** What the fields say, or undefined while they can't be saved. */
 export const plainOf = (kind: OntologyKind, v: PlainForm): EntryPlain | undefined => cleanPlain(kind, v);
-const blank = (v: PlainForm): boolean => ![v.short, v.when, v.then, v.question].some((s) => s.trim());
+const blank = (v: PlainForm): boolean => ![v.short, v.when, v.then].some((s) => s.trim());
 /** Whether the fields can be saved: filled in properly, or left empty altogether. */
 export const plainReady = (kind: OntologyKind, v: PlainForm): boolean => kind === 'relation' || blank(v) || !!plainOf(kind, v);
 /** The value an edit sends: the lines, null once they were emptied, nothing when there never were any. */
@@ -111,8 +111,6 @@ export function PlainFields({ kind, values, onChange, disabled }: { kind: Ontolo
       {field('stance', t('ontology.plain.stance'), pick('stance', PLAIN_STANCES, 'stance'), '1 1 200px')}
       {field('when', t('ontology.plain.when'), text('when', WHEN_MAX), '3 1 280px')}
       {field('then', t('ontology.plain.then'), text('then', THEN_MAX), '2 1 190px')}
-      {field('question', t('ontology.plain.question'), text('question', QUESTION_MAX), '3 1 200px')}
-      {field('answer', t('ontology.plain.answer'), pick('answer', ['yes', 'no'], 'answer'), '0 1 80px')}
     </div>
   );
 }
@@ -129,7 +127,6 @@ export function PlainPreview({ item }: { item: OntologyFields }) {
         {item.kind === 'rule' && p.stance ? t(`ontology.plain.rule.${p.stance}`, { what: p.short }) : p.short}
       </div>
       <WhenThen plain={p} />
-      {p.question && <div dir="auto" style={{ fontSize: 13, lineHeight: '19px', color: 'var(--cth-ink-2)' }}>{p.question} <b style={{ fontWeight: 600, color: 'var(--cth-ink)' }}>{t(`ontology.answer.${p.answer!}`)}</b></div>}
     </div>
   );
 }

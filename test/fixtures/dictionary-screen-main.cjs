@@ -32,11 +32,9 @@ app.whenReady().then(async () => {
     if (process.argv[3] === 'ways') {
       // The easy screens (section 6): an office from before them first.
       const go = (name) => `click('${name}', '#tab .cth-dict-ways')`;
-      const answer = async (same) => { await run(`dict.answer(${same}); 0`); await wait(500); };
       await step('old', 'open()');
       await step('oldWhen', go('What happens when'));
       await step('oldRules', go('House rules'));
-      await step('oldCards', go('Quick cards'));
       await step('oldBook', go('Handbook'));
       await step('ready', 'lines()', go('What happens when'));
       await step('check', "click('Check them', '#tab')");
@@ -51,20 +49,12 @@ app.whenReady().then(async () => {
       await step('entryLink', "click('Rush job', 'side')");
       await step('rules', go('House rules'));
       await step('rulesEntry', "click('Give a credit over $200', '#tab')");
-      await step('cards', go('Quick cards'));
-      await answer(true);
-      await step('cardSame');
-      await run("dict.click('Next', '#tab'); 0"); await wait(400); await answer(false);
-      await step('cardOther');
-      await step('cardChange', "click('Change this', '#tab')");
-      await run("dict.click('Close', 'side'); 0"); await wait(100); await run("dict.click('Next', '#tab'); 0"); await wait(400); await answer(true); await run("dict.click('Next', '#tab'); 0"); await wait(400);
-      await step('cardEnd');
       await step('book', go('Handbook'));
       await step('bookMoney', "click('Money', '#tab .cth-dict-book nav')");
       await step('bookEntry', "click('Goodwill credit', '#tab .cth-dict-right')");
       await step('bookSaved', "click('Close', 'side')", "click('Save as PDF', '#tab')");
       await step('all', go('All 71 entries'));
-      for (const [name, tab] of [['darkWhen', 'What happens when'], ['darkRules', 'House rules'], ['darkCards', 'Quick cards'], ['darkBook', 'Handbook']]) await step(name, "theme('dark')", go(tab));
+      for (const [name, tab] of [['darkWhen', 'What happens when'], ['darkRules', 'House rules'], ['darkBook', 'Handbook']]) await step(name, "theme('dark')", go(tab));
       await size(1024, 720);
       await step('smallBook', "theme('light')", "click('Money', '#tab .cth-dict-book nav')", "click('Goodwill credit', '#tab .cth-dict-right')");
       await step('smallWhen', go('What happens when'), "click('A job is running late', '#tab')");

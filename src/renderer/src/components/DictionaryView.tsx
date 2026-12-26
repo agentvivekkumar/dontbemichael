@@ -12,7 +12,7 @@ import { useDay } from './OntologyCard';
 import { DictionaryApprove } from './DictionaryApprove';
 import { DictionaryCheck } from './DictionaryCheck';
 import { HandbookWay } from './DictionaryHandbook';
-import { CardsWay, RulesWay, WhenWay } from './DictionaryWays';
+import { RulesWay, WhenWay } from './DictionaryWays';
 import { DeptTag } from './MemberDept';
 import {
   Actions, AddEntry, CloseX, DictionarySearch, Entry, Failed, WaitingPill, dictLink, dictSelect, entryBody, entryLine, oneLine,
@@ -25,8 +25,8 @@ const KINDS: Array<{ kind: OntologyKind; key: 'terms' | 'rules' | 'relations' }>
   { kind: 'rule', key: 'rules' },
   { kind: 'relation', key: 'relations' }
 ];
-/** The ways to read it: four easy screens, then every entry with its filters. */
-const WAYS = ['when', 'rules', 'cards', 'book', 'all'] as const;
+/** The ways to read it: three easy screens, then every entry with its filters. */
+const WAYS = ['when', 'rules', 'book', 'all'] as const;
 type Way = typeof WAYS[number];
 const MONTH_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -50,7 +50,6 @@ export function DictionaryView() {
   /** Reading the short lines that wait for the owner's one check. */
   const [checking, setChecking] = useState(false);
   const [checked, setChecked] = useState(0);
-  const [edit, setEdit] = useState(false);
   const [kind, setKind] = useState<OntologyKind>('term');
   /** Showing To approve instead of the entries. */
   const [waiting, setWaiting] = useState(false);
@@ -108,7 +107,7 @@ export function DictionaryView() {
   /** Show an entry with its row in the list, whatever was filtered before. */
   const show = (id: string, of: OntologyKind): void => {
     setAdding(false);
-    setWaiting(false); setChecking(false); setEdit(false);
+    setWaiting(false); setChecking(false);
     setWay('all');
     setSel(id);
     setQ(''); setBy(null); setOnly(null);
@@ -120,7 +119,7 @@ export function DictionaryView() {
     if (to) leave(() => show(id, to.kind));
   };
   /** An entry beside an easy screen: that screen stays. */
-  const open = (id: string, change = false): void => leave(() => { setAdding(false); setEdit(change); setSel(id === sel && !change ? null : id); });
+  const open = (id: string): void => leave(() => { setAdding(false); setSel(id === sel ? null : id); });
   const goWay = (to: Way): void => { if (to === way && !waiting && !checking) return; leave(() => { setWay(to); setWaiting(false); setChecking(false); setChecked(0); closeSide(); clear(); }); };
   const showWaiting = (): void => leave(() => { if (waiting) return; setWay('all'); setChecking(false); setWaiting(true); setQ(''); setBy(null); setOnly(null); closeSide(); clear(); });
   // Asked from a marked word, the lookup or Settings; the entries may load after it.
@@ -131,7 +130,7 @@ export function DictionaryView() {
   }, [ask, loaded]);
 
   const clear = (): void => { setPicked([]); setConfirm(null); bulk.clear(); };
-  const closeSide = (): void => { setSel(null); setAdding(false); setEdit(false); };
+  const closeSide = (): void => { setSel(null); setAdding(false); };
   // Asked before the change, not after: the entry being edited may be the one that goes.
   const retireAll = (): void => leave(() => {
     void bulk.run(async () => {
@@ -148,7 +147,7 @@ export function DictionaryView() {
     if (goes) void bulk.run(() => window.cth.ontologyMerge(goes.id, stays.id), () => { clear(); setAdding(false); setSel(stays.id); });
   });
 
-  const page = { dict, sel, onOpen: (id: string) => open(id), onAll: () => goWay('all') };
+  const page = { dict, sel, onOpen: open, onAll: () => goWay('all') };
   const onKey = (e: KeyboardEvent): void => {
     const el = e.target as HTMLElement;
     if (e.key === 'Escape' && side && !el.matches('input, textarea, select, [data-infotip]')) {
@@ -200,7 +199,7 @@ export function DictionaryView() {
       {!checking && way !== 'all' && (
         <div key={way} data-dict-page={way} style={{ flex: 1, minWidth: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
           {!loaded ? <div style={{ ...hint, padding: '18px 26px' }}>{t('ontology.card.loading')}</div>
-            : way === 'when' ? <WhenWay {...page} /> : way === 'rules' ? <RulesWay {...page} /> : way === 'cards' ? <CardsWay {...page} onEdit={(id) => open(id, true)} /> : <HandbookWay {...page} />}
+            : way === 'when' ? <WhenWay {...page} /> : way === 'rules' ? <RulesWay {...page} /> : <HandbookWay {...page} />}
         </div>
       )}
       {!checking && way === 'all' && <>
@@ -288,7 +287,7 @@ export function DictionaryView() {
             <CloseX onClick={closeSide} />
           </div>
           <Unsaved.Provider value={unsaved}>{item
-            ? <Entry key={`${item.id}:${edit}`} item={item} dict={dict} edit={edit} onOpen={way === 'all' ? go : open} onGone={(next) => setSel(next ?? null)} />
+            ? <Entry key={item.id} item={item} dict={dict} onOpen={way === 'all' ? go : open} onGone={(next) => setSel(next ?? null)} />
             : <AddEntry kind={kind} terms={items.filter((i) => i.kind === 'term')} onDone={(added) => { if (!added?.id) setAdding(false); else if (way === 'all') show(added.id, added.kind); else { setAdding(false); setSel(added.id); } }} />}</Unsaved.Provider>
         </aside>
       )}

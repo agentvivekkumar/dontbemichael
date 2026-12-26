@@ -423,7 +423,7 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
 .cth-dict-h1 { margin: 0; font-size: 28px; line-height: 36px; font-weight: 600; letter-spacing: -.03em; text-wrap: balance; }
 .cth-dict-lead { margin: 6px 0 0; font-size: 15px; line-height: 23px; color: var(--cth-ink-2); text-wrap: pretty; }
 .cth-dict-nothing { margin: 22px 0 0; font-size: 14px; line-height: 22px; color: var(--cth-ink-2); }
-.cth-dict-way button, .cth-dict-deck .cth-dict-full, .cth-dict-book nav button, .cth-dict-ent { font-family: var(--cth-font-ui); cursor: pointer; }
+.cth-dict-way button, .cth-dict-book nav button, .cth-dict-ent { font-family: var(--cth-font-ui); cursor: pointer; }
 .cth-dict-pill { height: 30px; padding: 0 13px; border: none; border-radius: var(--cth-r-pill); background: var(--cth-neutral-soft); color: var(--cth-ink-2); font-size: 13px; }
 .cth-dict-pill[aria-pressed="true"] { background: var(--cth-ink); color: var(--cth-bg); font-weight: 600; }
 .cth-dict-sit { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 16px; align-items: center; width: 100%; padding: 10px 12px; border: none; border-radius: var(--cth-r-xl); background: transparent; color: var(--cth-ink); text-align: start; }
@@ -444,16 +444,6 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
 .cth-dict-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 4px 14px 4px 12px; border: none; border-radius: var(--cth-r-pill); color: var(--cth-ink); font-size: 13.5px; line-height: 19px; font-weight: 600; text-align: start; }
 .cth-dict-chip i { width: 8px; height: 8px; flex: none; border-radius: 50%; }
 .cth-dict-chip:hover, .cth-dict-chip[aria-expanded="true"] { box-shadow: inset 0 0 0 2px var(--ring); }
-.cth-dict-deck { flex: 1 0 auto; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; padding: 26px 24px; color: var(--cth-ink); font-family: var(--cth-font-ui); transition: background 320ms var(--cth-ease); }
-.cth-dict-deckhead { display: flex; align-items: center; gap: 16px; width: min(700px, 100%); font-size: 13px; line-height: 18px; font-weight: 600; }
-.cth-dict-card { box-sizing: border-box; width: min(700px, 100%); min-height: 400px; margin: 20px 0 16px; padding: 38px 44px; display: flex; flex-direction: column; border-radius: 22px; background: var(--cth-card); box-shadow: var(--cth-shadow-lg); animation: cth-dict-card 320ms var(--cth-ease) both; }
-.cth-dict-card h1 { margin: 18px 0 0; font-size: 31px; line-height: 40px; font-weight: 600; letter-spacing: -.03em; text-wrap: balance; outline: none; overflow-wrap: anywhere; }
-.cth-dict-answer { margin: 14px 0 0; font-size: 17px; line-height: 27px; color: var(--cth-ink-2); text-wrap: pretty; }
-.cth-dict-answer b { font-weight: 600; color: var(--cth-ink); }
-.cth-dict-verdict { display: inline-flex; align-items: center; gap: 8px; margin: 20px 0 0; font-size: 15px; line-height: 21px; font-weight: 600; }
-.cth-dict-acts { display: flex; flex-wrap: wrap; gap: 12px; margin-top: auto; padding-top: 26px; }
-.cth-dict-foot { margin: 0; font-size: 13px; line-height: 19px; color: var(--cth-ink); text-align: center; }
-@keyframes cth-dict-card { from { transform: translateY(10px); opacity: 0; } }
 .cth-dict-book { flex: 1; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; padding: 22px 32px 28px; background: var(--cth-floor); color: var(--cth-ink); font-family: var(--cth-font-ui); container-type: inline-size; }
 .cth-dict-bookhead { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 16px; }
 .cth-dict-bookhead h1 { margin: 0; font-size: 23px; line-height: 31px; font-weight: 600; letter-spacing: -.03em; }
@@ -484,7 +474,7 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
   .cth-dict-left p { margin-bottom: 14px; }
   .cth-dict-right { border-radius: 0 0 var(--cth-r-xl) var(--cth-r-xl); padding: 12px 16px; }
 }
-@media (prefers-reduced-motion: reduce) { .cth-dict-card { animation: none; } .cth-dict-deck, .cth-dict-left { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .cth-dict-left { transition: none; } }
 .cth-md-linkhost { color: var(--cth-ink-3); font-weight: 400; }
 .cth-md-card > :last-child { margin-bottom: 0; }
 .cth-md-card p { margin: 1.1em 0; }

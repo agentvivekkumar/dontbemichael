@@ -128,7 +128,7 @@ const ENTRY_FORMAT = 'Nothing saved: the app found no entry it can read in your 
 const FORMAT_PER_DAY = 3;
 
 /** How Michael sends short lines, for new cards and for entries that lack them. */
-const plainAsk = (first: string): string => `${first} Send "ontology" one message with "to": "ontology", "act": "inform", a one line "subject" and "body", and "ontology": {"op": "plain", "entries": [{"id": "<its id>", "short": "<...>", "topic": "<...>", "stance": "<...>", "when": "<...>", "then": "<...>", "question": "<...>", "answer": "<yes or no>"}]}, with every entry in it. What each one is: ${PLAIN_FIELDS} The app answers only when one could not be kept.`;
+const plainAsk = (first: string): string => `${first} Send "ontology" one message with "to": "ontology", "act": "inform", a one line "subject" and "body", and "ontology": {"op": "plain", "entries": [{"id": "<its id>", "short": "<...>", "topic": "<...>", "stance": "<...>", "when": "<...>", "then": "<...>"}]}, with every entry in it. What each one is: ${PLAIN_FIELDS} The app answers only when one could not be kept.`;
 
 /** What an entry says to the team, to tell a new wording from new short lines. */
 const wordsOf = (i: OntologyFields): string => JSON.stringify([i.name, i.definition ?? '', i.aliases ?? [], i.type ?? '', i.text ?? '', i.verb ?? '', !!i.many]);
@@ -623,7 +623,7 @@ export class Ontology {
     if (!due.length) return;
     const at = this.iso();
     this.save({ ...rec, approved: rec.approved.map((i) => (due.includes(i) ? { ...i, plainAskedAt: at, plainAsks: (i.plainAsks ?? 0) + 1 } : i)) });
-    this.toMichael('Business dictionary: short lines to write', `The owner's Dictionary shows each entry in a few plain words: by the situation it decides, as a house rule, as a question card and in a handbook. These ${due.length} approved entries have no such words yet:\n${due.map((i) => `- ${i.id} (${i.kind}): ${itemLine(i, rec.approved)}`).join('\n')}\n\n${plainAsk('Write them yourself from the approved words above; ask nobody and raise no card.')} The owner checks them in the Dictionary before they show, so there is nothing to tell the owner. The approved words themselves do not change, and the team keeps following those.`);
+    this.toMichael('Business dictionary: short lines to write', `The owner's Dictionary shows each entry in a few plain words: by the situation it decides, as a house rule and in a handbook. These ${due.length} approved entries have no such words yet:\n${due.map((i) => `- ${i.id} (${i.kind}): ${itemLine(i, rec.approved)}`).join('\n')}\n\n${plainAsk('Write them yourself from the approved words above; ask nobody and raise no card.')} The owner checks them in the Dictionary before they show, so there is nothing to tell the owner. The approved words themselves do not change, and the team keeps following those.`);
   }
 
   // ─── The owner ───────────────────────────────────────────────────────────

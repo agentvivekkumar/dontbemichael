@@ -3702,7 +3702,6 @@
       "label": "Ways to read it",
       "when": "What happens when",
       "rules": "House rules",
-      "cards": "Quick cards",
       "book": "Handbook",
       "all_one": "{{count}} entry",
       "all_other": "All {{count}} entries"
@@ -3732,10 +3731,6 @@
       "never": "Never",
       "always": "Always"
     },
-    "answer": {
-      "yes": "Yes",
-      "no": "No"
-    },
     "plain": {
       "section": "How it shows in the Dictionary",
       "shows": "How it will show under {{topic}}",
@@ -3746,8 +3741,6 @@
       "stance": "What the team does",
       "when": "When this happens",
       "then": "What happens then",
-      "question": "A yes or no question",
-      "answer": "Answer",
       "rule": {
         "ask": "Asks you first: {{what}}",
         "never": "Never: {{what}}",
@@ -3778,23 +3771,6 @@
       "more": "More rules",
       "words_one": "{{count}} word they all use the same way",
       "words_other": "{{count}} words they all use the same way"
-    },
-    "cards": {
-      "title": "Does your team work the way you think?",
-      "lead": "One yes or no question at a time.",
-      "start": "Start",
-      "at": "{{place}} of {{total}}",
-      "time_one": "About {{count}} minute",
-      "time_other": "About {{count}} minutes",
-      "same": "Your team agrees with you",
-      "differs": "Your team works the other way",
-      "next": "Next",
-      "change": "Change this",
-      "foot": "Your answers are not saved or sent.",
-      "endAll": "Your team works the way you think, on all {{count}}",
-      "endSome": "You agree on {{same}} of {{count}}",
-      "endHow": "Your team works the other way on these. Open one to change it.",
-      "again": "Go again"
     },
     "book": {
       "title": "The {{business}} handbook",

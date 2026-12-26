@@ -1,18 +1,16 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useResolvedGodName } from '@/hooks/useResolvedGodName';
-import type { ApprovedItem } from '@shared/ontology';
-import { PLAIN_TOPICS, cardRound, plainText, type PlainStance, type PlainTopic } from '@shared/ontologyPlain';
+import { PLAIN_TOPICS, type PlainStance, type PlainTopic } from '@shared/ontologyPlain';
 import { DictionarySearch, type Dictionary } from './dictionaryParts';
 import { Icon } from './Icon';
-import { PixelButton } from './PixelButton';
 import { StanceTag, TopicDot, stanceLook, useTopicLook } from './plainParts';
 
 /**
  * The Dictionary's easy screens (owner, 2026-12-25: the list "still looks like
  * an ocean of text"; docs/designs/dictionary-screen.md, section 6): by what
- * happens, as house rules, and as quick cards. Each shows only short lines the
- * owner approved; the full words open beside them.
+ * happens and as house rules. Each shows only short lines the owner approved;
+ * the full words open beside them.
  */
 
 export interface WayProps {
@@ -145,82 +143,3 @@ export function RulesWay({ dict, sel, onOpen }: WayProps) {
     </div>
   );
 }
-
-/** "Quick cards": does the team work the way the owner thinks? Nothing is saved
- *  or sent: an answer the owner disagrees with is changed on its entry. */
-export function CardsWay({ dict, onOpen, onEdit }: WayProps & { onEdit: (id: string) => void }) {
-  const { t } = useTranslation();
-  const godName = useResolvedGodName();
-  const look = useTopicLook();
-  const [seen, setSeen] = useState<string[]>([]);
-  const [round, setRound] = useState<string[]>(() => cardRound(dict.items, []));
-  const [at, setAt] = useState(0);
-  const [said, setSaid] = useState<Record<string, 'yes' | 'no'>>({});
-  const named = useMemo(() => new Map(dict.items.map((i) => [i.id, i])), [dict.items]);
-  // An entry retired or changed meanwhile leaves the round.
-  const cards = round.map((id) => named.get(id)).filter((i): i is ApprovedItem => !!i?.plain?.question);
-  const some = dict.items.some((i) => i.plain?.question);
-  const again = (): void => {
-    const next = [...new Set([...seen, ...round])];
-    const all = dict.items.filter((i) => i.plain?.question).map((i) => i.id);
-    const start = all.every((id) => next.includes(id)) ? [] : next;
-    setSeen(start); setRound(cardRound(dict.items, start)); setAt(0); setSaid({});
-  };
-  if (!some) return <div className="cth-dict-way"><WayHead title={t('ontology.cards.title')} lead={t('ontology.cards.lead')} /><Nothing>{t(dict.items.length ? 'ontology.when.writing' : 'ontology.when.empty', { godName })}</Nothing></div>;
-  // The questions came after the screen opened, or all of this round's went.
-  if (!cards.length) return <div className="cth-dict-way"><WayHead title={t('ontology.cards.title')} lead={t('ontology.cards.lead')} /><div style={{ marginTop: 20 }}><PixelButton variant="primary" size="lg" onClick={again}>{t('ontology.cards.start')}</PixelButton></div></div>;
-  const card = cards[at];
-  if (!card) {
-    const other = cards.filter((i) => said[i.id] && said[i.id] !== i.plain!.answer);
-    return (
-      <div className="cth-dict-deck" style={{ background: look('other').soft }}>
-        <div className="cth-dict-card" key="end">
-          <h1 tabIndex={-1} ref={focusOnce} dir="auto">{t(other.length ? 'ontology.cards.endSome' : 'ontology.cards.endAll', { same: cards.length - other.length, count: cards.length })}</h1>
-          {other.length > 0 && <>
-            <p className="cth-dict-answer">{t('ontology.cards.endHow')}</p>
-            <div style={{ marginTop: 8 }}>{other.map((i) => <button key={i.id} type="button" className="cth-dict-full" onClick={() => onOpen(i.id)}><span dir="auto">{i.plain!.question}</span></button>)}</div>
-          </>}
-          <div className="cth-dict-acts"><PixelButton variant="primary" size="lg" style={bigBtn} onClick={again}>{t('ontology.cards.again')}</PixelButton></div>
-        </div>
-      </div>
-    );
-  }
-  const p = card.plain!;
-  const mine = said[card.id];
-  const same = mine === p.answer;
-  const c = look(p.topic);
-  return (
-    <div className="cth-dict-deck" style={{ background: c.soft }}>
-      <div className="cth-dict-deckhead">
-        <span>{t('ontology.cards.at', { place: at + 1, total: cards.length })}</span>
-        <div aria-hidden style={{ flex: 1, display: 'flex', gap: 5 }}>{cards.map((i, n) => <i key={i.id} style={{ flex: 1, height: 5, borderRadius: 'var(--cth-r-pill)', background: n <= at ? 'var(--cth-ink)' : 'color-mix(in srgb, var(--cth-ink) 16%, transparent)' }} />)}</div>
-        <span>{t('ontology.cards.time', { count: Math.max(1, Math.round((cards.length * 15) / 60)) })}</span>
-      </div>
-      <div className="cth-dict-card" key={`${card.id}:${mine ?? ''}`} data-dict-card={card.id}>
-        <TopicDot topic={p.topic} size={64} />
-        {!mine ? <>
-          <h1 tabIndex={-1} ref={at > 0 ? focusOnce : undefined} dir="auto">{p.question}</h1>
-          <div className="cth-dict-acts">
-            {(['yes', 'no'] as const).map((a) => <PixelButton key={a} variant="secondary" size="lg" style={{ ...bigBtn, minWidth: 120 }} onClick={() => setSaid({ ...said, [card.id]: a })}>{t(`ontology.answer.${a}`)}</PixelButton>)}
-          </div>
-        </> : <>
-          <p className="cth-dict-verdict" role="status" style={{ color: same ? 'var(--cth-green-text)' : 'var(--cth-amber-text)' }}>
-            <Icon name={same ? 'check' : 'help'} size={1.05} />{t(same ? 'ontology.cards.same' : 'ontology.cards.differs')}
-          </p>
-          <h1 tabIndex={-1} ref={focusOnce}>{t(`ontology.answer.${p.answer!}`)}</h1>
-          {p.stance && <div style={{ marginTop: 12 }}><StanceTag stance={p.stance}>{p.then || t(`ontology.stance.${p.stance}`)}</StanceTag></div>}
-          <p className="cth-dict-answer" dir="auto">{card.kind === 'term' ? <><b>{card.name}.</b> {plainText(card)}</> : plainText(card)}</p>
-          <div className="cth-dict-acts">
-            <PixelButton variant="primary" size="lg" style={bigBtn} onClick={() => setAt(at + 1)}>{t('ontology.cards.next')}</PixelButton>
-            <PixelButton variant="secondary" size="lg" style={bigBtn} onClick={() => onEdit(card.id)}>{t('ontology.cards.change')}</PixelButton>
-          </div>
-        </>}
-      </div>
-      <p className="cth-dict-foot">{t('ontology.cards.foot')}</p>
-    </div>
-  );
-}
-
-const bigBtn = { height: 48, padding: '0 24px', fontSize: 15 };
-/** The new card is read from its heading; no answer is focused for the owner. */
-const focusOnce = (el: HTMLElement | null): void => { el?.focus({ preventScroll: true }); };

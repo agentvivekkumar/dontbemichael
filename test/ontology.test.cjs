@@ -750,7 +750,7 @@ test('a dictionary card asks three at a time, and a decided item leaves at once 
   assert.match(card, /t\('ontology\.card\.progress', \{ done: doneCount, total: ids\.length \}\)/);
 });
 
-const PLAIN = { short: 'Someone paid a fixed fee each month', topic: 'customers', when: 'A client pays the same every month', then: 'Billed on the 1st', stance: 'always', question: 'A client pays monthly. Do we bill them on the 1st?', answer: 'yes' };
+const PLAIN = { short: 'Someone paid a fixed fee each month', topic: 'customers', when: 'A client pays the same every month', then: 'Billed on the 1st', stance: 'always' };
 
 test('short lines for approved entries: asked of Michael once, checked by the owner, never in what the team follows', (t) => {
   // Value: protects=an office of any age gets the easy screens, and nothing unapproved shows or reaches the team (owner 2026-12-25); fails_when=an older office is never asked, is asked each beat, lines show before the owner's check, a check over changed words is saved, or the team's copy or an entry's version moves; why_new=new field with its own writer path; seam=none
@@ -772,7 +772,7 @@ test('short lines for approved entries: asked of Michael once, checked by the ow
   assert.match(w.handle('ryan', { op: 'plain', entries: [{ id: id('Retainer'), ...PLAIN }] }), /Nothing saved/, 'only the manager writes them');
   assert.equal(w.read().approved.filter((i) => i.plainDraft).length, 0);
   assert.match(send([
-    { id: id('Retainer'), ...PLAIN },
+    { id: id('Retainer'), ...PLAIN, question: 'Do we bill them on the 1st?', answer: 'yes' },
     { id: id('Emails'), short: 'Delete an email that somebody might still want to look at much later on', topic: 'inbox', stance: 'never' },
     { id: id('Project'), short: 'Work we do', topic: 'work', when: 'A deal is won' },
     { id: 'nope', short: 'x', topic: 'other' }
@@ -786,7 +786,7 @@ test('short lines for approved entries: asked of Michael once, checked by the ow
   assert.deepEqual(w.ownerPlain([{ ...stale[0], plain: { ...PLAIN, short: '' } }]), { ok: false, error: 'invalid' });
   assert.deepEqual(w.ownerPlain(stale), { ok: true, count: 1 });
   const got = w.read().approved.find((i) => i.name === 'Retainer client');
-  assert.deepEqual(got.plain, PLAIN);
+  assert.deepEqual(got.plain, PLAIN, 'a yes or no question, which an earlier build asked for, is dropped');
   assert.equal(got.plainDraft, undefined);
   assert.equal(got.version, 1);
   assert.match(send([{ id: got.id, ...PLAIN, short: 'Other words' }]), /already approved/);
@@ -845,10 +845,4 @@ test('the handbook file: every entry once, words escaped, nothing the page may l
   assert.match(html, /&lt;img src=x onerror=1&gt;[^]*a &amp; b/);
   assert.match(html, /default-src 'none'/);
   assert.equal(P.readHandbook({ title: 'x' }), null);
-  // A round of cards shows the ones not seen first.
-  const q = Array.from({ length: 12 }, (_, i) => ({ ...at, id: `q${i}`, kind: 'term', name: 'n', plain: { short: 's', topic: 'other', question: 'q?', answer: 'yes' } }));
-  const first = P.cardRound(q, []);
-  const second = P.cardRound(q, first);
-  assert.equal(first.length, 8);
-  assert.equal(new Set([...first, ...second.slice(0, 4)]).size, 12);
 });

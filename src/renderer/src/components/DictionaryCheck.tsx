@@ -52,7 +52,6 @@ export function DictionaryCheck({ items, dict, onDone }: { items: ApprovedItem[]
                     </div>
                     {i.kind === 'term' && <span dir="auto" style={{ fontSize: 13.5, lineHeight: '20px', color: 'var(--cth-ink-2)' }}>{p.short}</span>}
                     {!editing && <WhenThen plain={p} />}
-                    {!editing && p.question && <span dir="auto" style={{ fontSize: 13, lineHeight: '19px', color: 'var(--cth-ink-2)' }}>{p.question} <b style={{ fontWeight: 600, color: 'var(--cth-ink)' }}>{t(`ontology.answer.${p.answer!}`)}</b></span>}
                     {editing && (
                       <div style={{ marginTop: 4 }}>
                         <div style={{ ...hint, marginBottom: 10 }}>{t('ontology.check.approved')} <span dir="auto">{i.kind === 'term' ? i.definition || i.name : i.text || i.name}</span></div>

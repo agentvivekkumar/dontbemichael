@@ -132,7 +132,7 @@ const side = (): HTMLElement | null => document.querySelector('#tab aside, #tab 
   propose: () => {
     view.drafts = [
       draft('d-rule2', 'rule', 'ryan', { text: 'Travel costs are never part of a quote.' }),
-      draft('d-visit', 'term', 'kelly', { name: 'Site survey', definition: 'A first look at the place before we quote.', plain: { short: 'A visit before we quote', topic: 'work', stance: 'always', when: 'A job needs a quote', then: 'Visit first', question: 'Do we visit before we quote?', answer: 'yes' } }),
+      draft('d-visit', 'term', 'kelly', { name: 'Site survey', definition: 'A first look at the place before we quote.', plain: { short: 'A visit before we quote', topic: 'work', stance: 'always', when: 'A job needs a quote', then: 'Visit first' } }),
       draft('d-rule1', 'rule', 'ryan', { text: 'Travel costs are left out of a quote.' }),
       draft('d-lead', 'term', 'kelly', { name: 'Warm lead', definition: 'Someone who asked for a price.' })
     ];
@@ -142,25 +142,20 @@ const side = (): HTMLElement | null => document.querySelector('#tab aside, #tab 
   lines: () => {
     const lines: Record<string, ApprovedItem['plain']> = {
       customer: { short: 'A business that has paid us at least once', topic: 'customers' },
-      credit: { short: 'Money off the next invoice when we got something wrong', topic: 'money', stance: 'always', when: 'We got something wrong on a job', then: 'Money off the next invoice', question: 'You got a job wrong. Does the customer get money off the next invoice?', answer: 'yes' },
+      credit: { short: 'Money off the next invoice when we got something wrong', topic: 'money', stance: 'always', when: 'We got something wrong on a job', then: 'Money off the next invoice' },
       rush: { short: 'Work promised in under three working days, for an extra fee', topic: 'work', stance: 'always', when: 'A customer needs it in under three days', then: 'Extra fee' },
       handover: { short: 'The files and notes a customer gets when a job ends', topic: 'work' },
-      'r-credit': { short: 'Give a credit over $200', topic: 'money', stance: 'ask', when: 'A credit would be over $200', then: 'Ask you first', question: 'A customer should get $300 back. Does your team give it on its own?', answer: 'no' },
+      'r-credit': { short: 'Give a credit over $200', topic: 'money', stance: 'ask', when: 'A credit would be over $200', then: 'Ask you first' },
       'r-rush': { short: 'Start a rush job before it is paid', topic: 'money', stance: 'never', when: 'A rush job is not paid yet', then: 'Work does not start' },
-      'r-late': { short: 'Tell a customer the same day a job runs late', topic: 'customers', stance: 'always', when: 'A job is running late', then: 'Tell the customer today', question: 'A job runs late. Does the customer hear the same day?', answer: 'yes' }
+      'r-late': { short: 'Tell a customer the same day a job runs late', topic: 'customers', stance: 'always', when: 'A job is running late', then: 'Tell the customer today' }
     };
     view.approved = view.approved.map((i) => (lines[i.id] ? { ...i, plainDraft: lines[i.id] } : i));
     listeners.forEach((l) => l());
   },
-  /** Answer the card shown, the way the team works or the other way. */
-  answer: (same: boolean) => {
-    const id = document.querySelector<HTMLElement>('#tab [data-dict-card]')!.dataset.dictCard;
-    const right = view.approved.find((i) => i.id === id)!.plain!.answer;
-    all<HTMLButtonElement>('#tab .cth-dict-acts button').find((b) => text(b).toLowerCase() === (same ? right : right === 'yes' ? 'no' : 'yes'))!.click();
-  },
   way: () => ({
     page: document.querySelector<HTMLElement>('#tab [data-dict-page]')?.dataset.dictPage ?? null,
     on: all('#tab [data-dict-way][aria-pressed="true"]').map((b) => text(b)),
+    ways: all('#tab [data-dict-way]').map((b) => text(b)),
     title: text(document.querySelector('#tab h1')),
     ready: text(document.querySelector('#tab .cth-dict-ready')) || null,
     sits: all('#tab .cth-dict-sit').map((x) => x.innerText.replace(/\s*\n\s*/g, ' | ')),
