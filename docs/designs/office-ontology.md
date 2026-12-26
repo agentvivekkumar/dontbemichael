@@ -541,6 +541,12 @@ was a value, but never whether it was a meaning at all, so any specific email, t
 or system step passed. The new second check keeps those out; they stay in the member's notes or
 company knowledge. Michael applies the same check.
 
+### 13.4 Short lines for the owner's screens (2026-12-25)
+
+An entry can carry `plain`, the few words the owner's easy screens show it by (dictionary-screen.md,
+section 6). Michael writes them; the owner approves them. They are not part of what the team follows
+and are never published in its copy.
+
 ## 12. Not in scope
 
 - Reading members' private memory to build drafts.

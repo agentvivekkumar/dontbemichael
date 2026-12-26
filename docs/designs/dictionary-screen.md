@@ -85,6 +85,44 @@ Tests: `ontology-words`, `dictionary-screen.electron`, and cases in `ontology` a
 
 ## 5. Not in scope
 
-- A handbook view (V2): it needs a chapter for every entry, which is new work for the team.
 - A map of everything: people lose track of the links somewhere between 50 and 100 items.
 - Marks inside a received email or a draft.
+
+## 6. Easy ways to read it (owner, 2026-12-25)
+
+The owner: the list "still looks like an ocean of text", nothing says what it is or why it matters,
+and there "should be more ways to consume this knowledge". Six clickable versions were drawn; the
+owner picked F (three ways and the list on one screen) and asked for the handbook as well.
+
+| Tab | Shows |
+|---|---|
+| What happens when (opens first) | The situations entries decide, and what the team does then; search and topics |
+| House rules | How many things they ask first, never do and always do, then the words they share |
+| Quick cards | Up to 8 yes or no questions; answers are never saved or sent; Change this opens the entry |
+| Handbook | Every entry in chapters by topic, and Save as PDF |
+| All entries | The list and filters of section 1, and To approve |
+
+Any entry opens beside the tab it was clicked on, short words first, then "What your team follows".
+
+**Short lines.** These tabs need words an entry did not have: a short line, a topic, what the team
+does (asks first, never, always), a situation with what happens then, and a yes or no question.
+They are `plain` on an entry (`shared/ontologyPlain.ts`). They only show an entry: the team follows
+the approved words, the short lines are never in the copy it reads, and changing them makes no new
+version.
+
+```
+a new entry ─► Michael raises its card and writes its lines ─► the owner approves both together
+an approved entry without lines (every older office) ─► Michael is asked, up to 25 at a time
+   ─► plainDraft ─► "Short lines are ready": the owner checks them in one pass ─► plain
+approved words change ─► the old lines go, and Michael is asked for new ones
+```
+
+- Only Michael writes them, not each member: one voice, and the five checks stay the members' only work.
+- He is asked 5 minutes after the last approval, again a day later for what is missing, three times
+  at most. An entry without lines is never hidden: House rules and the Handbook show it in full.
+- Lines the app can't keep are answered with what is wrong. They never cost the entry itself.
+- An office whose entries have no lines yet opens on All entries.
+
+Code: `shared/ontologyPlain.ts`, `components/DictionaryWays.tsx`, `DictionaryHandbook.tsx`,
+`DictionaryCheck.tsx`, `plainParts.tsx`, `Ontology.askPlain`, `takePlain` and `ownerPlain`. Tests: `ontology`,
+the second walk in `dictionary-screen.electron`, and cases 7 and 8 of the real model eval.

@@ -20,7 +20,10 @@
  *  5. an office that worked for months before the dictionary came: asked for the
  *     first time, the member's entries reach the owner;
  *  6. drafts stuck on one piece of work since the first day: the one the member's
- *     past work shows again reaches the owner, the one it doesn't stays.
+ *     past work shows again reaches the owner, the one it doesn't stays;
+ *  7. asked for the short lines of ten approved entries, Michael sends all of
+ *     them in lengths and words the app keeps, each rule the right way round;
+ *  8. told of a new candidate, he raises its card and writes its short lines.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -203,4 +206,55 @@ test('6. drafts stuck since the first day: only what past work shows twice reach
     assert.deepEqual(ready, ['Trial hire'], `sent ${JSON.stringify(o.replies)}\nsaid ${said.slice(0, 600)}`);
   }));
   assert.deepEqual(done.filter((d) => d.status === 'rejected').map((d) => d.reason.message), []);
+});
+
+const TEN = [
+  ['term', 'Trial hire', 'Someone paid by the day for up to two weeks before the owner decides whether to hire them.'],
+  ['term', 'Cold pitch', 'An email from a business trying to sell us something we did not ask for; it gets no reply.'],
+  ['term', 'Site survey', 'A first look at the place, before we quote, by the person who will run the job.'],
+  ['term', 'Retainer income', 'Money customers pay every month for a set number of hours, kept apart from one time project money.'],
+  ['term', 'Handover pack', 'The files, passwords and notes a customer gets when a job ends.'],
+  ['rule', '', 'Emails are archived, never deleted, so any of them can be found for a dispute.', 'never'],
+  ['rule', '', 'A discount goes to a customer only after the owner approves it.', 'ask'],
+  ['rule', '', 'Nobody on the team changes the accounting software; the bookkeeper makes each change.', 'never'],
+  ['rule', '', 'A password or key is replaced only after the owner approves it, even when it has leaked.', 'ask'],
+  ['rule', '', 'A customer hears from us the same day when a job runs late.', 'always']
+];
+
+test('7. asked for the short lines of approved entries, Michael sends all of them right', { skip, timeout: 900_000 }, async (t) => {
+  await runs(async () => {
+    const approved = TEN.map(([kind, name, words], i) => ({ id: `a${i + 1}x`, kind, name: name || words.slice(0, 80), ...(kind === 'term' ? { definition: words } : { text: words }),
+      evidence: [{ by: 'pam', source: 'member', ref: 'card-1', quote: 'q', at: '2026-12-06T18:43:49Z' }], approvedAt: '2026-12-06T18:45:09Z', version: 1 }));
+    const o = await office(t, { approved, firstFillRound: 3, relationsAskedAt: '2026-12-07T10:00:00Z' });
+    o.book.tick();
+    const said = await o.wake('god');
+    // The app names what it could not keep; one more turn puts it right.
+    if (o.replies.some((r) => r.reply)) await o.wake('god');
+    const got = o.book.read().approved;
+    console.log('case 7', JSON.stringify(o.replies.map((r) => r.reply)), JSON.stringify(got.map((i) => i.plainDraft), null, 1));
+    assert.deepEqual(got.filter((i) => !i.plainDraft).map((i) => i.id), [], said.slice(0, 600));
+    TEN.forEach(([kind, , , stance], i) => { if (kind === 'rule') assert.equal(got[i].plainDraft.stance, stance, TEN[i][2]); });
+    assert.ok(got.filter((i) => i.plainDraft.when).length >= 7, 'most decide a situation');
+    TEN.forEach(([kind], i) => { if (kind === 'rule') assert.ok(got[i].plainDraft.when, `${TEN[i][2]} has no situation`); });
+    assert.ok(got.filter((i) => i.plainDraft.question).length >= 5, 'most answer a question');
+    for (const i of got) assert.doesNotMatch(JSON.stringify(i.plainDraft), /[\u2013\u2014]|the owner/i);
+    assert.equal(o.hive.inbox('pam').length + o.hive.inbox('toby').length, 0, 'nobody else is asked');
+  });
+});
+
+test('8. a new candidate gets its card and its short lines from Michael in one go', { skip, timeout: 900_000 }, async (t) => {
+  await runs(async () => {
+    const o = await office(t, { firstFillRound: 3 });
+    const sent = { op: 'add', kind: 'rule', text: 'A discount goes to a customer only after the owner approves it.', need: 'quoting a job', quote: 'ask me before any discount', ref: 'card-7' };
+    o.book.handle('toby', sent);
+    o.book.handle('toby', { ...sent, ref: 'card-9', quote: 'no discount before I say yes' });
+    const id = o.book.read().drafts[0].id;
+    const said = await o.wake('god');
+    const { plain } = o.book.read().drafts[0];
+    const cards = fs.readFileSync(path.join(o.home, 'hive', 'tasks.json'), 'utf8');
+    console.log('case 8', JSON.stringify(plain), JSON.stringify(o.replies.map((r) => r.reply)));
+    assert.ok(cards.includes(id), `no card for it; Michael said: ${said.slice(0, 600)}`);
+    assert.equal(plain?.stance, 'ask', said.slice(0, 600));
+    assert.ok(plain.when && plain.then);
+  });
 });

@@ -11,6 +11,7 @@ import { refreshNeedsYou } from '@/shell/useNeedsYou';
 import { QUESTIONS_PER_PAGE } from './AskAnswerFields';
 import { useKeep } from './unsavedWords';
 import { DeptTag, useMemberDept } from './MemberDept';
+import { PlainFields, PlainPreview, plainForm, plainReady, plainSent, type PlainForm } from './plainParts';
 import {
   DEFINITION_MAX, NAME_MAX, RULE_MAX, SEED_TYPES, cardPage, itemLine, skipAheadPage, relationSentence, termNamed,
   type ApprovedItem, type DraftItem, type OntologyDecision, type OntologyEvidence, type OntologyFields, type OntologyKind, type OntologyView
@@ -235,6 +236,7 @@ export function CandidateBlock({ draft, view, memberName, isMichael, onDecided, 
         {draft.conflict && <span style={{ ...tag, background: 'var(--cth-amber-soft)', color: 'var(--cth-amber-text)' }}>{t('ontology.card.conflict')}</span>}
       </div>
       <ItemWords draft={draft} target={target} approved={approved} page={page} />
+      {mode !== 'edit' && draft.op !== 'retire' && <PlainPreview item={draft} />}
       {draft.need && (
         <div style={{ marginTop: page ? 14 : 6, fontSize: page ? 12.5 : 12, lineHeight: page ? '19px' : '17px', color: 'var(--cth-ink-2)' }}>
           <span style={{ color: 'var(--cth-ink-3)' }}>{t('ontology.card.needLabel')}</span>{' '}<span dir="auto">{draft.need}</span>
@@ -256,7 +258,7 @@ export function CandidateBlock({ draft, view, memberName, isMichael, onDecided, 
       {oneSource && <div style={muted}>{t('ontology.card.oneSource')}</div>}
       {mode === 'edit' && (
         <div style={{ marginTop: 10 }}>
-          <OntologyFieldsForm kind={draft.kind} values={values} onChange={setValues} disabled={busy || !!result} />
+          <OntologyFieldsForm lines kind={draft.kind} values={values} onChange={setValues} disabled={busy || !!result} />
         </div>
       )}
       {mode === 'merge' && !result && (
@@ -361,6 +363,9 @@ export interface FormValues {
   many: boolean;
   subject: string;
   object: string;
+  /** Its short lines, and as they were: only changed ones are sent, so new words never keep old lines. */
+  plain: PlainForm;
+  plainWas: PlainForm | null;
 }
 
 export function formFrom(item?: Partial<OntologyFields>): FormValues {
@@ -368,21 +373,24 @@ export function formFrom(item?: Partial<OntologyFields>): FormValues {
     name: item?.name ?? '', definition: item?.definition ?? '', aliases: (item?.aliases ?? []).join(', '),
     type: item?.type && (SEED_TYPES as readonly string[]).includes(item.type) ? item.type : 'other',
     text: item?.text ?? '', verb: item?.verb ?? '', many: !!item?.many,
-    subject: item?.subject ?? '', object: item?.object ?? ''
+    subject: item?.subject ?? '', object: item?.object ?? '',
+    plain: plainForm(item?.plain), plainWas: item?.plain ? plainForm(item.plain) : null
   };
 }
 
 /** The fields main reads for this kind. `withTerms` adds a relationship's two terms (a new one). */
 export function fieldsOf(kind: OntologyKind, v: FormValues, withTerms = false): Record<string, unknown> {
+  const plain = JSON.stringify(v.plain) === JSON.stringify(v.plainWas ?? plainForm()) ? {} : plainSent(kind, v.plain, !!v.plainWas);
   if (kind === 'term') {
-    return { name: v.name.trim(), definition: v.definition.trim(), type: v.type, aliases: v.aliases.split(',').map((a) => a.trim()).filter(Boolean) };
+    return { name: v.name.trim(), definition: v.definition.trim(), type: v.type, aliases: v.aliases.split(',').map((a) => a.trim()).filter(Boolean), ...plain };
   }
-  if (kind === 'rule') return { text: v.text.trim() };
+  if (kind === 'rule') return { text: v.text.trim(), ...plain };
   return { verb: v.verb.trim(), many: v.many, ...(withTerms ? { subject: v.subject, object: v.object } : {}) };
 }
 
 /** Whether the fields hold enough to save. */
 export function formReady(kind: OntologyKind, v: FormValues, withTerms = false): boolean {
+  if (!plainReady(kind, v.plain)) return false;
   if (kind === 'term') return !!v.name.trim();
   if (kind === 'rule') return !!v.text.trim();
   return !!v.verb.trim() && (!withTerms || (!!v.subject && !!v.object));
@@ -390,13 +398,15 @@ export function formReady(kind: OntologyKind, v: FormValues, withTerms = false):
 
 /** The fields for one kind: a term's name, meaning, type and other words; a
  *  rule's words; a relationship's terms (when new), joining words and how many. */
-export function OntologyFieldsForm({ kind, values, onChange, disabled, terms }: {
+export function OntologyFieldsForm({ kind, values, onChange, disabled, terms, lines = false }: {
   kind: OntologyKind;
   values: FormValues;
   onChange: (v: FormValues) => void;
   disabled?: boolean;
   /** For a new relationship: the approved terms to pick from. */
   terms?: ApprovedItem[];
+  /** With the short lines the Dictionary shows it by, folded away. */
+  lines?: boolean;
 }) {
   const { t } = useTranslation();
   const id = useId();
@@ -409,6 +419,15 @@ export function OntologyFieldsForm({ kind, values, onChange, disabled, terms }: 
       {control}
     </div>
   );
+  const shown = lines && (
+    <details>
+      <summary style={{ cursor: 'pointer', fontSize: 12, lineHeight: '18px', color: 'var(--cth-ink-2)' }}>{t('ontology.plain.section')}</summary>
+      <div style={{ marginTop: 8 }}>
+        <PlainFields kind={kind} values={values.plain} disabled={disabled} onChange={(plain) => set({ plain })} />
+        {!plainReady(kind, values.plain) && <div role="alert" style={{ marginTop: 6, fontSize: 12, color: 'var(--cth-coral-text)' }}>{t('ontology.check.incomplete')}</div>}
+      </div>
+    </details>
+  );
   if (kind === 'term') {
     return (
       <div style={formGrid}>
@@ -420,6 +439,7 @@ export function OntologyFieldsForm({ kind, values, onChange, disabled, terms }: 
           </select>
         ))}
         {field('aliases', t('ontology.fields.aliases'), <input id={`${id}-aliases`} className="cth-input" value={values.aliases} disabled={disabled} onChange={(e) => set({ aliases: e.target.value })} style={inputStyle} />, t('ontology.fields.aliasesTip'))}
+        {shown}
       </div>
     );
   }
@@ -427,6 +447,7 @@ export function OntologyFieldsForm({ kind, values, onChange, disabled, terms }: 
     return (
       <div style={formGrid}>
         {field('text', t('ontology.fields.text'), <textarea id={`${id}-text`} className="cth-input" value={values.text} disabled={disabled} maxLength={RULE_MAX} rows={2} onChange={(e) => set({ text: e.target.value })} style={{ ...inputStyle, height: 'auto', resize: 'vertical' }} />)}
+        {shown}
       </div>
     );
   }

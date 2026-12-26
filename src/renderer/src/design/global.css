@@ -411,6 +411,80 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
 @keyframes cth-dict-next { from { transform: translateX(48px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .cth-dict-nod, .cth-dict-next { animation: none; } }
 .cth-dict-tied li + li { border-top: 1px solid var(--cth-line); }
+/* The Dictionary's easy screens (docs/designs/dictionary-screen.md, section 6). */
+.cth-dict-ways { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 10px 18px; border-bottom: 1px solid var(--cth-line); }
+.cth-dict-ways > [role="group"] { display: flex; flex-wrap: wrap; gap: 4px; }
+.cth-dict-ways [data-dict-way] { height: 34px; padding: 0 13px; border: none; border-radius: var(--cth-r-md); background: transparent; color: var(--cth-ink-2); font: 500 13.5px/18px var(--cth-font-ui); cursor: pointer; white-space: nowrap; }
+.cth-dict-ways [data-dict-way]:hover { background: var(--cth-neutral-soft); }
+.cth-dict-ways [data-dict-way][aria-pressed="true"] { background: var(--cth-indigo-soft); color: var(--cth-indigo-text); font-weight: 600; }
+.cth-dict-ready { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; padding: 9px 18px; background: var(--cth-coral-soft); color: var(--cth-coral-text); font: 600 13px/19px var(--cth-font-ui); }
+.cth-dict-ready[data-done="true"] { background: var(--cth-green-soft); color: var(--cth-green-text); }
+.cth-dict-way { box-sizing: border-box; width: 100%; padding: 30px 40px 36px; font-family: var(--cth-font-ui); color: var(--cth-ink); }
+.cth-dict-h1 { margin: 0; font-size: 28px; line-height: 36px; font-weight: 600; letter-spacing: -.03em; text-wrap: balance; }
+.cth-dict-lead { margin: 6px 0 0; font-size: 15px; line-height: 23px; color: var(--cth-ink-2); text-wrap: pretty; }
+.cth-dict-nothing { margin: 22px 0 0; font-size: 14px; line-height: 22px; color: var(--cth-ink-2); }
+.cth-dict-way button, .cth-dict-deck .cth-dict-full, .cth-dict-book nav button, .cth-dict-ent { font-family: var(--cth-font-ui); cursor: pointer; }
+.cth-dict-pill { height: 30px; padding: 0 13px; border: none; border-radius: var(--cth-r-pill); background: var(--cth-neutral-soft); color: var(--cth-ink-2); font-size: 13px; }
+.cth-dict-pill[aria-pressed="true"] { background: var(--cth-ink); color: var(--cth-bg); font-weight: 600; }
+.cth-dict-sit { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 16px; align-items: center; width: 100%; padding: 10px 12px; border: none; border-radius: var(--cth-r-xl); background: transparent; color: var(--cth-ink); text-align: start; }
+.cth-dict-sit:hover { background: var(--cth-card-2); }
+.cth-dict-sit[aria-expanded="true"] { background: var(--cth-indigo-soft); }
+.cth-dict-sit[aria-expanded="true"] .cth-dict-tag { background: var(--cth-card) !important; }
+.cth-dict-sit-when { font-size: 16px; line-height: 23px; font-weight: 600; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.cth-dict-rest { margin-top: 18px; padding: 0 12px; border: none; background: transparent; color: var(--cth-indigo-text); font-size: 13px; line-height: 20px; text-align: start; }
+.cth-dict-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; align-items: start; margin-top: 22px; }
+.cth-dict-cols > section { padding: 20px 20px 10px; border-radius: var(--cth-r-xl); }
+.cth-dict-count { font-size: 52px; line-height: 54px; font-weight: 600; letter-spacing: -.05em; }
+.cth-dict-cols h2, .cth-dict-block h2 { margin: 4px 0 12px; font-size: 17px; line-height: 24px; font-weight: 600; letter-spacing: -.02em; }
+.cth-dict-cols button { display: flex; align-items: center; gap: 11px; width: 100%; padding: 10px 0; border: none; border-top: 1px solid color-mix(in srgb, var(--cth-ink) 12%, transparent); background: transparent; color: var(--cth-ink); font-size: 14.5px; line-height: 21px; font-weight: 500; text-align: start; }
+.cth-dict-cols button:hover, .cth-dict-cols button[aria-expanded="true"] { text-decoration: underline; text-underline-offset: 3px; }
+.cth-dict-block { margin-top: 26px; }
+.cth-dict-full { display: block; width: 100%; padding: 10px 0; border: none; border-top: 1px solid var(--cth-line); background: transparent; color: var(--cth-ink); font-size: 14px; line-height: 21px; text-align: start; }
+.cth-dict-full:hover, .cth-dict-full[aria-expanded="true"] { color: var(--cth-indigo-text); }
+.cth-dict-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 4px 14px 4px 12px; border: none; border-radius: var(--cth-r-pill); color: var(--cth-ink); font-size: 13.5px; line-height: 19px; font-weight: 600; text-align: start; }
+.cth-dict-chip i { width: 8px; height: 8px; flex: none; border-radius: 50%; }
+.cth-dict-chip:hover, .cth-dict-chip[aria-expanded="true"] { box-shadow: inset 0 0 0 2px var(--ring); }
+.cth-dict-deck { flex: 1 0 auto; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; padding: 26px 24px; color: var(--cth-ink); font-family: var(--cth-font-ui); transition: background 320ms var(--cth-ease); }
+.cth-dict-deckhead { display: flex; align-items: center; gap: 16px; width: min(700px, 100%); font-size: 13px; line-height: 18px; font-weight: 600; }
+.cth-dict-card { box-sizing: border-box; width: min(700px, 100%); min-height: 400px; margin: 20px 0 16px; padding: 38px 44px; display: flex; flex-direction: column; border-radius: 22px; background: var(--cth-card); box-shadow: var(--cth-shadow-lg); animation: cth-dict-card 320ms var(--cth-ease) both; }
+.cth-dict-card h1 { margin: 18px 0 0; font-size: 31px; line-height: 40px; font-weight: 600; letter-spacing: -.03em; text-wrap: balance; outline: none; overflow-wrap: anywhere; }
+.cth-dict-answer { margin: 14px 0 0; font-size: 17px; line-height: 27px; color: var(--cth-ink-2); text-wrap: pretty; }
+.cth-dict-answer b { font-weight: 600; color: var(--cth-ink); }
+.cth-dict-verdict { display: inline-flex; align-items: center; gap: 8px; margin: 20px 0 0; font-size: 15px; line-height: 21px; font-weight: 600; }
+.cth-dict-acts { display: flex; flex-wrap: wrap; gap: 12px; margin-top: auto; padding-top: 26px; }
+.cth-dict-foot { margin: 0; font-size: 13px; line-height: 19px; color: var(--cth-ink); text-align: center; }
+@keyframes cth-dict-card { from { transform: translateY(10px); opacity: 0; } }
+.cth-dict-book { flex: 1; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; padding: 22px 32px 28px; background: var(--cth-floor); color: var(--cth-ink); font-family: var(--cth-font-ui); container-type: inline-size; }
+.cth-dict-bookhead { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 16px; }
+.cth-dict-bookhead h1 { margin: 0; font-size: 23px; line-height: 31px; font-weight: 600; letter-spacing: -.03em; }
+.cth-dict-bookhead p { margin: 0 auto 0 0; font-size: 13px; line-height: 19px; color: var(--cth-ink-2); }
+.cth-dict-pages { flex: 1; min-height: 420px; display: grid; grid-template-columns: .78fr 1fr; border-radius: var(--cth-r-xl); overflow: hidden; box-shadow: var(--cth-shadow-lg); }
+.cth-dict-left { min-width: 0; min-height: 0; overflow-y: auto; box-sizing: border-box; padding: 32px 32px 20px; display: flex; flex-direction: column; transition: background 320ms var(--cth-ease); }
+.cth-dict-left h2 { margin: 16px 0 0; font-size: 44px; line-height: 48px; font-weight: 600; letter-spacing: -.045em; overflow-wrap: anywhere; }
+.cth-dict-left p { margin: 12px 0 24px; font-size: 16px; line-height: 25px; max-width: 24em; }
+.cth-dict-left nav { margin-top: auto; }
+.cth-dict-left nav button { display: flex; justify-content: space-between; width: 100%; padding: 7px 0; border: none; border-top: 1px solid var(--rule); background: transparent; color: inherit; font-size: 14.5px; line-height: 21px; text-align: start; }
+.cth-dict-left nav button[aria-current="true"] { font-weight: 600; }
+.cth-dict-left nav button:hover span:first-child { text-decoration: underline; text-underline-offset: 3px; }
+.cth-dict-left nav button span:last-child { font-family: var(--cth-font-mono); font-size: 12.5px; }
+.cth-dict-right { min-width: 0; min-height: 0; overflow-y: auto; padding: 22px 28px; background: var(--cth-card); }
+.cth-dict-ent { display: block; width: 100%; padding: 16px 12px; border: none; border-bottom: 1px solid var(--cth-line); background: transparent; color: var(--cth-ink); text-align: start; }
+.cth-dict-ent:last-child { border-bottom: none; }
+.cth-dict-ent:hover { background: var(--cth-card-2); }
+.cth-dict-ent[aria-expanded="true"] { background: var(--cth-indigo-soft); }
+.cth-dict-ent-name { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 10px; }
+.cth-dict-ent-name b { font-size: 18px; line-height: 25px; font-weight: 600; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.cth-dict-ent-text { display: block; margin-top: 4px; font-size: 15px; line-height: 23px; color: var(--cth-ink-2); }
+.cth-dict-checkrow { display: flex; align-items: flex-start; gap: 14px; padding: 16px 4px; border-top: 1px solid var(--cth-line); }
+.cth-dict-way button:focus-visible, .cth-dict-ways button:focus-visible, .cth-dict-full:focus-visible, .cth-dict-book nav button:focus-visible, .cth-dict-ent:focus-visible { outline: 2px solid var(--cth-indigo); outline-offset: 1px; }
+@container (max-width: 720px) {
+  .cth-dict-pages { grid-template-columns: 1fr; flex: none; overflow: visible; box-shadow: var(--cth-shadow-md); }
+  .cth-dict-left { border-radius: var(--cth-r-xl) var(--cth-r-xl) 0 0; padding: 22px 24px 14px; }
+  .cth-dict-left h2 { font-size: 32px; line-height: 38px; }
+  .cth-dict-left p { margin-bottom: 14px; }
+  .cth-dict-right { border-radius: 0 0 var(--cth-r-xl) var(--cth-r-xl); padding: 12px 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .cth-dict-card { animation: none; } .cth-dict-deck, .cth-dict-left { transition: none; } }
 .cth-md-linkhost { color: var(--cth-ink-3); font-weight: 400; }
 .cth-md-card > :last-child { margin-bottom: 0; }
 .cth-md-card p { margin: 1.1em 0; }

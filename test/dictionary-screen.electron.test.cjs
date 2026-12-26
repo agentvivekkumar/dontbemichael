@@ -12,8 +12,8 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const esbuild = require('esbuild');
 
-test('the dictionary is found, read and fixed on its tab and beside a word on a card', { timeout: 120000 }, async () => {
-  // Value: protects=the owner can find, fix, merge and retire entries in a long dictionary, and read a word where they meet it; fails_when=a mark sits in a choice, a search or filter hides matches, a refused save looks saved, a merge keeps the wrong name, or the tab's name or search is cut in a small window; why_new=new screen (owner 2026-12-23); seam=preload API faked; no_claim=main's writer (ontology.test)
+/** Builds the page, walks it in a real window and hands over what each step showed. */
+async function walk(mode, check) {
   const root = path.resolve(__dirname, '..');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dictionary '));
   try {
@@ -30,7 +30,7 @@ test('the dictionary is found, read and fixed on its tab and beside a word on a 
     fs.writeFileSync(path.join(dir, 'page.html'), `<!doctype html><html><head><meta charset="utf-8"><style>${css}</style></head><body><div id="root"></div><script>${js.replace(/<\/script/gi, '<\\/script')}</script></body></html>`);
     const env = { ...process.env };
     delete env.ELECTRON_RUN_AS_NODE;
-    const child = spawn(require('electron'), [path.join(__dirname, 'fixtures', 'dictionary-screen-main.cjs'), dir], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(require('electron'), [path.join(__dirname, 'fixtures', 'dictionary-screen-main.cjs'), dir, mode], { env, stdio: ['ignore', 'pipe', 'pipe'] });
     let output = '';
     child.stdout.on('data', (s) => { output += s; });
     child.stderr.on('data', (s) => { output += s; });
@@ -40,7 +40,15 @@ test('the dictionary is found, read and fixed on its tab and beside a word on a 
       child.on('exit', (c) => { clearTimeout(timer); resolve(c); });
     });
     assert.equal(code, 0, output);
-    const s = JSON.parse(fs.readFileSync(path.join(dir, 'result.json'), 'utf8'));
+    check(JSON.parse(fs.readFileSync(path.join(dir, 'result.json'), 'utf8')));
+  } finally {
+    try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* temp folder */ }
+  }
+}
+
+test('the dictionary is found, read and fixed on its tab and beside a word on a card', { timeout: 120000 }, async () => {
+  // Value: protects=the owner can find, fix, merge and retire entries in a long dictionary, and read a word where they meet it; fails_when=a mark sits in a choice, a search or filter hides matches, a refused save looks saved, a merge keeps the wrong name, or the tab's name or search is cut in a small window; why_new=new screen (owner 2026-12-23); seam=preload API faked; no_claim=main's writer (ontology.test)
+  await walk('all', (s) => {
     const last = (step) => s[step].calls.at(-1);
 
     // A card: each word once, by any of its names, and never inside a choice.
@@ -152,6 +160,7 @@ test('the dictionary is found, read and fixed on its tab and beside a word on a 
     assert.deepEqual(s.waitList.rows, [], 'one at a time, not a list');
     assert.equal(s.waitList.side.title, 'Site survey');
     for (const words of [/1 of 4 to approve/, /A first look at the place before we quote\./, /Needed for: Quoting a new job/, /Kelly, /, /as the client put it/, /Approve\s+Edit\s+Merge into\s+Reject/, /Next: Warm lead\s+Skip for now/]) assert.match(s.waitList.side.text, words);
+    assert.match(s.waitList.side.text, /How it will show under Work[^]*A visit before we quote[^]*Visit first[^]*Do we visit before we quote\? Yes/, 'with the few words the Dictionary will use');
     assert.doesNotMatch(s.waitList.focus, /^Approve/, 'no answer is focused for the owner');
     assert.equal(s.waitHeld.side.title, 'Site survey');
     assert.ok(s.waitHeld.typed.includes('Half typed'), 'words being typed stay');
@@ -202,7 +211,68 @@ test('the dictionary is found, read and fixed on its tab and beside a word on a 
     assert.equal(s.closed.tab, null);
     assert.equal(s.closed.view, 'office');
     for (const [name, step] of Object.entries(s)) assert.equal(step.scrolled, 0, `${name}: the window itself never scrolls`);
-  } finally {
-    try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* temp folder */ }
-  }
+  });
+});
+
+test('the easy screens: by what happens, as house rules, as quick cards and as a handbook', { timeout: 120000 }, async () => {
+  // Value: protects=an owner with little time can take the dictionary in, in an office of any age, and nothing shows before they check it (owner 2026-12-25); fails_when=an older office opens on an empty screen, unchecked lines show, a rule is left out of House rules or the Handbook, a card saves an answer, or a tab scrolls sideways; why_new=new screens; seam=none; no_claim=the colors
+  await walk('ways', (s) => {
+    const way = (step) => s[step].way;
+    const last = (step) => s[step].calls.at(-1);
+    // Before any short lines: the list opens, and every tab still says something true.
+    assert.deepEqual(way('old').on, ['All 71 entries']);
+    assert.deepEqual(way('oldWhen').sits, []);
+    assert.ok(s.oldWhen.status.some((x) => /no short lines/.test(x)));
+    assert.equal(way('oldRules').full.length, 5, 'rules read in full');
+    assert.equal(way('oldRules').chips, 65);
+    assert.equal(way('oldBook').entries.length, 71);
+    assert.deepEqual(way('oldBook').chapters, ['Everything else 71']);
+    // One pass: nothing shows before it, and a line that can't be saved holds the button.
+    assert.match(way('ready').ready, /Short lines for 7 entries are ready/);
+    assert.deepEqual(way('ready').sits, []);
+    assert.equal(way('check').checks, 7);
+    assert.match(s.checkBad.alert, /Fill in the first line/);
+    assert.equal(way('checkHeld').checks, 7, 'words being typed are never lost to another tab');
+    assert.deepEqual(last('checkFixed'), undefined, 'nothing is saved until Approve all');
+    const rows = last('when')[1];
+    assert.equal(last('when')[0], 'plain');
+    assert.equal(rows.length, 7);
+    assert.ok(rows.some((r) => r.plain.short === 'Anyone who has paid us'), 'with what the owner fixed');
+    assert.match(way('when').ready, /Approved\. 7 entries show/);
+    // By what happens.
+    assert.equal(way('when').sits.length, 5);
+    assert.ok(way('when').sits.includes('A credit would be over $200 | Ask you first'), way('when').sits.join('\n'));
+    assert.match(way('when').rest, /66 more are under All entries/);
+    assert.equal(way('whenFind').sits.length, 2);
+    assert.ok(s.whenNothing.status.some((x) => /Nothing on that yet\. Ask Morgan/.test(x)));
+    assert.equal(way('whenTopic').sits.length, 3);
+    assert.equal(s.whenEntry.side.title, 'Start a rush job before it is paid');
+    assert.match(s.whenEntry.side.text, /A rush job is not paid yet[^]*What your team follows[^]*A rush job is paid before it starts\./, 'the approved words are one click away');
+    assert.equal(way('entryLink').page, 'when', 'a word in it opens beside the same screen');
+    assert.equal(s.entryLink.side.title, 'Rush job');
+    // House rules: each under what the team does.
+    assert.deepEqual(way('rules').cols, { ask: ['Give a credit over $200'], never: ['Start a rush job before it is paid'], always: ['Tell a customer the same day a job runs late'] });
+    assert.equal(way('rules').full.length, 2, 'the ones without short lines are not left out');
+    assert.equal(s.rulesEntry.side.title, 'Give a credit over $200');
+    // Quick cards: told apart, changed on the entry, never saved.
+    assert.match(s.cardSame.status.join(' '), /Your team agrees with you/);
+    assert.match(s.cardOther.status.join(' '), /Your team works the other way/);
+    assert.ok(s.cardChange.typed.length > 0, 'Change this opens it to be changed');
+    assert.equal(way('cardEnd').title, 'You agree on 2 of 3');
+    assert.equal(way('cardEnd').full.length, 1);
+    assert.deepEqual(s.cardEnd.calls, s.when.calls, 'no answer is saved or sent');
+    // The handbook: every entry in a chapter, and the same in the file.
+    assert.equal(way('book').title, 'The Harbor Studio handbook');
+    assert.deepEqual(way('book').chapters, ['Money 3', 'Customers 3', 'Work 2', 'Everything else 63']);
+    assert.equal(way('bookMoney').entries.length, 3);
+    assert.equal(s.bookEntry.side.title, 'Goodwill credit');
+    const doc = last('bookSaved')[1];
+    assert.equal(doc.chapters.flatMap((c) => c.entries).length, 71);
+    assert.ok(s.bookSaved.status.includes('Saved'));
+    assert.deepEqual(way('all').on, ['All 71 entries']);
+    for (const [name, step] of Object.entries(s)) {
+      assert.equal(step.scrolled, 0, `${name}: the window itself never scrolls`);
+      assert.deepEqual(step.way.wide, [], `${name}: nothing scrolls sideways`);
+    }
+  });
 });

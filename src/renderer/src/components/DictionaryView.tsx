@@ -3,12 +3,16 @@ import { useTranslation } from 'react-i18next';
 import { useStore } from '@/store/store';
 import { refreshOntology, useOntology } from '@/shell/useNeedsYou';
 import type { ApprovedItem, OntologyKind } from '@shared/ontology';
+import { plainTitle, toCheck } from '@shared/ontologyPlain';
 import { searchItems } from '@shared/ontologyWords';
 import { InfoTip } from './InfoTip';
 import { PixelButton } from './PixelButton';
 import { hint } from './fieldText';
 import { useDay } from './OntologyCard';
 import { DictionaryApprove } from './DictionaryApprove';
+import { DictionaryCheck } from './DictionaryCheck';
+import { HandbookWay } from './DictionaryHandbook';
+import { CardsWay, RulesWay, WhenWay } from './DictionaryWays';
 import { DeptTag } from './MemberDept';
 import {
   Actions, AddEntry, CloseX, DictionarySearch, Entry, Failed, WaitingPill, dictLink, dictSelect, entryBody, entryLine, oneLine,
@@ -21,11 +25,15 @@ const KINDS: Array<{ kind: OntologyKind; key: 'terms' | 'rules' | 'relations' }>
   { kind: 'rule', key: 'rules' },
   { kind: 'relation', key: 'relations' }
 ];
+/** The ways to read it: four easy screens, then every entry with its filters. */
+const WAYS = ['when', 'rules', 'cards', 'book', 'all'] as const;
+type Way = typeof WAYS[number];
 const MONTH_MS = 30 * 24 * 60 * 60 * 1000;
 
 /**
  * The business dictionary as a whole screen (docs/designs/dictionary-screen.md):
- * filters, one searchable list, and the entry beside it. It is a tab like the
+ * four easy ways to read it (section 6), then filters and one searchable list
+ * of every entry, with the entry beside whichever is open. It is a tab like the
  * case study's, stays mounted while open, and every edit applies at once: the
  * owner is the approver. What still needs their approval is under To approve
  * (DictionaryApprove); the cards still come to Needs you.
@@ -38,6 +46,11 @@ export function DictionaryView() {
   const loaded = useOntology() !== null;
   const drafts = useWaiting();
   const ask = useStore((s) => s.dictionaryAsk);
+  const [way, setWay] = useState<Way>('when');
+  /** Reading the short lines that wait for the owner's one check. */
+  const [checking, setChecking] = useState(false);
+  const [checked, setChecked] = useState(0);
+  const [edit, setEdit] = useState(false);
   const [kind, setKind] = useState<OntologyKind>('term');
   /** Showing To approve instead of the entries. */
   const [waiting, setWaiting] = useState(false);
@@ -56,6 +69,15 @@ export function DictionaryView() {
   useEffect(() => { refreshOntology(); }, []);
 
   const { items, named, rules } = dict;
+  const asked = useRef(0);
+  const ready = toCheck(items);
+  // An office whose entries have no short lines yet starts on the list.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!loaded || opened.current) return;
+    opened.current = true;
+    if (items.length && !ready.length && !items.some((i) => i.plain?.when) && !asked.current) setWay('all');
+  }, [loaded]);
   const said = (i: ApprovedItem) => who(i.evidence[i.evidence.length - 1]);
   const since = new Date(Date.now() - MONTH_MS).toISOString();
   const isNew = (i: ApprovedItem): boolean => i.approvedAt >= since;
@@ -68,10 +90,10 @@ export function DictionaryView() {
   if (sort === 'date') rows.sort((a, b) => b.approvedAt.localeCompare(a.approvedAt));
   else if (!searching) rows.sort((a, b) => entryLine(a, named).localeCompare(entryLine(b, named)));
   const people = [...new Map(items.map((i) => [said(i).id, said(i)])).values()].filter((p) => p.name).sort((a, b) => (a.id === 'owner' ? -1 : b.id === 'owner' ? 1 : a.line.localeCompare(b.line)));
-  const item = waiting ? undefined : items.find((i) => i.id === sel);
+  const item = waiting || checking ? undefined : items.find((i) => i.id === sel);
   const side = !!item || adding;
-  const title = item ? entryLine(item, named) : t('ontology.screen.addTitle');
-  const long = !!item && item.kind !== 'term';
+  const title = item ? plainTitle(item, named) : t('ontology.screen.addTitle');
+  const long = !!item && item.kind !== 'term' && !item.plain;
   // An entry retired elsewhere since is no longer picked.
   const chosen = items.filter((i) => picked.includes(i.id));
   const twoTerms = chosen.length === 2 && chosen.every((i) => i.kind === 'term');
@@ -86,7 +108,8 @@ export function DictionaryView() {
   /** Show an entry with its row in the list, whatever was filtered before. */
   const show = (id: string, of: OntologyKind): void => {
     setAdding(false);
-    setWaiting(false);
+    setWaiting(false); setChecking(false); setEdit(false);
+    setWay('all');
     setSel(id);
     setQ(''); setBy(null); setOnly(null);
     setKind(of);
@@ -96,9 +119,11 @@ export function DictionaryView() {
     const to = items.find((i) => i.id === id);
     if (to) leave(() => show(id, to.kind));
   };
-  const showWaiting = (): void => leave(() => { if (waiting) return; setWaiting(true); setQ(''); setBy(null); setOnly(null); closeSide(); clear(); });
+  /** An entry beside an easy screen: that screen stays. */
+  const open = (id: string, change = false): void => leave(() => { setAdding(false); setEdit(change); setSel(id === sel && !change ? null : id); });
+  const goWay = (to: Way): void => { if (to === way && !waiting && !checking) return; leave(() => { setWay(to); setWaiting(false); setChecking(false); setChecked(0); closeSide(); clear(); }); };
+  const showWaiting = (): void => leave(() => { if (waiting) return; setWay('all'); setChecking(false); setWaiting(true); setQ(''); setBy(null); setOnly(null); closeSide(); clear(); });
   // Asked from a marked word, the lookup or Settings; the entries may load after it.
-  const asked = useRef(0);
   useEffect(() => {
     if (!ask || asked.current === ask.seq || !loaded) return;
     asked.current = ask.seq;
@@ -106,7 +131,7 @@ export function DictionaryView() {
   }, [ask, loaded]);
 
   const clear = (): void => { setPicked([]); setConfirm(null); bulk.clear(); };
-  const closeSide = (): void => { setSel(null); setAdding(false); };
+  const closeSide = (): void => { setSel(null); setAdding(false); setEdit(false); };
   // Asked before the change, not after: the entry being edited may be the one that goes.
   const retireAll = (): void => leave(() => {
     void bulk.run(async () => {
@@ -123,6 +148,7 @@ export function DictionaryView() {
     if (goes) void bulk.run(() => window.cth.ontologyMerge(goes.id, stays.id), () => { clear(); setAdding(false); setSel(stays.id); });
   });
 
+  const page = { dict, sel, onOpen: (id: string) => open(id), onAll: () => goWay('all') };
   const onKey = (e: KeyboardEvent): void => {
     const el = e.target as HTMLElement;
     if (e.key === 'Escape' && side && !el.matches('input, textarea, select, [data-infotip]')) {
@@ -154,7 +180,30 @@ export function DictionaryView() {
   );
 
   return (
-    <div role="region" aria-label={t('ontology.list.title')} onKeyDown={onKey} style={{ flex: 1, minHeight: 0, display: 'flex', background: 'var(--cth-card)' }}>
+    <div role="region" aria-label={t('ontology.list.title')} onKeyDown={onKey} style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', background: 'var(--cth-card)' }}>
+      <div className="cth-dict-ways">
+        <div role="group" aria-label={t('ontology.ways.label')}>
+          {WAYS.map((w) => <button key={w} type="button" data-dict-way={w} aria-pressed={way === w && !checking} onClick={() => goWay(w)}>{t(`ontology.ways.${w}`, { count: items.length })}</button>)}
+        </div>
+        <InfoTip text={t('ontology.list.tip')} />
+        <WaitingPill onOpen={showWaiting} />
+        <PixelButton variant={way === 'all' ? 'primary' : 'secondary'} size="md" style={{ marginInlineStart: 'auto' }} onClick={() => leave(() => { setWaiting(false); setChecking(false); setSel(null); setAdding(true); })}>{t('ontology.list.addButton')}</PixelButton>
+      </div>
+      {!checking && (ready.length > 0 || checked > 0) && !waiting && (
+        <div role="status" className="cth-dict-ready" data-done={!ready.length}>
+          <span>{ready.length ? t('ontology.check.ready', { count: ready.length }) : t('ontology.check.done', { count: checked })}</span>
+          {ready.length > 0 && <PixelButton variant="primary" size="sm" onClick={() => leave(() => { closeSide(); clear(); setChecking(true); })}>{t('ontology.check.open')}</PixelButton>}
+        </div>
+      )}
+      <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
+      {checking && <Unsaved.Provider value={unsaved}><DictionaryCheck items={ready} dict={dict} onDone={(count) => { setChecking(false); if (count) { setChecked(count); setWay('when'); } }} /></Unsaved.Provider>}
+      {!checking && way !== 'all' && (
+        <div key={way} data-dict-page={way} style={{ flex: 1, minWidth: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
+          {!loaded ? <div style={{ ...hint, padding: '18px 26px' }}>{t('ontology.card.loading')}</div>
+            : way === 'when' ? <WhenWay {...page} /> : way === 'rules' ? <RulesWay {...page} /> : way === 'cards' ? <CardsWay {...page} onEdit={(id) => open(id, true)} /> : <HandbookWay {...page} />}
+        </div>
+      )}
+      {!checking && way === 'all' && <>
       <nav aria-label={t('ontology.screen.filters')} style={{ width: 196, flexShrink: 0, boxSizing: 'border-box', overflowY: 'auto', padding: '16px 10px', borderInlineEnd: '1px solid var(--cth-line)', background: 'var(--cth-card-2)' }}>
         {(drafts.length > 0 || waiting) && <div style={{ marginBottom: 10 }}>{filter('waiting', waiting, t('ontology.list.waitingTab'), drafts.length, showWaiting, { mine: true })}</div>}
         {KINDS.map((k) => filter(k.kind, !waiting && !searching && kind === k.kind, t(`ontology.list.${k.key}`), hits.filter((i) => i.kind === k.kind).length, () => leave(() => { setWaiting(false); setKind(k.kind); setQ(''); if (only === 'unused' && k.kind !== 'term') setOnly(null); closeSide(); clear(); })))}
@@ -172,14 +221,11 @@ export function DictionaryView() {
           <div style={{ flex: '1 1 240px', maxWidth: 460, display: 'flex' }}>
             <DictionarySearch big value={q} onChange={(v) => { setQ(v); clear(); }} label={t('ontology.screen.search')} />
           </div>
-          <InfoTip text={t('ontology.list.tip')} />
-          <WaitingPill onOpen={showWaiting} />
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginInlineStart: 'auto' }}>
             <select className="cth-input" aria-label={t('ontology.screen.sort')} value={sort} onChange={(e) => setSort(e.target.value === 'date' ? 'date' : 'name')} style={{ ...dictSelect, height: 32 }}>
               <option value="name">{t('ontology.screen.byName')}</option>
               <option value="date">{t('ontology.screen.byDate')}</option>
             </select>
-            <PixelButton variant="primary" size="md" onClick={() => leave(() => { setSel(null); setAdding(true); })}>{t('ontology.list.addButton')}</PixelButton>
           </div>
         </div>
         {chosen.length > 0 && (
@@ -214,7 +260,7 @@ export function DictionaryView() {
                     onChange={() => { setConfirm(null); bulk.clear(); setPicked((p) => (p.includes(i.id) ? p.filter((x) => x !== i.id) : [...p, i.id])); }}
                     style={{ width: 15, height: 15, margin: 0, accentColor: 'var(--cth-indigo)' }} />
                 </label>
-                <button type="button" aria-expanded={on} onClick={() => leave(() => { setAdding(false); setSel(on ? null : i.id); })} style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'baseline', gap: 16, padding: '10px 18px 10px 4px', border: 'none', background: 'transparent', cursor: 'pointer', textAlign: 'start', fontFamily: 'var(--cth-font-ui)' }}>
+                <button type="button" aria-expanded={on} onClick={() => open(i.id)} style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'baseline', gap: 16, padding: '10px 18px 10px 4px', border: 'none', background: 'transparent', cursor: 'pointer', textAlign: 'start', fontFamily: 'var(--cth-font-ui)' }}>
                   {i.kind === 'term' ? <>
                     <span dir="auto" style={{ ...entryBody, fontWeight: 600, width: side ? 140 : 190, flexShrink: 0 }}>{i.name}</span>
                     <span dir="auto" style={{ ...entryBody, color: 'var(--cth-ink-2)', flex: 1, minWidth: 0, ...(side ? oneLine : {}) }}>{i.definition}</span>
@@ -232,6 +278,7 @@ export function DictionaryView() {
           {!rows.length && <div style={{ ...hint, padding: '18px 20px' }}>{t(!loaded ? 'ontology.card.loading' : searching || by || only ? 'ontology.word.nothing' : 'ontology.list.none')}</div>}
         </div>
       </div>}
+      </>}
       {side && (
         <aside aria-label={title} style={{ width: 'min(400px, 38%)', flexShrink: 0, boxSizing: 'border-box', overflowY: 'auto', borderInlineStart: '1px solid var(--cth-line)', padding: '18px 22px 24px' }}>
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginBottom: 10 }}>
@@ -241,10 +288,11 @@ export function DictionaryView() {
             <CloseX onClick={closeSide} />
           </div>
           <Unsaved.Provider value={unsaved}>{item
-            ? <Entry key={item.id} item={item} dict={dict} onOpen={go} onGone={(next) => setSel(next ?? null)} />
-            : <AddEntry kind={kind} terms={items.filter((i) => i.kind === 'term')} onDone={(added) => { if (added?.id) show(added.id, added.kind); else setAdding(false); }} />}</Unsaved.Provider>
+            ? <Entry key={`${item.id}:${edit}`} item={item} dict={dict} edit={edit} onOpen={way === 'all' ? go : open} onGone={(next) => setSel(next ?? null)} />
+            : <AddEntry kind={kind} terms={items.filter((i) => i.kind === 'term')} onDone={(added) => { if (!added?.id) setAdding(false); else if (way === 'all') show(added.id, added.kind); else { setAdding(false); setSel(added.id); } }} />}</Unsaved.Provider>
         </aside>
       )}
+      </div>
     </div>
   );
 }

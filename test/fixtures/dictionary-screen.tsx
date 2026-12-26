@@ -6,6 +6,7 @@ import { WordsHere } from '../../src/renderer/src/components/DictionaryLookup';
 import { NeedsYouBoard } from '../../src/renderer/src/shell/NeedsYouBoard';
 import { TopBar } from '../../src/renderer/src/shell/TopBar';
 import { useStore } from '../../src/renderer/src/store/store';
+import { setAppTheme } from '../../src/renderer/src/design/theme';
 import { refreshNeedsYou } from '../../src/renderer/src/shell/useNeedsYou';
 import type { ApprovedItem, DraftItem, OntologyKind, OntologyView } from '../../src/shared/ontology';
 import '../../src/renderer/src/i18n';
@@ -67,6 +68,11 @@ const base: Record<string, unknown> = {
   onOntologyChanged: (cb: () => void) => { listeners.add(cb); return () => listeners.delete(cb); },
   ontologyAdd: (kind: OntologyKind, f: Record<string, unknown>) => change('add', [kind, f], () => { const id = `new-${++added}`; view.approved.push(item(id, kind, 'owner', 0, f as Partial<ApprovedItem>)); return { id }; }),
   ontologyEdit: (id: string, f: Record<string, unknown>) => change('edit', [id, f], () => { view.approved = view.approved.map((i) => (i.id === id ? { ...i, ...f } as ApprovedItem : i)); }),
+  ontologyPlain: (rows: Array<{ id: string; plain: ApprovedItem['plain'] }>) => change('plain', [rows], () => {
+    view.approved = view.approved.map((i) => { const r = rows.find((x) => x.id === i.id); return r ? { ...i, plain: r.plain, plainDraft: undefined } : i; });
+    return { count: rows.length } as never;
+  }),
+  ontologyHandbook: (doc: unknown) => { calls.push(['handbook', doc]); return Promise.resolve({ ok: true, saved: true }); },
   ontologyRetire: (id: string) => (view.approved.some((i) => i.id === id) ? change('retire', [id], () => drop(id)) : Promise.resolve({ ok: false, error: 'gone' })),
   ontologyMerge: (from: string, into: string) => change('merge', [from, into], () => {
     const gone = view.approved.find((i) => i.id === from)!;
@@ -89,7 +95,7 @@ const base: Record<string, unknown> = {
     answers.push([id, p.humanQA[0].a!]);
     return Promise.resolve({ ok: true, landed: true });
   },
-  getConfig: () => quiet({}),
+  getConfig: () => quiet({ businessName: 'Harbor Studio' }),
   hiveRegistry: () => quiet({ agents: { god: { name: 'Morgan' } } })
 };
 (window as unknown as { cth: unknown }).cth = new Proxy(base, { get: (t, k: string) => (k in t ? t[k] : () => quiet()) });
@@ -121,17 +127,52 @@ const pop = (): HTMLElement | null => document.querySelector('body > [role="dial
 const look = (): HTMLElement | null => document.querySelector('.cth-titlebar-drag [role="dialog"]');
 const side = (): HTMLElement | null => document.querySelector('#tab aside, #tab [data-dict-solo]');
 (window as unknown as { dict: unknown }).dict = {
-  theme: (name: string) => document.documentElement.setAttribute('data-cth-theme', name),
+  theme: (name: 'light' | 'dark') => setAppTheme(name),
   open: (id?: string) => useStore.getState().openDictionary(id),
   propose: () => {
     view.drafts = [
       draft('d-rule2', 'rule', 'ryan', { text: 'Travel costs are never part of a quote.' }),
-      draft('d-visit', 'term', 'kelly', { name: 'Site survey', definition: 'A first look at the place before we quote.' }),
+      draft('d-visit', 'term', 'kelly', { name: 'Site survey', definition: 'A first look at the place before we quote.', plain: { short: 'A visit before we quote', topic: 'work', stance: 'always', when: 'A job needs a quote', then: 'Visit first', question: 'Do we visit before we quote?', answer: 'yes' } }),
       draft('d-rule1', 'rule', 'ryan', { text: 'Travel costs are left out of a quote.' }),
       draft('d-lead', 'term', 'kelly', { name: 'Warm lead', definition: 'Someone who asked for a price.' })
     ];
     listeners.forEach((l) => l());
   },
+  /** Michael's short lines came for the first entries. */
+  lines: () => {
+    const lines: Record<string, ApprovedItem['plain']> = {
+      customer: { short: 'A business that has paid us at least once', topic: 'customers' },
+      credit: { short: 'Money off the next invoice when we got something wrong', topic: 'money', stance: 'always', when: 'We got something wrong on a job', then: 'Money off the next invoice', question: 'You got a job wrong. Does the customer get money off the next invoice?', answer: 'yes' },
+      rush: { short: 'Work promised in under three working days, for an extra fee', topic: 'work', stance: 'always', when: 'A customer needs it in under three days', then: 'Extra fee' },
+      handover: { short: 'The files and notes a customer gets when a job ends', topic: 'work' },
+      'r-credit': { short: 'Give a credit over $200', topic: 'money', stance: 'ask', when: 'A credit would be over $200', then: 'Ask you first', question: 'A customer should get $300 back. Does your team give it on its own?', answer: 'no' },
+      'r-rush': { short: 'Start a rush job before it is paid', topic: 'money', stance: 'never', when: 'A rush job is not paid yet', then: 'Work does not start' },
+      'r-late': { short: 'Tell a customer the same day a job runs late', topic: 'customers', stance: 'always', when: 'A job is running late', then: 'Tell the customer today', question: 'A job runs late. Does the customer hear the same day?', answer: 'yes' }
+    };
+    view.approved = view.approved.map((i) => (lines[i.id] ? { ...i, plainDraft: lines[i.id] } : i));
+    listeners.forEach((l) => l());
+  },
+  /** Answer the card shown, the way the team works or the other way. */
+  answer: (same: boolean) => {
+    const id = document.querySelector<HTMLElement>('#tab [data-dict-card]')!.dataset.dictCard;
+    const right = view.approved.find((i) => i.id === id)!.plain!.answer;
+    all<HTMLButtonElement>('#tab .cth-dict-acts button').find((b) => text(b).toLowerCase() === (same ? right : right === 'yes' ? 'no' : 'yes'))!.click();
+  },
+  way: () => ({
+    page: document.querySelector<HTMLElement>('#tab [data-dict-page]')?.dataset.dictPage ?? null,
+    on: all('#tab [data-dict-way][aria-pressed="true"]').map((b) => text(b)),
+    title: text(document.querySelector('#tab h1')),
+    ready: text(document.querySelector('#tab .cth-dict-ready')) || null,
+    sits: all('#tab .cth-dict-sit').map((x) => x.innerText.replace(/\s*\n\s*/g, ' | ')),
+    cols: Object.fromEntries(all('#tab [data-dict-col]').map((c) => [c.dataset.dictCol, all('button', c).map((b) => text(b))])),
+    full: all('#tab .cth-dict-full').map((x) => text(x)),
+    chips: all('#tab .cth-dict-chip').length,
+    rest: text(document.querySelector('#tab .cth-dict-rest')) || null,
+    chapters: all('#tab .cth-dict-left nav button').map((b) => all('span', b).map((x) => text(x)).join(' ')),
+    entries: all('#tab .cth-dict-ent').map((x) => text(x)),
+    checks: all('#tab .cth-dict-checkrow').length,
+    wide: all('#tab *').filter((x) => x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).overflowX === 'auto').map((x) => x.className)
+  }),
   /** One more is proposed, first by name, while the owner reads another. */
   arrive: () => { view.drafts.push(draft('d-early', 'term', 'kelly', { name: 'After hours', definition: 'Later than six.' })); listeners.forEach((l) => l()); },
   /** Michael raises a dictionary card for these drafts. */

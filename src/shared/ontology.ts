@@ -14,6 +14,8 @@
  * No electron or node imports.
  */
 
+import { cleanPlain, type EntryPlain } from './ontologyPlain';
+
 export type OntologyKind = 'term' | 'relation' | 'rule';
 export type OntologySource = 'owner' | 'michael' | 'member';
 export type DraftOp = 'add' | 'change' | 'retire';
@@ -52,6 +54,8 @@ export interface OntologyFields {
   text?: string;
   /** Rules: approved term ids it applies to. */
   appliesTo?: string[];
+  /** How it shows on the owner's easy screens; never part of what the team follows. */
+  plain?: EntryPlain;
 }
 
 export interface OntologyItem extends OntologyFields {
@@ -62,6 +66,11 @@ export interface OntologyItem extends OntologyFields {
 export interface ApprovedItem extends OntologyItem {
   approvedAt: string;
   version: number;
+  /** Short lines Michael wrote for it, until the owner checks them. */
+  plainDraft?: EntryPlain;
+  /** When Michael was last asked to write them, and how often. */
+  plainAskedAt?: string;
+  plainAsks?: number;
 }
 
 export interface DraftItem extends OntologyItem {
@@ -219,6 +228,8 @@ function cleanFields(o: Record<string, unknown>): OntologyFields | null {
   if (typeof o.many === 'boolean') f.many = o.many;
   if (str(o.text)) f.text = o.text;
   if (Array.isArray(o.appliesTo)) f.appliesTo = o.appliesTo.filter(str);
+  const plain = cleanPlain(f.kind, o.plain);
+  if (plain) f.plain = plain;
   return f;
 }
 
@@ -229,7 +240,11 @@ export function cleanOntology(raw: unknown): OntologyRecord {
   const items = (v: unknown): Array<Record<string, unknown>> => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []);
   for (const o of items(r.approved)) {
     const f = cleanFields(o);
-    if (f && str(o.id) && str(o.approvedAt)) out.approved.push({ ...f, id: o.id, evidence: cleanEvidence(o.evidence), approvedAt: o.approvedAt, version: typeof o.version === 'number' ? o.version : 1 });
+    if (f && str(o.id) && str(o.approvedAt)) {
+      const plainDraft = cleanPlain(f.kind, o.plainDraft);
+      out.approved.push({ ...f, id: o.id, evidence: cleanEvidence(o.evidence), approvedAt: o.approvedAt, version: typeof o.version === 'number' ? o.version : 1,
+        ...(plainDraft ? { plainDraft } : {}), ...(str(o.plainAskedAt) ? { plainAskedAt: o.plainAskedAt } : {}), ...(typeof o.plainAsks === 'number' ? { plainAsks: o.plainAsks } : {}) });
+    }
   }
   for (const o of items(r.drafts)) {
     const f = cleanFields(o);

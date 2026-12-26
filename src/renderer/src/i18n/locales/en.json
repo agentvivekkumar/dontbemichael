@@ -3697,6 +3697,130 @@
       "unmarked": "“{{name}}” is no longer marked.",
       "undo": "Undo",
       "here": "Words"
+    },
+    "ways": {
+      "label": "Ways to read it",
+      "when": "What happens when",
+      "rules": "House rules",
+      "cards": "Quick cards",
+      "book": "Handbook",
+      "all_one": "{{count}} entry",
+      "all_other": "All {{count}} entries"
+    },
+    "topic": {
+      "inbox": "Inbox",
+      "money": "Money",
+      "customers": "Customers",
+      "work": "Work",
+      "public": "In public",
+      "hiring": "Hiring",
+      "safety": "Safety",
+      "other": "Everything else"
+    },
+    "say": {
+      "inbox": "What your team does with email and the calendar.",
+      "money": "What counts as what, and who touches the books.",
+      "customers": "Who your customers are, and how you treat them.",
+      "work": "What you do for customers, and how it is tracked.",
+      "public": "What you say about yourselves in public.",
+      "hiring": "What happens when someone wants a job.",
+      "safety": "Passwords, security and live systems.",
+      "other": "Entries that fit no other chapter yet."
+    },
+    "stance": {
+      "ask": "Asks you first",
+      "never": "Never",
+      "always": "Always"
+    },
+    "answer": {
+      "yes": "Yes",
+      "no": "No"
+    },
+    "plain": {
+      "section": "How it shows in the Dictionary",
+      "shows": "How it will show under {{topic}}",
+      "follows": "What your team follows",
+      "short": "In a few words",
+      "shortRule": "The rule in a few words, such as “Delete an email”",
+      "topic": "Topic",
+      "stance": "What the team does",
+      "when": "When this happens",
+      "then": "What happens then",
+      "question": "A yes or no question",
+      "answer": "Answer",
+      "rule": {
+        "ask": "Asks you first: {{what}}",
+        "never": "Never: {{what}}",
+        "always": "Always: {{what}}"
+      }
+    },
+    "when": {
+      "title": "When this happens, your team does this",
+      "lead": "Learned from your own work and approved by you, so you never explain it twice.",
+      "search": "What happens when…",
+      "everything": "Everything",
+      "nothing": "Nothing on that yet. Ask {{godName}}, and the answer can be added here.",
+      "writing": "Nothing here yet. These entries have no short lines, so read them under All entries for now.",
+      "empty": "Nothing here yet. As your team works, it suggests words and rules, and you approve each one.",
+      "rest_one": "{{count}} more entry is under All entries",
+      "rest_other": "{{count}} more are under All entries"
+    },
+    "rules": {
+      "title": "Your house rules",
+      "lead": "You set these. Your whole team works by them, every day.",
+      "none": "No rules yet. Press Add, or tell {{godName}} how you want something done.",
+      "ask_one": "thing they ask you first",
+      "ask_other": "things they ask you first",
+      "never_one": "thing they never do",
+      "never_other": "things they never do",
+      "always_one": "thing they always do",
+      "always_other": "things they always do",
+      "more": "More rules",
+      "words_one": "{{count}} word they all use the same way",
+      "words_other": "{{count}} words they all use the same way"
+    },
+    "cards": {
+      "title": "Does your team work the way you think?",
+      "lead": "One yes or no question at a time.",
+      "start": "Start",
+      "at": "{{place}} of {{total}}",
+      "time_one": "About {{count}} minute",
+      "time_other": "About {{count}} minutes",
+      "same": "Your team agrees with you",
+      "differs": "Your team works the other way",
+      "next": "Next",
+      "change": "Change this",
+      "foot": "Your answers are not saved or sent.",
+      "endAll": "Your team works the way you think, on all {{count}}",
+      "endSome": "You agree on {{same}} of {{count}}",
+      "endHow": "Your team works the other way on these. Open one to change it.",
+      "again": "Go again"
+    },
+    "book": {
+      "title": "The {{business}} handbook",
+      "titlePlain": "Your handbook",
+      "lead": "Written by your team, approved by you.",
+      "contents": "Chapters",
+      "save": "Save as PDF",
+      "saving": "Saving…",
+      "saved": "Saved",
+      "failed": "Not saved. Try again."
+    },
+    "check": {
+      "ready_one": "Short lines for {{count}} entry are ready for you to check.",
+      "ready_other": "Short lines for {{count}} entries are ready for you to check.",
+      "open": "Check them",
+      "done_one": "Approved. {{count}} entry shows in every tab now.",
+      "done_other": "Approved. {{count}} entries show in every tab now.",
+      "title_one": "Check the short lines for {{count}} entry",
+      "title_other": "Check the short lines for {{count}} entries",
+      "lead": "This is how your entries will show. The full words you approved stay the same, and your team keeps following those.",
+      "approved": "You approved:",
+      "incomplete": "Fill in the first line. “When this happens” needs “What happens then”.",
+      "close": "Done",
+      "approve_one": "Approve it",
+      "approve_other": "Approve all {{count}}",
+      "later": "Later"
     }
   },
   "today": {

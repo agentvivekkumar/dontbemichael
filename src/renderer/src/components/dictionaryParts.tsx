@@ -10,6 +10,7 @@ import { PixelButton } from './PixelButton';
 import { fieldLabel, hint } from './fieldText';
 import { OntologyFieldsForm, fieldsOf, formFrom, formReady, useDay, whoLine, whoSaid, type FormValues } from './OntologyCard';
 import { useMemberDept } from './MemberDept';
+import { StanceTag, WhenThen } from './plainParts';
 import { useKeep } from './unsavedWords';
 
 /**
@@ -130,7 +131,7 @@ export function EntryForm({ item, onDone }: { item: ApprovedItem; onDone: () => 
   const box = useFirstField();
   return (
     <div ref={box}>
-      <OntologyFieldsForm kind={item.kind} values={values} onChange={setValues} disabled={busy} />
+      <OntologyFieldsForm lines kind={item.kind} values={values} onChange={setValues} disabled={busy} />
       <Actions>
         <PixelButton variant="primary" size="sm" disabled={busy || !formReady(item.kind, values)} onClick={() => void run(() => window.cth.ontologyEdit(item.id, fieldsOf(item.kind, values)), onDone)}>{t('ontology.list.save')}</PixelButton>
         <button type="button" disabled={busy} onClick={onDone} style={dictLink}>{t('ontology.list.cancel')}</button>
@@ -172,15 +173,16 @@ export function AddEntry({ kind: start, terms, onDone }: { kind: OntologyKind; t
 }
 
 /** One entry in full: its meaning, who said it, its past, what it is tied to, and the owner's edits. */
-export function Entry({ item, dict, onOpen, onGone }: { item: ApprovedItem; dict: Dictionary; onOpen: (id: string) => void; onGone: (next?: string) => void }) {
+export function Entry({ item, dict, onOpen, onGone, edit = false }: { item: ApprovedItem; dict: Dictionary; onOpen: (id: string) => void; onGone: (next?: string) => void; /** Opened to be changed. */ edit?: boolean }) {
   const { t } = useTranslation();
   const day = useDay();
   const who = useWhoSaid();
-  const [mode, setMode] = useState<'view' | 'edit' | 'merge' | 'retire'>('view');
+  const [mode, setMode] = useState<'view' | 'edit' | 'merge' | 'retire'>(edit ? 'edit' : 'view');
   const [into, setInto] = useState('');
   const [showPast, setShowPast] = useState(false);
   const { busy, error, run, clear } = useDictionaryCall();
   const term = item.kind === 'term';
+  const plain = item.plain;
   const title = entryLine(item, dict.named);
   const past = dict.history.filter((h) => h.id === item.id).sort((a, b) => b.until.localeCompare(a.until));
   const terms = dict.items.filter((i) => i.kind === 'term');
@@ -196,6 +198,13 @@ export function Entry({ item, dict, onOpen, onGone }: { item: ApprovedItem; dict
   if (mode === 'edit') return <EntryForm item={item} onDone={back} />;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {plain && <>
+        {item.kind === 'rule' && <div><StanceTag stance={plain.stance!} small>{t(`ontology.stance.${plain.stance!}`)}</StanceTag></div>}
+        {term && <div dir="auto" style={{ ...entryBody, fontSize: 15, lineHeight: '23px' }}>{plain.short}</div>}
+        <WhenThen plain={plain} />
+        <h3 style={{ ...fieldLabel, margin: '6px 0 -8px' }}>{t('ontology.plain.follows')}</h3>
+        {item.kind === 'rule' && <div dir="auto" style={{ ...entryBody, fontSize: 14, lineHeight: '22px', color: 'var(--cth-ink-2)' }}>{item.text || item.name}</div>}
+      </>}
       {term && item.definition && <div dir="auto" style={{ ...entryBody, fontSize: 14, lineHeight: '22px', color: 'var(--cth-ink-2)' }}>{item.definition}</div>}
       {!!item.aliases?.length && <div style={hint}>{t('ontology.word.also', { words: item.aliases.join(', ') })}</div>}
       {item.evidence.slice(-3).reverse().map((e, i) => <div key={i} style={hint}>{t('ontology.list.saidBy', { name: who(e).line, date: day(e.at), quote: e.quote })}</div>)}

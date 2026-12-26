@@ -749,3 +749,106 @@ test('a dictionary card asks three at a time, and a decided item leaves at once 
   assert.match(card, /\{loaded && ids\.length > 1 && !allDone && \(/, 'the count shows on any card of more than one');
   assert.match(card, /t\('ontology\.card\.progress', \{ done: doneCount, total: ids\.length \}\)/);
 });
+
+const PLAIN = { short: 'Someone paid a fixed fee each month', topic: 'customers', when: 'A client pays the same every month', then: 'Billed on the 1st', stance: 'always', question: 'A client pays monthly. Do we bill them on the 1st?', answer: 'yes' };
+
+test('short lines for approved entries: asked of Michael once, checked by the owner, never in what the team follows', (t) => {
+  // Value: protects=an office of any age gets the easy screens, and nothing unapproved shows or reaches the team (owner 2026-12-25); fails_when=an older office is never asked, is asked each beat, lines show before the owner's check, a check over changed words is saved, or the team's copy or an entry's version moves; why_new=new field with its own writer path; seam=none
+  const { w, told, advance } = writer(t);
+  w.ownerAdd('term', { name: 'Retainer client', definition: 'A customer billed a fixed monthly fee' });
+  w.ownerAdd('rule', { text: 'Emails are archived, never deleted.' });
+  w.ownerAdd('term', { name: 'Project', definition: 'Work after a deal is won' });
+  const id = (n) => w.read().approved.find((a) => a.name.startsWith(n)).id;
+  w.ownerAdd('relation', { subject: 'Project', verb: 'belongs to', object: 'Retainer client' });
+  w.tick();
+  assert.equal(told.length, 0, 'not while the owner is still approving');
+  advance(6 * 60_000); w.tick(); w.tick();
+  assert.equal(told.length, 1, 'one message for all of them');
+  assert.equal(told[0].to, 'god');
+  assert.equal(told[0].body.match(/^- a/gm).length, 3, 'a relationship needs none');
+  assert.match(told[0].body, new RegExp(`- ${id('Emails')} \\(rule\\): Emails are archived`));
+  const before = { doc: w.document(), context: w.context() };
+  const send = (entries) => w.handle('god', { op: 'plain', entries });
+  assert.match(w.handle('ryan', { op: 'plain', entries: [{ id: id('Retainer'), ...PLAIN }] }), /Nothing saved/, 'only the manager writes them');
+  assert.equal(w.read().approved.filter((i) => i.plainDraft).length, 0);
+  assert.match(send([
+    { id: id('Retainer'), ...PLAIN },
+    { id: id('Emails'), short: 'Delete an email that somebody might still want to look at much later on', topic: 'inbox', stance: 'never' },
+    { id: id('Project'), short: 'Work we do', topic: 'work', when: 'A deal is won' },
+    { id: 'nope', short: 'x', topic: 'other' }
+  ]), /saved for 1 of 4.*"short" is \d+ characters; the most is 60.*"stance" is one of ask, never, always.*nope: no such entry/);
+  assert.equal(send([{ id: id('Emails'), short: 'Delete an email', topic: 'inbox', stance: 'never' }]), null, 'nothing to answer when all are kept');
+  assert.equal(w.read().approved.filter((i) => i.plain).length, 0, 'nothing shows before the owner checks');
+  // The owner's one pass; an entry that changed meanwhile is left out.
+  const rows = () => w.read().approved.filter((i) => i.plainDraft).map((i) => ({ id: i.id, version: i.version, plain: i.plainDraft }));
+  const stale = rows();
+  w.ownerEdit(id('Emails'), { text: 'Emails are archived, not deleted.' });
+  assert.deepEqual(w.ownerPlain([{ ...stale[0], plain: { ...PLAIN, short: '' } }]), { ok: false, error: 'invalid' });
+  assert.deepEqual(w.ownerPlain(stale), { ok: true, count: 1 });
+  const got = w.read().approved.find((i) => i.name === 'Retainer client');
+  assert.deepEqual(got.plain, PLAIN);
+  assert.equal(got.plainDraft, undefined);
+  assert.equal(got.version, 1);
+  assert.match(send([{ id: got.id, ...PLAIN, short: 'Other words' }]), /already approved/);
+  // How it shows is not what the team follows.
+  assert.equal(before.doc.replace('never deleted', 'not deleted'), w.document());
+  assert.doesNotMatch(w.context(), /Billed on the 1st/);
+  assert.deepEqual(w.ownerEdit(got.id, { name: got.name, definition: got.definition, plain: { ...PLAIN, short: 'Pays a set fee each month' } }), { ok: true });
+  assert.equal(w.read().approved.find((i) => i.id === got.id).version, 1, 'only how it shows changed');
+  assert.equal(w.read().history.filter((h) => h.id === got.id).length, 0);
+  // New words, old lines: they go, and Michael is asked for new ones.
+  w.ownerEdit(got.id, { definition: 'A customer on a yearly plan' });
+  assert.equal(w.read().approved.find((i) => i.id === got.id).plain, undefined);
+  // Kept over a restart, and asked again a day later, three times at most.
+  const asks = () => told.filter((x) => /short lines to write/.test(x.subject)).length;
+  for (let i = 0; i < 8; i++) { advance(25 * 60 * 60_000); w.tick(); }
+  assert.equal(asks(), 4, 'the first, then three for the ones still without');
+});
+
+test('a new entry comes to the owner with its short lines, approved together', (t) => {
+  // Value: protects=the owner sees how an entry will show before approving it, and a change never keeps the old lines; fails_when=Michael is not asked with the card, the lines are lost on approval, or an approved change shows the old ones; why_new=new field on drafts; seam=none
+  const { w, told } = writer(t);
+  w.handle('ryan', term('Retainer client', 'A customer billed a fixed monthly fee', { ref: 'msg-owner' }));
+  const d = w.read().drafts[0];
+  assert.match(told[0].body, new RegExp(`write them for ${d.id}[^]*"op": "plain"`));
+  assert.equal(w.handle('god', { op: 'plain', entries: [{ id: d.id, ...PLAIN }] }), null);
+  assert.deepEqual(w.view().drafts[0].plain, PLAIN);
+  w.decide(d.id, 'approve', { name: d.name, definition: d.definition, plain: { ...PLAIN, short: 'Fixed on the card' } });
+  assert.equal(w.read().approved[0].plain.short, 'Fixed on the card');
+  // Only the words fixed on the card: the lines written for the old ones go.
+  w.handle('ryan', term('Site survey', 'A look at the place', { ref: 'msg-owner' }));
+  const s = w.read().drafts[0];
+  w.handle('god', { op: 'plain', entries: [{ id: s.id, ...PLAIN }] });
+  w.decide(s.id, 'approve', { name: s.name, definition: 'A paid visit before the quote' });
+  assert.equal(w.read().approved.find((i) => i.name === 'Site survey').plain, undefined);
+  w.handle('ryan', { op: 'change', target: 'Retainer client', definition: 'A customer on a yearly plan', need: 'billing', quote: 'q', ref: 'msg-owner' });
+  w.decide(w.read().drafts[0].id, 'approve');
+  assert.equal(w.read().approved[0].plain, undefined);
+  assert.equal(w.read().approved[0].definition, 'A customer on a yearly plan');
+});
+
+test('the handbook file: every entry once, words escaped, nothing the page may load', () => {
+  // Value: protects=an entry's words can't run or load anything in the file, and none is missing; fails_when=a chapter drops an entry, or markup in a word stays markup; why_new=new file writer; seam=none; no_claim=the PDF's look
+  const P = loadTs('src/shared/ontologyPlain.ts');
+  const at = { evidence: [], approvedAt: '2026-12-01', version: 1 };
+  const items = [
+    { ...at, id: 'a', kind: 'term', name: 'Client', definition: 'Buys from us', plain: { short: 'Buys from us', topic: 'money' } },
+    { ...at, id: 'b', kind: 'rule', name: 'r', text: 'Never delete an email.', plain: { short: 'Delete an email', topic: 'inbox', stance: 'never' } },
+    { ...at, id: 'c', kind: 'term', name: 'Job' },
+    { ...at, id: 'd', kind: 'relation', name: 'x', subject: 'a', verb: 'has', object: 'c', many: true }
+  ];
+  assert.deepEqual(P.chapters(items).map((c) => [c.topic, c.items.map((i) => i.id).join('')]), [['inbox', 'b'], ['money', 'ad'], ['other', 'c']]);
+  const doc = P.readHandbook({ title: 'The <b>Acme</b> handbook', lead: 'x', chapters: [{ name: 'Money', say: 's', color: 'red;}', entries: [{ title: '<img src=x onerror=1>', text: 'a & b', tag: 'Never' }] }, { name: 'Empty', entries: [] }] });
+  assert.equal(doc.chapters.length, 1);
+  const html = P.handbookHtml(doc, []);
+  assert.doesNotMatch(html, /<img|<b>|red;/);
+  assert.match(html, /&lt;img src=x onerror=1&gt;[^]*a &amp; b/);
+  assert.match(html, /default-src 'none'/);
+  assert.equal(P.readHandbook({ title: 'x' }), null);
+  // A round of cards shows the ones not seen first.
+  const q = Array.from({ length: 12 }, (_, i) => ({ ...at, id: `q${i}`, kind: 'term', name: 'n', plain: { short: 's', topic: 'other', question: 'q?', answer: 'yes' } }));
+  const first = P.cardRound(q, []);
+  const second = P.cardRound(q, first);
+  assert.equal(first.length, 8);
+  assert.equal(new Set([...first, ...second.slice(0, 4)]).size, 12);
+});

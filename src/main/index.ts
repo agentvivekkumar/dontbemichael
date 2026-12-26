@@ -26,6 +26,7 @@ import { readOneFile } from './fileReader';
 import { attachmentKind } from '../shared/attachmentKind';
 import { Foundations, publishCopy } from './foundations';
 import { Ontology, publishOntologyCopy } from './ontology';
+import { handbookHtml, readHandbook } from '../shared/ontologyPlain';
 import { KnowledgeEdits } from './knowledgeEdits';
 import { FOUNDATION_JOBS, FOUNDATION_QUESTIONS, holdsSystem, isFoundationId, jobOf, jobsAsking, knowledgeNoticeDue, michaelFoundations, namedFolders, readFoldersFor, sectionFor, settledAnswers, type FoundationId, type FoundationJob } from '../shared/foundations';
 import type { DepartmentSource } from '../shared/officeRoles';
@@ -7685,6 +7686,23 @@ ipcMain.handle('ontology:decide', (evt, draftId: unknown, action: unknown, field
 ipcMain.handle('ontology:add', (evt, kind: unknown, fields: unknown) => !fromAppPage(evt) ? { ok: false, error: 'invalid' } : ontology.ownerAdd(kind, (fields && typeof fields === 'object' ? fields : {}) as never));
 ipcMain.handle('ontology:edit', (evt, id: unknown, fields: unknown) => !fromAppPage(evt) ? { ok: false, error: 'invalid' } : ontology.ownerEdit(id, (fields && typeof fields === 'object' ? fields : {}) as never));
 ipcMain.handle('ontology:retire', (evt, id: unknown) => !fromAppPage(evt) ? { ok: false, error: 'invalid' } : ontology.ownerRetire(id));
+// The short lines the owner checked, all in one pass (dictionary-screen.md, section 6).
+ipcMain.handle('ontology:plain', (evt, rows: unknown) => !fromAppPage(evt) ? { ok: false, error: 'invalid' } : ontology.ownerPlain(rows));
+// The handbook as a PDF: the page's words, checked and escaped, on the case study's hidden page.
+ipcMain.handle('ontology:handbook', async (evt, input: unknown) => {
+  const doc = fromAppPage(evt) ? readHandbook(input) : null;
+  if (!doc) return { ok: false };
+  const paper = ['US', 'CA'].includes(app.getLocaleCountryCode().toUpperCase()) ? 'letter' as const : 'a4' as const;
+  const out = await caseStudyPdf(handbookHtml(doc, caseStudyFonts()), paper);
+  if (!out.ok) return { ok: false };
+  const name = `${doc.title.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Handbook'}.pdf`;
+  const opts = { defaultPath: join(app.getPath('documents'), name), filters: [{ name: 'PDF', extensions: ['pdf'] }] };
+  const win = BrowserWindow.fromWebContents(evt.sender);
+  const res = win ? await dialog.showSaveDialog(win, opts) : await dialog.showSaveDialog(opts);
+  if (res.canceled || !res.filePath) return { ok: true, saved: false };
+  try { writeFileSync(res.filePath, out.pdf); } catch (e) { console.error('[ontology] handbook', e); return { ok: false }; }
+  return { ok: true, saved: true };
+});
 ipcMain.handle('ontology:mark', (evt, id: unknown, on: unknown) => !fromAppPage(evt) ? { ok: false, error: 'invalid' } : ontology.ownerMark(id, on));
 ipcMain.handle('ontology:merge', (evt, fromId: unknown, intoId: unknown) => !fromAppPage(evt) ? { ok: false, error: 'invalid' } : ontology.ownerMerge(fromId, intoId));
 ipcMain.handle('pulse:snapshot', (_evt, period: unknown, compare: unknown) => {
