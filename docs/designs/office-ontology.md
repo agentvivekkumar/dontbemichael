@@ -330,6 +330,11 @@ wait and an Open button.
 2. **The owner's screen.** The Ontology list in Settings with edit, rename, merge, retire and
    history.
 3. **Relationships.** Relationship drafts between approved terms, shown as plain sentences.
+   Asked for once (owner, 2026-12-25): the first fill came before any term was approved, so no
+   office ever had one proposed. With five approved terms, none proposed or turned down, and no
+   term approved in the last 30 minutes, the app has Michael ask each member once
+   (`askRelations`, `relationsAskedAt`). None is a fine answer; the second sighting and the
+   owner's approval stay as they are.
 4. **Later, if asked.** Export as SKOS or JSON-LD, and a graph view.
 
 ## 9. Agent behavior changes (each needs the owner's decision)

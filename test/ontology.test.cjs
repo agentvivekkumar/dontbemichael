@@ -182,6 +182,7 @@ test('relationships join two approved terms; rules point at approved terms; reti
   w.handle('ryan', term('Project', 'Work we do for a customer'));
   w.handle('ryan', term('Customer', 'Someone who buys'));
   approveAll(w);
+  assert.match(w.handle('ryan', { op: 'add', kind: 'relation', subject: 'Project', verb: 'is run for and has every invoice approved by', object: 'Customer', need: 'who bills a project', quote: 'q', ref: 'r' }), /Nothing saved: "verb" is a few words/, 'never cut mid word');
   w.handle('ryan', { op: 'add', kind: 'relation', subject: 'project', verb: 'belongs to', object: 'Customer', many: false, need: 'who bills a project', quote: 'each project has one client', ref: 'r' });
   w.handle('ryan', { op: 'add', kind: 'rule', text: 'Quotes over 5,000 need the owner\'s sign off', appliesTo: ['Project'], need: 'sending quotes', quote: 'owner said so', ref: 'r' });
   approveAll(w);
@@ -379,6 +380,47 @@ test('the team is asked once more, only the members with no entry on record, poi
   all.w.seed();
   assert.equal(all.told.length, 0, 'everyone was heard, a turned down entry included');
   assert.equal(all.w.read().firstFillRound, 3);
+});
+
+test('Michael asks the team about relationships once, when there are settled terms to relate and none was ever proposed (owner 2026-12-25)', (t) => {
+  // Value: protects=relationships being asked for at all; fails_when=nobody is asked, the ask repeats after a restart, comes mid approval or before there are terms, or goes to an office that has or turned one down; why_new=owner, 2026-12-25 (none in any office in three weeks); seam=members stubbed
+  const NOW = Date.parse('2026-12-06T10:00:00');
+  const ago = (min) => new Date(NOW - min * 60_000).toISOString();
+  const terms = (n, min = 60) => Array.from({ length: n }, (_, i) => ({ id: `t${i}`, kind: 'term', name: `Kind ${i}`, definition: 'x', evidence: [{ by: 'ryan', source: 'member', ref: 'card-1', quote: 'q', at: ago(90) }], approvedAt: ago(i ? 90 : min), version: 1 }));
+  const relation = { id: 'r1', kind: 'relation', name: 'Kind 0 belongs to one Kind 1', subject: 't0', verb: 'belongs to', object: 't1', many: false, evidence: terms(1)[0].evidence };
+  const office = (extra, over = {}) => {
+    const r = writer(t, { members: () => ['ryan', 'oscar'], ...over });
+    fs.mkdirSync(path.join(r.home, 'private'), { recursive: true });
+    fs.writeFileSync(path.join(r.home, 'private', 'ontology.json'), JSON.stringify({ v: 1, approved: terms(5), drafts: [], history: [], rejected: [], held: [], wanted: {}, firstFillAt: ago(999), firstFillRound: 3, ...extra }));
+    r.asks = () => r.told.filter((m) => m.subject === 'Business dictionary: relationships');
+    return r;
+  };
+  const o = office({});
+  o.w.seed(); o.w.tick();
+  assert.equal(o.asks().length, 1, 'once');
+  assert.equal(o.asks()[0].to, 'god');
+  assert.match(o.asks()[0].body, /5 approved terms/);
+  assert.match(o.asks()[0].body, /Ryan, Oscar/);
+  assert.match(o.asks()[0].body, /having none is a fine answer/);
+  const restarted = new Ontology({ home: () => o.home, now: () => NOW, publish: () => 'doc', godId: () => 'god', tell: (to, subject) => o.told.push({ to, subject }), canTell: () => true, members: () => ['ryan'], publishDelayMs: 60_000 });
+  restarted.seed();
+  assert.equal(o.asks().length, 1, 'a restart does not ask again');
+
+  const mid = office({ approved: terms(5, 5) });
+  mid.w.seed();
+  assert.equal(mid.asks().length, 0, 'the owner is still approving');
+  mid.advance(30 * 60_000); mid.w.tick();
+  assert.equal(mid.asks().length, 1, 'then it goes out');
+
+  const never = { few: { approved: terms(4) }, approved: { approved: [...terms(5), { ...relation, approvedAt: ago(90), version: 1 }] }, drafted: { drafts: [{ ...relation, op: 'add', quiet: true, createdAt: ago(80) }] }, 'turned down': { rejected: [{ key: 'relation:t0|belongs to|t1', name: relation.name, at: ago(80), by: ['ryan'] }] } };
+  for (const [why, extra] of Object.entries(never)) { const n = office(extra); n.w.seed(); assert.equal(n.asks().length, 0, why); }
+  let team = [];
+  const empty = office({}, { members: () => team });
+  empty.w.seed();
+  assert.equal(empty.asks().length, 0, 'nobody to ask yet');
+  team = ['ryan']; empty.w.tick();
+  assert.equal(empty.asks().length, 1, 'asked once there is a team');
+  assert.match(read('src/main/hive.ts'), /a relationship is \\`"kind": "relation"\\`/, 'PROTOCOL.md shows the format');
 });
 
 test('a message the dictionary cannot read gets the format back, never a silent drop, and never all day (owner 2026-12-25)', (t) => {

@@ -93,6 +93,14 @@ const OWNER_REF = 'owner:dictionary';
  *  of ten guessed the format, and the app dropped what they sent). */
 const FIRST_FILL_ROUND = 3;
 
+/** Relationships are asked about once, with this many approved terms to relate,
+ *  and once the owner has stopped approving terms for this long, so the team
+ *  sees the whole list. */
+const RELATIONS_MIN_TERMS = 5;
+const RELATIONS_SETTLE_MS = 30 * 60_000;
+/** A relationship's joining words. */
+const VERB_MAX = 40;
+
 /** A message to `ontology` the app can't read as one entry gets the format back. */
 const ENTRY_FORMAT = 'Nothing saved: the app found no entry it can read in your message. Send one message per entry, each with its own "ontology" field, exactly like this: {"to": "ontology", "act": "inform", "subject": "one line", "body": "one line", "ontology": {"op": "add", "kind": "term", "name": "<the word>", "definition": "<what it means here, one sentence>", "type": "<its type>", "need": "<the task, decision, rule or question that needs it>", "quote": "<the words that showed it, under 200 characters>", "ref": "<message id, card id, file path or document id>"}}. A rule has "kind": "rule" and "text" in place of "name" and "definition". If that message held terms or rules, they are lost until you send them again: take them from your copy and send those that pass the five checks in your instructions. If it held none, such as a thank you, do nothing; no reply is needed.';
 /** How often a day one member gets it, so two sides never answer each other all day. */
@@ -202,11 +210,13 @@ export class Ontology {
   }
 
   /** The fleet beat: yesterday's held candidates go to Michael as one list,
-   *  and the first fill goes out once the hive runs. */
+   *  the first fill goes out once the hive runs, and the one ask about
+   *  relationships once there are terms to relate. */
   tick(): void {
     if (!this.file() || (this.d.canTell && !this.d.canTell()) || this.unreadableNow()) return;
     this.flushHeld();
     this.firstFill();
+    this.askRelations();
   }
 
   // ─── Members and Michael ─────────────────────────────────────────────────
@@ -273,9 +283,11 @@ export class Ontology {
       return f;
     }
     const s = this.approvedTerm(rec, p.subject), o = this.approvedTerm(rec, p.object);
-    const verb = line(p.verb, 40);
+    const verb = line(p.verb, 200);
     if (!s || !o) return 'Not saved: both terms of a relationship must be in the business dictionary first. Propose the missing term, and send the relationship once the owner approved it.';
     if (!verb) return 'Nothing saved: a relationship needs "verb", such as "belongs to".';
+    // Never cut mid word: the owner reads it as a sentence.
+    if (verb.length > VERB_MAX) return `Nothing saved: "verb" is a few words that join the two terms, up to ${VERB_MAX} characters, such as "belongs to". Send it again with one link in it.`;
     const many = p.many === true;
     return { kind, name: `${s.name} ${verb} ${many ? 'many' : 'one'} ${o.name}`.slice(0, NAME_MAX), subject: s.id, verb, object: o.id, many };
   }
@@ -478,6 +490,23 @@ export class Ontology {
       return;
     }
     this.toMichael('Business dictionary: ask the team again', `The business dictionary has no entry from these team members: ${names}. In the first days of the dictionary the message format was not written down: some members were told to hold, and others guessed a format the app could not read, so anything they sent then may have been lost without a word. The format is written down now: ${where}. Ask each of them once more to send "ontology" the terms and rules their work already relies on that pass the five checks, one entry per message, each with its need, quote and source. Tell them that anything they sent before may have been lost, that their own copy of it is in outbox/.sent in their folder, to check each entry still holds before sending it again, and to drop any note that says to wait for the app. One message to each; no reply is needed. If you raised a card telling the owner the instructions were missing, withdraw it with "dismissedAt" and "dismissedReason": nothing is missing now.`);
+  }
+
+  /** Michael asks each member once whether the approved terms are related: the
+   *  first fill came before there was a term to relate, and nothing asked again,
+   *  so no office ever had one proposed (owner, 2026-12-25). Never when one was
+   *  already proposed. */
+  private askRelations(): void {
+    const rec = this.read();
+    if (rec.relationsAskedAt) return;
+    const terms = rec.approved.filter((i) => i.kind === 'term');
+    if (terms.length < RELATIONS_MIN_TERMS) return;
+    if (this.now() - Math.max(...terms.map((i) => Date.parse(i.approvedAt) || 0)) < RELATIONS_SETTLE_MS) return;
+    if ([...rec.approved, ...rec.drafts, ...rec.history].some((i) => i.kind === 'relation') || rec.rejected.some((r) => r.key.startsWith('relation:'))) return;
+    const team = this.d.members?.() ?? [];
+    if (!team.length) return;
+    this.save({ ...rec, relationsAskedAt: this.iso() });
+    this.toMichael('Business dictionary: relationships', `The business dictionary has ${terms.length} approved terms and no relationship between any of them; until now there was little to relate, so nobody was asked. Ask each team member once (${team.map((m) => this.nameOf(m)).join(', ')}) to go through their own memory, files and recent cards with the list of approved terms beside them, and send "ontology" any two terms their work ties together in a way that decides who does what or where work goes, such as who a kind of job goes to. Tell them: look before answering, not from what comes to mind; both terms must be in the approved copy they already have; the work must show it, with a quote and source, and when two separate pieces of work show it, send it once for each, because the owner sees it only after the second; one link per entry, joined by a short verb of at most ${VERB_MAX} characters that says exactly what the work shows and no more, and a second link between the same two terms is an entry of its own; one that only repeats what a definition or a rule already says does not count; and most members will have none, so having none is a fine answer and needs no message. The format is in the paragraph of their instructions that starts "Business dictionary:", and PROTOCOL.md shows it under "Messages the app answers". One message to each; no reply to you is needed. Do not suggest relationships yourself in the message: that would put words in their mouth.`);
   }
 
   // ─── The owner ───────────────────────────────────────────────────────────

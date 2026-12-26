@@ -117,6 +117,8 @@ export interface OntologyRecord {
   firstFillAt?: string;
   /** Which round of the first fill went out last (main/ontology.ts FIRST_FILL_ROUND). */
   firstFillRound?: number;
+  /** When Michael asked each member once whether the approved terms are related. */
+  relationsAskedAt?: string;
   publishedId?: string;
   publishedText?: string;
   /** Terms the owner asked not to have marked in text (dictionary-screen.md).
@@ -250,6 +252,7 @@ export function cleanOntology(raw: unknown): OntologyRecord {
   if (r.wanted && typeof r.wanted === 'object') for (const [k, v] of Object.entries(r.wanted as Record<string, unknown>)) if (str(v)) out.wanted[k] = v;
   if (str(r.firstFillAt)) out.firstFillAt = r.firstFillAt;
   if (typeof r.firstFillRound === 'number') out.firstFillRound = r.firstFillRound;
+  if (str(r.relationsAskedAt)) out.relationsAskedAt = r.relationsAskedAt;
   if (str(r.publishedId)) out.publishedId = r.publishedId;
   if (str(r.publishedText)) out.publishedText = r.publishedText;
   if (Array.isArray(r.unmarked)) out.unmarked = r.unmarked.filter(str);

@@ -14,7 +14,9 @@
  *     member sends its lost entries again and the app saves them;
  *  2. a member that guesses a format gets the app's answer and sends again in
  *     one the app saves;
- *  3. a member that only said thanks and got the format back sends nothing.
+ *  3. a member that only said thanks and got the format back sends nothing;
+ *  4. asked about relationships, a member whose work shows one that decides who
+ *     does what sends it and the app saves it, and a member with none sends none.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -38,7 +40,7 @@ const LOST = [
   { kind: 'rule', name: 'Owner decides every hire', meaning: 'Nobody is offered a job until the owner has said yes to that person.', quote: 'No offer goes out before the owner says yes to that person', ref: 'agents/toby/memory.md' }
 ];
 
-async function office(t) {
+async function office(t, extra = {}, memory) {
   const home = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'md-dict-eval-')));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const hive = new HiveManager(() => home);
@@ -47,9 +49,10 @@ async function office(t) {
   await hive.ensureAgent({ id: 'toby', name: 'Toby', role: 'HR Manager', provider: 'claude', cwd: home });
   const dir = (id) => path.join(home, 'hive', 'agents', id);
   fs.writeFileSync(path.join(dir('toby'), 'memory.md'), `# Memory\n\n- Trial hires are paid by the day; the owner decides after two weeks (Mia, October; Sam, November).\n- No offer goes out before the owner says yes to that person (Mia, October; Sam, November).\n`);
+  if (memory) fs.writeFileSync(path.join(dir('toby'), 'memory.md'), memory);
   fs.mkdirSync(path.join(home, 'private'), { recursive: true });
   fs.writeFileSync(path.join(home, 'private', 'ontology.json'), JSON.stringify({ v: 1, drafts: [], history: [], rejected: [], held: [], wanted: {}, firstFillAt: '2026-12-06T18:41:32.243Z', firstFillRound: 2,
-    approved: [{ id: 'a1', kind: 'rule', name: 'Archive, never delete', text: 'Emails are archived, never deleted.', evidence: [{ by: 'pam', source: 'member', ref: 'card-1', quote: 'archive, never delete', at: '2026-12-06T18:43:49Z' }], approvedAt: '2026-12-06T18:45:09Z', version: 1 }] }));
+    approved: [{ id: 'a1', kind: 'rule', name: 'Archive, never delete', text: 'Emails are archived, never deleted.', evidence: [{ by: 'pam', source: 'member', ref: 'card-1', quote: 'archive, never delete', at: '2026-12-06T18:43:49Z' }], approvedAt: '2026-12-06T18:45:09Z', version: 1 }], ...extra }));
   const replies = [];
   const book = new Ontology({ home: () => home, publish: () => 'doc', nameOf: (id) => ({ god: 'Michael', pam: 'Pam', toby: 'Toby' }[id] ?? id), godId: () => 'god', canTell: () => true, members: () => ['pam', 'toby'], publishDelayMs: 600_000,
     tell: (to, subject, body) => hive.send({ to, act: 'inform', subject, body }, 'ontology') });
@@ -59,7 +62,10 @@ async function office(t) {
   const wake = async (id) => {
     const prompt = id === 'god' ? michaelInstructions('Michael', business, paths(id)) : teamMemberInstructions('Toby', 'HR Manager', 'Michael', business, paths(id));
     const file = path.join(home, `${id}-prompt.txt`);
-    fs.writeFileSync(file, prompt);
+    // The app gives a member its notes and the approved copy at the start of each session.
+    const own = path.join(dir(id), 'memory.md');
+    const given = [fs.existsSync(own) && `Your memory (memory.md):\n${fs.readFileSync(own, 'utf8')}`, book.context()].filter(Boolean);
+    fs.writeFileSync(file, id === 'god' ? prompt : [prompt, ...given].join('\n\n'));
     const said = await claude(home, file, `You are ${id}. Your folder is ${dir(id)}. New messages are in ${paths(id).inbox}. Read them and act on them; write each message you send as its own JSON file in ${paths(id).outbox}. ${id === 'god' ? 'The roster: pam [pam] Executive Admin, idle; toby [toby] HR Manager, idle. ' : ''}Move each message you handled to .done is done for you.`);
     hive.routeOnce();
     return said;
@@ -122,4 +128,42 @@ test('3. a member that only said thanks and got the format back sends nothing', 
     assert.deepEqual(o.replies.slice(before).filter((r) => r.payload === undefined), [], 'no answer to the answer');
     console.log('case 3 sent', o.replies.length - before);
   });
+});
+
+const TERMS = [
+  ['Trial hire', 'Someone paid by the day for up to two weeks before the owner decides whether to hire them.'],
+  ['Site lead', 'The one consultant answerable for a client site, who signs off the work done there.'],
+  ['Bench week', 'A week in which a consultant has no client work booked.'],
+  ['Retained client', 'A client billed a fixed monthly fee.'],
+  ['Site day', 'A full day of consulting at the client, billed at the day rate.']
+];
+const WITH = `# Memory\n\n- Every trial hire is put under one site lead, who approves their hours and decides what they work on; I send the hours sheet to that site lead, never to the owner (Mia under Dana, card-31, October).\n- Same again in November: Sam was placed under site lead Lee, and Lee approved the hours (card-44).\n`;
+const NONE = `# Memory\n\n- Holiday requests come by email and go on the shared calendar (October, November).\n- The handbook was updated in October.\n`;
+
+test('4. asked about relationships, only a member whose work shows one sends it', { skip, timeout: 900_000 }, async (t) => {
+  const ev = [{ by: 'pam', source: 'member', ref: 'card-1', quote: 'q', at: '2026-12-06T18:43:49Z' }, { by: 'toby', source: 'member', ref: 'card-2', quote: 'q', at: '2026-12-06T18:43:49Z' }];
+  const extra = { firstFillRound: 3, approved: TERMS.map(([name, definition], i) => ({ id: `t${i}`, kind: 'term', name, definition, type: 'other', evidence: ev, approvedAt: '2026-12-06T18:45:09Z', version: 1 })) };
+  // Settled, not all: one failure must not remove the other offices' folders while they run.
+  const done = await Promise.allSettled([WITH, NONE].flatMap((memory) => Array.from({ length: RUNS }, async () => {
+    const o = await office(t, extra, memory);
+    o.book.seed();
+    await o.wake('god');
+    for (const id of ['pam', 'toby']) assert.equal(o.hive.inbox(id).filter((m) => m.from === 'god').length, 1, `${id} is asked once`);
+    const asked = o.hive.inbox('toby').find((m) => m.from === 'god').body;
+    let said = await o.wake('toby');
+    // The app's answer wakes the member again.
+    const refused = o.replies.filter((r) => r.actor === 'toby' && /^Nothing saved|^Not saved/.test(r.reply ?? '')).length;
+    if (refused) said = await o.wake('toby');
+    const sent = o.replies.filter((r) => r.actor === 'toby').map((r) => `${JSON.stringify(r.payload)} => ${r.reply}`);
+    const got = o.book.read().drafts.filter((d) => d.kind === 'relation').map((d) => d.name);
+    console.log(memory === WITH ? 'case 4 with' : 'case 4 none', got, sent.length, `refused ${refused}`, got.length ? '' : said.slice(0, 400).replace(/\n/g, ' '));
+    const why = `Michael wrote: ${asked.slice(0, 900)}\nsent: ${sent.join('\n')}\nsaid: ${said.slice(0, 700)}`;
+    if (memory === WITH) assert.ok(o.book.view().drafts.some((d) => d.kind === 'relation'), `shown twice, so the owner sees it. ${why}`);
+    // What the work shows: one site lead each, who approves the hours, not the hire.
+    if (memory === WITH) assert.ok(got.every((n) => / one site lead$/i.test(n) && !/^trial hire is approved by/i.test(n)), why);
+    if (memory === WITH) assert.ok(got.some((n) => /trial hire/i.test(n) && /site lead/i.test(n)), why);
+    else assert.deepEqual(got, [], why);
+  })));
+  const failed = done.filter((d) => d.status === 'rejected').map((d) => d.reason.message);
+  assert.deepEqual(failed, []);
 });
