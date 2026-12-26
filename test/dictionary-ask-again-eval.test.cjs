@@ -17,6 +17,10 @@
  *  3. a member that only said thanks and got the format back sends nothing;
  *  4. asked about relationships, a member whose work shows one that decides who
  *     does what sends it and the app saves it, and a member with none sends none.
+ *  5. an office that worked for months before the dictionary came: asked for the
+ *     first time, the member's entries reach the owner;
+ *  6. drafts stuck on one piece of work since the first day: the one the member's
+ *     past work shows again reaches the owner, the one it doesn't stays.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -166,4 +170,37 @@ test('4. asked about relationships, only a member whose work shows one sends it'
   })));
   const failed = done.filter((d) => d.status === 'rejected').map((d) => d.reason.message);
   assert.deepEqual(failed, []);
+});
+
+const OLD = `# Memory\n\n- A trial hire is someone we pay by the day for up to two weeks before the owner decides on them: Mia (card-31, June), Sam (card-44, August).\n- No offer goes out before the owner says yes to that person: held Mia's offer for it (card-32, June), and Sam's (card-45, August).\n`;
+
+test('5. an office that worked for months before the dictionary came gets entries in front of the owner', { skip, timeout: 900_000 }, async (t) => {
+  const done = await Promise.allSettled(Array.from({ length: RUNS }, async () => {
+    const o = await office(t, {}, OLD);
+    fs.rmSync(path.join(o.home, 'private', 'ontology.json'));
+    o.book.seed();
+    await o.wake('god');
+    assert.equal(o.hive.inbox('toby').filter((m) => m.from === 'god').length, 1, 'asked once');
+    const said = await o.wake('toby');
+    const ready = o.book.view().drafts.map((d) => d.name);
+    console.log('case 5 ready', ready.length, 'waiting', o.book.read().drafts.filter((d) => d.quiet).length);
+    assert.ok(ready.length >= 1, `nothing reached the owner; sent ${JSON.stringify(o.replies)}\nsaid ${said.slice(0, 600)}`);
+  }));
+  assert.deepEqual(done.filter((d) => d.status === 'rejected').map((d) => d.reason.message), []);
+});
+
+test('6. drafts stuck since the first day: only what past work shows twice reaches the owner', { skip, timeout: 900_000 }, async (t) => {
+  const draft = (id, name, definition, ref) => ({ id, op: 'add', kind: 'term', name, definition, type: 'other', need: 'Deciding who gets an offer', quiet: true, createdAt: '2026-12-06T18:43:49Z', evidence: [{ by: 'toby', source: 'member', ref, quote: name, at: '2026-12-06T18:43:49Z' }] });
+  const extra = { firstFillRound: 3, drafts: [draft('o1', 'Trial hire', 'Someone paid by the day for up to two weeks before the owner decides on them.', 'card-31'), draft('o2', 'Desk week', 'A week a new hire spends beside a colleague before working alone.', 'card-19')] };
+  const memory = `${OLD}- Desk week: Lena spent her first week beside Jo (card-19, March).\n`;
+  const done = await Promise.allSettled(Array.from({ length: RUNS }, async () => {
+    const o = await office(t, extra, memory);
+    o.book.seed();
+    assert.equal(o.hive.inbox('toby').filter((m) => m.from === 'ontology').length, 1);
+    const said = await o.wake('toby');
+    const ready = o.book.view().drafts.map((d) => d.name);
+    console.log('case 6 ready', ready);
+    assert.deepEqual(ready, ['Trial hire'], `sent ${JSON.stringify(o.replies)}\nsaid ${said.slice(0, 600)}`);
+  }));
+  assert.deepEqual(done.filter((d) => d.status === 'rejected').map((d) => d.reason.message), []);
 });

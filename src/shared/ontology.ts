@@ -78,6 +78,8 @@ export interface DraftItem extends OntologyItem {
   /** Gate 4: seen in one piece of work only, so no card yet; a second,
    *  separate piece of work (another ref) or the owner's words raise it. */
   quiet?: boolean;
+  /** When its sender was asked, once, to look through past work for a second piece. */
+  secondAskedAt?: string;
 }
 
 /** What the owner chose for a draft; "elsewhere" when only that it is gone is known. */
@@ -235,7 +237,7 @@ export function cleanOntology(raw: unknown): OntologyRecord {
     if (f && op && str(o.id) && str(o.createdAt)) {
       out.drafts.push({ ...f, id: o.id, op, evidence: cleanEvidence(o.evidence), createdAt: o.createdAt,
         ...(str(o.target) ? { target: o.target } : {}), ...(str(o.toldAt) ? { toldAt: o.toldAt } : {}), ...(o.conflict === true ? { conflict: true } : {}),
-        ...(str(o.need) ? { need: o.need } : {}), ...(o.quiet === true ? { quiet: true } : {}) });
+        ...(str(o.need) ? { need: o.need } : {}), ...(o.quiet === true ? { quiet: true } : {}), ...(str(o.secondAskedAt) ? { secondAskedAt: o.secondAskedAt } : {}) });
     }
   }
   for (const o of items(r.history)) {

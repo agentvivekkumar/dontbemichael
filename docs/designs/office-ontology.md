@@ -517,6 +517,9 @@ Worked examples, in the instructions:
 
 - **`need` is required.** A proposal without one is refused, unless the owner's own message is the
   ref; then the owner's words are the need.
+- **A second look (owner, 2026-12-25).** A quiet draft a day old has its sender asked once to look
+  through past work for a second piece (`askSecond`, `secondAskedAt`), so an office that ran for
+  months before the dictionary came is not left with drafts nobody sees. None found: it stays quiet.
 - **Quiet drafts.** A draft seen in one piece of work stays quiet. It is not shown to the owner and
   Michael is not told. A second piece of work with a different ref raises it, and so do the
   owner's words. Changes and retirements of approved items wait the same way.

@@ -98,6 +98,11 @@ const FIRST_FILL_ROUND = 3;
  *  sees the whole list. */
 const RELATIONS_MIN_TERMS = 5;
 const RELATIONS_SETTLE_MS = 30 * 60_000;
+/** A draft with one piece of work behind it waits this long for a second to
+ *  come by itself before its sender is asked to look for one, and one message
+ *  asks about this many at most. */
+const SECOND_WAIT_MS = 24 * 60 * 60_000;
+const SECOND_PER_MESSAGE = 15;
 /** A relationship's joining words. */
 const VERB_MAX = 40;
 
@@ -210,12 +215,14 @@ export class Ontology {
   }
 
   /** The fleet beat: yesterday's held candidates go to Michael as one list,
-   *  the first fill goes out once the hive runs, and the one ask about
-   *  relationships once there are terms to relate. */
+   *  the first fill goes out once the hive runs, each stuck draft's sender is
+   *  asked once for a second piece of work, and the one ask about
+   *  relationships goes out once there are terms to relate. */
   tick(): void {
     if (!this.file() || (this.d.canTell && !this.d.canTell()) || this.unreadableNow()) return;
     this.flushHeld();
     this.firstFill();
+    this.askSecond();
     this.askRelations();
   }
 
@@ -428,8 +435,9 @@ export class Ontology {
 
   // ─── Michael ─────────────────────────────────────────────────────────────
 
-  private toMichael(subject: string, body: string): void {
-    try { this.d.tell?.(this.godId(), subject, body); } catch (e) { console.error('[ontology] tell', e); }
+  private toMichael(subject: string, body: string): void { this.tell(this.godId(), subject, body); }
+  private tell(to: string, subject: string, body: string): void {
+    try { this.d.tell?.(to, subject, body); } catch (e) { console.error('[ontology] tell', e); }
   }
 
   /** A new candidate: Michael raises its card, three a day one by one; after
@@ -486,10 +494,38 @@ export class Ontology {
     const names = members.map((m) => this.nameOf(m)).join(', ');
     const where = 'the five checks (a value goes to the foundations; a kind of thing, not one particular message or step or a screen of this app; a named need; ours, not generic; seen in the work) and the message format are in the paragraph of their instructions that starts "Business dictionary:", and PROTOCOL.md shows the format under "Messages the app answers"';
     if (!again) {
-      this.toMichael('Business dictionary: first fill', `The office now keeps a business dictionary: what words mean in this business, how they relate, and the rules that hold, each approved by the owner. Ask each team member once (${names}) to send "ontology" the terms and rules their work already relies on, from their own memory and files, and only those that pass the five checks, each with its need, quote and source. Tell them where: ${where}. One message to each; no reply is needed. The app sends the candidates to you as they come.`);
+      this.toMichael('Business dictionary: first fill', `The office now keeps a business dictionary: what words mean in this business, how they relate, and the rules that hold, each approved by the owner. Ask each team member once (${names}) to send "ontology" the terms and rules their work already relies on, from their own memory and files, and only those that pass the five checks, each with its need, quote and source; when two separate pieces of past work show one, send it once for each, because the owner sees it only after the second. Tell them where: ${where}. One message to each; no reply is needed. The app sends the candidates to you as they come.`);
       return;
     }
-    this.toMichael('Business dictionary: ask the team again', `The business dictionary has no entry from these team members: ${names}. In the first days of the dictionary the message format was not written down: some members were told to hold, and others guessed a format the app could not read, so anything they sent then may have been lost without a word. The format is written down now: ${where}. Ask each of them once more to send "ontology" the terms and rules their work already relies on that pass the five checks, one entry per message, each with its need, quote and source. Tell them that anything they sent before may have been lost, that their own copy of it is in outbox/.sent in their folder, to check each entry still holds before sending it again, and to drop any note that says to wait for the app. One message to each; no reply is needed. If you raised a card telling the owner the instructions were missing, withdraw it with "dismissedAt" and "dismissedReason": nothing is missing now.`);
+    this.toMichael('Business dictionary: ask the team again', `The business dictionary has no entry from these team members: ${names}. In the first days of the dictionary the message format was not written down: some members were told to hold, and others guessed a format the app could not read, so anything they sent then may have been lost without a word. The format is written down now: ${where}. Ask each of them once more to send "ontology" the terms and rules their work already relies on that pass the five checks, one entry per message, each with its need, quote and source, and once for each when two separate pieces of past work show it, because the owner sees it only after the second. Tell them that anything they sent before may have been lost, that their own copy of it is in outbox/.sent in their folder, to check each entry still holds before sending it again, and to drop any note that says to wait for the app. One message to each; no reply is needed. If you raised a card telling the owner the instructions were missing, withdraw it with "dismissedAt" and "dismissedReason": nothing is missing now.`);
+  }
+
+  /** Each draft only one piece of work shows: its sender is asked once to look
+   *  through past work for a second. An office that worked for months before the
+   *  dictionary came often has it already, and nothing else ever moves such a
+   *  draft or shows it to the owner (owner, 2026-12-25: three of three in one
+   *  office waited since the first day). A follow up to the app's own "Kept as a
+   *  draft" answer, so it goes to the sender and names the draft by its id. */
+  private askSecond(): void {
+    const rec = this.read();
+    const team = new Set(this.d.members?.() ?? []);
+    if (!team.size) return;
+    const due = new Map<string, DraftItem[]>();
+    for (const d of rec.drafts) {
+      const by = d.evidence[0]?.by;
+      if (!d.quiet || d.secondAskedAt || !by || !(team.has(by) || this.isMichael(by))) continue;
+      if (this.now() - (Date.parse(d.createdAt) || 0) < SECOND_WAIT_MS) continue;
+      const mine = due.get(by) ?? [];
+      if (mine.length < SECOND_PER_MESSAGE) due.set(by, [...mine, d]);
+    }
+    if (!due.size) return;
+    const asked = new Set([...due.values()].flat());
+    const at = this.iso();
+    this.save({ ...rec, drafts: rec.drafts.map((d) => (asked.has(d) ? { ...d, secondAskedAt: at } : d)) });
+    for (const [by, drafts] of due) {
+      const rows = drafts.map((d) => `- ${d.id}: ${d.op === 'add' ? '' : `${d.op} an approved item: `}${itemLine(d, rec.approved)} (shown so far by ${d.evidence[0].ref})`);
+      this.tell(this.isMichael(by) ? this.godId() : by, 'Business dictionary: is there a second piece of work?', `Only one piece of work shows each of these drafts of yours, so the owner has not seen them:\n${rows.join('\n')}\n\nGo through your own memory, files, past messages and cards once, and look for a second, separate piece of work that shows each one. For each you find, send "ontology" one message with "act": "inform" and "ontology": {"op": "refine", "target": "<the draft's id above>", "quote": "<the words in that work that show it, under 200 characters>", "ref": "<that work's message id, card id, file path or document id>"}. It must be different work, not the same piece described again somewhere else. Where there is none, leave the draft as it is; it waits for new work to show it. The app asks this once for each draft, and no reply is needed.`);
+    }
   }
 
   /** Michael asks each member once whether the approved terms are related: the

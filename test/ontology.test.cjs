@@ -382,6 +382,33 @@ test('the team is asked once more, only the members with no entry on record, poi
   assert.equal(all.w.read().firstFillRound, 3);
 });
 
+test('a draft only one piece of work shows: its sender is asked once to look for a second, in an office of any age (owner 2026-12-25)', (t) => {
+  // Value: protects=an office that worked for months before the dictionary came; fails_when=drafts wait for good with nobody told, the ask repeats, goes to someone else, or a repeat of the same work passes; why_new=owner, 2026-12-25 (three of three stuck since the first day in one office); seam=members stubbed
+  const NOW = Date.parse('2026-12-06T10:00:00');
+  const ago = (h) => new Date(NOW - h * 3_600_000).toISOString();
+  const stuck = (id, by, over = {}) => ({ id, op: 'add', kind: 'term', name: `Word ${id}`, definition: 'What it means here', need: 'quoting', quiet: true, createdAt: ago(400), evidence: [{ by, source: 'member', ref: `old-${id}`, quote: 'q', at: ago(400) }], ...over });
+  const { w, home, told, advance } = writer(t, { members: () => ['ryan', 'oscar'] });
+  fs.mkdirSync(path.join(home, 'private'), { recursive: true });
+  fs.writeFileSync(path.join(home, 'private', 'ontology.json'), JSON.stringify({ v: 1, approved: [], history: [], rejected: [], held: [], wanted: {}, firstFillAt: ago(400), firstFillRound: 3,
+    drafts: [stuck('o1', 'ryan'), stuck('o2', 'ryan'), stuck('o3', 'oscar'), stuck('o4', 'gone'), stuck('o5', 'ryan', { createdAt: ago(2) }), stuck('o6', 'ryan', { quiet: undefined }), stuck('o7', 'god')] }));
+  const asks = () => told.filter((m) => m.subject === 'Business dictionary: is there a second piece of work?');
+  w.seed(); w.tick();
+  assert.deepEqual(asks().map((m) => m.to).sort(), ['god', 'oscar', 'ryan'], 'one message each, none to someone who left');
+  const ryan = asks().find((m) => m.to === 'ryan').body;
+  assert.match(ryan, /o1: .*Word o1/); assert.match(ryan, /o2: /); assert.match(ryan, /old-o1/);
+  assert.doesNotMatch(ryan, /o3|o5|o6/, 'only their own, waiting a day, not yet with the owner');
+  const again = new Ontology({ home: () => home, now: () => NOW, publish: () => 'doc', godId: () => 'god', tell: (to, subject) => told.push({ to, subject }), canTell: () => true, members: () => ['ryan', 'oscar'], publishDelayMs: 60_000 });
+  again.seed();
+  assert.equal(asks().length, 3, 'a restart does not ask again');
+  advance(24 * 3_600_000); w.tick();
+  assert.equal(asks().length, 4); assert.match(asks()[3].body, /o5/, 'a newer draft once its day has passed');
+  // The answer it asks for raises the draft; the same work again does not.
+  assert.match(w.handle('ryan', { op: 'refine', target: 'o1', quote: 'said again', ref: 'old-o1' }), /once a separate piece of work/);
+  assert.equal(w.view().drafts.some((d) => d.id === 'o1'), false);
+  assert.match(w.handle('ryan', { op: 'refine', target: 'o1', quote: 'another client', ref: 'msg-77' }), /Sent to the owner for approval/);
+  assert.equal(w.view().drafts.some((d) => d.id === 'o1'), true);
+});
+
 test('Michael asks the team about relationships once, when there are settled terms to relate and none was ever proposed (owner 2026-12-25)', (t) => {
   // Value: protects=relationships being asked for at all; fails_when=nobody is asked, the ask repeats after a restart, comes mid approval or before there are terms, or goes to an office that has or turned one down; why_new=owner, 2026-12-25 (none in any office in three weeks); seam=members stubbed
   const NOW = Date.parse('2026-12-06T10:00:00');
