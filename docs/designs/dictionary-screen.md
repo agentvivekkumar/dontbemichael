@@ -42,6 +42,10 @@ a marked word, or a found entry ─► its meaning beside it: rules, Edit, Don't
   nothing left closes itself and tells Michael what was chosen, also one he raises after the last
   decision. The app keeps what was chosen while it is open; a card raised after a restart for entries
   decided before it still has the Tell button.
+- **Seen once so far** (owner, 2026-12-25): the drafts only one piece of work shows, on the same one at
+  a time screen, with a plain count and never coral, since nothing needs the owner. While nothing is
+  approved yet, a line over every tab says how many there are and opens them. One raised by a second
+  piece of work while it is being read stays until it is decided.
 - **Settings** keeps one line: the count, the "to approve" pill and Open.
 
 ## 2. Words where you work
@@ -101,7 +105,7 @@ useful". Its questions went with it, so there is less for the owner to check.
 | What happens when (opens first) | The situations entries decide, and what the team does then; search and topics |
 | House rules | How many things they ask first, never do and always do, then the words they share |
 | Handbook | Every entry in chapters by topic, and Save as PDF |
-| All entries | The list and filters of section 1, and To approve |
+| All entries | The list and filters of section 1, To approve, and Seen once so far |
 
 Any entry opens beside the tab it was clicked on, short words first, then "What your team follows".
 

@@ -24,6 +24,9 @@
  *  7. asked for the short lines of ten approved entries, Michael sends all of
  *     them in lengths and words the app keeps, each rule the right way round;
  *  8. told of a new candidate, he raises its card and writes its short lines.
+ *  9. asked on the day it opened and never since: after days of real work Michael
+ *     asks every member, one with a draft on record too, and what the work shows
+ *     reaches the owner.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -61,7 +64,7 @@ async function office(t, extra = {}, memory) {
   fs.writeFileSync(path.join(home, 'private', 'ontology.json'), JSON.stringify({ v: 1, drafts: [], history: [], rejected: [], held: [], wanted: {}, firstFillAt: '2026-12-06T18:41:32.243Z', firstFillRound: 2,
     approved: [{ id: 'a1', kind: 'rule', name: 'Archive, never delete', text: 'Emails are archived, never deleted.', evidence: [{ by: 'pam', source: 'member', ref: 'card-1', quote: 'archive, never delete', at: '2026-12-06T18:43:49Z' }], approvedAt: '2026-12-06T18:45:09Z', version: 1 }], ...extra }));
   const replies = [];
-  const book = new Ontology({ home: () => home, publish: () => 'doc', nameOf: (id) => ({ god: 'Michael', pam: 'Pam', toby: 'Toby' }[id] ?? id), godId: () => 'god', canTell: () => true, members: () => ['pam', 'toby'], publishDelayMs: 600_000,
+  const book = new Ontology({ home: () => home, publish: () => 'doc', nameOf: (id) => ({ god: 'Michael', pam: 'Pam', toby: 'Toby' }[id] ?? id), godId: () => 'god', canTell: () => true, members: () => ['pam', 'toby'], daysWorked: () => extra.days ?? 0, publishDelayMs: 600_000,
     tell: (to, subject, body) => hive.send({ to, act: 'inform', subject, body }, 'ontology') });
   hive.onOntology((actor, payload) => { const reply = book.handle(actor, payload); replies.push({ actor, payload, reply }); return reply; });
   const post = (id, name, msg) => fs.writeFileSync(path.join(dir(id), 'outbox', name), JSON.stringify(msg));
@@ -256,4 +259,19 @@ test('8. a new candidate gets its card and its short lines from Michael in one g
     assert.equal(plain?.stance, 'ask', said.slice(0, 600));
     assert.ok(plain.when && plain.then);
   });
+});
+
+test('9. asked on the day it opened, a business with work behind it by now is asked once more', { skip, timeout: 900_000 }, async (t) => {
+  const quiet = { id: 'o1', op: 'add', kind: 'term', name: 'Trial hire', definition: 'Someone paid by the day for up to two weeks before the owner decides on them.', type: 'other', need: 'Deciding who gets an offer', quiet: true, createdAt: '2026-12-06T18:43:49Z', secondAskedAt: '2026-12-08T18:43:49Z', evidence: [{ by: 'toby', source: 'member', ref: 'card-31', quote: 'Trial hire', at: '2026-12-06T18:43:49Z' }] };
+  const done = await Promise.allSettled(Array.from({ length: RUNS }, async () => {
+    const o = await office(t, { days: 13, firstFillRound: 3, drafts: [quiet] }, OLD);
+    o.book.seed();
+    await o.wake('god');
+    for (const id of ['pam', 'toby']) assert.equal(o.hive.inbox(id).filter((m) => m.from === 'god').length, 1, `${id} asked once`);
+    const said = await o.wake('toby');
+    const ready = o.book.view().drafts.map((d) => d.name);
+    console.log('case 9 ready', ready, 'waiting', o.book.view().once.map((d) => d.name));
+    assert.ok(ready.length >= 1, `nothing reached the owner; sent ${JSON.stringify(o.replies)}\nsaid ${said.slice(0, 600)}`);
+  }));
+  assert.deepEqual(done.filter((d) => d.status === 'rejected').map((d) => d.reason.message), []);
 });

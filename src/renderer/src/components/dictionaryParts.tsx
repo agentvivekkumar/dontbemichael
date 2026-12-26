@@ -85,6 +85,14 @@ export function useWaiting(): DraftItem[] {
   return useMemo(() => (view?.drafts ?? []).filter((d) => !decided[d.id]), [view, decided]);
 }
 
+/** The drafts only one piece of work shows: nothing asks the owner about them,
+ *  but they may decide one early. */
+export function useOnce(): DraftItem[] {
+  const view = useOntology();
+  const decided = useStore((s) => s.ontologyDecided);
+  return useMemo(() => (view?.once ?? []).filter((d) => !decided[d.id]), [view, decided]);
+}
+
 /** How many drafts need the owner's approval; a click opens them in the dictionary. */
 export function WaitingPill({ onOpen }: { onOpen: () => void }) {
   const { t } = useTranslation();

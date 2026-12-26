@@ -449,6 +449,16 @@ export class PulseService {
     return { snapshot, days: [...byDay].map(([day, v]) => ({ day, ...v })) };
   }
 
+  /** Distinct days with an outcome, from a day on or in all. */
+  daysWorked(office: string, from = ''): number {
+    const db = this.d.db();
+    if (!db) return 0;
+    try {
+      const row = db.prepare('SELECT COUNT(DISTINCT day) AS n FROM telemetry_daily WHERE office = ? AND day >= ? AND emails + sent + tasks + checks > 0').get(office, from) as { n: number } | undefined;
+      return row?.n ?? 0;
+    } catch { return 0; }
+  }
+
   /** The case study invitation (D7): once the office has 30 distinct days
    *  with an outcome, until dismissed or sent. Kept in the Pulse store per
    *  office, never in office.json, which is rewritten from the config (eng A1). */
@@ -457,8 +467,7 @@ export class PulseService {
     if (!db) return false;
     try {
       if (db.prepare('SELECT 1 FROM telemetry_dismissed WHERE office = ? AND advice_id = ?').get(office, CASE_STUDY_INVITE)) return false;
-      const row = db.prepare('SELECT COUNT(DISTINCT day) AS n FROM telemetry_daily WHERE office = ? AND emails + sent + tasks + checks > 0').get(office) as { n: number } | undefined;
-      return (row?.n ?? 0) >= CASE_STUDY_INVITE_DAYS;
+      return this.daysWorked(office) >= CASE_STUDY_INVITE_DAYS;
     } catch { return false; }
   }
 

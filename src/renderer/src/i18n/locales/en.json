@@ -3610,6 +3610,13 @@
       "waitingTab": "To approve",
       "waitingNone": "Nothing to approve.",
       "approveAt": "{{place}} of {{total}} to approve",
+      "onceTab": "Seen once so far",
+      "onceAt": "{{place}} of {{total}} seen once so far",
+      "onceTip": "Only one piece of work shows this. When a second one does, it comes to Needs you. Decide now if you already know.",
+      "onceNone": "Nothing left here.",
+      "onceReady_one": "{{count}} entry has come up once in your team's work so far. You can decide on it now.",
+      "onceReady_other": "{{count}} entries have come up once in your team's work so far. You can decide on them now.",
+      "onceOpen": "Read",
       "approveNext": "Next: {{name}}",
       "approveSkip": "Skip for now",
       "approveNod": {

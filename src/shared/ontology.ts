@@ -128,6 +128,10 @@ export interface OntologyRecord {
   firstFillAt?: string;
   /** Which round of the first fill went out last (main/ontology.ts FIRST_FILL_ROUND). */
   firstFillRound?: number;
+  /** When the team was last asked for terms and rules, when later than firstFillAt. */
+  fillAskedAt?: string;
+  /** When Michael asked the team once more, after days of real work since the last ask. */
+  workedAskedAt?: string;
   /** When Michael asked each member once whether the approved terms are related. */
   relationsAskedAt?: string;
   publishedId?: string;
@@ -137,8 +141,10 @@ export interface OntologyRecord {
   unmarked?: string[];
 }
 
-/** What the screen and the cards read. */
-export type OntologyView = Pick<OntologyRecord, 'approved' | 'drafts' | 'history' | 'unmarked'>;
+/** What the screen and the cards read. `drafts` need the owner; `once` are the
+ *  quiet ones, seen in one piece of work: only the Dictionary shows them, and
+ *  the owner may decide one early. */
+export type OntologyView = Pick<OntologyRecord, 'approved' | 'drafts' | 'history' | 'unmarked'> & { once: DraftItem[] };
 
 export const ONTOLOGY_TAG = 'ontology';
 export const ONTOLOGY_TITLE = 'Business dictionary';
@@ -269,6 +275,8 @@ export function cleanOntology(raw: unknown): OntologyRecord {
   if (r.wanted && typeof r.wanted === 'object') for (const [k, v] of Object.entries(r.wanted as Record<string, unknown>)) if (str(v)) out.wanted[k] = v;
   if (str(r.firstFillAt)) out.firstFillAt = r.firstFillAt;
   if (typeof r.firstFillRound === 'number') out.firstFillRound = r.firstFillRound;
+  if (str(r.fillAskedAt)) out.fillAskedAt = r.fillAskedAt;
+  if (str(r.workedAskedAt)) out.workedAskedAt = r.workedAskedAt;
   if (str(r.relationsAskedAt)) out.relationsAskedAt = r.relationsAskedAt;
   if (str(r.publishedId)) out.publishedId = r.publishedId;
   if (str(r.publishedText)) out.publishedText = r.publishedText;

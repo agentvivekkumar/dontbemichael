@@ -520,8 +520,13 @@ Worked examples, in the instructions:
 - **A second look (owner, 2026-12-25).** A quiet draft a day old has its sender asked once to look
   through past work for a second piece (`askSecond`, `secondAskedAt`), so an office that ran for
   months before the dictionary came is not left with drafts nobody sees. None found: it stays quiet.
-- **Quiet drafts.** A draft seen in one piece of work stays quiet. It is not shown to the owner and
-  Michael is not told. A second piece of work with a different ref raises it, and so do the
+- **Asked again once there is work (owner, 2026-12-25).** The first ask goes out as an office opens,
+  before there is work to learn from. After 10 days with real work since the last ask (Pulse's own
+  count), an office with fewer than five entries approved or waiting on the owner has every member
+  asked once more, through Michael (`askAfterWork`, `workedAskedAt`).
+- **Quiet drafts.** A draft seen in one piece of work stays quiet. It asks nothing of the owner: no
+  card, no red count, and Michael is not told. The Dictionary lists it under "Seen once so far",
+  where the owner may decide it early (`view().once`), except one they already turned down. A second piece of work with a different ref raises it, and so do the
   owner's words. Changes and retirements of approved items wait the same way.
 - **The card shows "Needed for".** The owner judges why the team needs the item, not only whether
   the definition is right.

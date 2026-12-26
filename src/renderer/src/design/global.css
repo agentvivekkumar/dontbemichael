@@ -418,6 +418,7 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
 .cth-dict-ways [data-dict-way]:hover { background: var(--cth-neutral-soft); }
 .cth-dict-ways [data-dict-way][aria-pressed="true"] { background: var(--cth-indigo-soft); color: var(--cth-indigo-text); font-weight: 600; }
 .cth-dict-ready { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; padding: 9px 18px; background: var(--cth-coral-soft); color: var(--cth-coral-text); font: 600 13px/19px var(--cth-font-ui); }
+.cth-dict-ready[data-quiet] { background: var(--cth-neutral-soft); color: var(--cth-ink); }
 .cth-dict-ready[data-done="true"] { background: var(--cth-green-soft); color: var(--cth-green-text); }
 .cth-dict-way { box-sizing: border-box; width: 100%; padding: 30px 40px 36px; font-family: var(--cth-font-ui); color: var(--cth-ink); }
 .cth-dict-h1 { margin: 0; font-size: 28px; line-height: 36px; font-weight: 600; letter-spacing: -.03em; text-wrap: balance; }

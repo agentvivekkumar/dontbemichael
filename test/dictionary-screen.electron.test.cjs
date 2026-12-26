@@ -270,3 +270,27 @@ test('the easy screens: by what happens, as house rules and as a handbook', { ti
     }
   });
 });
+
+test('an office with nothing approved shows what its team has seen once, and the owner may decide early (owner 2026-12-25)', { timeout: 120000 }, async () => {
+  // Value: protects=an owner knowing entries exist before a second piece of work shows them; fails_when=the screen says nothing is there, they look like something the owner must do, or a decision on one is not saved; why_new=owner, 2026-12-25 (three hidden for 18 days); seam=the main process only
+  await walk('once', (s) => {
+    const last = (step) => s[step].calls.at(-1);
+    assert.match(s.young.way.ready, /^3 entries have come up once in your team's work so far\. You can decide on them now\.Read$/);
+    assert.match(s.book.way.ready, /3 entries have come up once/, 'on every way to read it');
+    assert.ok(!s.young.filters.some((f) => /^To approve/.test(f)), 'nothing asks for the owner');
+    assert.deepEqual(s.first.pressed, ['Seen once so far3']);
+    assert.equal(s.first.way.ready, null, 'said once, not again over them');
+    assert.equal(s.first.side.title, 'Charge back');
+    assert.match(s.first.side.text, /1 of 3 seen once so far[^]*Suggested from one source\. Check before approving\.[^]*Approve\s+Edit\s+Reject[^]*Next: Make ready/);
+    assert.ok(!s.first.filters.some((f) => /^To approve/.test(f)));
+    assert.deepEqual(last('nod'), ['decide', 'o-back', 'approve', null, null]);
+    assert.match(s.nod.side.text, /Approved/);
+    assert.equal(s.raised.side.title, 'Make ready', 'raised while it is read, it stays');
+    assert.ok(s.raised.filters.includes('To approve1') && s.raised.filters.includes('Terms1'));
+    assert.deepEqual(last('rejected'), ['decide', 'o-ready', 'reject', { why: 'Everyone says it' }, null]);
+    assert.equal(s.last.side.title, 'An account with no activity gets a note, not a statement.');
+    assert.equal(s.done.nothing, 'Nothing left here.');
+    assert.deepEqual(s.left.filters.filter((f) => /^(Seen once|To approve)/.test(f)), [], 'gone once none are left');
+    assert.ok(s.left.filters.includes('Rules1'));
+  });
+});

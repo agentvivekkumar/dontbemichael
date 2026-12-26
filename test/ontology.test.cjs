@@ -409,6 +409,77 @@ test('a draft only one piece of work shows: its sender is asked once to look for
   assert.equal(w.view().drafts.some((d) => d.id === 'o1'), true);
 });
 
+test('an entry seen once is listed apart for the owner, who may decide it early (owner 2026-12-25)', (t) => {
+  // Value: protects=an owner seeing what the team has before a second piece of work shows it; fails_when=it raises a card, it can't be decided, its draft marks stay on the approved entry, or one already turned down comes back; why_new=owner, 2026-12-25 (three hidden for 18 days in one office); seam=none
+  const { w, told } = writer(t);
+  w.handle('ryan', term('Make ready', 'The work on a unit between two tenants'));
+  w.handle('ryan', term('Charge back', 'A repair the tenant pays for', { ref: 'card-2' }));
+  assert.deepEqual(w.view().once.map((d) => d.name), ['Make ready', 'Charge back']);
+  assert.deepEqual([w.view().drafts.length, told.length], [0, 0], 'nothing asks the owner');
+  const [ready, back] = w.view().once;
+  assert.deepEqual(w.decide(ready.id, 'approve'), { ok: true });
+  assert.deepEqual(w.decide(back.id, 'reject', { why: 'Everyone says it' }), { ok: true });
+  const [item] = w.read().approved;
+  assert.equal(item.name, 'Make ready');
+  assert.deepEqual(['quiet', 'secondAskedAt', 'op'].filter((k) => k in item), []);
+  assert.match(w.document(), /Make ready/, 'the team follows it');
+  w.handle('oscar', term('Charge back', 'A repair the tenant pays for', { ref: 'card-9' }));
+  assert.equal(w.read().drafts.length, 1);
+  assert.deepEqual([w.view().once, w.view().drafts], [[], []], 'one turned down stays out of sight until a second piece of work');
+  w.handle('ryan', { ...term('Make ready', 'x'), op: 'change', target: item.id, definition: 'Cleaning and repairs between two tenants', ref: 'card-10' });
+  const change = w.view().once[0];
+  assert.equal(change.op, 'change');
+  assert.deepEqual(w.decide(change.id, 'approve'), { ok: true });
+  assert.equal(w.read().approved[0].definition, 'Cleaning and repairs between two tenants');
+  assert.equal('quiet' in w.read().approved[0], false);
+});
+
+test('the team is asked once more after days of real work, when the dictionary is still nearly empty (owner 2026-12-25)', (t) => {
+  // Value: protects=an office first asked on the day it opened; fails_when=nobody is asked again, the ask repeats, comes before there is work, right after another ask, or to an office that is filling up; why_new=owner, 2026-12-25 (13 working days, nothing approved); seam=the day count is stubbed, its own test is in pulse-case-study
+  const NOW = Date.parse('2026-12-06T10:00:00');
+  const ago = (days) => new Date(NOW - days * 86_400_000).toISOString();
+  const entry = (n, over = {}) => ({ id: `t${n}`, kind: 'term', name: `Kind ${n}`, definition: 'x', evidence: [{ by: 'ryan', source: 'member', ref: 'card-1', quote: 'q', at: ago(20) }], approvedAt: ago(20), version: 1, ...over });
+  const office = (extra = {}, days = 10, members = ['ryan', 'oscar']) => {
+    const since = [];
+    const o = { days, members };
+    const r = writer(t, { members: () => o.members, daysWorked: (ms) => { since.push(ms); return o.days; } });
+    fs.mkdirSync(path.join(r.home, 'private'), { recursive: true });
+    fs.writeFileSync(path.join(r.home, 'private', 'ontology.json'), JSON.stringify({ v: 1, approved: [], drafts: [], history: [], rejected: [], held: [], wanted: {}, firstFillAt: ago(20), firstFillRound: 3, ...extra }));
+    return Object.assign(o, r, { since, asks: () => r.told.filter((m) => /now there is work behind it/.test(m.subject)) });
+  };
+  const o = office({ approved: [entry(1)], drafts: [entry(2, { op: 'add', quiet: true, createdAt: ago(18), secondAskedAt: ago(1) })] });
+  o.w.seed(); o.w.tick();
+  assert.equal(o.asks().length, 1, 'once');
+  assert.equal(o.asks()[0].to, 'god');
+  assert.match(o.asks()[0].body, /only 1 approved entry\. Ask each team member once \(Ryan, Oscar\)/, 'everyone, the ones heard before too');
+  assert.match(o.asks()[0].body, /having nothing to add is a fine answer/);
+  assert.deepEqual(o.since, [Date.parse(ago(20))], 'counted from the last ask');
+  const again = new Ontology({ home: () => o.home, now: () => NOW, publish: () => 'doc', godId: () => 'god', tell: (to, subject) => o.told.push({ to, subject }), canTell: () => true, members: () => ['ryan'], daysWorked: () => 99, publishDelayMs: 60_000 });
+  again.seed();
+  assert.equal(o.asks().length, 1, 'a restart does not ask again');
+
+  const early = office({}, 9);
+  early.w.seed();
+  assert.equal(early.asks().length, 0, 'not enough work yet');
+  early.days = 10; early.w.tick();
+  assert.equal(early.asks().length, 1);
+  const full = office({ approved: [1, 2, 3].map((n) => entry(n)), drafts: [4, 5].map((n) => entry(n, { op: 'add', createdAt: ago(3), toldAt: ago(3) })) });
+  full.w.seed();
+  assert.equal(full.asks().length, 0, 'enough is approved or waiting on the owner');
+  const nobody = office({}, 10, []);
+  nobody.w.seed();
+  assert.equal(nobody.asks().length, 0);
+  nobody.members = ['ryan']; nobody.w.tick();
+  assert.equal(nobody.asks().length, 1, 'once there is someone to ask');
+
+  // Asked in this very beat for another reason: the days count from there.
+  const round = office({ firstFillRound: 2 });
+  round.w.seed();
+  assert.equal(round.told.filter((m) => m.subject === 'Business dictionary: ask the team again').length, 1);
+  assert.equal(round.since.at(-1), NOW, 'from the latest ask, not the first');
+  assert.equal(round.w.read().fillAskedAt, new Date(NOW).toISOString());
+});
+
 test('Michael asks the team about relationships once, when there are settled terms to relate and none was ever proposed (owner 2026-12-25)', (t) => {
   // Value: protects=relationships being asked for at all; fails_when=nobody is asked, the ask repeats after a restart, comes mid approval or before there are terms, or goes to an office that has or turned one down; why_new=owner, 2026-12-25 (none in any office in three weeks); seam=members stubbed
   const NOW = Date.parse('2026-12-06T10:00:00');

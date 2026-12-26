@@ -100,7 +100,7 @@ import bakedModelCatalog from '../shared/modelCatalog.json';
 import { listsModel, offeredAtVersion, parseModelCatalog, type ModelCatalog } from '../shared/modelCatalogPayload';
 import type { NewModelContext } from '../shared/newModels';
 import { tokenizeCommand } from '../shared/commandLine';
-import { isPeriod } from '../shared/teamPerformance';
+import { dayKey, isPeriod } from '../shared/teamPerformance';
 import { makeResearchGoal } from './researchGoal';
 import { ownResearchDir } from './researchNotes';
 import { backfilled, runBackfill, SENT_LOG_KINDS } from './pulseBackfill';
@@ -1088,6 +1088,7 @@ const ontology: Ontology = new Ontology({
   tell: (to, subject, body) => { if (hive.enabled()) hive.send({ to, act: 'inform', subject, body }, 'ontology'); },
   canTell: () => hive.enabled(),
   members: () => Object.entries(hive.registry().agents).filter(([id, a]) => !a.archived && !a.isGod && !a.isAssistant && id !== RESEARCH_ID).map(([id]) => id),
+  daysWorked: (since) => { const office = pulseOffice(); return office ? pulse.daysWorked(office, dayKey(since)) : 0; },
   changed: () => { try { liveWebContents()?.send('ontology:changed'); } catch { /* window gone */ } }
 });
 /** App upkeep replies a member sends Michael, never a report (eng review,

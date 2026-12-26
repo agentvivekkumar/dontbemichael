@@ -284,7 +284,8 @@ moving, and brings you only the decisions that need you.
   who said it, and tidy several at a time. Known words are underlined on your cards and in Michael's
   replies; click one for what it means here, or look any word up from the book button in the top bar. Your own values (such as your financial year) stay in
   Company foundations; the dictionary says what the words mean. Everything that needs your
-  approval is also on its screen, under To approve, one at a time.
+  approval is also on its screen, under To approve, one at a time. Entries only one piece of work
+  shows are under Seen once so far, and you can decide on them early.
   Three easier ways to read it: What happens when, House rules and a Handbook in chapters that saves
   as a PDF. Michael writes the short lines for them and you approve them; the words the team follows
   stay the same.

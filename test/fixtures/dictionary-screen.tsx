@@ -37,7 +37,7 @@ const view: OntologyView = {
     item('rel', 'relation', 'kelly', 44, { name: 'Customer receives Handover pack', subject: 'customer', verb: 'receives', object: 'handover', many: false }),
     ...Array.from({ length: 60 }, (_, i) => item(`extra-${i}`, 'term', 'ryan', 70 + i, { name: `Service ${String(i + 1).padStart(2, '0')}`, definition: 'One of the services on our rate card, with its usual scope and price.' }))
   ],
-  drafts: [], history: [], unmarked: []
+  drafts: [], once: [], history: [], unmarked: []
 };
 const draft = (id: string, kind: OntologyKind, by: string, rest: Partial<DraftItem>): DraftItem => ({
   id, kind, op: 'add', name: rest.text ?? id, createdAt: ago(1), need: 'Quoting a new job',
@@ -81,10 +81,11 @@ const base: Record<string, unknown> = {
     view.approved = view.approved.map((i) => (i.id === into ? { ...i, aliases: [...(i.aliases ?? []), gone.name] } : i));
   }),
   ontologyMark: (id: string, on: boolean) => change('mark', [id, on], () => { view.unmarked = [...(view.unmarked ?? []).filter((x) => x !== id), ...(on ? [] : [id])]; }),
-  ontologyDecide: (id: string, action: string, f?: Record<string, unknown>, into?: string) => (view.drafts.some((d) => d.id === id)
+  ontologyDecide: (id: string, action: string, f?: Record<string, unknown>, into?: string) => ([...view.drafts, ...view.once].some((d) => d.id === id)
     ? change('decide', [id, action, f ?? null, into ?? null], () => {
-      const d = view.drafts.find((x) => x.id === id)!;
+      const d = [...view.drafts, ...view.once].find((x) => x.id === id)!;
       view.drafts = view.drafts.filter((x) => x !== d);
+      view.once = view.once.filter((x) => x !== d);
       if (action === 'approve') view.approved.push(item(`a-${id}`, d.kind, 'kelly', 0, { name: d.name, text: d.text, definition: d.definition, ...f } as Partial<ApprovedItem>));
     }) : Promise.resolve({ ok: false, error: 'gone' })),
   listCalendarHeld: () => Promise.resolve(held),
@@ -137,6 +138,24 @@ const side = (): HTMLElement | null => document.querySelector('#tab aside, #tab 
       draft('d-rule1', 'rule', 'ryan', { text: 'Travel costs are left out of a quote.' }),
       draft('d-lead', 'term', 'kelly', { name: 'Warm lead', definition: 'Someone who asked for a price.' })
     ];
+    listeners.forEach((l) => l());
+  },
+  /** An office with nothing approved, whose team has seen three entries once. */
+  young: () => {
+    view.approved = [];
+    const single = (id: string, kind: OntologyKind, by: string, rest: Partial<DraftItem>): DraftItem => { const d = draft(id, kind, by, { ...rest, quiet: true }); return { ...d, evidence: d.evidence.slice(0, 1).map((e) => ({ ...e, source: 'member' })) }; };
+    view.once = [
+      single('o-ready', 'term', 'kelly', { name: 'make ready', definition: 'The work on a unit between two tenants.' }),
+      single('o-back', 'term', 'kelly', { name: 'Charge back', definition: 'A repair the tenant pays for.' }),
+      single('o-rule', 'rule', 'ryan', { text: 'An account with no activity gets a note, not a statement.' })
+    ];
+    listeners.forEach((l) => l());
+  },
+  /** A second piece of work shows one of them, while it is being read. */
+  second: (id: string) => {
+    const d = view.once.find((x) => x.id === id)!;
+    view.once = view.once.filter((x) => x !== d);
+    view.drafts.push({ ...d, quiet: undefined });
     listeners.forEach((l) => l());
   },
   /** Michael's short lines came for the first entries. */

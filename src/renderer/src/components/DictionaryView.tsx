@@ -16,7 +16,7 @@ import { RulesWay, WhenWay } from './DictionaryWays';
 import { DeptTag } from './MemberDept';
 import {
   Actions, AddEntry, CloseX, DictionarySearch, Entry, Failed, WaitingPill, dictLink, dictSelect, entryBody, entryLine, oneLine,
-  useDictionary, useDictionaryCall, useWaiting, useWhoSaid
+  useDictionary, useDictionaryCall, useOnce, useWaiting, useWhoSaid
 } from './dictionaryParts';
 import { Unsaved, useUnsaved } from './unsavedWords';
 
@@ -45,14 +45,15 @@ export function DictionaryView() {
   const dict = useDictionary();
   const loaded = useOntology() !== null;
   const drafts = useWaiting();
+  const once = useOnce();
   const ask = useStore((s) => s.dictionaryAsk);
   const [way, setWay] = useState<Way>('when');
   /** Reading the short lines that wait for the owner's one check. */
   const [checking, setChecking] = useState(false);
   const [checked, setChecked] = useState(0);
   const [kind, setKind] = useState<OntologyKind>('term');
-  /** Showing To approve instead of the entries. */
-  const [waiting, setWaiting] = useState(false);
+  /** Showing To approve, or the drafts seen once, instead of the entries. */
+  const [waiting, setWaiting] = useState<false | 'approve' | 'once'>(false);
   const [by, setBy] = useState<string | null>(null);
   const [only, setOnly] = useState<'new' | 'unused' | null>(null);
   const [q, setQ] = useState('');
@@ -121,7 +122,7 @@ export function DictionaryView() {
   /** An entry beside an easy screen: that screen stays. */
   const open = (id: string): void => leave(() => { setAdding(false); setSel(id === sel ? null : id); });
   const goWay = (to: Way): void => { if (to === way && !waiting && !checking) return; leave(() => { setWay(to); setWaiting(false); setChecking(false); setChecked(0); closeSide(); clear(); }); };
-  const showWaiting = (): void => leave(() => { if (waiting) return; setWay('all'); setChecking(false); setWaiting(true); setQ(''); setBy(null); setOnly(null); closeSide(); clear(); });
+  const showWaiting = (which: 'approve' | 'once' = 'approve'): void => leave(() => { if (waiting === which) return; setWay('all'); setChecking(false); setWaiting(which); setQ(''); setBy(null); setOnly(null); closeSide(); clear(); });
   // Asked from a marked word, the lookup or Settings; the entries may load after it.
   useEffect(() => {
     if (!ask || asked.current === ask.seq || !loaded) return;
@@ -185,13 +186,20 @@ export function DictionaryView() {
           {WAYS.map((w) => <button key={w} type="button" data-dict-way={w} aria-pressed={way === w && !checking} onClick={() => goWay(w)}>{t(`ontology.ways.${w}`, { count: items.length })}</button>)}
         </div>
         <InfoTip text={t('ontology.list.tip')} />
-        <WaitingPill onOpen={showWaiting} />
+        <WaitingPill onOpen={() => showWaiting()} />
         <PixelButton variant={way === 'all' ? 'primary' : 'secondary'} size="md" style={{ marginInlineStart: 'auto' }} onClick={() => leave(() => { setWaiting(false); setChecking(false); setSel(null); setAdding(true); })}>{t('ontology.list.addButton')}</PixelButton>
       </div>
       {!checking && (ready.length > 0 || checked > 0) && !waiting && (
         <div role="status" className="cth-dict-ready" data-done={!ready.length}>
           <span>{ready.length ? t('ontology.check.ready', { count: ready.length }) : t('ontology.check.done', { count: checked })}</span>
           {ready.length > 0 && <PixelButton variant="primary" size="sm" onClick={() => leave(() => { closeSide(); clear(); setChecking(true); })}>{t('ontology.check.open')}</PixelButton>}
+        </div>
+      )}
+      {/* Nothing approved yet is not nothing at all: say what the team has so far. */}
+      {!items.length && once.length > 0 && !waiting && !checking && (
+        <div role="status" className="cth-dict-ready" data-quiet="">
+          <span>{t('ontology.list.onceReady', { count: once.length })}</span>
+          <PixelButton variant="secondary" size="sm" onClick={() => showWaiting('once')}>{t('ontology.list.onceOpen')}</PixelButton>
         </div>
       )}
       <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
@@ -204,8 +212,9 @@ export function DictionaryView() {
       )}
       {!checking && way === 'all' && <>
       <nav aria-label={t('ontology.screen.filters')} style={{ width: 196, flexShrink: 0, boxSizing: 'border-box', overflowY: 'auto', padding: '16px 10px', borderInlineEnd: '1px solid var(--cth-line)', background: 'var(--cth-card-2)' }}>
-        {(drafts.length > 0 || waiting) && <div style={{ marginBottom: 10 }}>{filter('waiting', waiting, t('ontology.list.waitingTab'), drafts.length, showWaiting, { mine: true })}</div>}
+        {(drafts.length > 0 || waiting === 'approve') && <div style={{ marginBottom: 10 }}>{filter('waiting', waiting === 'approve', t('ontology.list.waitingTab'), drafts.length, () => showWaiting(), { mine: true })}</div>}
         {KINDS.map((k) => filter(k.kind, !waiting && !searching && kind === k.kind, t(`ontology.list.${k.key}`), hits.filter((i) => i.kind === k.kind).length, () => leave(() => { setWaiting(false); setKind(k.kind); setQ(''); if (only === 'unused' && k.kind !== 'term') setOnly(null); closeSide(); clear(); })))}
+        {(once.length > 0 || waiting === 'once') && <div style={{ marginTop: 10 }}>{filter('once', waiting === 'once', t('ontology.list.onceTab'), once.length, () => showWaiting('once'))}</div>}
         {items.length > 0 && <>
           <Head>{t('ontology.screen.narrow')}</Head>
           {filter('new', only === 'new', t('ontology.screen.isNew'), items.filter(isNew).length, () => narrow(() => setOnly(only === 'new' ? null : 'new')))}
@@ -214,7 +223,7 @@ export function DictionaryView() {
           {people.map((p) => filter(`by:${p.id}`, by === p.id, p.name, items.filter((i) => said(i).id === p.id).length, () => narrow(() => setBy(by === p.id ? null : p.id)), { dept: p.dept }))}
         </>}
       </nav>
-      {waiting ? <DictionaryApprove unsaved={unsaved} /> : <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+      {waiting ? <DictionaryApprove key={waiting} once={waiting === 'once'} unsaved={unsaved} /> : <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
         {/* Search keeps its room when the entry is open: the rest moves to a second line. */}
         <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px 12px', padding: '14px 18px 12px' }}>
           <div style={{ flex: '1 1 240px', maxWidth: 460, display: 'flex' }}>

@@ -5,8 +5,9 @@ import { refreshOntology, useOntology } from '@/shell/useNeedsYou';
 import { shownName, type ApprovedItem, type DraftItem, type OntologyKind, type OntologyView } from '@shared/ontology';
 import { hint } from './fieldText';
 import { Icon } from './Icon';
+import { InfoTip } from './InfoTip';
 import { CandidateBlock } from './OntologyCard';
-import { dictLink, entryLine, oneLine, useDictionary, useMemberName, useWaiting } from './dictionaryParts';
+import { dictLink, entryLine, oneLine, useDictionary, useMemberName, useOnce, useWaiting } from './dictionaryParts';
 import { Unsaved, type useUnsaved } from './unsavedWords';
 
 /** How long a decided entry stays, saying what was chosen, before the next. */
@@ -19,11 +20,14 @@ const ORDER: OntologyKind[] = ['term', 'rule', 'relation'];
  * was chosen shows where the buttons were (owner, 2026-12-25: a blink hid it),
  * then the next slides in. Skip for now moves on without deciding; skipped ones come round again at
  * the end. How far they got is kept only while this is on screen.
+ * With `once`, the same for the drafts only one piece of work shows.
  */
-export function DictionaryApprove({ unsaved }: { unsaved: ReturnType<typeof useUnsaved> }) {
+export function DictionaryApprove({ unsaved, once = false }: { unsaved: ReturnType<typeof useUnsaved>; once?: boolean }) {
   const { t } = useTranslation();
   const view = useOntology();
-  const drafts = useWaiting();
+  const waiting = useWaiting();
+  const seenOnce = useOnce();
+  const drafts = once ? seenOnce : waiting;
   const { named } = useDictionary();
   const memberName = useMemberName();
   const agents = useStore((s) => s.agents);
@@ -41,7 +45,8 @@ export function DictionaryApprove({ unsaved }: { unsaved: ReturnType<typeof useU
   // stays on screen until the next takes its place.
   const read = useRef<{ draft: DraftItem; title: string; view: OntologyView } | null>(null);
   const outcome = at && read.current?.draft.id === at ? decided[at] : undefined;
-  const draft = outcome ? read.current!.draft : wait.find((d) => d.id === at) ?? wait.find((d) => !isSkipped(d)) ?? wait[0];
+  // One that a second piece of work raises while it is being read stays too.
+  const draft = outcome ? read.current!.draft : wait.find((d) => d.id === at) ?? (once ? waiting.find((d) => d.id === at) : undefined) ?? wait.find((d) => !isSkipped(d)) ?? wait[0];
   if (draft && view && !outcome) read.current = { draft, title: heading(draft, named), view };
   const rest = wait.filter((d) => d !== draft);
   const next = rest.find((d) => !isSkipped(d)) ?? rest[0];
@@ -80,17 +85,17 @@ export function DictionaryApprove({ unsaved }: { unsaved: ReturnType<typeof useU
     return (
       <div ref={top} tabIndex={-1} style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '34px 24px', outline: 'none', background: 'var(--cth-bg)' }}>
         {before && <div style={{ maxWidth: '100%', marginBottom: 12 }}>{before}</div>}
-        <div role="status" style={hint}>{t(view ? 'ontology.list.waitingNone' : 'ontology.card.loading')}</div>
+        <div role="status" style={hint}>{t(!view ? 'ontology.card.loading' : once ? 'ontology.list.onceNone' : 'ontology.list.waitingNone')}</div>
       </div>
     );
   }
   const term = draft.kind === 'term';
   const look = outcome && tone(outcome.how);
   return (
-    <section ref={page} data-dict-solo="" aria-label={t('ontology.list.waitingTab')} style={{ flex: 1, minWidth: 0, boxSizing: 'border-box', overflowY: 'auto', padding: '34px 24px', background: 'var(--cth-bg)' }}>
+    <section ref={page} data-dict-solo="" aria-label={t(once ? 'ontology.list.onceTab' : 'ontology.list.waitingTab')} style={{ flex: 1, minWidth: 0, boxSizing: 'border-box', overflowY: 'auto', padding: '34px 24px', background: 'var(--cth-bg)' }}>
       <div style={{ maxWidth: 640, margin: '0 auto' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 10, fontSize: 13, lineHeight: '18px', fontWeight: 600, color: 'var(--cth-ink)' }}>
-          <span>{t('ontology.list.approveAt', { place, total })}</span>
+          <span>{t(once ? 'ontology.list.onceAt' : 'ontology.list.approveAt', { place, total })}{once && <>{' '}<InfoTip text={t('ontology.list.onceTip')} /></>}</span>
           <div aria-hidden style={{ flex: 1, height: 5, borderRadius: 'var(--cth-r-pill)', background: 'var(--cth-line-2)', overflow: 'hidden' }}>
             <div style={{ width: `${(place / total) * 100}%`, height: '100%', borderRadius: 'var(--cth-r-pill)', background: 'var(--cth-indigo)', transition: 'width var(--cth-dur-base) var(--cth-ease)' }} />
           </div>

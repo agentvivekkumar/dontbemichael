@@ -29,6 +29,26 @@ app.whenReady().then(async () => {
     win.webContents.debugger.attach('1.3');
     await size(1280, 800);
     for (let i = 0; i < 80 && (await run('dict.read()')).marks.length < 2; i++) await wait(100);
+    if (process.argv[3] === 'once') {
+      // Nothing approved yet, three entries seen in one piece of work each.
+      await step('young', 'young()', 'open()');
+      await step('book', "click('Handbook', '#tab .cth-dict-ways')");
+      await step('first', "click('Read', '#tab .cth-dict-ready')");
+      await step('nod', "click('Approve', 'side')");
+      await wait(900);
+      await step('raised', "second('o-ready')");
+      await step('rejected', "click('Reject', 'side')", "type('Why not', 'Everyone says it', 'side')", "click('Reject', 'side')");
+      await wait(900);
+      await step('last');
+      await step('dark', "theme('dark')");
+      await step('light', "theme('light')", "click('Approve', 'side')");
+      await wait(1100);
+      await step('done');
+      await step('left', "click('Terms', '#tab nav')");
+      fs.writeFileSync(path.join(process.argv[2], 'result.json'), JSON.stringify(steps));
+      app.exit(0);
+      return;
+    }
     if (process.argv[3] === 'ways') {
       // The easy screens (section 6): an office from before them first.
       const go = (name) => `click('${name}', '#tab .cth-dict-ways')`;
