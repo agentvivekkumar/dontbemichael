@@ -11,6 +11,7 @@ import type { PulseView } from '../shared/pulseView';
 import type { CaseDraftResult, CaseInput, CaseOpen, CasePrep, CaseSaveResult, CaseSendOutcome } from '../shared/caseStudy';
 import type { FoundationsView } from '../shared/foundations';
 import type { OntologyView } from '../shared/ontology';
+import type { EntryPlain, HandbookDoc } from '../shared/ontologyPlain';
 import type { ResearchConfig } from '../shared/research';
 import type { PrivacyChoices } from '../shared/privacyRule';
 import type { KeptAction, KeptResult, ResearchKept } from '../shared/researchKept';
@@ -1287,6 +1288,10 @@ const api = {
   /** The owner edits or renames an approved item. */
   ontologyEdit: (id: string, fields: Record<string, unknown>): Promise<{ ok: boolean; error?: string }> => ipcRenderer.invoke('ontology:edit', id, fields),
   ontologyRetire: (id: string): Promise<{ ok: boolean; error?: string }> => ipcRenderer.invoke('ontology:retire', id),
+  /** Approve the short lines of several entries at once, as checked or fixed. */
+  ontologyPlain: (rows: Array<{ id: string; version: number; plain: EntryPlain }>): Promise<{ ok: boolean; count?: number; error?: string }> => ipcRenderer.invoke('ontology:plain', rows),
+  /** Save the handbook as a PDF where the owner picks; saved is false when they cancel. */
+  ontologyHandbook: (doc: HandbookDoc): Promise<{ ok: boolean; saved?: boolean }> => ipcRenderer.invoke('ontology:handbook', doc),
   /** Mark this term where the owner reads, or stop (the team's copy does not change). */
   ontologyMark: (id: string, on: boolean): Promise<{ ok: boolean; error?: string }> => ipcRenderer.invoke('ontology:mark', id, on),
   /** Two terms are one: `fromId` becomes an alias of `intoId`. */
@@ -1462,7 +1467,7 @@ const api = {
   },
   /** Calendar changes held for the owner; Approve makes them at Google. */
   listCalendarHeld: (): Promise<HeldCalendarChange[]> => ipcRenderer.invoke('calendarHeld:list'),
-  decideCalendarHeld: (id: string, decision: 'approve' | 'decline' | 'retime'): Promise<{ ok: boolean; reason?: string }> => ipcRenderer.invoke('calendarHeld:decide', id, decision),
+  decideCalendarHeld: (id: string, decision: 'approve' | 'decline' | 'retime' | 'changes', note?: string): Promise<{ ok: boolean; reason?: string }> => ipcRenderer.invoke('calendarHeld:decide', id, decision, note),
   onCalendarHeldUpdated: (cb: () => void): (() => void) => {
     const listener = (): void => cb();
     ipcRenderer.on('calendarHeld:updated', listener);

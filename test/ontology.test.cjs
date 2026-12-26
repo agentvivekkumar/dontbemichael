@@ -182,6 +182,7 @@ test('relationships join two approved terms; rules point at approved terms; reti
   w.handle('ryan', term('Project', 'Work we do for a customer'));
   w.handle('ryan', term('Customer', 'Someone who buys'));
   approveAll(w);
+  assert.match(w.handle('ryan', { op: 'add', kind: 'relation', subject: 'Project', verb: 'is run for and has every invoice approved by', object: 'Customer', need: 'who bills a project', quote: 'q', ref: 'r' }), /Nothing saved: "verb" is a few words/, 'never cut mid word');
   w.handle('ryan', { op: 'add', kind: 'relation', subject: 'project', verb: 'belongs to', object: 'Customer', many: false, need: 'who bills a project', quote: 'each project has one client', ref: 'r' });
   w.handle('ryan', { op: 'add', kind: 'rule', text: 'Quotes over 5,000 need the owner\'s sign off', appliesTo: ['Project'], need: 'sending quotes', quote: 'owner said so', ref: 'r' });
   approveAll(w);
@@ -331,7 +332,7 @@ test('the first fill asks Michael once, with the five checks; nothing asks to de
   assert.match(fill[0].body, /a kind of thing, not one particular message or step or a screen of this app/);
   assert.match(fill[0].body, /starts "Business dictionary:"/, 'tells members where the checks are');
   assert.match(fill[0].body, /PROTOCOL\.md/);
-  assert.equal(w.read().firstFillRound, 2, 'a fresh office is never asked again');
+  assert.equal(w.read().firstFillRound, 3, 'a fresh office is never asked again');
   assert.equal(told.filter((m) => m.subject === 'Business dictionary: ask the team again').length, 0);
   assert.equal(told.filter((m) => m.subject === 'Business dictionary: terms to define').length, 0);
   assert.doesNotMatch(read('src/main/ontology.ts'), /terms to define/);
@@ -340,8 +341,8 @@ test('the first fill asks Michael once, with the five checks; nothing asks to de
   assert.equal(blocked.told.length, 0, 'waits for the hive');
 });
 
-test('a first fill that left the dictionary empty goes out once more, pointing to the checks; one that brought items does not (owner 2026-12-07)', (t) => {
-  // Value: protects=offices where the members could not find the four checks and were told to hold; fails_when=they stay holding forever, the re-ask repeats each launch, or an office that already has items is asked again; why_new=owner, 2026-12-07 (Michael told the owner the instructions were missing); seam=members stubbed
+test('the team is asked once more, only the members with no entry on record, pointing to the checks and their own copies (owner 2026-12-07, 2026-12-25)', (t) => {
+  // Value: protects=members who held, or whose entries the app dropped, when PROTOCOL.md showed no format; fails_when=one member's entry keeps the rest from being asked, a member already heard is asked again, or the ask repeats each launch; why_new=owner, 2026-12-07 and 2026-12-25 (one of ten got in, so the office was skipped); seam=members stubbed
   const seeded = (t, extra) => {
     const r = writer(t, { members: () => ['ryan', 'oscar'] });
     fs.mkdirSync(path.join(r.home, 'private'), { recursive: true });
@@ -364,10 +365,178 @@ test('a first fill that left the dictionary empty goes out once more, pointing t
   const reread = new Ontology({ home: () => empty.home, now: () => Date.parse('2026-12-07T10:00:00'), publish: () => 'doc', nameOf: (id) => id, godId: () => 'god', tell: (to, subject) => empty.told.push({ to, subject }), canTell: () => true, members: () => ['ryan'], publishDelayMs: 60_000 });
   reread.seed();
   assert.equal(empty.told.filter((m) => m.subject === 'Business dictionary: ask the team again').length, 1, 'a restart does not ask again');
-  const full = seeded(t, { rejected: [{ key: 'lead', name: 'Lead', at: '2026-12-06T23:20:00Z', by: ['ryan'] }] });
+  assert.match(again[0].body, /outbox\/\.sent/, 'members are told where their own copy is');
+  // The office that was skipped: one member got in, round 2 already passed.
+  const ev = (by) => [{ by, source: 'member', ref: 'card-1', quote: 'q', at: '2026-12-06T23:20:00Z' }];
+  const ryanIn = { approved: [{ id: 'a1', kind: 'rule', name: 'R', text: 'A rule.', evidence: ev('ryan'), approvedAt: '2026-12-06T23:30:00Z', version: 1 }], firstFillRound: 2 };
+  const some = seeded(t, ryanIn);
+  some.w.seed();
+  some.w.seed();
+  assert.equal(some.told.length, 1, 'once');
+  assert.match(some.told[0].body, /from these team members: Oscar\./);
+  assert.doesNotMatch(some.told[0].body, /Ryan/, 'a member already heard is left alone');
+  assert.equal(some.w.read().approved.length, 1, 'what is there stays');
+  const all = seeded(t, { ...ryanIn, rejected: [{ key: 'lead', name: 'Lead', at: '2026-12-06T23:20:00Z', by: ['oscar'] }] });
+  all.w.seed();
+  assert.equal(all.told.length, 0, 'everyone was heard, a turned down entry included');
+  assert.equal(all.w.read().firstFillRound, 3);
+});
+
+test('a draft only one piece of work shows: its sender is asked once to look for a second, in an office of any age (owner 2026-12-25)', (t) => {
+  // Value: protects=an office that worked for months before the dictionary came; fails_when=drafts wait for good with nobody told, the ask repeats, goes to someone else, or a repeat of the same work passes; why_new=owner, 2026-12-25 (three of three stuck since the first day in one office); seam=members stubbed
+  const NOW = Date.parse('2026-12-06T10:00:00');
+  const ago = (h) => new Date(NOW - h * 3_600_000).toISOString();
+  const stuck = (id, by, over = {}) => ({ id, op: 'add', kind: 'term', name: `Word ${id}`, definition: 'What it means here', need: 'quoting', quiet: true, createdAt: ago(400), evidence: [{ by, source: 'member', ref: `old-${id}`, quote: 'q', at: ago(400) }], ...over });
+  const { w, home, told, advance } = writer(t, { members: () => ['ryan', 'oscar'] });
+  fs.mkdirSync(path.join(home, 'private'), { recursive: true });
+  fs.writeFileSync(path.join(home, 'private', 'ontology.json'), JSON.stringify({ v: 1, approved: [], history: [], rejected: [], held: [], wanted: {}, firstFillAt: ago(400), firstFillRound: 3,
+    drafts: [stuck('o1', 'ryan'), stuck('o2', 'ryan'), stuck('o3', 'oscar'), stuck('o4', 'gone'), stuck('o5', 'ryan', { createdAt: ago(2) }), stuck('o6', 'ryan', { quiet: undefined }), stuck('o7', 'god')] }));
+  const asks = () => told.filter((m) => m.subject === 'Business dictionary: is there a second piece of work?');
+  w.seed(); w.tick();
+  assert.deepEqual(asks().map((m) => m.to).sort(), ['god', 'oscar', 'ryan'], 'one message each, none to someone who left');
+  const ryan = asks().find((m) => m.to === 'ryan').body;
+  assert.match(ryan, /o1: .*Word o1/); assert.match(ryan, /o2: /); assert.match(ryan, /old-o1/);
+  assert.doesNotMatch(ryan, /o3|o5|o6/, 'only their own, waiting a day, not yet with the owner');
+  const again = new Ontology({ home: () => home, now: () => NOW, publish: () => 'doc', godId: () => 'god', tell: (to, subject) => told.push({ to, subject }), canTell: () => true, members: () => ['ryan', 'oscar'], publishDelayMs: 60_000 });
+  again.seed();
+  assert.equal(asks().length, 3, 'a restart does not ask again');
+  advance(24 * 3_600_000); w.tick();
+  assert.equal(asks().length, 4); assert.match(asks()[3].body, /o5/, 'a newer draft once its day has passed');
+  // The answer it asks for raises the draft; the same work again does not.
+  assert.match(w.handle('ryan', { op: 'refine', target: 'o1', quote: 'said again', ref: 'old-o1' }), /once a separate piece of work/);
+  assert.equal(w.view().drafts.some((d) => d.id === 'o1'), false);
+  assert.match(w.handle('ryan', { op: 'refine', target: 'o1', quote: 'another client', ref: 'msg-77' }), /Sent to the owner for approval/);
+  assert.equal(w.view().drafts.some((d) => d.id === 'o1'), true);
+});
+
+test('an entry seen once is listed apart for the owner, who may decide it early (owner 2026-12-25)', (t) => {
+  // Value: protects=an owner seeing what the team has before a second piece of work shows it; fails_when=it raises a card, it can't be decided, its draft marks stay on the approved entry, or one already turned down comes back; why_new=owner, 2026-12-25 (three hidden for 18 days in one office); seam=none
+  const { w, told } = writer(t);
+  w.handle('ryan', term('Make ready', 'The work on a unit between two tenants'));
+  w.handle('ryan', term('Charge back', 'A repair the tenant pays for', { ref: 'card-2' }));
+  assert.deepEqual(w.view().once.map((d) => d.name), ['Make ready', 'Charge back']);
+  assert.deepEqual([w.view().drafts.length, told.length], [0, 0], 'nothing asks the owner');
+  const [ready, back] = w.view().once;
+  assert.deepEqual(w.decide(ready.id, 'approve'), { ok: true });
+  assert.deepEqual(w.decide(back.id, 'reject', { why: 'Everyone says it' }), { ok: true });
+  const [item] = w.read().approved;
+  assert.equal(item.name, 'Make ready');
+  assert.deepEqual(['quiet', 'secondAskedAt', 'op'].filter((k) => k in item), []);
+  assert.match(w.document(), /Make ready/, 'the team follows it');
+  w.handle('oscar', term('Charge back', 'A repair the tenant pays for', { ref: 'card-9' }));
+  assert.equal(w.read().drafts.length, 1);
+  assert.deepEqual([w.view().once, w.view().drafts], [[], []], 'one turned down stays out of sight until a second piece of work');
+  w.handle('ryan', { ...term('Make ready', 'x'), op: 'change', target: item.id, definition: 'Cleaning and repairs between two tenants', ref: 'card-10' });
+  const change = w.view().once[0];
+  assert.equal(change.op, 'change');
+  assert.deepEqual(w.decide(change.id, 'approve'), { ok: true });
+  assert.equal(w.read().approved[0].definition, 'Cleaning and repairs between two tenants');
+  assert.equal('quiet' in w.read().approved[0], false);
+});
+
+test('the team is asked once more after days of real work, when the dictionary is still nearly empty (owner 2026-12-25)', (t) => {
+  // Value: protects=an office first asked on the day it opened; fails_when=nobody is asked again, the ask repeats, comes before there is work, right after another ask, or to an office that is filling up; why_new=owner, 2026-12-25 (13 working days, nothing approved); seam=the day count is stubbed, its own test is in pulse-case-study
+  const NOW = Date.parse('2026-12-06T10:00:00');
+  const ago = (days) => new Date(NOW - days * 86_400_000).toISOString();
+  const entry = (n, over = {}) => ({ id: `t${n}`, kind: 'term', name: `Kind ${n}`, definition: 'x', evidence: [{ by: 'ryan', source: 'member', ref: 'card-1', quote: 'q', at: ago(20) }], approvedAt: ago(20), version: 1, ...over });
+  const office = (extra = {}, days = 10, members = ['ryan', 'oscar']) => {
+    const since = [];
+    const o = { days, members };
+    const r = writer(t, { members: () => o.members, daysWorked: (ms) => { since.push(ms); return o.days; } });
+    fs.mkdirSync(path.join(r.home, 'private'), { recursive: true });
+    fs.writeFileSync(path.join(r.home, 'private', 'ontology.json'), JSON.stringify({ v: 1, approved: [], drafts: [], history: [], rejected: [], held: [], wanted: {}, firstFillAt: ago(20), firstFillRound: 3, ...extra }));
+    return Object.assign(o, r, { since, asks: () => r.told.filter((m) => /now there is work behind it/.test(m.subject)) });
+  };
+  const o = office({ approved: [entry(1)], drafts: [entry(2, { op: 'add', quiet: true, createdAt: ago(18), secondAskedAt: ago(1) })] });
+  o.w.seed(); o.w.tick();
+  assert.equal(o.asks().length, 1, 'once');
+  assert.equal(o.asks()[0].to, 'god');
+  assert.match(o.asks()[0].body, /only 1 approved entry\. Ask each team member once \(Ryan, Oscar\)/, 'everyone, the ones heard before too');
+  assert.match(o.asks()[0].body, /having nothing to add is a fine answer/);
+  assert.deepEqual(o.since, [Date.parse(ago(20))], 'counted from the last ask');
+  const again = new Ontology({ home: () => o.home, now: () => NOW, publish: () => 'doc', godId: () => 'god', tell: (to, subject) => o.told.push({ to, subject }), canTell: () => true, members: () => ['ryan'], daysWorked: () => 99, publishDelayMs: 60_000 });
+  again.seed();
+  assert.equal(o.asks().length, 1, 'a restart does not ask again');
+
+  const early = office({}, 9);
+  early.w.seed();
+  assert.equal(early.asks().length, 0, 'not enough work yet');
+  early.days = 10; early.w.tick();
+  assert.equal(early.asks().length, 1);
+  const full = office({ approved: [1, 2, 3].map((n) => entry(n)), drafts: [4, 5].map((n) => entry(n, { op: 'add', createdAt: ago(3), toldAt: ago(3) })) });
   full.w.seed();
-  assert.equal(full.told.length, 0, 'an office the first fill brought items to is left alone');
-  assert.equal(full.w.read().firstFillRound, 2);
+  assert.equal(full.asks().length, 0, 'enough is approved or waiting on the owner');
+  const nobody = office({}, 10, []);
+  nobody.w.seed();
+  assert.equal(nobody.asks().length, 0);
+  nobody.members = ['ryan']; nobody.w.tick();
+  assert.equal(nobody.asks().length, 1, 'once there is someone to ask');
+
+  // Asked in this very beat for another reason: the days count from there.
+  const round = office({ firstFillRound: 2 });
+  round.w.seed();
+  assert.equal(round.told.filter((m) => m.subject === 'Business dictionary: ask the team again').length, 1);
+  assert.equal(round.since.at(-1), NOW, 'from the latest ask, not the first');
+  assert.equal(round.w.read().fillAskedAt, new Date(NOW).toISOString());
+});
+
+test('Michael asks the team about relationships once, when there are settled terms to relate and none was ever proposed (owner 2026-12-25)', (t) => {
+  // Value: protects=relationships being asked for at all; fails_when=nobody is asked, the ask repeats after a restart, comes mid approval or before there are terms, or goes to an office that has or turned one down; why_new=owner, 2026-12-25 (none in any office in three weeks); seam=members stubbed
+  const NOW = Date.parse('2026-12-06T10:00:00');
+  const ago = (min) => new Date(NOW - min * 60_000).toISOString();
+  const terms = (n, min = 60) => Array.from({ length: n }, (_, i) => ({ id: `t${i}`, kind: 'term', name: `Kind ${i}`, definition: 'x', evidence: [{ by: 'ryan', source: 'member', ref: 'card-1', quote: 'q', at: ago(90) }], approvedAt: ago(i ? 90 : min), version: 1 }));
+  const relation = { id: 'r1', kind: 'relation', name: 'Kind 0 belongs to one Kind 1', subject: 't0', verb: 'belongs to', object: 't1', many: false, evidence: terms(1)[0].evidence };
+  const office = (extra, over = {}) => {
+    const r = writer(t, { members: () => ['ryan', 'oscar'], ...over });
+    fs.mkdirSync(path.join(r.home, 'private'), { recursive: true });
+    fs.writeFileSync(path.join(r.home, 'private', 'ontology.json'), JSON.stringify({ v: 1, approved: terms(5), drafts: [], history: [], rejected: [], held: [], wanted: {}, firstFillAt: ago(999), firstFillRound: 3, ...extra }));
+    r.asks = () => r.told.filter((m) => m.subject === 'Business dictionary: relationships');
+    return r;
+  };
+  const o = office({});
+  o.w.seed(); o.w.tick();
+  assert.equal(o.asks().length, 1, 'once');
+  assert.equal(o.asks()[0].to, 'god');
+  assert.match(o.asks()[0].body, /5 approved terms/);
+  assert.match(o.asks()[0].body, /Ryan, Oscar/);
+  assert.match(o.asks()[0].body, /having none is a fine answer/);
+  const restarted = new Ontology({ home: () => o.home, now: () => NOW, publish: () => 'doc', godId: () => 'god', tell: (to, subject) => o.told.push({ to, subject }), canTell: () => true, members: () => ['ryan'], publishDelayMs: 60_000 });
+  restarted.seed();
+  assert.equal(o.asks().length, 1, 'a restart does not ask again');
+
+  const mid = office({ approved: terms(5, 5) });
+  mid.w.seed();
+  assert.equal(mid.asks().length, 0, 'the owner is still approving');
+  mid.advance(30 * 60_000); mid.w.tick();
+  assert.equal(mid.asks().length, 1, 'then it goes out');
+
+  const never = { few: { approved: terms(4) }, approved: { approved: [...terms(5), { ...relation, approvedAt: ago(90), version: 1 }] }, drafted: { drafts: [{ ...relation, op: 'add', quiet: true, createdAt: ago(80) }] }, 'turned down': { rejected: [{ key: 'relation:t0|belongs to|t1', name: relation.name, at: ago(80), by: ['ryan'] }] } };
+  for (const [why, extra] of Object.entries(never)) { const n = office(extra); n.w.seed(); assert.equal(n.asks().length, 0, why); }
+  let team = [];
+  const empty = office({}, { members: () => team });
+  empty.w.seed();
+  assert.equal(empty.asks().length, 0, 'nobody to ask yet');
+  team = ['ryan']; empty.w.tick();
+  assert.equal(empty.asks().length, 1, 'asked once there is a team');
+  assert.match(read('src/main/hive.ts'), /a relationship is \\`"kind": "relation"\\`/, 'PROTOCOL.md shows the format');
+});
+
+test('a message the dictionary cannot read gets the format back, never a silent drop, and never all day (owner 2026-12-25)', (t) => {
+  // Value: protects=a member learning its entries were not saved; fails_when=a guessed format is dropped quietly, or two sides answer each other without end; why_new=owner, 2026-12-25 (nine members lost about 120 entries); seam=none
+  const { w, advance } = writer(t);
+  for (const bad of [undefined, [{ kind: 'term', name: 'Deal' }], 'Deal: a sale']) {
+    const reply = w.handle('ryan', bad);
+    assert.match(reply, /^Nothing saved/);
+    assert.match(reply, /one message per entry/i);
+    // The format it shows is one the app takes.
+    const shown = JSON.parse(reply.slice(reply.indexOf('{"to"'), reply.indexOf('}}') + 2));
+    assert.equal(shown.to, 'ontology');
+    assert.match(w.handle(`x${typeof bad}${Array.isArray(bad)}`, shown.ontology), /^Kept as a draft|^Added to the draft/);
+  }
+  assert.equal(w.handle('ryan', undefined), null, 'the fourth in a day is only logged');
+  assert.match(w.handle('oscar', undefined), /^Nothing saved/, 'counted for each member');
+  advance(24 * 3_600_000);
+  assert.match(w.handle('ryan', undefined), /^Nothing saved/, 'and each day');
 });
 
 test('members are pointed to the dictionary format: PROTOCOL.md shows it, and Michael never tells the owner it is missing (owner 2026-12-07)', () => {
@@ -526,8 +695,8 @@ test('a broken file is kept beside it and reads as empty; no empty copy goes out
   }
 });
 
-test('the hive route hands a candidate to the writer as the sender, replies, never mails, and drops plain replies', async (t) => {
-  // Value: protects=the route; fails_when=a candidate is mailed to Michael, Research reaches the writer, or a plain reply bounces; why_new=new feature; seam=none
+test('the hive route hands every message to the writer as the sender, replies, and never mails', async (t) => {
+  // Value: protects=the route; fails_when=a candidate is mailed to Michael, Research reaches the writer, or a message without an entry vanishes without a word; why_new=new feature, owner 2026-12-25; seam=none
   const home = tmp(t, 'md-onto-hive-');
   const hive = new HiveManager(() => home);
   await hive.ensureAgent({ id: 'god', name: 'Michael', provider: 'claude', cwd: home, isGod: true });
@@ -535,19 +704,27 @@ test('the hive route hands a candidate to the writer as the sender, replies, nev
   const outbox = (id) => path.join(home, 'hive', 'agents', id, 'outbox');
   const drop = (id, msg) => fs.writeFileSync(path.join(outbox(id), `m-${Date.now()}-${Math.random()}.json`), JSON.stringify(msg));
   const calls = [];
-  hive.onOntology((actor, payload) => { calls.push({ actor, payload }); return 'Sent.'; });
+  hive.onOntology((actor, payload) => { calls.push({ actor, payload }); return payload === undefined && calls.length > 2 ? null : 'Sent.'; });
   drop('ryan', { to: 'ontology', from: 'god', act: 'inform', subject: 'o', body: '', ontology: { op: 'add', kind: 'term', name: 'Deal' } });
   hive.routeOnce();
   assert.deepEqual(calls, [{ actor: 'ryan', payload: { op: 'add', kind: 'term', name: 'Deal' } }]);
   assert.equal(hive.inbox('ryan')[0].from, 'ontology');
   assert.equal(hive.inbox('ryan')[0].body, 'Sent.');
   assert.equal(hive.inbox('god').length, 0, 'never mail');
+  drop('ryan', { to: 'ontology', act: 'inform', subject: 'HR terms', body: 'ten of them', entries: [{ kind: 'term', term: 'Deal' }] });
+  hive.routeOnce();
+  assert.deepEqual(calls.at(-1), { actor: 'ryan', payload: undefined }, 'a guessed format reaches the writer, which answers it');
+  assert.equal(hive.inbox('ryan').length, 2, 'the member is told');
+  const note = hive.inbox('ryan').find((m) => m.body !== 'Sent.').body;
+  assert.match(note, /^About the message you sent, "HR terms" \(your copy: /, 'which message it was');
+  assert.match(fs.readFileSync(note.match(/your copy: (.+?)\)\. /)[1], 'utf8'), /"entries"/, 'and the copy is there to read');
   drop('ryan', { to: 'ontology', act: 'inform', subject: 'Thanks', body: 'ok' });
   hive.routeOnce();
-  assert.equal(hive.inbox('ryan').length, 1, 'no bounce');
+  assert.equal(hive.inbox('ryan').length, 2, 'no answer when the writer gives none');
   assert.equal(hive.inbox('god').length, 0);
+  assert.equal(fs.readFileSync(path.join(home, 'hive', 'log.jsonl'), 'utf8').split('\n').filter((l) => l.includes('"no-entry"')).length, 2, 'both are in the log');
   const src = read('src/main/hive.ts');
-  assert.match(src, /msg\.to === 'ontology' && ontology !== undefined && this\.ontologyHandler && !research/);
+  assert.match(src, /msg\.to === 'ontology' && this\.ontologyHandler && !research/);
   assert.match(src, /PRIVACY_CHECK_SENDER\]\.includes\(to\) \|\| to === 'ontology'/, 'Research\'s message to it is dropped');
 });
 
@@ -642,4 +819,127 @@ test('a dictionary card asks three at a time, and a decided item leaves at once 
   assert.doesNotMatch(card, /DoneLine/, 'no row for a decided item');
   assert.match(card, /\{loaded && ids\.length > 1 && !allDone && \(/, 'the count shows on any card of more than one');
   assert.match(card, /t\('ontology\.card\.progress', \{ done: doneCount, total: ids\.length \}\)/);
+});
+
+const PLAIN = { short: 'Someone paid a fixed fee each month', topic: 'customers', when: 'A client pays the same every month', then: 'Billed on the 1st', stance: 'always' };
+
+test('short lines for approved entries: asked of Michael once, checked by the owner, never in what the team follows', (t) => {
+  // Value: protects=an office of any age gets the easy screens, and nothing unapproved shows or reaches the team (owner 2026-12-25); fails_when=an older office is never asked, is asked each beat, lines show before the owner's check, a check over changed words is saved, or the team's copy or an entry's version moves; why_new=new field with its own writer path; seam=none
+  const { w, home, told, advance } = writer(t);
+  w.ownerAdd('term', { name: 'Retainer client', definition: 'A customer billed a fixed monthly fee' });
+  w.ownerAdd('rule', { text: 'Emails are archived, never deleted.' });
+  w.ownerAdd('term', { name: 'Project', definition: 'Work after a deal is won' });
+  const id = (n) => w.read().approved.find((a) => a.name.startsWith(n)).id;
+  w.ownerAdd('relation', { subject: 'Project', verb: 'belongs to', object: 'Retainer client' });
+  w.tick();
+  assert.equal(told.length, 0, 'not while the owner is still approving');
+  advance(6 * 60_000); w.tick(); w.tick();
+  assert.equal(told.length, 1, 'one message for all of them');
+  assert.equal(told[0].to, 'god');
+  assert.equal(told[0].body.match(/^- a/gm).length, 3, 'a relationship needs none');
+  assert.match(told[0].body, new RegExp(`- ${id('Emails')} \\(rule\\): Emails are archived`));
+  const before = { doc: w.document(), context: w.context() };
+  const send = (entries) => w.handle('god', { op: 'plain', entries });
+  assert.match(w.handle('ryan', { op: 'plain', entries: [{ id: id('Retainer'), ...PLAIN }] }), /Nothing saved/, 'only the manager writes them');
+  assert.equal(w.read().approved.filter((i) => i.plainDraft).length, 0);
+  assert.match(send([
+    { id: id('Retainer'), ...PLAIN, question: 'Do we bill them on the 1st?', answer: 'yes' },
+    { id: id('Emails'), short: 'Delete an email that somebody might still want to look at much later on', topic: 'inbox', stance: 'never' },
+    { id: id('Project'), short: 'Work we do', topic: 'work', when: 'A deal is won' },
+    { id: 'nope', short: 'x', topic: 'other' }
+  ]), /saved for 1 of 4.*"short" is \d+ characters; the most is 60.*"stance" is one of ask, never, always.*nope: no such entry/);
+  assert.equal(send([{ id: id('Emails'), short: 'Delete an email', topic: 'inbox', stance: 'never' }]), null, 'nothing to answer when all are kept');
+  assert.equal(w.read().approved.filter((i) => i.plain).length, 0, 'nothing shows before the owner checks');
+  // The owner's one pass; an entry that changed meanwhile is left out.
+  const rows = () => w.read().approved.filter((i) => i.plainDraft).map((i) => ({ id: i.id, version: i.version, plain: i.plainDraft }));
+  const stale = rows();
+  w.ownerEdit(id('Emails'), { text: 'Emails are archived, not deleted.' });
+  assert.deepEqual(w.ownerPlain([{ ...stale[0], plain: { ...PLAIN, short: '' } }]), { ok: false, error: 'invalid' });
+  assert.deepEqual(w.ownerPlain(stale), { ok: true, count: 1 });
+  const got = w.read().approved.find((i) => i.name === 'Retainer client');
+  assert.deepEqual(got.plain, PLAIN, 'a yes or no question, which an earlier build asked for, is dropped');
+  assert.equal(got.plainDraft, undefined);
+  assert.equal(got.version, 1);
+  assert.match(send([{ id: got.id, ...PLAIN, short: 'Other words' }]), /already approved/);
+  // How it shows is not what the team follows.
+  assert.equal(before.doc.replace('never deleted', 'not deleted'), w.document());
+  assert.doesNotMatch(w.context(), /Billed on the 1st/);
+  assert.deepEqual(w.ownerEdit(got.id, { name: got.name, definition: got.definition, plain: { ...PLAIN, short: 'Pays a set fee each month' } }), { ok: true });
+  assert.equal(w.read().approved.find((i) => i.id === got.id).version, 1, 'only how it shows changed');
+  assert.equal(w.read().history.filter((h) => h.id === got.id).length, 0);
+  // New words, old lines: they go, and Michael is asked for new ones.
+  w.ownerEdit(got.id, { definition: 'A customer on a yearly plan' });
+  assert.equal(w.read().approved.find((i) => i.id === got.id).plain, undefined);
+  // Kept over a restart: lines approved, lines waiting for the owner, and how often Michael was asked.
+  send([{ id: id('Project'), ...PLAIN, short: 'Work we were hired to do' }]);
+  w.ownerPlain(rows());
+  send([{ id: got.id, ...PLAIN, short: 'Pays once a year' }]);
+  const lines = (x) => x.read().approved.map((i) => [i.id, i.plain, i.plainDraft, i.plainAskedAt, i.plainAsks]);
+  assert.ok(lines(w).some((l) => l[1]) && lines(w).some((l) => l[2]));
+  const reopened = () => lines(new Ontology({ home: () => home, now: () => 0, publish: () => 'd', nameOf: (x) => x, godId: () => 'god', ownerSaid: () => false, tell: () => {}, canTell: () => true, members: () => [], publishDelayMs: 1 }));
+  assert.deepEqual(reopened(), lines(w));
+  w.ownerEdit(got.id, { definition: 'A customer who pays yearly' });
+  // Asked again a day later, three times at most.
+  const asks = () => told.filter((x) => /short lines to write/.test(x.subject)).length;
+  for (let i = 0; i < 8; i++) { advance(25 * 60 * 60_000); w.tick(); }
+  assert.equal(asks(), 4, 'the first, then three for the ones still without');
+  assert.ok(lines(w).some((l) => l[3] && l[4] === 3));
+  assert.deepEqual(reopened(), lines(w), 'and a restart does not start the count again');
+});
+
+test('a new entry comes to the owner with its short lines, approved together', (t) => {
+  // Value: protects=the owner sees how an entry will show before approving it, and a change never keeps the old lines; fails_when=Michael is not asked with the card, the lines are lost on approval, or an approved change shows the old ones; why_new=new field on drafts; seam=none
+  const { w, told } = writer(t);
+  w.handle('ryan', term('Retainer client', 'A customer billed a fixed monthly fee', { ref: 'msg-owner' }));
+  const d = w.read().drafts[0];
+  assert.match(told[0].body, new RegExp(`write them for ${d.id}[^]*"op": "plain"`));
+  assert.equal(w.handle('god', { op: 'plain', entries: [{ id: d.id, ...PLAIN }] }), null);
+  assert.deepEqual(w.view().drafts[0].plain, PLAIN);
+  w.decide(d.id, 'approve', { name: d.name, definition: d.definition, plain: { ...PLAIN, short: 'Fixed on the card' } });
+  assert.equal(w.read().approved[0].plain.short, 'Fixed on the card');
+  // Only the words fixed on the card: the lines written for the old ones go.
+  w.handle('ryan', term('Site survey', 'A look at the place', { ref: 'msg-owner' }));
+  const s = w.read().drafts[0];
+  w.handle('god', { op: 'plain', entries: [{ id: s.id, ...PLAIN }] });
+  w.decide(s.id, 'approve', { name: s.name, definition: 'A paid visit before the quote' });
+  assert.equal(w.read().approved.find((i) => i.name === 'Site survey').plain, undefined);
+  w.handle('ryan', { op: 'change', target: 'Retainer client', definition: 'A customer on a yearly plan', need: 'billing', quote: 'q', ref: 'msg-owner' });
+  w.decide(w.read().drafts[0].id, 'approve');
+  assert.equal(w.read().approved[0].plain, undefined);
+  assert.equal(w.read().approved[0].definition, 'A customer on a yearly plan');
+});
+
+test('the handbook file: every entry once, words escaped, nothing the page may load', () => {
+  // Value: protects=an entry's words can't run or load anything in the file, and none is missing; fails_when=a chapter drops an entry, or markup in a word stays markup; why_new=new file writer; seam=none; no_claim=the PDF's look
+  const P = loadTs('src/shared/ontologyPlain.ts');
+  const at = { evidence: [], approvedAt: '2026-12-01', version: 1 };
+  const items = [
+    { ...at, id: 'a', kind: 'term', name: 'Client', definition: 'Buys from us', plain: { short: 'Buys from us', topic: 'money' } },
+    { ...at, id: 'b', kind: 'rule', name: 'r', text: 'Never delete an email.', plain: { short: 'Delete an email', topic: 'inbox', stance: 'never' } },
+    { ...at, id: 'c', kind: 'term', name: 'Job' },
+    { ...at, id: 'd', kind: 'relation', name: 'x', subject: 'a', verb: 'has', object: 'c', many: true }
+  ];
+  assert.deepEqual(P.chapters(items).map((c) => [c.topic, c.items.map((i) => i.id).join('')]), [['inbox', 'b'], ['money', 'ad'], ['other', 'c']]);
+  const doc = P.readHandbook({ title: 'The <b>Acme</b> handbook', lead: 'x', chapters: [{ name: 'Money', say: 's', color: 'red;}', entries: [{ title: '<img src=x onerror=1>', text: 'a & b', tag: 'Never' }] }, { name: 'Empty', entries: [] }] });
+  assert.equal(doc.chapters.length, 1);
+  const html = P.handbookHtml(doc, []);
+  assert.doesNotMatch(html, /<img|<b>|red;/);
+  assert.match(html, /&lt;img src=x onerror=1&gt;[^]*a &amp; b/);
+  assert.match(html, /default-src 'none'/);
+  assert.equal(P.readHandbook({ title: 'x' }), null);
+});
+
+test('a name shows with a capital first letter, and what the team reads keeps its own', () => {
+  // Value: protects=entry titles read the same however a member typed them, in an office of any age (owner 2026-12-25); fails_when=a lower case name shows as typed, a name with its own spelling is changed, or the team's copy is; why_new=new display rule; seam=none; no_claim=where each screen uses it (the window walk)
+  const O = loadTs('src/shared/ontology.ts');
+  const P = loadTs('src/shared/ontologyPlain.ts');
+  const shown = { 'urgent mail': 'Urgent mail', 'retainer: paid monthly': 'Retainer: paid monthly', 'check-in call': 'Check-in call', 'état des lieux': 'État des lieux', 'Waiting (mail label)': 'Waiting (mail label)' };
+  for (const [name, want] of Object.entries(shown)) assert.equal(O.shownName(name), want);
+  for (const own of ['iPhone order', 'hello@ mail', 'example.com lead', 'e2e run', '30 day terms', '']) assert.equal(O.shownName(own), own);
+  const at = { evidence: [], approvedAt: '2026-12-01', version: 1 };
+  const items = [{ ...at, id: 'a', kind: 'term', name: 'urgent mail', definition: 'Can\'t wait' }, { ...at, id: 'b', kind: 'term', name: 'team list' }, { ...at, id: 'c', kind: 'relation', name: 'x', subject: 'a', verb: 'goes to', object: 'b' }];
+  assert.deepEqual(items.map((i) => P.plainTitle(i, items)), ['Urgent mail', 'Team list', 'Urgent mail goes to one team list']);
+  const copy = O.renderOntology({ approved: items });
+  assert.match(copy, /urgent mail/);
+  assert.doesNotMatch(copy, /Urgent mail/);
 });

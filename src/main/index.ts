@@ -26,6 +26,7 @@ import { readOneFile } from './fileReader';
 import { attachmentKind } from '../shared/attachmentKind';
 import { Foundations, publishCopy } from './foundations';
 import { Ontology, publishOntologyCopy } from './ontology';
+import { handbookHtml, readHandbook } from '../shared/ontologyPlain';
 import { KnowledgeEdits } from './knowledgeEdits';
 import { FOUNDATION_JOBS, FOUNDATION_QUESTIONS, holdsSystem, isFoundationId, jobOf, jobsAsking, knowledgeNoticeDue, michaelFoundations, namedFolders, readFoldersFor, sectionFor, settledAnswers, type FoundationId, type FoundationJob } from '../shared/foundations';
 import type { DepartmentSource } from '../shared/officeRoles';
@@ -99,7 +100,7 @@ import bakedModelCatalog from '../shared/modelCatalog.json';
 import { listsModel, offeredAtVersion, parseModelCatalog, type ModelCatalog } from '../shared/modelCatalogPayload';
 import type { NewModelContext } from '../shared/newModels';
 import { tokenizeCommand } from '../shared/commandLine';
-import { isPeriod } from '../shared/teamPerformance';
+import { dayKey, isPeriod } from '../shared/teamPerformance';
 import { makeResearchGoal } from './researchGoal';
 import { ownResearchDir } from './researchNotes';
 import { backfilled, runBackfill, SENT_LOG_KINDS } from './pulseBackfill';
@@ -189,7 +190,7 @@ import { ReplyChecker } from './replyCheck';
 import { GMAIL_SCOPE, GOOGLE_SERVICES, gmailScopes, hasGoogleTools, scopesFor, secretRefForGoogle, type GoogleAccount, type GoogleLevel, type GoogleService } from '../shared/google';
 import { TodayCalendar } from './todayCalendar';
 import { todayGetArgs } from '../shared/todayEvents';
-import { KEY_REFUSED_REASON, OTHER_BUILD_REASON, checkKeyFingerprints, handleGoogleRequest, readTodayEvents, makeHeldCalendarChange, markGoogleNeedsAttention, removeGoogleAccount, saveGoogleSignIn, setGoogleCapability, type GoogleAdminDeps, type GoogleRequestDeps } from './google';
+import { KEY_REFUSED_REASON, OTHER_BUILD_REASON, checkKeyFingerprints, handleGoogleRequest, readTodayEvents, makeHeldCalendarChange, readHeldEvent, markGoogleNeedsAttention, removeGoogleAccount, saveGoogleSignIn, setGoogleCapability, type GoogleAdminDeps, type GoogleRequestDeps } from './google';
 import { CalendarHeldStore } from './calendarHeld';
 import { GoogleAuthError, GoogleTokens, googleClientFrom, keyFingerprint, revokeToken, signIn as googleSignIn } from './googleAuth';
 import { hasWhatsAppTools, secretRefForWhatsApp, whatsappChatLink, whatsappHolder, windowOpen } from '../shared/whatsapp';
@@ -1087,6 +1088,7 @@ const ontology: Ontology = new Ontology({
   tell: (to, subject, body) => { if (hive.enabled()) hive.send({ to, act: 'inform', subject, body }, 'ontology'); },
   canTell: () => hive.enabled(),
   members: () => Object.entries(hive.registry().agents).filter(([id, a]) => !a.archived && !a.isGod && !a.isAssistant && id !== RESEARCH_ID).map(([id]) => id),
+  daysWorked: (since) => { const office = pulseOffice(); return office ? pulse.daysWorked(office, dayKey(since)) : 0; },
   changed: () => { try { liveWebContents()?.send('ontology:changed'); } catch { /* window gone */ } }
 });
 /** App upkeep replies a member sends Michael, never a report (eng review,
@@ -1741,6 +1743,7 @@ function googleRequestDeps(): GoogleRequestDeps {
     tellMichael: (subject, text) => { try { if (hive.enabled()) hive.send({ to: hiveGodId(), act: 'inform', subject: subject.slice(0, 200), body: text }, 'integrations'); } catch (e) { console.error('[google] tell', e); } },
     // Outside guests under Send on approval: the exact change waits on Needs you.
     hold: (h) => calendarHeld.hold(h),
+    eventGone: (agentId, accountId, calendarId, eventId) => calendarHeld.eventGone(agentId, accountId, calendarId, eventId),
     audit: (event) => { try { hive.appendLog(event); } catch { /* best-effort */ } }
   };
 }
@@ -1758,7 +1761,8 @@ const calendarHeld = new CalendarHeldStore({
   path: officeDataPath('calendar-held.json'),
   tell: (to, subject, body) => { try { if (hive.enabled()) hive.send({ to, act: 'inform', subject, body }, 'system'); } catch (e) { console.error('[calendar] tell', e); } },
   changed: () => { try { liveWebContents()?.send('calendarHeld:updated'); } catch { /* window gone */ } },
-  make: (h) => makeHeldCalendarChange(googleRequestDeps(), h)
+  make: (h) => makeHeldCalendarChange(googleRequestDeps(), h),
+  read: (h) => readHeldEvent(googleRequestDeps(), h)
 });
 
 /** The token of the GitHub connection (an MCP server at GitHub's address) this
@@ -4748,6 +4752,8 @@ async function spawnAgentCore(opts: AgentSpawnOptions, owner: Electron.WebConten
   // same token. Revoked in teardownPty with the rest of this PTY's grants.
   // `--mcp-config` takes several values, so it must stay the last argument.
   // md-mail never while SHOW_MAILBOXES is off, even with email saved earlier.
+  // The app's own tool servers it starts with, for tellToolChanges below.
+  const ownToolServers: Record<string, string> = {};
   if (claudeProvider && opts.hive?.id && opts.hive.role !== 'worker' && integrationBroker.running()) {
     const agentId = opts.hive.id;
     const cfg = readConfig();
@@ -4786,6 +4792,8 @@ async function spawnAgentCore(opts: AgentSpawnOptions, owner: Electron.WebConten
         writeFileSync(file, JSON.stringify({ mcpServers }, null, 2), { mode: 0o600 });
         try { unlinkSync(legacyMdMailMcpPath(root, agentId)); } catch { /* none left */ }
         opts.args = [...(opts.args ?? []), '--mcp-config', file];
+        Object.assign(ownToolServers, wantsMail && { 'md-mail': mdMailScriptPath() }, wantsIntegrations && { [INTEGRATIONS_MCP_SERVER]: mdIntegrationsScriptPath() },
+          wantsGit && { [GIT_MCP_SERVER]: mdGitScriptPath() }, wantsWhatsApp && { [WHATSAPP_MCP_SERVER]: mdWhatsAppScriptPath() }, wantsGoogle && { [GOOGLE_MCP_SERVER]: mdGoogleScriptPath() });
       } catch (e) { console.error('[mail] md-mail config:', e); }
     }
   }
@@ -4835,6 +4843,7 @@ async function spawnAgentCore(opts: AgentSpawnOptions, owner: Electron.WebConten
   if (res.ok && opts.hive?.id) tellOfficeOpen(opts.hive.id);
   if (res.ok && opts.hive?.id && hive.enabled()) {
     try { hive.tellHouseRules(opts.hive.id, didResume); } catch (e) { console.error('[house-rules]', e); }
+    try { hive.tellToolChanges(opts.hive.id, didResume, ownToolServers); } catch (e) { console.error('[tool-changes]', e); }
   }
   if (res.ok && opts.hive?.isGod) { standupOnOfficeOpen(); catchUpOwnerAnswers(); }
   // Old card descriptions get the layout once (card-description-layout.md D1).
@@ -6059,9 +6068,9 @@ ipcMain.handle('github:setRepos', (_evt, agentId: unknown, cap: unknown) => {
   return { ok: true, github };
 });
 ipcMain.handle('calendarHeld:list', () => (SHOW_GOOGLE ? calendarHeld.waiting().filter((h) => memberPresent(h.agentId)) : []));
-ipcMain.handle('calendarHeld:decide', async (evt, id: unknown, decision: unknown) => {
-  if (!fromAppPage(evt) || typeof id !== 'string' || (decision !== 'approve' && decision !== 'decline' && decision !== 'retime')) return { ok: false };
-  try { return await calendarHeld.decide(id, decision); } catch (e) { console.error('[calendar] decide', e); return { ok: false }; }
+ipcMain.handle('calendarHeld:decide', async (evt, id: unknown, decision: unknown, note: unknown) => {
+  if (!fromAppPage(evt) || typeof id !== 'string' || (decision !== 'approve' && decision !== 'decline' && decision !== 'retime' && decision !== 'changes')) return { ok: false };
+  try { return await calendarHeld.decide(id, decision, typeof note === 'string' ? note : undefined); } catch (e) { console.error('[calendar] decide', e); return { ok: false }; }
 });
 ipcMain.handle('githubHeld:list', () => githubHeld.waiting().filter((h) => memberPresent(h.agentId)));
 ipcMain.handle('memberAsks:list', () => memberAsks.waiting().filter((a) => memberPresent(a.agentId)));
@@ -7678,6 +7687,23 @@ ipcMain.handle('ontology:decide', (evt, draftId: unknown, action: unknown, field
 ipcMain.handle('ontology:add', (evt, kind: unknown, fields: unknown) => !fromAppPage(evt) ? { ok: false, error: 'invalid' } : ontology.ownerAdd(kind, (fields && typeof fields === 'object' ? fields : {}) as never));
 ipcMain.handle('ontology:edit', (evt, id: unknown, fields: unknown) => !fromAppPage(evt) ? { ok: false, error: 'invalid' } : ontology.ownerEdit(id, (fields && typeof fields === 'object' ? fields : {}) as never));
 ipcMain.handle('ontology:retire', (evt, id: unknown) => !fromAppPage(evt) ? { ok: false, error: 'invalid' } : ontology.ownerRetire(id));
+// The short lines the owner checked, all in one pass (dictionary-screen.md, section 6).
+ipcMain.handle('ontology:plain', (evt, rows: unknown) => !fromAppPage(evt) ? { ok: false, error: 'invalid' } : ontology.ownerPlain(rows));
+// The handbook as a PDF: the page's words, checked and escaped, on the case study's hidden page.
+ipcMain.handle('ontology:handbook', async (evt, input: unknown) => {
+  const doc = fromAppPage(evt) ? readHandbook(input) : null;
+  if (!doc) return { ok: false };
+  const paper = ['US', 'CA'].includes(app.getLocaleCountryCode().toUpperCase()) ? 'letter' as const : 'a4' as const;
+  const out = await caseStudyPdf(handbookHtml(doc, caseStudyFonts()), paper);
+  if (!out.ok) return { ok: false };
+  const name = `${doc.title.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Handbook'}.pdf`;
+  const opts = { defaultPath: join(app.getPath('documents'), name), filters: [{ name: 'PDF', extensions: ['pdf'] }] };
+  const win = BrowserWindow.fromWebContents(evt.sender);
+  const res = win ? await dialog.showSaveDialog(win, opts) : await dialog.showSaveDialog(opts);
+  if (res.canceled || !res.filePath) return { ok: true, saved: false };
+  try { writeFileSync(res.filePath, out.pdf); } catch (e) { console.error('[ontology] handbook', e); return { ok: false }; }
+  return { ok: true, saved: true };
+});
 ipcMain.handle('ontology:mark', (evt, id: unknown, on: unknown) => !fromAppPage(evt) ? { ok: false, error: 'invalid' } : ontology.ownerMark(id, on));
 ipcMain.handle('ontology:merge', (evt, fromId: unknown, intoId: unknown) => !fromAppPage(evt) ? { ok: false, error: 'invalid' } : ontology.ownerMerge(fromId, intoId));
 ipcMain.handle('pulse:snapshot', (_evt, period: unknown, compare: unknown) => {

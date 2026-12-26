@@ -1029,10 +1029,10 @@ export function SettingsModal({ config, onClose, initialSection, place }: Settin
                             onClose();
                             useStore.getState().openDictionary();
                           }}
-                          onOpenNeedsYou={(taskId) => {
+                          onOpenWaiting={() => {
                             if (dirty && !window.confirm(t('settings.unsavedWarning'))) return;
                             onClose();
-                            useStore.getState().openNeedsYou({ taskId });
+                            useStore.getState().openDictionary(undefined, true);
                           }}
                         />
                       </div>

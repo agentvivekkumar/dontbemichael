@@ -21,14 +21,80 @@ app.whenReady().then(async () => {
   const step = async (name, ...js) => {
     for (const j of js) { await run(`dict.${j}; 0`); await wait(120); }
     await wait(80);
-    steps[name] = await run('dict.read()');
+    steps[name] = { ...await run('dict.read()'), way: await run('dict.way()') };
     if (process.env.DICT_SHOTS) fs.writeFileSync(path.join(process.env.DICT_SHOTS, `${name}.png`), (await win.webContents.capturePage()).toPNG());
+  };
+  // A decision has been shown and the next entry is up, however slow the machine.
+  let said = null;
+  const nextUp = async () => {
+    for (let i = 0; ; i++) {
+      const now = await run("document.querySelector('[data-dict-last]')?.textContent ?? null");
+      if (now && now !== said) { said = now; break; }
+      if (i > 200) throw new Error(`no entry followed "${said}"`);
+      await wait(50);
+    }
+    await wait(300);
   };
   try {
     await win.loadFile(path.join(process.argv[2], 'page.html'));
     win.webContents.debugger.attach('1.3');
     await size(1280, 800);
     for (let i = 0; i < 80 && (await run('dict.read()')).marks.length < 2; i++) await wait(100);
+    if (process.argv[3] === 'once') {
+      // Nothing approved yet, three entries seen in one piece of work each.
+      await step('young', 'young()', 'open()');
+      await step('book', "click('Handbook', '#tab .cth-dict-ways')");
+      await step('first', "click('Read', '#tab .cth-dict-ready')");
+      await step('nod', "click('Approve', 'side')");
+      await nextUp();
+      await step('raised', "second('o-ready')");
+      await step('rejected', "click('Reject', 'side')", "type('Why not', 'Everyone says it', 'side')", "click('Reject', 'side')");
+      await nextUp();
+      await step('last');
+      await step('dark', "theme('dark')");
+      await step('light', "theme('light')", "click('Approve', 'side')");
+      await nextUp();
+      await step('done');
+      await step('left', "click('Terms', '#tab nav')");
+      fs.writeFileSync(path.join(process.argv[2], 'result.json'), JSON.stringify(steps));
+      app.exit(0);
+      return;
+    }
+    if (process.argv[3] === 'ways') {
+      // The easy screens (section 6): an office from before them first.
+      const go = (name) => `click('${name}', '#tab .cth-dict-ways')`;
+      await step('old', 'open()');
+      await step('oldWhen', go('What happens when'));
+      await step('oldRules', go('House rules'));
+      await step('oldBook', go('Handbook'));
+      await step('ready', 'lines()', go('What happens when'));
+      await step('check', "click('Check them', '#tab')");
+      await step('checkBad', "click('Edit', '#tab .cth-dict-checkrow')", "type('In a few words', '', '#tab .cth-dict-checkrow')");
+      await step('checkHeld', go('Handbook'));
+      await step('checkFixed', "type('In a few words', 'Anyone who has paid us', '#tab .cth-dict-checkrow')");
+      await step('when', "click('Approve all 7', '#tab')");
+      await step('whenFind', "type('What happens when…', 'credit', '#tab')");
+      await step('whenNothing', "type('What happens when…', 'zebra', '#tab')");
+      await step('whenTopic', "type('What happens when…', '', '#tab')", "click('Money', '#tab .cth-dict-ways ~ div [role=group]')");
+      await step('whenEntry', "click('A rush job is not paid yet', '#tab')");
+      await step('entryLink', "click('Rush job', 'side')");
+      await step('rules', go('House rules'));
+      await step('rulesEntry', "click('Give a credit over $200', '#tab')");
+      await step('book', go('Handbook'));
+      await step('bookMoney', "click('Money', '#tab .cth-dict-book nav')");
+      await step('bookEntry', "click('Goodwill credit', '#tab .cth-dict-right')");
+      await step('bookFailed', "click('Close', 'side')", 'saveAs({ ok: false })', "click('Save as PDF', '#tab')");
+      await step('bookClosed', 'saveAs({ ok: true, saved: false })', "click('Save as PDF', '#tab')");
+      await step('bookSaved', 'saveAs({ ok: true, saved: true })', "click('Save as PDF', '#tab')");
+      await step('all', go('All 71 entries'));
+      for (const [name, tab] of [['darkWhen', 'What happens when'], ['darkRules', 'House rules'], ['darkBook', 'Handbook']]) await step(name, "theme('dark')", go(tab));
+      await size(1024, 720);
+      await step('smallBook', "theme('light')", "click('Money', '#tab .cth-dict-book nav')", "click('Goodwill credit', '#tab .cth-dict-right')");
+      await step('smallWhen', go('What happens when'), "click('A job is running late', '#tab')");
+      fs.writeFileSync(path.join(process.argv[2], 'result.json'), JSON.stringify(steps));
+      app.exit(0);
+      return;
+    }
     // The marked words on a card.
     await step('card');
     await step('word', "click('goodwill credit', '#board')");
@@ -59,20 +125,45 @@ app.whenReady().then(async () => {
     await step('customer', "click('In no rule', '#tab nav')", "click('Customer', '#tab [data-dict-list]')");
     await step('arrow', "key('ArrowDown')");
     await step('rule', "click('A goodwill credit over', 'side')");
-    await step('refused', "fail('invalid')", "click('Add', '#tab > div > div:nth-child(2)')", "click('Term', 'side')", "type('Name', 'Known contact', 'side')", "type('Meaning', 'Someone we have met', 'side')", "click('Save', 'side')");
+    await step('refused', "fail('invalid')", "click('Add', '#tab .cth-dict-ways')", "click('Term', 'side')", "type('Name', 'Known contact', 'side')", "type('Meaning', 'Someone we have met', 'side')", "click('Save', 'side')");
     await step('added', 'fail(null)', "click('Save', 'side')");
     await step('picked', "click('Close', 'side')", "tick('Launch week')", "tick('Handover pack')");
-    await step('merged', "click('Merge', '#tab [role=group]')", "click('Handover pack', '#tab [role=group]')");
-    await step('retired', "click('Close', 'side')", "tick('Customer')", "tick('Rush job')", "click('Retire', '#tab [role=group]')", "click('Retire', '#tab [role=group]')");
+    await step('merged', "click('Merge', '#tab .cth-dict-ways ~ div [role=group]')", "click('Handover pack', '#tab .cth-dict-ways ~ div [role=group]')");
+    await step('retired', "click('Close', 'side')", "tick('Customer')", "tick('Rush job')", "click('Retire', '#tab .cth-dict-ways ~ div [role=group]')", "click('Retire', '#tab .cth-dict-ways ~ div [role=group]')");
     await step('kept', "view('office')", "view('dictionary')");
     // Words being typed stay until saved or cancelled; an untouched form lets go.
     await step('heldRow', "click('Goodwill credit', '#tab [data-dict-list]')", "click('Edit', 'side')", "type('Meaning', 'Half typed', 'side')", "click('Service 01', '#tab [data-dict-list]')");
-    await step('heldRetire', "tick('Goodwill credit')", "click('Retire', '#tab [role=group]')", "click('Retire', '#tab [role=group]')");
-    await step('heldMerge', "click('Cancel', '#tab [role=group]')", "tick('Service 02')", "click('Merge', '#tab [role=group]')", "click('Service 02', '#tab [role=group]')");
-    await step('freeRow', "click('Cancel', '#tab [role=group]')", "click('Clear', '#tab [role=group]')", "click('Cancel', 'side')", "click('Edit', 'side')", "click('Service 01', '#tab [data-dict-list]')");
-    await step('heldAdd', "click('Add', '#tab > div > div:nth-child(2)')", "type('Name', 'Site visit', 'side')", "click('Rules', '#tab nav')");
+    await step('heldRetire', "tick('Goodwill credit')", "click('Retire', '#tab .cth-dict-ways ~ div [role=group]')", "click('Retire', '#tab .cth-dict-ways ~ div [role=group]')");
+    await step('heldMerge', "click('Cancel', '#tab .cth-dict-ways ~ div [role=group]')", "tick('Service 02')", "click('Merge', '#tab .cth-dict-ways ~ div [role=group]')", "click('Service 02', '#tab .cth-dict-ways ~ div [role=group]')");
+    await step('freeRow', "click('Cancel', '#tab .cth-dict-ways ~ div [role=group]')", "click('Clear', '#tab .cth-dict-ways ~ div [role=group]')", "click('Cancel', 'side')", "click('Edit', 'side')", "click('Service 01', '#tab [data-dict-list]')");
+    await step('heldAdd', "click('Add', '#tab .cth-dict-ways')", "type('Name', 'Site visit', 'side')", "click('Rules', '#tab nav')");
     await step('freeAdd', "click('Cancel', 'side')", "click('Rules', '#tab nav')");
     await step('backToTerms', "click('Terms', '#tab nav')");
+    // Everything the owner still has to approve, one at a time, with the card's own buttons.
+    await step('waitPill', 'propose()', "raise('batch', 'd-visit', 'd-rule1')");
+    await step('waitList', "click('4 to approve', '#tab')");
+    await step('waitHeld', "click('Edit', 'side')", "type('Meaning', 'Half typed', 'side')", "click('Skip for now', 'side')", "click('Terms', '#tab nav')");
+    await step('waitRefused', "click('Cancel', 'side')", "fail('unknown')", "click('Approve', 'side')");
+    // What was chosen shows where the buttons were, then the next one comes.
+    await step('waitNod', 'fail(null)', "click('Approve', 'side')");
+    await nextUp();
+    await step('waitNext');
+    await step('waitSkip', "click('Skip for now', 'side')");
+    await step('waitReject', "click('Reject', 'side')", "type('Why not', 'Says the same as the other', 'side')", "click('Reject', 'side')");
+    await nextUp();
+    await step('waitRejected');
+    await step('waitArrive', 'arrive()');
+    await step('waitLeave', "click('Terms', '#tab nav')");
+    await step('waitAsked', 'waiting()');
+    for (const name of ['waitOne', 'waitTwo', 'waitDone']) { await run("dict.click('Approve', 'side'); 0"); await nextUp(); await step(name); }
+    // Michael's card for entries decided before he raised it.
+    await step('waitLate', "raise('late', 'd-lead', 'd-rule2')", "click('Terms', '#tab nav')");
+    // One he raised for something the app knows nothing about still asks.
+    await step('waitUnknown', "raise('odd', 'd-none')");
+    // Every card says which department is asking.
+    await step('people', 'people()', "view('office')");
+    await step('peopleDark', "theme('dark')");
+    await step('peopleBack', "theme('light')", "view('dictionary')");
     // Dark, then the smallest window with files open beside it.
     await step('dark', "theme('dark')", "click('Goodwill credit', '#tab [data-dict-list]')");
     await size(1024, 720);

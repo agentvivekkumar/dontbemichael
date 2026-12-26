@@ -46,6 +46,13 @@ As built, where it differs from the plan above:
   Michael told them to hold and told the owner the instructions were missing. Owner 2026-12-07:
   an office whose first ask left the dictionary empty is asked once more (round 2), Michael
   withdraws any such card, and he never puts the app's own workings on Needs you.
+  Owner 2026-12-25 (round 3): in one office nine of ten members guessed a format on 2026-12-06 and
+  the app dropped about 120 entries as plain replies; the tenth got in, so round 2 skipped the
+  office. Now a round asks only the members with no entry on record (approved, draft, past or
+  turned down), and tells them their own copy is in `outbox/.sent`. A message to `ontology` with
+  no entry the app can read gets the format back, naming the message and the copy, three times a
+  day at most for each member (counted since the app opened); after that it is only logged (`no-entry`). Checked with the real
+  model: `test/dictionary-ask-again-eval.test.cjs`.
 - **The app's own names stay out (owner, 2026-12-08).** "Needs you" reached the owner as a term:
   the office writes about the app, so its release notes and customer replies passed the checks.
   The second check now says the names of the app's own screens and parts (Needs you,
@@ -323,6 +330,11 @@ wait and an Open button.
 2. **The owner's screen.** The Ontology list in Settings with edit, rename, merge, retire and
    history.
 3. **Relationships.** Relationship drafts between approved terms, shown as plain sentences.
+   Asked for once (owner, 2026-12-25): the first fill came before any term was approved, so no
+   office ever had one proposed. With five approved terms, none proposed or turned down, and no
+   term approved in the last 30 minutes, the app has Michael ask each member once
+   (`askRelations`, `relationsAskedAt`). None is a fine answer; the second sighting and the
+   owner's approval stay as they are.
 4. **Later, if asked.** Export as SKOS or JSON-LD, and a graph view.
 
 ## 9. Agent behavior changes (each needs the owner's decision)
@@ -505,8 +517,16 @@ Worked examples, in the instructions:
 
 - **`need` is required.** A proposal without one is refused, unless the owner's own message is the
   ref; then the owner's words are the need.
-- **Quiet drafts.** A draft seen in one piece of work stays quiet. It is not shown to the owner and
-  Michael is not told. A second piece of work with a different ref raises it, and so do the
+- **A second look (owner, 2026-12-25).** A quiet draft a day old has its sender asked once to look
+  through past work for a second piece (`askSecond`, `secondAskedAt`), so an office that ran for
+  months before the dictionary came is not left with drafts nobody sees. None found: it stays quiet.
+- **Asked again once there is work (owner, 2026-12-25).** The first ask goes out as an office opens,
+  before there is work to learn from. After 10 days with real work since the last ask (Pulse's own
+  count), an office with fewer than five entries approved or waiting on the owner has every member
+  asked once more, through Michael (`askAfterWork`, `workedAskedAt`).
+- **Quiet drafts.** A draft seen in one piece of work stays quiet. It asks nothing of the owner: no
+  card, no red count, and Michael is not told. The Dictionary lists it under "Seen once so far",
+  where the owner may decide it early (`view().once`), except one they already turned down. A second piece of work with a different ref raises it, and so do the
   owner's words. Changes and retirements of approved items wait the same way.
 - **The card shows "Needed for".** The owner judges why the team needs the item, not only whether
   the definition is right.
@@ -525,6 +545,12 @@ particular message, and what it carries is a step in a job. The four checks aske
 was a value, but never whether it was a meaning at all, so any specific email, template, file, form
 or system step passed. The new second check keeps those out; they stay in the member's notes or
 company knowledge. Michael applies the same check.
+
+### 13.4 Short lines for the owner's screens (2026-12-25)
+
+An entry can carry `plain`, the few words the owner's easy screens show it by (dictionary-screen.md,
+section 6). Michael writes them; the owner approves them. They are not part of what the team follows
+and are never published in its copy.
 
 ## 12. Not in scope
 

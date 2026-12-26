@@ -58,6 +58,9 @@ export function cardText(s: string | undefined, max = 120): string {
   return one.length > max ? `${clipUnits(one, max - 1)}…` : one;
 }
 
+/** What Michael does with the questions an answer left open, in his request. */
+const ASK_SKIPPED_AGAIN = 'Ask the owner any question left unanswered again now, on this card (on a new card when this one is done), as a new entry after the answered one, reworded if the answer changes it, with "Not yet" ("later": true) among its options when it is a choice. Keep the card "blocked" while it is open, and hand the answered part on at once. Never put a question off, drop it or settle it yourself: only the owner\'s own words do that. Record each on the answered question, in its "leftovers" list: {"question": <its number, 1 for a single question>, "decision": "now" | "later" | "settled" | "dropped", "why": "<a short reason>", "said": "<those words, copied; not for one you asked again>", "message": "<the id of the owner\'s message that holds them, when they are not in this answer>", "card": "<the other card\'s id, when you asked it again or they said it there>", "at": "<ISO date and time with its offset, for later>"}. "Not yet" comes back later, at a time you choose.';
+
 /** Most of a question kept in Michael's request; the card has all of it. */
 const QUESTION_MAX = 2000;
 
@@ -101,12 +104,12 @@ export function answerMessages(p: {
         ? 'It is on the card and in your memory notes.'
         : `It is in ${p.raiserName}'s memory notes.`,
       'Route the follow-up: hand the card to the same team member or another, or ask the owner again. Then close this request with a "done" reply (in_reply_to this message). It stays open until you do.',
-      // The owner never has to answer every question (owner, 2026-10-15,
-      // docs/designs/ask-me-options.md): what they left unanswered goes to the
-      // one who raised it, who comes back only for what they still need.
+      // The owner may skip any question of an ask; it comes straight back, and
+      // only the owner puts it off (owner, 2026-12-24,
+      // docs/designs/skipped-questions-come-back.md).
       p.raiser === MICHAEL_ID
-        ? 'Check each question of the ask against the answer. Decide each one the owner left unanswered or answered "Not yet": dropped, settled, ask again now, or ask again later at a time you choose, however far off. Record each decision on the answered question as "leftovers", and ask the owner again now only for what you still need now.'
-        : `Check each question of the ask against the answer. Send any the owner left unanswered or answered "Not yet" to ${p.raiserName} with the answers: they decide each one (dropped, settled, ask again now, or ask again later at a time they choose, however far off) and tell you. Record each decision on the answered question as "leftovers", and ask the owner again now only for what they still need now.`,
+        ? `Check each question of the ask against the answer. ${ASK_SKIPPED_AGAIN}`
+        : `Check each question of the ask against the answer. ${ASK_SKIPPED_AGAIN} Then tell ${p.raiserName} what the owner answered and what you asked again.`,
       ...(p.answeredAt ? [`Answered at ${p.answeredAt}.`] : [])
     ].join('\n')
   };
@@ -270,8 +273,8 @@ export function partAnswerText(part: AskPart, ans: PartAnswer | undefined): stri
 /**
  * The owner's answer in words (decision 5A): the option's own words, never a
  * bare number, so Michael, memory notes and Task detail read it on their own.
- * Several questions name the ones left unanswered, which Michael routes to
- * whoever raised them (eng review D1). Empty when there is nothing to send.
+ * Several questions name the ones left unanswered, which Michael asks again
+ * (docs/designs/skipped-questions-come-back.md). Empty when there is nothing to send.
  */
 export function labeledAnswer(shape: AskShape, d: { pick?: number; note?: string; parts?: (PartAnswer | undefined)[] }): string {
   const note = d.note?.trim() ?? '';
@@ -293,6 +296,32 @@ export function labeledAnswer(shape: AskShape, d: { pick?: number; note?: string
     return lines.join('. ');
   }
   return note;
+}
+
+/**
+ * The owner's own words in an answer: each pick and typed text, and the note,
+ * without what labeledAnswer adds ("Not answered: 1, 3", "Also:", the numbers).
+ * An agent's quote of the owner is looked up in these (askLeftovers.ts).
+ */
+export function ownerWordsOf(e: AskShapeFields & { a?: unknown; picked?: unknown; partAnswers?: unknown }): string[] {
+  if (typeof e.a !== 'string') return [];
+  const a = (e.a.split(/(?:^|\n\n)Attached files:\n/)[0] ?? '').trim();
+  const shape = readAskShape(e);
+  // What the app wrote before the note, rebuilt from what it recorded.
+  let words: string[] = [];
+  let head = '';
+  if (shape.kind === 'choice' && typeof e.picked === 'number') {
+    const label = shape.options[e.picked]?.label;
+    if (label) { words = [label]; head = `Picked: ${label}`; }
+  } else if (shape.kind === 'parts' && Array.isArray(e.partAnswers)) {
+    const answers = shape.parts.map((_, i) => { const x = (e.partAnswers as unknown[])[i]; return typeof x === 'string' && x.trim() ? x : null; });
+    words = answers.filter((x): x is string => x !== null);
+    const missing = answers.flatMap((x, i) => (x === null ? [i + 1] : []));
+    head = [...answers.flatMap((x, i) => (x === null ? [] : [`${i + 1}: ${x}`])), ...(missing.length ? [`Not answered: ${missing.join(', ')}`] : [])].join('. ');
+  }
+  if (!head) return a ? [a] : [];
+  const note = a.startsWith(head) ? a.slice(head.length).replace(/^\.\s*(?:Also|Note):\s*/, '').trim() : '';
+  return note ? [...words, note] : words;
 }
 
 /** The ask as plain text for Michael and memory notes: the question, then its

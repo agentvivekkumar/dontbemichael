@@ -57,7 +57,9 @@ src/
                              it publishes into company knowledge
     ontology.ts              the business dictionary's one writer (docs/designs/office-ontology.md): drafts from the
                              members' `ontology` route, Michael's card notes (three a day, then a daily list), the
-                             owner's decisions and edits, the approved items, and the read only copy in company knowledge
+                             owner's decisions and edits, the approved items, the read only copy in company knowledge,
+                             and what it asks through Michael or the sender: more entries, a second piece of work,
+                             relationships and the short lines
     config.ts                harness config persistence + home setup; Claude Code's ~/.claude.json (folder trust,
                              the first-run welcome, an approved API key), written to a copy and swapped in;
                              folder trust is keyed as Claude Code looks it up (forward slashes on Windows, claudeProjectKey);
@@ -140,6 +142,8 @@ src/
                              md-google calls the broker passes on, checking googleAccess on each and screening text
                              from outside the business. The build's Google key comes from release CI or a developer's
                              git ignored .env (electron.vite.config.ts); without one Google shows as not in this build
+    calendarHeld.ts          calendar changes held for the owner: Approve, Don't change, Find another time and Ask for
+                             changes, and the older card a corrected request replaces (docs/designs/google-workspace.md)
     brokerThrottle.ts        rate limits from connected apps: when one answers 429, or 503 with Retry-After, the broker stops
                              calling it until the app's time is up; a short wait is held in the broker, a long one answered at
                              once with when to try again (TODOS: third-party rate-limit backoff)
@@ -335,7 +339,8 @@ src/
                              an ask's options or several questions, and the owner's answer in words
                              (docs/designs/ask-me-options.md)
     askLeftovers.ts          the questions an answered ask left unsettled (unanswered or "Not yet") and the decision
-                             Michael records for each: dropped, settled, ask now or ask later (docs/designs/ask-me-leftovers.md)
+                             Michael records for each; "now" counts once the question is really asked again, the rest
+                             only on the owner's own words (docs/designs/skipped-questions-come-back.md)
     noticeCards.ts           notice cards on Ask me: a notice's kind, Got it and "Don't show me these", and the run of
                              Got its after which Michael asks whether to keep showing a kind
                              (docs/designs/owner-items-reach-ask-me.md)
@@ -390,6 +395,11 @@ src/
                              business dictionary term (FOUNDATION_TERMS)
     ontology.ts              the business dictionary's record shape, the copy agents read, what each agent carries
                              beside its foundations, and the ontology card's ask (docs/designs/office-ontology.md)
+    ontologyPlain.ts         an entry's short lines (what happens when, ask / never / always, chapter), and the handbook's
+                             page and its checks (docs/designs/dictionary-screen.md, section 6)
+    calendarRepeat.ts        how a calendar event repeats: the patterns a member may set, its end, and moving a whole
+                             series by clock time (docs/designs/google-workspace.md)
+    toolChanges.ts           which of the app's own tools changed since a member last started, for one that resumes
     ontologyWords.ts         finds dictionary words in a text, which rules use a term, and the dictionary's search
                              (docs/designs/dictionary-screen.md)
     caseStudy.ts             the case study page (docs/designs/case-study.md): its facts, the draft prompt and its
@@ -433,6 +443,11 @@ src/
                              question's card with its seen items (7.27b); shell/foundationSave.ts runs its Save
     OntologyCard,            a business dictionary card on Needs you: each candidate with who said it, when and their
                              words, and Approve, Edit, Merge into and Reject (docs/designs/office-ontology.md)
+    DictionaryApprove,       To approve and Seen once so far, one entry at a time; What happens when and House rules;
+    DictionaryWays,          the Handbook and its PDF; and the owner's one check of the short lines
+    DictionaryHandbook,      (docs/designs/dictionary-screen.md, section 6); plainParts.tsx draws and edits the short
+    DictionaryCheck          lines, unsavedWords.ts keeps typed words until Save or Cancel
+    MemberDept.tsx           a member's department beside their name (branding/DESIGN.md)
     DictionaryView,          the business dictionary's own tab, the meaning beside a marked word
     WordPop,                 (markdown/remarkWords.ts finds the words, WordMark draws them) and the top bar's look up
     DictionaryLookup         (docs/designs/dictionary-screen.md); dictionaryParts.tsx is what the three share
@@ -446,6 +461,8 @@ src/
     MailProposalCards,       Ask me cards for emails waiting on approval (edit, Approve, Ask for changes, Don't send,
                              and the agent's offer to send that kind without asking); sendingLabels.ts names each
                              Sending choice
+    CalendarHeldCards,       Needs you cards for a calendar change held for the owner: when the event is, whether it
+                             repeats, and Ask for changes (branding/DESIGN.md 7.8)
     MemberAskCards,          Needs you cards for a member's held ask, such as a command that would lose work (Allow,
                              Don't allow; the folder and the command under See details)
     SuspectBlock,            on a suspect card: why, their own words, who to check with and the record;

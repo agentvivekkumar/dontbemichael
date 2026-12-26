@@ -35,7 +35,7 @@ Every decision below was the owner's, one at a time, on 2026-10-15.
 | D2 | Answering a choice | Pick, then Reply. Nothing is sent until Reply; free text stays on every card |
 | D3 | Reply placement (A1) | Text box full width under the options; Reply on its own row at the end of the card; its label follows the pick |
 | 1 | Where options come from (1A) | Michael writes them as fields on the ask; older asks with no fields look exactly like today |
-| 2 | Partial answers (owner, eng review D1; replaces 2A) | Reply never needs every question answered. It settles the whole ask; Michael routes the answers and the unanswered questions to the raiser, who files back only what it still needs |
+| 2 | Partial answers (owner, eng review D1; replaces 2A) | Reply never needs every question answered. It settles the whole ask; Michael routes the answers and the unanswered questions to the raiser, who files back only what it still needs. Reversed for the unanswered ones (owner, 2026-12-24): Michael asks them again at once ([skipped-questions-come-back.md](skipped-questions-come-back.md)) |
 | 3 | Draft picks (3A) | A pick, a note and question lines are kept like a typed draft |
 | 4 | Recommended option (4B) | Nothing starts picked; the recommendation is a green tag |
 | 5 | Answer wording (5A) | The option's own words plus which option, never a bare number |

@@ -150,6 +150,31 @@ First slice (G5):
 | `drive_list_files`, `drive_read_file` (files the app made or the owner picked) | `drive.file` | Read only |
 | `drive_create_file`, `drive_update_file` | `drive.file` | Can change |
 
+**Repeating events (owner, 2026-12-24).** Create and update take `repeats` with `repeat_until` or
+`repeat_count`. An event that repeats is changed or deleted only with `applies_to`: `one_date` or
+`whole_series`; without it nothing reaches Google. A new time for the whole series is given for one
+date and every date moves by the same clock time (`src/shared/calendarRepeat.ts`), so the first
+date and the past ones stay in the series, at the new time. Dates taken out of it, dates added to
+it and its last day move along too; a series with a line the app can't read is refused, never sent
+on half moved (0.7.4 ship review). A repeat on an event with outside guests waits for the owner even
+when no one is emailed. Not covered: several weekdays in one series, "this and following dates"
+(end the series with `repeat_until` and make a new one), and answering an invitation to a whole
+series (`calendar_respond` answers the date it is given).
+
+**Ask for changes (owner, 2026-12-24).** A held calendar card takes the owner's words, as the email
+and GitHub cards do. The card goes, nothing is made, and the member gets the words with the event's
+id and who is not invited yet, then asks for the change again (`src/main/calendarHeld.ts`). An event
+a member deletes takes its waiting cards with it. A member's newer request for the same event
+replaces its older card when it covers all of it: the same fields and guests, and emails them if the
+old one did. Two different changes keep a card each, and so does the same event on
+another calendar of the account.
+
+**A changed tool reaches a resumed member (2026-12-24).** Claude Code keeps the copy of a tool a
+conversation first loaded until it is compacted, and loading it again returns the old copy, so after
+an update a member did not see `repeats`. As a member resumes, the app compares its own tools with
+what that member last had (`tools-seen.json`, app private) and sends the changed ones as they are now
+(`src/shared/toolChanges.ts`). Checked with real sessions in `test/tool-changes-eval.test.cjs`.
+
 Later slices, each its own scope request: Docs and Sheets (sensitive), Contacts (sensitive),
 Gmail send through Google (`gmail.send` is sensitive, not restricted; only worth it if SMTP
 proves weak). Full Drive and any Gmail reading scope are restricted and stay out (G6).

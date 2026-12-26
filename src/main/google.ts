@@ -14,11 +14,12 @@ import type { AgentCapabilities } from '../shared/mailboxes';
 import {
   hasMailScope,
   GOOGLE_SERVICES, GOOGLE_TOOLS, googleAccess, guestSending, outsideGuests, googleToolsJustAttached, secretRefForGoogle, servicesFromScopes, withoutAccount,
-  type GoogleAccessConfig, type GoogleAccount, type GoogleLevel, type GoogleService, type HeldCalendarChange
+  type GoogleAccessConfig, type GoogleAccount, type GoogleLevel, type GoogleService, type HeldCalendarChange, type HeldEventNow
 } from '../shared/google';
 import { FLAGGED_NOTE, UNTRUSTED_NOTE, flagInstructionLike } from '../shared/untrustedText';
 import { GoogleAuthError, type GoogleTokens } from './googleAuth';
 import { randomUUID } from 'node:crypto';
+import { MAX_REPEAT_COUNT, REPEATS, dayIn, isDay, moveSeries, realDate, repeatKey, repeatLine, validZone, withRepeatEnd, type RepeatEnd, type Repeats } from '../shared/calendarRepeat';
 import { TODAY_EVENT_TYPES, firstHttpsLink, joinLink, openLink, type TodayEventType, type TodayRow } from '../shared/todayEvents';
 
 export const CALENDAR_API = 'https://www.googleapis.com/calendar/v3';
@@ -43,6 +44,8 @@ export interface GoogleRequestDeps {
    *  people outside the business from the calendar under Send on approval.
    *  False when it could not be kept. */
   hold?: (h: Omit<HeldCalendarChange, 'id' | 'state' | 'created'>) => boolean;
+  /** An event a member deleted: cards waiting to change it go too. */
+  eventGone?: (agentId: string, accountId: string, calendarId: string, eventId: string) => void;
   audit?: (event: Record<string, unknown>) => void;
   /** API bases, for tests. */
   calendarApi?: string;
@@ -108,7 +111,8 @@ interface GEvent {
   start?: { dateTime?: string; date?: string; timeZone?: string }; end?: { dateTime?: string; date?: string; timeZone?: string };
   organizer?: { email?: string; self?: boolean }; creator?: { email?: string };
   attendees?: Array<{ email?: string; displayName?: string; responseStatus?: string; self?: boolean; organizer?: boolean }>;
-  hangoutLink?: string; recurringEventId?: string; iCalUID?: string; eventType?: string;
+  originalStartTime?: { dateTime?: string; date?: string; timeZone?: string };
+  hangoutLink?: string; recurringEventId?: string; recurrence?: string[]; iCalUID?: string; eventType?: string;
   conferenceData?: { createRequest?: { status?: { statusCode?: string } }; entryPoints?: Array<{ entryPointType?: string; uri?: string }> };
 }
 
@@ -124,7 +128,8 @@ function eventView(e: GEvent): Record<string, unknown> & { instruction_like?: st
     organizer: e.organizer?.email,
     ...(e.attendees?.length ? { attendees: e.attendees.map((a) => ({ email: a.email, name: a.displayName, response: a.responseStatus, ...(a.self ? { you: true } : {}) })) } : {}),
     ...(e.hangoutLink ? { meet: e.hangoutLink } : {}),
-    ...(e.recurringEventId ? { recurring: true } : {}),
+    ...(e.recurringEventId ? { recurring: true, series_id: e.recurringEventId } : {}),
+    ...(e.recurrence?.length ? { recurring: true, whole_series: true, recurrence: e.recurrence } : {}),
     link: e.htmlLink,
     ...(s ? { untrusted: true, ...s } : {})
   };
@@ -136,7 +141,7 @@ function eventBody(b: Record<string, unknown>, creating: boolean): { body?: Reco
   const tz = str(b.time_zone, 64);
   const when = (v: unknown): Record<string, string> | null => {
     const s = str(v, 64);
-    if (!s) return null;
+    if (!s || !realDate(s)) return null;
     if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return { date: s };
     if (Number.isNaN(Date.parse(s))) return null;
     return { dateTime: s, ...(tz ? { timeZone: tz } : {}) };
@@ -153,8 +158,97 @@ function eventBody(b: Record<string, unknown>, creating: boolean): { body?: Reco
   // Google makes the Meet link only when asked, with a request id of our own.
   if (b.add_meet_link === true) out.conferenceData = { createRequest: { requestId: randomUUID(), conferenceSolutionKey: { type: 'hangoutsMeet' } } };
   if (creating && (!out.summary || !out.start || !out.end)) return { error: 'An event needs title, start and end.' };
-  if (!creating && !Object.keys(out).length) return { error: 'Nothing to change: give title, start, end, description, location, attendees or add_meet_link.' };
+  const r = repeatAsked(b);
+  if (r.error) return { error: r.error };
+  if (creating && (r.repeats || r.end)) {
+    if (!r.repeats) return { error: 'Give repeats with repeat_until or repeat_count.' };
+    const start = whenOf(out.start)!;
+    const bad = repeatProblem(r.end, start, tz);
+    if (bad) return { error: bad };
+    out.recurrence = [repeatLine(r.repeats, r.end ?? {}, start, tz)];
+  }
+  if (!creating && !Object.keys(out).length && !r.repeats && !r.end) return { error: 'Nothing to change: give title, start, end, description, location, attendees, repeats, repeat_until, repeat_count or add_meet_link.' };
   return { body: out };
+}
+
+const whenOf = (v: unknown): string | undefined => { const w = v as { dateTime?: string; date?: string } | undefined; return w?.dateTime ?? w?.date; };
+
+/** How the member asked it to repeat. */
+function repeatAsked(b: Record<string, unknown>): { repeats?: Repeats; end?: RepeatEnd; error?: string } {
+  const { repeats, repeat_until: until } = b;
+  // A member whose copy of the tool is old may send the number as text.
+  const count = typeof b.repeat_count === 'string' && /^\d+$/.test(b.repeat_count) ? Number(b.repeat_count) : b.repeat_count;
+  if (repeats !== undefined && !(typeof repeats === 'string' && Object.hasOwn(REPEATS, repeats))) return { error: `repeats must be one of ${Object.keys(REPEATS).join(', ')}.` };
+  if (until !== undefined && count !== undefined) return { error: 'Give repeat_until or repeat_count, not both.' };
+  if (until !== undefined && !(typeof until === 'string' && isDay(until) && realDate(until))) return { error: 'repeat_until must be a date (2027-03-31), the last day it may fall on.' };
+  if (count !== undefined && !(typeof count === 'number' && Number.isInteger(count) && count >= 2 && count <= MAX_REPEAT_COUNT)) return { error: `repeat_count must be a whole number from 2 to ${MAX_REPEAT_COUNT}.` };
+  return {
+    ...(repeats !== undefined ? { repeats: repeats as Repeats } : {}),
+    ...(until !== undefined ? { end: { until: until as string } } : count !== undefined ? { end: { count: count as number } } : {})
+  };
+}
+
+/** Why an event starting then can't repeat so, or undefined. */
+function repeatProblem(end: RepeatEnd | undefined, start: string, tz: string | undefined): string | undefined {
+  if (!isDay(start) && !tz) return 'A repeating event needs time_zone (such as America/New_York), so it keeps its clock time when the clocks change.';
+  if (!isDay(start) && !validZone(tz!)) return 'time_zone must be an IANA time zone such as America/New_York.';
+  if (end?.until && end.until < dayIn(start, tz)) return 'repeat_until is before the event\'s first date.';
+  return undefined;
+}
+
+/** Which event a change or cancellation is for: one date, or its whole series.
+ *  The member says which when the event repeats, so one date is never taken
+ *  for all of them, or all for one. */
+async function targetOf(read: (id: string) => Promise<GEvent>, id: string, b: Record<string, unknown>, verb: 'changed' | 'deleted'): Promise<{ id: string; event: GEvent; slot?: string; error?: undefined } | { error: string }> {
+  const to = b.applies_to;
+  if (to !== undefined && to !== 'one_date' && to !== 'whole_series') return { error: 'applies_to must be one_date or whole_series.' };
+  const event = await read(id);
+  const series = !!event?.recurrence?.length;
+  if (!series && !event?.recurringEventId) return { id, event };
+  if (to === undefined) return { error: `This event repeats. Nothing was ${verb}. Say which with applies_to: one_date for this date only (${whenOf(event.start) ?? 'the id you gave'}), or whole_series for every date, past ones too. If the work doesn't say which, ask.` };
+  if (series) {
+    if (to === 'one_date') return { error: `This id is the whole series. Nothing was ${verb}. For one date, give that date's own event_id from calendar_list_events.` };
+    return { id, event, slot: whenOf(event.start) };
+  }
+  if (to === 'one_date') return { id, event };
+  return { id: event.recurringEventId!, event: await read(event.recurringEventId!), slot: whenOf(event.originalStartTime) ?? whenOf(event.start) };
+}
+
+const MOVE_REFUSED = {
+  kind: 'A series stays all day, or stays timed. Nothing was changed. Make a new event for the other kind.',
+  far: 'For whole_series, start and end are the new time of the date whose event_id you gave, and that time is a whole repeat or more away from it. Nothing was changed. Read the event and give its new time.',
+  pattern: 'This series repeats on a pattern of its own, so it can\'t be moved here. Nothing was changed. The owner can move it in Google Calendar; tell Michael.'
+} as const;
+
+/** Puts a change to how an event repeats, or to when a whole series is, into
+ *  the fields for Google. Returns why not, or undefined. */
+function seriesBody(p: Record<string, unknown>, b: Record<string, unknown>, cur: GEvent, slot: string | undefined): string | undefined {
+  const { repeats, end } = repeatAsked(b);
+  const start0 = whenOf(cur.start); const end0 = whenOf(cur.end);
+  if ((!repeats && !end && slot === undefined) || !start0 || !end0) return repeats || end ? 'Google did not say when this event is, so it can\'t be made to repeat. Nothing was changed.' : undefined;
+  if (cur.recurringEventId && (repeats || end)) return 'How it repeats belongs to the whole series: use applies_to whole_series. Nothing was changed.';
+  const asked = str(b.time_zone, 64);
+  const tz = asked ?? cur.start?.timeZone;
+  const at = (v: string): Record<string, string> => (isDay(v) ? { date: v } : { dateTime: v, ...(tz ? { timeZone: tz } : {}) });
+  let lines = cur.recurrence;
+  if (slot !== undefined && (p.start || p.end)) {
+    if (!isDay(start0) && (!tz || !validZone(tz))) return repeatProblem(undefined, start0, tz);
+    const m = moveSeries({ start: start0, end: end0, timeZone: cur.start?.timeZone, recurrence: repeats ? [`RRULE:${REPEATS[repeats]}`, ...(lines ?? []).filter((l) => /^EXDATE/i.test(l))] : lines ?? [] }, slot, { start: whenOf(p.start), end: whenOf(p.end), timeZone: asked });
+    if (!m.ok) return MOVE_REFUSED[m.why];
+    if (m.start) p.start = at(m.start);
+    if (m.end) p.end = at(m.end);
+    if (m.recurrence) { lines = m.recurrence; p.recurrence = lines; }
+  }
+  if (!repeats && !end) return undefined;
+  if (!repeats && !lines?.length) return 'This event does not repeat yet: give repeats too. Nothing was changed.';
+  if (!repeats && lines!.filter((l) => /^RRULE:/i.test(l)).length !== 1) return MOVE_REFUSED.pattern;
+  const start = whenOf(p.start) ?? start0;
+  const bad = repeatProblem(end, start, tz);
+  if (bad) return `${bad} Nothing was changed.`;
+  p.recurrence = repeats ? [repeatLine(repeats, end ?? {}, start, tz), ...(lines ?? []).filter((l) => /^EXDATE/i.test(l))] : withRepeatEnd(lines!, end!, start, tz);
+  // Google needs the zone on the event itself before it can repeat.
+  if (!cur.recurrence?.length) { p.start = at(start); p.end = at(whenOf(p.end) ?? end0); }
+  return undefined;
 }
 
 /** Google mail goes to attendees only when the member asks for it. */
@@ -162,6 +256,23 @@ const sendUpdates = (b: Record<string, unknown>): string => (b.notify_attendees 
 
 /** The query for a create or update: who Google tells, and Meet when asked. */
 const writeQuery = (b: Record<string, unknown>): string => `sendUpdates=${sendUpdates(b)}${b.add_meet_link === true ? '&conferenceDataVersion=1' : ''}`;
+
+/** When an event is, for the owner's card (HeldCalendarChange.event). */
+function eventNow(e: GEvent | undefined): HeldEventNow {
+  const at = (w: GEvent['start']): string | undefined => w?.dateTime ?? w?.date;
+  const start = at(e?.start); const end = at(e?.end);
+  const meet = !!meetOf(e, false).meet || e?.conferenceData?.createRequest?.status?.statusCode === 'pending';
+  return {
+    ...(start ? { start } : {}), ...(end ? { end } : {}), ...(e?.start?.timeZone ? { timeZone: e.start.timeZone } : {}),
+    ...(e?.location ? { location: e.location } : {}), ...(meet ? { meet } : {}), ...(e?.recurrence?.length ? { recurrence: e.recurrence } : {}), ...(e?.recurringEventId ? { oneDate: true } : {})
+  };
+}
+
+/** Whether an event is still when the owner's card says, however it is written. */
+function sameTime(a: HeldEventNow, b: HeldEventNow): boolean {
+  const key = (v?: string): string | number => (!v || /^\d{4}-\d{2}-\d{2}$/.test(v) ? v ?? '' : Date.parse(v));
+  return key(a.start) === key(b.start) && key(a.end) === key(b.end) && repeatKey(a.recurrence) === repeatKey(b.recurrence);
+}
 
 /** The Meet link on a written event, or why it is not there yet. */
 function meetOf(r: GEvent | undefined, asked: boolean): Record<string, unknown> {
@@ -206,6 +317,7 @@ export async function handleGoogleRequest(deps: GoogleRequestDeps, agentId: stri
     const acct = d.account!;
     const calRaw = str(body.calendar_id, 300) ?? 'primary';
     const calendarId = enc(calRaw);
+    const readEvent = async (id: string): Promise<GEvent> => await api(deps, d.account!.id, `${cal}/calendars/${calendarId}/events/${enc(id)}`) as GEvent;
     const result = await run();
     deps.audit?.({ type: 'google', agentId, op, account: acct.id, at: Date.now() });
     return result;
@@ -251,11 +363,11 @@ export async function handleGoogleRequest(deps: GoogleRequestDeps, agentId: stri
           }
           const r = await api(deps, acct.id, `${cal}/calendars/${calendarId}/events?${writeQuery(body)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(e.body) }) as GEvent;
           const toldSome = sendUpdates(body) === 'all' && ((e.body!.attendees as unknown[] | undefined)?.length ?? 0) > 0;
-          const out: Record<string, unknown> = { account: acct.email, created: { id: r?.id, link: r?.htmlLink, ...meetOf(r, body.add_meet_link === true) }, attendees_told: toldSome };
+          const out: Record<string, unknown> = { account: acct.email, created: { id: r?.id, link: r?.htmlLink, ...(e.body!.recurrence ? { whole_series: true, recurrence: r?.recurrence ?? e.body!.recurrence } : {}), ...meetOf(r, body.add_meet_link === true) }, attendees_told: toldSome };
           if (held.length) {
             out.guests_not_invited = held;
             if (mode === 'approval') {
-              const kept = !!r?.id && hold(deps, { agentId, accountId: acct.id, account: acct.email, calendarId: calRaw, eventId: r.id, title: String(e.body!.summary ?? ''), ...(r.htmlLink ? { link: r.htmlLink } : {}), kind: 'invite', what: { invite: held }, notify: sendUpdates(body) === 'all' });
+              const kept = !!r?.id && hold(deps, { agentId, accountId: acct.id, account: acct.email, calendarId: calRaw, eventId: r.id, title: String(e.body!.summary ?? ''), ...(r.htmlLink ? { link: r.htmlLink } : {}), event: eventNow({ start: e.body!.start as GEvent['start'], end: e.body!.end as GEvent['end'], location: e.body!.location as string | undefined, recurrence: e.body!.recurrence as string[] | undefined, ...r }), kind: 'invite', what: { invite: held }, notify: sendUpdates(body) === 'all' });
               out.why = kept
                 ? 'Your email is set to Send on approval, so people outside the business were not invited yet. The owner has the invite on Needs you; if they approve, the app invites them and tells you. Do not invite them another way.'
                 : 'Your email is set to Send on approval, so people outside the business were not invited. Tell Michael who should be invited; the card for the owner could not be made, so do not invite them another way.';
@@ -269,11 +381,16 @@ export async function handleGoogleRequest(deps: GoogleRequestDeps, agentId: stri
           const e = eventBody(body, false);
           if (e.error) return { status: 400, body: { error: e.error } };
           const mode = guestSending(cfg, agentId);
-          const wording = e.body!.summary !== undefined || e.body!.description !== undefined || e.body!.location !== undefined;
+          const timed = { start: e.body!.start !== undefined, end: e.body!.end !== undefined };
+          const on = await targetOf(readEvent, id, body, 'changed');
+          if (on.error !== undefined) return { status: 400, body: { error: on.error } };
+          const target = on.id; const cur = on.event;
+          const no = seriesBody(e.body!, body, cur, on.slot);
+          if (no) return { status: 400, body: { error: no } };
+          const wording = e.body!.summary !== undefined || e.body!.description !== undefined || e.body!.location !== undefined || e.body!.recurrence !== undefined;
           if (mode !== 'send' && (e.body!.attendees || wording || sendUpdates(body) === 'all')) {
             // Guests see the event's words on their own calendars: a change that
             // adds outside guests, rewrites what they see or emails them is sending.
-            const cur = await api(deps, acct.id, `${cal}/calendars/${calendarId}/events/${enc(id)}`) as GEvent;
             const had = (cur?.attendees ?? []).map((a) => a.email ?? '').filter(Boolean);
             const after = e.body!.attendees ? (e.body!.attendees as Array<{ email: string }>).map((a) => a.email) : had;
             const added = outsideGuests(cfg, after.filter((x) => !had.some((h) => h.toLowerCase() === x.toLowerCase())));
@@ -282,17 +399,17 @@ export async function handleGoogleRequest(deps: GoogleRequestDeps, agentId: stri
             if (added.length || (outsideAfter.length && (wording || sendUpdates(body) === 'all')) || (removedOutside.length && sendUpdates(body) === 'all')) {
               if (mode === 'approval') {
                 const p = e.body!;
-                const when = (v: unknown): string | undefined => { const w = v as { dateTime?: string; date?: string } | undefined; return w?.dateTime ?? w?.date; };
                 const addedAll = after.filter((x) => !had.some((h) => h.toLowerCase() === x.toLowerCase()));
                 const removedAll = had.filter((h) => !after.some((x) => x.toLowerCase() === h.toLowerCase()));
                 const what: HeldCalendarChange['what'] = {
-                  ...(when(p.start) ? { start: when(p.start) } : {}), ...(when(p.end) ? { end: when(p.end) } : {}),
-                  ...((p.start as { timeZone?: string } | undefined)?.timeZone ? { timeZone: (p.start as { timeZone: string }).timeZone } : {}),
+                  ...(timed.start ? { start: whenOf(p.start) } : {}), ...(timed.end ? { end: whenOf(p.end) } : {}),
+                  ...((timed.start || timed.end) && (p.start as { timeZone?: string } | undefined)?.timeZone ? { timeZone: (p.start as { timeZone: string }).timeZone } : {}),
                   ...(p.summary !== undefined ? { title: String(p.summary) } : {}), ...(p.location !== undefined ? { location: String(p.location) } : {}),
                   ...(p.description !== undefined ? { description: String(p.description) } : {}),
-                  ...(addedAll.length ? { invite: addedAll } : {}), ...(removedAll.length ? { remove: removedAll } : {}), ...(p.conferenceData ? { meet: true } : {})
+                  ...(addedAll.length ? { invite: addedAll } : {}), ...(removedAll.length ? { remove: removedAll } : {}), ...(p.conferenceData ? { meet: true } : {}),
+                  ...(p.recurrence ? { recurrence: p.recurrence as string[] } : {})
                 };
-                if (!hold(deps, { agentId, accountId: acct.id, account: acct.email, calendarId: calRaw, eventId: id, title: String(cur?.summary ?? ''), ...(cur?.htmlLink ? { link: cur.htmlLink } : {}), kind: 'change', what, notify: sendUpdates(body) === 'all', patch: p })) return { status: 409, body: { error: 'This change reaches people outside the business and needs the owner, but the card could not be made. Nothing was changed. Tell Michael what should change.' } };
+                if (!hold(deps, { agentId, accountId: acct.id, account: acct.email, calendarId: calRaw, eventId: target, title: String(cur?.summary ?? ''), ...(cur?.htmlLink ? { link: cur.htmlLink } : {}), event: eventNow(cur), kind: 'change', what, notify: sendUpdates(body) === 'all', patch: p })) return { status: 409, body: { error: 'This change reaches people outside the business and needs the owner, but the card could not be made. Nothing was changed. Tell Michael what should change.' } };
                 return { status: 200, body: { account: acct.email, changed: false, waiting_for_owner: true, why: 'This event has or would get guests outside the business, and your email is set to Send on approval, so nothing was changed yet. The owner has this exact change on Needs you; if they approve, the app makes it and tells you. Do not make the change another way.' } };
               }
               return { status: 403, body: { error: 'This event has or would get guests outside the business, and your email is set to Draft only, so you cannot change what they see or invite them. Nothing was changed. Tell Michael what should change.' } };
@@ -300,34 +417,37 @@ export async function handleGoogleRequest(deps: GoogleRequestDeps, agentId: stri
           }
           if (e.body?.conferenceData) {
             // An event with a Meet link keeps it; asking again changes nothing.
-            const now = await api(deps, acct.id, `${cal}/calendars/${calendarId}/events/${enc(id)}`) as GEvent;
-            const has = meetOf(now, false);
+            const has = meetOf(cur, false);
             if (has.meet) {
               delete e.body.conferenceData;
-              if (!Object.keys(e.body).length) return { status: 200, body: { account: acct.email, updated: { id: now?.id, link: now?.htmlLink, ...has }, attendees_told: false } };
+              if (!Object.keys(e.body).length) return { status: 200, body: { account: acct.email, updated: { id: cur?.id, link: cur?.htmlLink, ...has }, attendees_told: false } };
             }
           }
-          const r = await api(deps, acct.id, `${cal}/calendars/${calendarId}/events/${enc(id)}?${writeQuery(body)}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(e.body) }) as GEvent;
-          return { status: 200, body: { account: acct.email, updated: { id: r?.id, link: r?.htmlLink, ...meetOf(r, body.add_meet_link === true) }, attendees_told: sendUpdates(body) === 'all' } };
+          const r = await api(deps, acct.id, `${cal}/calendars/${calendarId}/events/${enc(target)}?${writeQuery(body)}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(e.body) }) as GEvent;
+          return { status: 200, body: { account: acct.email, updated: { id: r?.id, link: r?.htmlLink, ...(on.slot !== undefined || e.body!.recurrence ? { whole_series: true, first_date: r?.start, recurrence: r?.recurrence } : {}), ...meetOf(r, body.add_meet_link === true) }, attendees_told: sendUpdates(body) === 'all' } };
         }
         case 'calendar_delete_event': {
           const id = str(body.event_id, 1024);
           if (!id) return { status: 400, body: { error: 'Give event_id (from calendar_list_events).' } };
           const mode = guestSending(cfg, agentId);
+          const on = await targetOf(readEvent, id, body, 'deleted');
+          if (on.error !== undefined) return { status: 400, body: { error: on.error } };
+          const target = on.id;
           if (mode !== 'send' && sendUpdates(body) === 'all') {
             // A cancellation email to outside guests is sending, like the update path.
-            const cur = await api(deps, acct.id, `${cal}/calendars/${calendarId}/events/${enc(id)}`) as GEvent;
+            const cur = on.event;
             const outside = outsideGuests(cfg, (cur?.attendees ?? []).map((a) => a.email ?? '').filter(Boolean));
             if (outside.length) {
               if (mode === 'approval') {
-                if (!hold(deps, { agentId, accountId: acct.id, account: acct.email, calendarId: calRaw, eventId: id, title: String(cur?.summary ?? ''), ...(cur?.htmlLink ? { link: cur.htmlLink } : {}), kind: 'cancel', what: {}, notify: true })) return { status: 409, body: { error: 'Emailing a cancellation to people outside the business needs the owner, but the card could not be made. Nothing was deleted. Tell Michael.' } };
+                if (!hold(deps, { agentId, accountId: acct.id, account: acct.email, calendarId: calRaw, eventId: target, title: String(cur?.summary ?? ''), ...(cur?.htmlLink ? { link: cur.htmlLink } : {}), event: eventNow(cur), kind: 'cancel', what: {}, notify: true })) return { status: 409, body: { error: 'Emailing a cancellation to people outside the business needs the owner, but the card could not be made. Nothing was deleted. Tell Michael.' } };
                 return { status: 200, body: { account: acct.email, deleted: false, waiting_for_owner: true, why: 'This event has guests outside the business, and your email is set to Send on approval, so emailing them a cancellation waits for the owner. Nothing was deleted yet; if the owner approves on Needs you, the app cancels it and tells you. Do not do it another way.' } };
               }
               return { status: 403, body: { error: 'This event has guests outside the business, and your email is set to Draft only, so you cannot email them a cancellation. Nothing was deleted. Tell Michael, or delete it without notify_attendees.' } };
             }
           }
-          await api(deps, acct.id, `${cal}/calendars/${calendarId}/events/${enc(id)}?sendUpdates=${sendUpdates(body)}`, { method: 'DELETE' });
-          return { status: 200, body: { account: acct.email, deleted: id, attendees_told: sendUpdates(body) === 'all' } };
+          await api(deps, acct.id, `${cal}/calendars/${calendarId}/events/${enc(target)}?sendUpdates=${sendUpdates(body)}`, { method: 'DELETE' });
+          deps.eventGone?.(agentId, acct.id, calRaw, target);
+          return { status: 200, body: { account: acct.email, deleted: target, ...(on.slot !== undefined ? { whole_series: true } : {}), attendees_told: sendUpdates(body) === 'all' } };
         }
         case 'calendar_respond': {
           const id = str(body.event_id, 1024);
@@ -403,11 +523,21 @@ function hold(deps: GoogleRequestDeps, h: Omit<HeldCalendarChange, 'id' | 'state
   try { return deps.hold?.(h) === true; } catch { return false; }
 }
 
+/** How a held change's event stands now, for a card held without it. Only
+ *  while the member still has the calendar; undefined when it says no time. */
+export async function readHeldEvent(deps: GoogleRequestDeps, h: HeldCalendarChange): Promise<HeldEventNow | undefined> {
+  const d = googleAccess(deps.getConfig(), h.agentId, 'calendar_get_event', h.account);
+  if (!d.ok || d.account?.id !== h.accountId) return undefined;
+  const e = await api(deps, h.accountId, `${deps.calendarApi ?? CALENDAR_API}/calendars/${enc(h.calendarId)}/events/${enc(h.eventId)}`) as GEvent;
+  const now = eventNow(e);
+  return now.start && e.status !== 'cancelled' ? now : undefined;
+}
+
 /**
  * Makes a held calendar change the owner approved, exactly as the tool
  * checked it. The member must still hold calendar change on the account.
  */
-export async function makeHeldCalendarChange(deps: GoogleRequestDeps, h: HeldCalendarChange): Promise<{ ok: true } | { ok: false; reason: string }> {
+export async function makeHeldCalendarChange(deps: GoogleRequestDeps, h: HeldCalendarChange): Promise<{ ok: true } | { ok: false; reason: string; event?: HeldEventNow }> {
   const cfg = deps.getConfig();
   const op = h.kind === 'cancel' ? 'calendar_delete_event' : 'calendar_update_event';
   const d = googleAccess(cfg, h.agentId, op, h.account);
@@ -419,6 +549,17 @@ export async function makeHeldCalendarChange(deps: GoogleRequestDeps, h: HeldCal
   const at = `${cal}/calendars/${enc(h.calendarId)}/events/${enc(h.eventId)}`;
   const send = `sendUpdates=${h.notify ? 'all' : 'none'}`;
   try {
+    // The owner approves the event at the time the card shows. One moved since
+    // comes back on the card with its new time first, and one called off since
+    // is left alone: its guests are never emailed about it.
+    if (h.event?.start || h.kind !== 'cancel') {
+      let cur: GEvent | undefined;
+      // One already gone is left to the cancel below, which takes that as done.
+      try { cur = await api(deps, h.accountId, at) as GEvent; } catch (e) { if (!(h.kind === 'cancel' && e instanceof GoogleApiError && (e.status === 404 || e.status === 410))) throw e; }
+      if (h.kind !== 'cancel' && cur?.status === 'cancelled') return { ok: false, reason: 'This event has been cancelled since this card came up, so nothing was sent. You can close the card.' };
+      const now = eventNow(cur);
+      if (h.event?.start && now.start && cur?.status !== 'cancelled' && !sameTime(h.event, now)) return { ok: false, reason: 'The event moved after this card came up. The card now shows its new time. Check it and approve again.', event: now };
+    }
     if (h.kind === 'cancel') {
       try { await api(deps, h.accountId, `${at}?${send}`, { method: 'DELETE' }); } catch (e) { if (!(e instanceof GoogleApiError && e.status === 410)) throw e; }
     } else if (h.kind === 'invite') {

@@ -6,6 +6,7 @@ import { fieldLabel } from './fieldText';
 import { useStore, type Agent } from '@/store/store';
 import { AgentAvatar } from './AgentAvatar';
 import type { MemberLook } from './askMeFilter';
+import { DeptTag } from './MemberDept';
 import { ALWAYS_OPEN, FoldBody, FoldHeader, WideMeta, foldCardClass, foldCardStyle, type FoldControl } from './AskCardFold';
 import { WideSlot } from '@/shell/wideCard';
 import { splitAgentRole } from '@shared/agentRole';
@@ -113,7 +114,7 @@ export function WorkStyleUpdateCards({ offers, look, hiddenIds, fold }: {
             <FoldHeader open={f.open} toggle={f.toggle} wide={f.wide} summary={headline} title={
               <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap', fontSize: wide ? 14 : 12.5, fontWeight: 600, lineHeight: wide ? '20px' : '17px', color: 'var(--cth-ink)' }}>
                 <AgentAvatar id={offer.agentId} name={name} size={wide ? 20 : 17} />
-                {t('jobChange.packTitle', { name })}
+                <span>{t('jobChange.packTitle', { name })}{!wide && <DeptTag dept={lk?.dept} />}</span>
                 {wide && <WideMeta who={name} dept={lk?.dept} />}
               </div>
             } />

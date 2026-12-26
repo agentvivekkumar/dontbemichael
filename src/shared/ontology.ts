@@ -14,6 +14,8 @@
  * No electron or node imports.
  */
 
+import { cleanPlain, type EntryPlain } from './ontologyPlain';
+
 export type OntologyKind = 'term' | 'relation' | 'rule';
 export type OntologySource = 'owner' | 'michael' | 'member';
 export type DraftOp = 'add' | 'change' | 'retire';
@@ -52,6 +54,8 @@ export interface OntologyFields {
   text?: string;
   /** Rules: approved term ids it applies to. */
   appliesTo?: string[];
+  /** How it shows on the owner's easy screens; never part of what the team follows. */
+  plain?: EntryPlain;
 }
 
 export interface OntologyItem extends OntologyFields {
@@ -62,6 +66,11 @@ export interface OntologyItem extends OntologyFields {
 export interface ApprovedItem extends OntologyItem {
   approvedAt: string;
   version: number;
+  /** Short lines Michael wrote for it, until the owner checks them. */
+  plainDraft?: EntryPlain;
+  /** When Michael was last asked to write them, and how often. */
+  plainAskedAt?: string;
+  plainAsks?: number;
 }
 
 export interface DraftItem extends OntologyItem {
@@ -78,7 +87,12 @@ export interface DraftItem extends OntologyItem {
   /** Gate 4: seen in one piece of work only, so no card yet; a second,
    *  separate piece of work (another ref) or the owner's words raise it. */
   quiet?: boolean;
+  /** When its sender was asked, once, to look through past work for a second piece. */
+  secondAskedAt?: string;
 }
+
+/** What the owner chose for a draft; "elsewhere" when only that it is gone is known. */
+export type OntologyDecision = { name: string } & ({ how: 'approved' | 'rejected' | 'elsewhere' } | { how: 'merged'; into: string });
 
 export interface PastItem extends OntologyItem {
   approvedAt: string;
@@ -114,6 +128,12 @@ export interface OntologyRecord {
   firstFillAt?: string;
   /** Which round of the first fill went out last (main/ontology.ts FIRST_FILL_ROUND). */
   firstFillRound?: number;
+  /** When the team was last asked for terms and rules, when later than firstFillAt. */
+  fillAskedAt?: string;
+  /** When Michael asked the team once more, after days of real work since the last ask. */
+  workedAskedAt?: string;
+  /** When Michael asked each member once whether the approved terms are related. */
+  relationsAskedAt?: string;
   publishedId?: string;
   publishedText?: string;
   /** Terms the owner asked not to have marked in text (dictionary-screen.md).
@@ -121,8 +141,10 @@ export interface OntologyRecord {
   unmarked?: string[];
 }
 
-/** What the screen and the cards read. */
-export type OntologyView = Pick<OntologyRecord, 'approved' | 'drafts' | 'history' | 'unmarked'>;
+/** What the screen and the cards read. `drafts` need the owner; `once` are the
+ *  quiet ones, seen in one piece of work: only the Dictionary shows them, and
+ *  the owner may decide one early. */
+export type OntologyView = Pick<OntologyRecord, 'approved' | 'drafts' | 'history' | 'unmarked'> & { once: DraftItem[] };
 
 export const ONTOLOGY_TAG = 'ontology';
 export const ONTOLOGY_TITLE = 'Business dictionary';
@@ -212,6 +234,8 @@ function cleanFields(o: Record<string, unknown>): OntologyFields | null {
   if (typeof o.many === 'boolean') f.many = o.many;
   if (str(o.text)) f.text = o.text;
   if (Array.isArray(o.appliesTo)) f.appliesTo = o.appliesTo.filter(str);
+  const plain = cleanPlain(f.kind, o.plain);
+  if (plain) f.plain = plain;
   return f;
 }
 
@@ -222,7 +246,11 @@ export function cleanOntology(raw: unknown): OntologyRecord {
   const items = (v: unknown): Array<Record<string, unknown>> => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []);
   for (const o of items(r.approved)) {
     const f = cleanFields(o);
-    if (f && str(o.id) && str(o.approvedAt)) out.approved.push({ ...f, id: o.id, evidence: cleanEvidence(o.evidence), approvedAt: o.approvedAt, version: typeof o.version === 'number' ? o.version : 1 });
+    if (f && str(o.id) && str(o.approvedAt)) {
+      const plainDraft = cleanPlain(f.kind, o.plainDraft);
+      out.approved.push({ ...f, id: o.id, evidence: cleanEvidence(o.evidence), approvedAt: o.approvedAt, version: typeof o.version === 'number' ? o.version : 1,
+        ...(plainDraft ? { plainDraft } : {}), ...(str(o.plainAskedAt) ? { plainAskedAt: o.plainAskedAt } : {}), ...(typeof o.plainAsks === 'number' ? { plainAsks: o.plainAsks } : {}) });
+    }
   }
   for (const o of items(r.drafts)) {
     const f = cleanFields(o);
@@ -230,7 +258,7 @@ export function cleanOntology(raw: unknown): OntologyRecord {
     if (f && op && str(o.id) && str(o.createdAt)) {
       out.drafts.push({ ...f, id: o.id, op, evidence: cleanEvidence(o.evidence), createdAt: o.createdAt,
         ...(str(o.target) ? { target: o.target } : {}), ...(str(o.toldAt) ? { toldAt: o.toldAt } : {}), ...(o.conflict === true ? { conflict: true } : {}),
-        ...(str(o.need) ? { need: o.need } : {}), ...(o.quiet === true ? { quiet: true } : {}) });
+        ...(str(o.need) ? { need: o.need } : {}), ...(o.quiet === true ? { quiet: true } : {}), ...(str(o.secondAskedAt) ? { secondAskedAt: o.secondAskedAt } : {}) });
     }
   }
   for (const o of items(r.history)) {
@@ -247,6 +275,9 @@ export function cleanOntology(raw: unknown): OntologyRecord {
   if (r.wanted && typeof r.wanted === 'object') for (const [k, v] of Object.entries(r.wanted as Record<string, unknown>)) if (str(v)) out.wanted[k] = v;
   if (str(r.firstFillAt)) out.firstFillAt = r.firstFillAt;
   if (typeof r.firstFillRound === 'number') out.firstFillRound = r.firstFillRound;
+  if (str(r.fillAskedAt)) out.fillAskedAt = r.fillAskedAt;
+  if (str(r.workedAskedAt)) out.workedAskedAt = r.workedAskedAt;
+  if (str(r.relationsAskedAt)) out.relationsAskedAt = r.relationsAskedAt;
   if (str(r.publishedId)) out.publishedId = r.publishedId;
   if (str(r.publishedText)) out.publishedText = r.publishedText;
   if (Array.isArray(r.unmarked)) out.unmarked = r.unmarked.filter(str);
@@ -264,6 +295,14 @@ export function relationSentence(r: OntologyFields, terms: Array<OntologyFields 
   const s = termName(terms, r.subject);
   const o = termName(terms, r.object);
   return `${s} ${r.verb ?? ''} ${r.many ? 'many' : 'one'} ${o}`.replace(/\s+/g, ' ').trim();
+}
+
+/** A name as the owner's screens show it: with a capital first letter, however
+ *  it was sent in. Display only: what is saved, matched and read by agents
+ *  keeps its own letters. A first word with its own spelling (iPhone, hello@,
+ *  example.com) stays as it is. */
+export function shownName(s: string): string {
+  return /^\p{Ll}[\p{Ll}\p{M}'’-]*(?=$|[\s(),:;])/u.test(s) ? s[0].toUpperCase() + s.slice(1) : s;
 }
 
 /** What an item says, in one line, for cards, Michael's notes and the copy. */

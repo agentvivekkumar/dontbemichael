@@ -101,6 +101,7 @@ test('the invitation shows after 30 days with an outcome, not days with other ac
   assert.equal(svc.caseStudyInvite('/office'), false, '29 outcome days and a day with only cost');
   day('god', '2026-10-31', { checks: 1 });
   assert.equal(svc.caseStudyInvite('/office'), true);
+  assert.deepEqual([svc.daysWorked('/office'), svc.daysWorked('/office', '2026-10-31'), svc.daysWorked('/office', '2026-11-01')], [CASE_STUDY_INVITE_DAYS, 1, 0], 'the same days, from one on');
   assert.equal(svc.snapshot('this-week').caseStudyInvite, true);
   assert.equal(svc.caseStudyInviteDone(), true);
   assert.equal(svc.caseStudyInvite('/office'), false, 'dismissed stays dismissed');

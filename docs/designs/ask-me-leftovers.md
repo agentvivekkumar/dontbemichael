@@ -1,6 +1,8 @@
 # Nothing left unresolved on Ask me
 
-Status: Built (owner, 2026-11-05). Not yet seen with real agents.
+Status: Built (owner, 2026-11-05). D1, D2, B1 and B2 reversed by the owner on 2026-12-24: a skipped
+question is asked again at once, and only the owner puts it off
+([skipped-questions-come-back.md](skipped-questions-come-back.md)). D3, D4 and B3 to B5 stay.
 
 ## What happened (GammaTile, 28 Oct to 2 Nov)
 

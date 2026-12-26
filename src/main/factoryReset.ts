@@ -43,6 +43,8 @@ export const PRIVATE_ENTRIES = [
   // Grant notes waiting for a member's restart (settings-links-in-replies.md).
   'mailbox-grant-notes.json',
   'house-rules-seen.json',
+  // The app's own tools as each member last had them (toolChanges.ts).
+  'tools-seen.json',
   // Michael was asked once to lay out the old card descriptions (card-description-layout.md D1).
   'description-relayout.json',
   'ask-list-since.json',

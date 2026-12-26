@@ -6,6 +6,36 @@ All notable changes to this project are documented here. The format is based on
 
 Don't Be Michael keeps its own version line, starting at 0.0.1.
 
+## [Unreleased]
+
+## [0.7.4] (2026-12-25)
+
+### Added
+- **Three easier ways to read your business dictionary.** What happens when shows a situation and what your team does then. House rules counts what they ask you first, never do and always do. The Handbook puts every entry in chapters, and saves as a PDF you can print or share. The full list is still there under All entries. Michael writes the short lines these need, for a new entry with its card and for the ones you already approved; you check those once, all together, and the words your team follows don't change. Every entry's name now shows with a capital first letter, however it was sent in.
+- **Approve dictionary entries on the Dictionary screen.** To approve, with a red count, shows every entry that needs your approval one at a time, with the same buttons as its card. Each decision shows clearly on the entry before the next one slides in, and Skip for now leaves one for later. The cards still come to Needs you, and one with nothing left to decide closes itself.
+- **Repeating calendar events.** Ask for a weekly call and the team books it as one event that repeats: daily, weekly, every two weeks, monthly or yearly, with an end date, a number of times or no end. You approve the guests once for every date, and the card shows the pattern, or says the event doesn't repeat. The team can also make an event repeat, or change or cancel one date or the whole series.
+
+### Changed
+- **A question you skip comes straight back.** Answer one question of several and Michael starts the team on it, then asks you the rest again at once. The team used to choose when to bring a skipped question back, sometimes weeks later. Now only you put one off: pick "Not yet", or say when to ask.
+- **The team no longer holds questions for later.** Anything you need to decide, approve or do reaches Needs you as soon as it is ready, with its deadline. The first day after this update may bring back a few questions the team had parked.
+- **Calendar cards say when the event is.** A card to invite guests, cancel an event or change one shows its date and time, and a move shows the old and the new. An invite also shows the place and whether there is a Google Meet link. If the event moves while the card waits, Approve shows you the new time first. Cards already waiting when you update get their date and time too.
+- **A business that was running before the dictionary arrived fills up too.** An entry reaches you only once two pieces of work show it, and one with a single piece could wait for good without anyone knowing. The app now asks the team member who sent it, once, to look through their past work for a second. The team is also told up front to send both when their work already shows two.
+- **See dictionary entries before they are ready.** An entry only one piece of work shows used to stay hidden, so the Dictionary could say it had nothing while several waited. They are now under Seen once so far, and you can approve or reject one early. They never come to Needs you until a second piece of work shows them.
+- **The team is asked for dictionary entries again once there is work to learn from.** It used to be asked only in a business's first days. After 10 days with real work, if there are still fewer than five entries, Michael asks each team member once more.
+- **The team looks for relationships in your dictionary.** Once five terms are approved and nobody has proposed how any of them relate, Michael asks each team member once whether their work ties two of them together. Having none is fine, and you still approve each one.
+- **Names say which department they are.** Needs you cards and the Dictionary show a team member's department beside their name, like "Oscar Finance", so you can tell who is asking without knowing the names.
+- **Ask for changes on a calendar card.** Write what should be different, like "make it weekly" or "start at 5 pm". Nothing is sent to the guests; the team member makes the change and brings you the corrected card, which replaces the old one.
+
+### Fixed
+- **A new event time shows as Google has it.** When a team member gave a time in another time zone without its offset, the card could show it an hour or more out. An all day event no longer looks a day too long.
+- **No false "isn't signed in" when the office opens.** If the office opened just as Claude was renewing its sign in, Needs you could say Michael can't start, for about a minute. The app now checks again before it says so.
+- **The team uses new tool settings right after an update.** A team member carries on the same conversation after an update, and could go on seeing its old tools for up to a day, so it might say the calendar can't repeat events. The app now tells each member what changed as it starts.
+- **A deleted event takes its cards with it.** When a team member deletes an event, a card still waiting to change it or invite guests goes away too.
+- **An event called off while its card waited is left alone.** Approve now says the event has been cancelled and sends nothing to its guests.
+- **A repeating event can't end on a date that doesn't exist.** February 30 used to become a day in March; the team is now asked for a real date.
+- **An event's title stays out of the app's own messages to your team.** Someone outside can write a title, so the app names the event by its id and time instead.
+- **The business dictionary no longer loses what the team sends.** When the dictionary first arrived, some team members guessed how to send their entries and the app dropped them without a word, so an older business could be left with only a few. The app now answers with the right format and says which message it was. After this update, Michael asks once more, only the team members with nothing in the dictionary yet.
+
 ## [0.7.3] (2026-12-24)
 
 ### Added

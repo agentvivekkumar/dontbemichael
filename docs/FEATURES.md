@@ -1,6 +1,6 @@
 # Don't Be Michael: features and changes
 
-Everything the app does today, and every release that got it here (0.0.1 to 0.7.3). Part 1 is
+Everything the app does today, and every release that got it here (0.0.1 to 0.7.4). Part 1 is
 written to be lifted onto the GitHub page and the website as it is; Part 2 is the full list, release
 by release.
 
@@ -28,9 +28,9 @@ moving, and brings you only the decisions that need you.
   only he sees, and he works it in order: answers it, folds it into a card, or puts it on Ask me.
   One activity's questions arrive as one ask: choices show as rows you pick with a click, with
   Michael's recommendation tagged, and several questions get a line each. You never have to
-  answer them all: what you leave blank or answer "Not yet" goes back through Michael to whoever
-  asked, and they decide it: drop it, settle it, ask again now, or ask again later. Michael keeps
-  that decision on the card, and a later one comes back at its time, even after the card is done.
+  answer them all at once: Michael starts the team on what you answered and asks you the rest again
+  straight away. Only you put a question off: pick "Not yet", or say when to ask, and it comes back
+  then, even after the card is done.
 - When you give a team member work that keeps coming back, Michael hands it over and puts a
   "Change to Ryan's job" card on Needs you. Opening it works the work into their job and shows
   the exact lines it adds, changes and takes out. Use it saves the job, with Undo in Edit agent;
@@ -96,7 +96,8 @@ moving, and brings you only the decisions that need you.
   or IT: it keeps Michael's own cards in view, says how many others are waiting, and marks a
   team whose new card arrives meanwhile. A Company foundations question files under the area
   it is about. Email approvals, schedule changes and Work style updates fold like questions,
-  one card open at a time.
+  one card open at a time. A team member's department shows beside their name, like "Oscar Finance",
+  so you can tell who is asking.
 - When Claude Code updates underneath your team, Michael says so on Ask me, with Close office and
   reopen to switch everyone over or Later; no chip or popup in the corner.
 - Answer an Ask me question with a file: paste a screenshot into the answer box, drop files on
@@ -283,7 +284,13 @@ moving, and brings you only the decisions that need you.
   merge or retire items on its own screen: search everything at once, see which rules use a word and
   who said it, and tidy several at a time. Known words are underlined on your cards and in Michael's
   replies; click one for what it means here, or look any word up from the book button in the top bar. Your own values (such as your financial year) stay in
-  Company foundations; the dictionary says what the words mean.
+  Company foundations; the dictionary says what the words mean. Everything that needs your
+  approval is also on its screen, under To approve, one at a time. Entries only one piece of work
+  shows are under Seen once so far, and you can decide on them early.
+  Three easier ways to read it: What happens when, House rules and a Handbook in chapters that saves
+  as a PDF. Michael writes the short lines for them and you approve them; the words the team follows
+  stay the same.
+  Once a few terms are approved, the team is asked once whether any of them are related.
 
 ### 6. You stay in charge
 - Your team works without asking about commands, and stops for you only when work could be lost for
@@ -311,7 +318,9 @@ moving, and brings you only the decisions that need you.
   with Google in Settings, Connections, Google finishes in your browser, as many accounts as you
   like, none tied to your Claude login. On each member's Access tab, give Calendar or Drive per
   account: Off, Read only or Can change. Members read and plan with your calendar, give an event
-  a Google Meet link, and read and write the Drive files the office makes or you share with it.
+  a Google Meet link, make it repeat (daily, weekly, every two weeks, monthly or yearly), change or
+  cancel one date or the whole series, and read and write the Drive files the office makes or you
+  share with it.
   Event invites go out only when the work asks for it, and text from outside the business is
   screened as with email. For members on Claude; a build without the app's Google key shows
   Google as not in this build.
@@ -332,7 +341,9 @@ moving, and brings you only the decisions that need you.
   makes it without them and the member tells Michael. Changing what outside guests see,
   emailing them about an event or cancelling it with a notice waits the same way. The card shows
   exactly what changes and whether Google emails the guests, and Approve has the app make it at
-  Google and tell the member; Don't change tells them too. Undecided after a day, it is not made.
+  Google and tell the member; Don't change tells them too. It says when the event is, the old and
+  new time for a move, and whether the event repeats; one approval covers every date. Ask for changes
+  sends the member your words and brings you a corrected card. Undecided after a day, it is not made.
   A new time or a Meet link with no email to the guests always goes through.
 - GitHub through the app's own GitHub integration: connect GitHub on its own line in Settings, Connections, with a token from any
   GitHub account, limited to the repos the team may use, then give it to a member. The app keeps the token, and the member
@@ -526,6 +537,23 @@ moving, and brings you only the decisions that need you.
   as a picture, and a part you select pastes as clean as the whole, in light or dark mode.
 
 ## Part 2: Every change, release by release
+
+### 0.7.4 (2026-12-25)
+
+- A question you skip comes straight back once the team has your other answers. Only you put one off,
+  with "Not yet" or a date. New questions for you are asked as soon as they are ready.
+- The dictionary has three easier ways to read it: What happens when, House rules and a Handbook that
+  saves as a PDF. Michael writes the short lines and you check them once.
+- Entries that need your approval are on the Dictionary screen, one at a time, with each decision
+  shown. Entries seen in one piece of work are under Seen once so far, and you can decide early.
+- An older business fills up too: entries the app could not read are answered with the format, stuck
+  ones get a second look, and the team is asked once more after 10 days of work, and once about
+  relationships.
+- Calendar events can repeat, with one approval for every date. A change says one date or all.
+- Calendar cards show the date, time, place, Meet link and whether the event repeats. Ask for changes
+  brings a corrected card, which replaces the old one.
+- Names show their department on Needs you and in the Dictionary, and entry names start with a capital.
+- No false "isn't signed in" as the office opens. Members learn at once when their tools change.
 
 ### 0.7.3 (2026-12-24)
 

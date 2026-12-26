@@ -305,11 +305,17 @@ export function makeNoticeCoalescer(send: (id: string) => void, windowMs = 2000,
 
 export type ClaudeAuth = { signedIn: boolean; email?: string };
 
+/** Waits before each second look at a new "signed out". Claude renews the saved
+ *  sign in by itself, and a read in that moment says signed out: the office
+ *  opened at one such moment and said Michael can't start (owner, 2026-12-24). */
+export const SIGNED_OUT_CHECKS_MS = [1_000, 2_000] as const;
+
 /** Reads `claude auth status` for main: one read at a time (the step, the
  *  card and the poll share it), a read asked for after a sign in ended never
- *  joins one that started before it, and a slow or failed read keeps the last
- *  known state instead of turning a signed out owner into "could not check". */
-export function makeClaudeAuthReader(exec: (path: string, done: (err: unknown, stdout: string) => void) => void, now: () => number = Date.now): {
+ *  joins one that started before it, a slow or failed read keeps the last
+ *  known state instead of turning a signed out owner into "could not check",
+ *  and signed out is believed only when it is still so a moment later. */
+export function makeClaudeAuthReader(exec: (path: string, done: (err: unknown, stdout: string) => void) => void, now: () => number = Date.now, wait: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms))): {
   read: (path: string) => Promise<ClaudeAuth | null>;
   /** A sign in or install just ended: the next read must start after it. */
   invalidate: () => void;
@@ -320,17 +326,28 @@ export function makeClaudeAuthReader(exec: (path: string, done: (err: unknown, s
   let staleBefore = -Infinity;
   const start = (path: string): Promise<ClaudeAuth | null> => {
     const startedAt = now();
-    const promise = new Promise<ClaudeAuth | null>((done) => {
+    // undefined: failed with nothing to read (timeout, killed).
+    const once = (): Promise<ClaudeAuth | null | undefined> => new Promise((done) => {
       try {
         exec(path, (err, stdout) => {
           const parsed = parseClaudeAuthStatus(String(stdout ?? ''));
-          if (parsed) { last = parsed; done(parsed); return; }
-          // Failed with nothing to read (timeout, killed): keep what we knew.
           // Printed something that is not the JSON: a Claude without the command.
-          done(err && !String(stdout ?? '').trim() ? last : null);
+          done(parsed ?? (err && !String(stdout ?? '').trim() ? undefined : null));
         });
-      } catch { done(last); }
-    }).finally(() => { if (inFlight?.promise === promise) inFlight = null; });
+      } catch { done(undefined); }
+    });
+    const promise = (async (): Promise<ClaudeAuth | null> => {
+      let got = await once();
+      // Already known signed out: nothing new to doubt, so a sign in shows at once.
+      for (const ms of last?.signedIn === false ? [] : SIGNED_OUT_CHECKS_MS) {
+        if (got?.signedIn !== false) break;
+        await wait(ms);
+        // A second look that could not be read leaves the first answer standing.
+        got = (await once()) ?? got;
+      }
+      if (got) last = got;
+      return got === undefined ? last : got;
+    })().finally(() => { if (inFlight?.promise === promise) inFlight = null; });
     inFlight = { startedAt, promise };
     return promise;
   };

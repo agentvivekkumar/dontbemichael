@@ -6,6 +6,7 @@ import { useStore } from '@/store/store';
 import { useHarnessConfig } from '@/hooks/useHarnessConfig';
 import { AgentAvatar } from './AgentAvatar';
 import type { MemberLook } from './askMeFilter';
+import { DeptTag } from './MemberDept';
 import { ALWAYS_OPEN, FoldBody, FoldHeader, WideMeta, foldActionsStyle, foldCardClass, foldCardStyle, type FoldControl } from './AskCardFold';
 import { WideGone, WideSlot, useGoneLine, useKeepWide } from '@/shell/wideCard';
 import { goneReason } from '@/shell/wideCenter';
@@ -200,7 +201,7 @@ function ProposalCard({ p, all, refresh, look: lk, hide, fold: f, gone = false }
       <FoldHeader open={f.open} toggle={f.toggle} wide={f.wide} summary={<>{toWords}<br />{subject}{kept.length > 0 && <><br />{t('askMe.mailFilesCount', { count: kept.length })}</>}</>} title={
         <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap', fontSize: wide ? 14 : 12.5, fontWeight: 600, lineHeight: wide ? '20px' : '17px', color: 'var(--cth-ink)' }}>
           <AgentAvatar id={p.agentId} name={name} size={wide ? 20 : 17} />
-          {title}
+          <span>{title}{!wide && <DeptTag dept={lk?.dept} />}</span>
           {wide && <WideMeta who={name} dept={lk?.dept} at={p.createdAt} />}
         </div>
       } />

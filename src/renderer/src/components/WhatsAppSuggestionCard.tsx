@@ -5,6 +5,7 @@ import { BIRD_BILLING_URL, maskPhone, windowOpen } from '@shared/whatsapp';
 import { useStore } from '@/store/store';
 import { AgentAvatar } from './AgentAvatar';
 import type { MemberLook } from './askMeFilter';
+import { DeptTag } from './MemberDept';
 import { FoldBody, FoldHeader, WideMeta, foldActionsStyle, foldCardClass, foldCardStyle, type FoldControl } from './AskCardFold';
 import { WideGone, WideSlot, useGoneLine } from '@/shell/wideCard';
 import { goneReason } from '@/shell/wideCenter';
@@ -94,7 +95,7 @@ export function WhatsAppSuggestionCard({ p, refresh, look: lk, hide, fold: f, go
       <FoldHeader open={f.open} toggle={f.toggle} wide={f.wide} summary={<>{t('askMe.waTo', { to: isolate(who) })}<br />{text.split('\n')[0]}</>} title={
         <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap', fontSize: wide ? 14 : 12.5, fontWeight: 600, lineHeight: wide ? '20px' : '17px', color: 'var(--cth-ink)' }}>
           <AgentAvatar id={p.agentId} name={name} size={wide ? 20 : 17} />
-          {t('askMe.waTitle', { name })}
+          <span>{t('askMe.waTitle', { name })}{!wide && <DeptTag dept={lk?.dept} />}</span>
           {wide && <WideMeta who={name} dept={lk?.dept} at={p.createdAt} />}
         </div>
       } />

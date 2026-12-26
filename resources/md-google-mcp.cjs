@@ -39,9 +39,13 @@ const eventFields = {
   description: { type: 'string', description: 'Notes on the event.' },
   location: { type: 'string', description: 'Where it is.' },
   attendees: { type: 'array', items: { type: 'string' }, description: 'Email addresses to invite. People outside the business are invited only when your email is set to Can send; under Send on approval the invite waits for the owner on Needs you and the app sends it if they approve, under Draft only you tell Michael.' },
+  repeats: { type: 'string', enum: ['daily', 'weekly', 'every_2_weeks', 'monthly', 'yearly'], description: 'Makes it repeat from its start: on the same weekday for weekly, the same day of the month for monthly (a month without that day is skipped). Needs time_zone unless it is all day. With no repeat_until or repeat_count it never ends.' },
+  repeat_until: { type: 'string', description: 'The last day it may fall on (2027-03-31). Alone on a series that already repeats, it only changes when the series ends.' },
+  repeat_count: { type: 'number', description: 'How many dates in all, counted from the first, instead of repeat_until.' },
   add_meet_link: { type: 'boolean', description: 'true to give the event a Google Meet video link. The link comes back as meet; on a change, an event that has one keeps it.' },
   notify_attendees: notify
 };
+const appliesTo = { type: 'string', enum: ['one_date', 'whole_series'], description: 'Needed when the event repeats: one_date for only the date whose event_id you give, whole_series for every date, past ones too. If the work does not say which, ask before you call.' };
 const fileId = { type: 'string', description: 'The file id from drive_list_files.' };
 
 const TOOLS = [
@@ -72,18 +76,18 @@ const TOOLS = [
   },
   {
     name: 'calendar_create_event',
-    description: 'Add an event. Google emails the attendees only when notify_attendees is true.',
+    description: 'Add an event, once or repeating. A repeating event is one event: its guests are invited to every date at once, so never make one event per date. Google emails the attendees only when notify_attendees is true.',
     inputSchema: { type: 'object', properties: { account, calendar_id: calendarId, ...eventFields }, required: ['title', 'start', 'end'] }
   },
   {
     name: 'calendar_update_event',
-    description: 'Change an event: only the fields given change. Google emails the attendees only when notify_attendees is true.',
-    inputSchema: { type: 'object', properties: { account, calendar_id: calendarId, event_id: eventId, ...eventFields }, required: ['event_id'] }
+    description: 'Change an event: only the fields given change. Give repeats to make one that happens once repeat. For whole_series, start and end are the new time of the date whose event_id you give, and every date moves with it. Google emails the attendees only when notify_attendees is true.',
+    inputSchema: { type: 'object', properties: { account, calendar_id: calendarId, event_id: eventId, applies_to: appliesTo, ...eventFields }, required: ['event_id'] }
   },
   {
     name: 'calendar_delete_event',
-    description: 'Delete an event. Google emails the attendees only when notify_attendees is true.',
-    inputSchema: { type: 'object', properties: { account, calendar_id: calendarId, event_id: eventId, notify_attendees: notify }, required: ['event_id'] }
+    description: 'Delete an event. To stop a repeating event from some day on and keep its past dates, change its repeat_until instead. Google emails the attendees only when notify_attendees is true.',
+    inputSchema: { type: 'object', properties: { account, calendar_id: calendarId, event_id: eventId, applies_to: appliesTo, notify_attendees: notify }, required: ['event_id'] }
   },
   {
     name: 'calendar_respond',
@@ -111,6 +115,12 @@ const TOOLS = [
     inputSchema: { type: 'object', properties: { account, file_id: fileId, text: { type: 'string', description: 'The new text.' }, name: { type: 'string', description: 'A new name.' } }, required: ['file_id', 'text'] }
   }
 ];
+
+// Loaded by the app, not started: only the list (src/shared/toolChanges.ts).
+if (require.main !== module) {
+  module.exports = { TOOLS };
+  return;
+}
 
 function write(msg) {
   try { process.stdout.write(JSON.stringify(msg) + '\n'); } catch { /* stdout closed: nothing to do */ }

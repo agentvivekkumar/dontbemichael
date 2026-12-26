@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { useStore } from '@/store/store';
 import { useDialog } from '@/shell/useDialog';
 import { hint } from './fieldText';
-import { CloseX, EntryForm, Failed, Unsaved, dictLink, entryBody, entryLine, useDictionary, useDictionaryCall, useUnsaved } from './dictionaryParts';
+import { CloseX, EntryForm, Failed, dictLink, entryBody, entryLine, useDictionary, useDictionaryCall } from './dictionaryParts';
+import { Unsaved, useUnsaved } from './unsavedWords';
 
 const WIDTH = 340;
 const RULES_SHOWN = 2;
@@ -121,7 +122,7 @@ function Meaning({ pop, onUnmarked }: { pop: Pop; onUnmarked: (word: { id: strin
           <button type="button" style={dictLink} onClick={() => setEdit(true)}>{t('ontology.list.edit')}</button>
           <button type="button" style={dictLink} onClick={open}>{t('ontology.word.open')}</button>
           {item.kind === 'term' && !dict.unmarked.has(item.id) && (
-            <button type="button" disabled={busy} style={dictLink} onClick={() => void run(() => window.cth.ontologyMark(item.id, false), () => { onUnmarked({ id: item.id, name: item.name }); close(); })}>{t('ontology.word.unmark')}</button>
+            <button type="button" disabled={busy} style={dictLink} onClick={() => void run(() => window.cth.ontologyMark(item.id, false), () => { onUnmarked({ id: item.id, name: title }); close(); })}>{t('ontology.word.unmark')}</button>
           )}
         </div>
         <Failed>{error}</Failed>

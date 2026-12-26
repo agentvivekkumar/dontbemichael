@@ -1,15 +1,17 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '@/store/store';
-import { refreshOntology, useNeedsYou, useOntology } from '@/shell/useNeedsYou';
-import { openAskIndexes } from '@shared/askMeRouting';
-import { itemLine, ontologyAsk, type ApprovedItem, type OntologyKind, type PastItem } from '@shared/ontology';
+import { refreshOntology, useOntology } from '@/shell/useNeedsYou';
+import { itemLine, shownName, type ApprovedItem, type DraftItem, type OntologyItem, type OntologyKind, type PastItem } from '@shared/ontology';
 import { rulesByTerm, termsIn, wordMatcher } from '@shared/ontologyWords';
 import { Icon } from './Icon';
 import { InfoTip } from './InfoTip';
 import { PixelButton } from './PixelButton';
 import { fieldLabel, hint } from './fieldText';
-import { OntologyFieldsForm, fieldsOf, formFrom, formReady, useDay, whoSaid, type FormValues } from './OntologyCard';
+import { OntologyFieldsForm, fieldsOf, formFrom, formReady, useDay, whoLine, whoSaid, type FormValues } from './OntologyCard';
+import { useMemberDept } from './MemberDept';
+import { StanceTag, WhenThen } from './plainParts';
+import { useKeep } from './unsavedWords';
 
 /**
  * What the business dictionary's own tab, the meaning beside a marked word and
@@ -36,15 +38,24 @@ export function useDictionary(): Dictionary {
 }
 
 /** An entry as one line: a term's name, a rule's words, a relationship's sentence. */
-export const entryLine = (i: ApprovedItem, named: ApprovedItem[]): string => (i.kind === 'term' ? i.name : itemLine(i, named));
+export const entryLine = (i: OntologyItem, named: ApprovedItem[]): string => shownName(i.kind === 'term' ? i.name : itemLine(i, named));
 
-/** Who said an entry last: "You", or the member's name. */
-export function useWhoSaid(): (e: ApprovedItem['evidence'][number] | undefined) => string {
-  const { t } = useTranslation();
+/** A member's name, on the team now or before. */
+export function useMemberName(): (id: string) => string | undefined {
   const agents = useStore((s) => s.agents);
   const restorable = useStore((s) => s.restorableAgents);
-  const name = (id: string): string | undefined => agents.find((a) => a.id === id)?.name ?? restorable.find((a) => a.id === id)?.name;
-  return (e) => (e ? whoSaid(e, name, (k) => t(k)) : '');
+  return (id) => agents.find((a) => a.id === id)?.name ?? restorable.find((a) => a.id === id)?.name;
+}
+
+/** Who said an entry last: "You", or the member's name and department; `line` is both as text. */
+export function useWhoSaid(): (e: ApprovedItem['evidence'][number] | undefined) => { id: string; name: string; dept?: string; line: string } {
+  const { t } = useTranslation();
+  const name = useMemberName();
+  const dept = useMemberDept();
+  return (e) => {
+    const w = e ? whoSaid(e, name, dept, (k) => t(k)) : { id: '', name: '' };
+    return { ...w, line: whoLine(w, (k, o) => t(k, o)) };
+  };
 }
 
 type Result = { ok: boolean; id?: string; error?: string } | null;
@@ -67,16 +78,28 @@ export function useDictionaryCall() {
   return { busy, error, run, clear: () => setError(null) };
 }
 
-/** How many drafts wait on the owner; a click opens their card when Michael has raised one. */
-export function WaitingPill({ onOpen }: { onOpen: (taskId: string) => void }) {
+/** The drafts that wait on the owner, without the ones decided a moment ago. */
+export function useWaiting(): DraftItem[] {
+  const view = useOntology();
+  const decided = useStore((s) => s.ontologyDecided);
+  return useMemo(() => (view?.drafts ?? []).filter((d) => !decided[d.id]), [view, decided]);
+}
+
+/** The drafts only one piece of work shows: nothing asks the owner about them,
+ *  but they may decide one early. */
+export function useOnce(): DraftItem[] {
+  const view = useOntology();
+  const decided = useStore((s) => s.ontologyDecided);
+  return useMemo(() => (view?.once ?? []).filter((d) => !decided[d.id]), [view, decided]);
+}
+
+/** How many drafts need the owner's approval; a click opens them in the dictionary. */
+export function WaitingPill({ onOpen }: { onOpen: () => void }) {
   const { t } = useTranslation();
-  const { ontology, tasks } = useNeedsYou();
-  const count = ontology?.drafts.length ?? 0;
+  const count = useWaiting().length;
   if (!count) return null;
-  const cardId = tasks.find((task) => openAskIndexes(task.humanQA).some((i) => ontologyAsk(task.humanQA?.[i] as { kind?: unknown; ontology?: unknown } | undefined)))?.id;
-  if (!cardId) return <span style={pill}>{t('ontology.list.waiting', { count })}</span>;
   return (
-    <button type="button" onClick={() => onOpen(cardId)} aria-label={t('ontology.list.waitingOpen', { count })} style={{ ...pill, border: 'none', cursor: 'pointer' }}>
+    <button type="button" onClick={onOpen} aria-label={t('ontology.list.waitingOpen', { count })} style={{ ...pill, border: 'none', cursor: 'pointer' }}>
       {t('ontology.list.waiting', { count })}
     </button>
   );
@@ -102,26 +125,9 @@ export function CloseX({ onClick }: { onClick: () => void }) {
   );
 }
 
-/** Words typed in an entry's form and not saved: whatever would replace the
- *  form calls leave(), which keeps it and says so (ship review 0.7.3). */
-export function useUnsaved() {
-  const dirty = useRef(false);
-  const [held, setHeld] = useState(false);
-  const leave = (go: () => void): void => { if (dirty.current) setHeld(true); else go(); };
-  return { dirty, held, setHeld, leave };
-}
-export const Unsaved = createContext<ReturnType<typeof useUnsaved> | null>(null);
-
 function useKeepWords(values: FormValues): boolean {
   const [start] = useState(values);
-  const kept = useContext(Unsaved);
-  const changed = JSON.stringify(values) !== JSON.stringify(start);
-  useEffect(() => {
-    if (!kept || !changed) return;
-    kept.dirty.current = true;
-    return () => { kept.dirty.current = false; kept.setHeld(false); };
-  }, [changed]);
-  return !!kept?.held;
+  return useKeep(JSON.stringify(values) !== JSON.stringify(start));
 }
 
 /** Edit an entry in place. */
@@ -133,7 +139,7 @@ export function EntryForm({ item, onDone }: { item: ApprovedItem; onDone: () => 
   const box = useFirstField();
   return (
     <div ref={box}>
-      <OntologyFieldsForm kind={item.kind} values={values} onChange={setValues} disabled={busy} />
+      <OntologyFieldsForm lines kind={item.kind} values={values} onChange={setValues} disabled={busy} />
       <Actions>
         <PixelButton variant="primary" size="sm" disabled={busy || !formReady(item.kind, values)} onClick={() => void run(() => window.cth.ontologyEdit(item.id, fieldsOf(item.kind, values)), onDone)}>{t('ontology.list.save')}</PixelButton>
         <button type="button" disabled={busy} onClick={onDone} style={dictLink}>{t('ontology.list.cancel')}</button>
@@ -184,6 +190,7 @@ export function Entry({ item, dict, onOpen, onGone }: { item: ApprovedItem; dict
   const [showPast, setShowPast] = useState(false);
   const { busy, error, run, clear } = useDictionaryCall();
   const term = item.kind === 'term';
+  const plain = item.plain;
   const title = entryLine(item, dict.named);
   const past = dict.history.filter((h) => h.id === item.id).sort((a, b) => b.until.localeCompare(a.until));
   const terms = dict.items.filter((i) => i.kind === 'term');
@@ -199,9 +206,16 @@ export function Entry({ item, dict, onOpen, onGone }: { item: ApprovedItem; dict
   if (mode === 'edit') return <EntryForm item={item} onDone={back} />;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {plain && <>
+        {item.kind === 'rule' && <div><StanceTag stance={plain.stance!} small>{t(`ontology.stance.${plain.stance!}`)}</StanceTag></div>}
+        {term && <div dir="auto" style={{ ...entryBody, fontSize: 15, lineHeight: '23px' }}>{plain.short}</div>}
+        <WhenThen plain={plain} />
+        <h3 style={{ ...fieldLabel, margin: '6px 0 -8px' }}>{t('ontology.plain.follows')}</h3>
+        {item.kind === 'rule' && <div dir="auto" style={{ ...entryBody, fontSize: 14, lineHeight: '22px', color: 'var(--cth-ink-2)' }}>{item.text || item.name}</div>}
+      </>}
       {term && item.definition && <div dir="auto" style={{ ...entryBody, fontSize: 14, lineHeight: '22px', color: 'var(--cth-ink-2)' }}>{item.definition}</div>}
       {!!item.aliases?.length && <div style={hint}>{t('ontology.word.also', { words: item.aliases.join(', ') })}</div>}
-      {item.evidence.slice(-3).reverse().map((e, i) => <div key={i} style={hint}>{t('ontology.list.saidBy', { name: who(e), date: day(e.at), quote: e.quote })}</div>)}
+      {item.evidence.slice(-3).reverse().map((e, i) => <div key={i} style={hint}>{t('ontology.list.saidBy', { name: who(e).line, date: day(e.at), quote: e.quote })}</div>)}
       {term && item.foundation && <div style={hint}>{t('ontology.list.ourValue')}</div>}
       {mode === 'view' && (
         <Actions top={2}>
@@ -216,7 +230,7 @@ export function Entry({ item, dict, onOpen, onGone }: { item: ApprovedItem; dict
         <Actions top={2}>
           <select className="cth-input" value={into} disabled={busy} onChange={(e) => setInto(e.target.value)} aria-label={t('ontology.list.mergeAria', { name: title })} style={dictSelect}>
             <option value="">{t('ontology.card.pickTerm')}</option>
-            {others.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+            {others.map((o) => <option key={o.id} value={o.id}>{shownName(o.name)}</option>)}
           </select>
           <PixelButton variant="primary" size="sm" disabled={busy || !into} onClick={() => void run(() => window.cth.ontologyMerge(item.id, into), () => onGone(into))}>{t('ontology.card.merge')}</PixelButton>
           <button type="button" disabled={busy} style={dictLink} onClick={back}>{t('ontology.list.cancel')}</button>
@@ -232,7 +246,7 @@ export function Entry({ item, dict, onOpen, onGone }: { item: ApprovedItem; dict
       )}
       <Failed>{error}</Failed>
       {showPast && past.map((h, i) => (
-        <div key={i} style={hint}>{t('ontology.list.until', { date: day(h.until), why: t(`ontology.list.why.${h.why}`) })} <span dir="auto">{itemLine(h, dict.named)}</span></div>
+        <div key={i} style={hint}>{t('ontology.list.until', { date: day(h.until), why: t(`ontology.list.why.${h.why}`) })} <span dir="auto">{shownName(itemLine(h, dict.named))}</span></div>
       ))}
       <Tied title={t('ontology.screen.rulesUsing')} items={rules} dict={dict} onOpen={onOpen} />
       <Tied title={t('ontology.list.relations')} items={relations} dict={dict} onOpen={onOpen} />
@@ -285,5 +299,5 @@ export const dictSelect: CSSProperties = {
 const pill: CSSProperties = {
   /* style-guard: micro */
   display: 'inline-flex', alignItems: 'center', fontFamily: 'var(--cth-font-ui)', fontSize: 11, fontWeight: 600, letterSpacing: 0, whiteSpace: 'nowrap',
-  padding: '1px 8px', borderRadius: 'var(--cth-r-pill)', background: 'var(--cth-amber-soft)', color: 'var(--cth-amber-text)'
+  padding: '1px 8px', borderRadius: 'var(--cth-r-pill)', background: 'var(--cth-coral-soft)', color: 'var(--cth-coral-text)'
 };

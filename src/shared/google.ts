@@ -232,6 +232,17 @@ export function guestSending(cfg: GoogleAccessConfig, agentId: string): SendingM
   return email && email.enabled !== false ? sendingMode({ send: email.send === true, sending: email.sending }) : 'draft';
 }
 
+/** When an event is, and what an invited guest sees with it. */
+export interface HeldEventNow {
+  start?: string; end?: string; timeZone?: string;
+  location?: string; meet?: boolean;
+  /** The event is a whole repeating series: Google's recurrence lines, and
+   *  `start` is its first date. */
+  recurrence?: string[];
+  /** One date of a repeating series. */
+  oneDate?: boolean;
+}
+
 /**
  * A calendar change that reaches people outside the business, held for the
  * owner because the member's email is set to Send on approval (owner,
@@ -253,11 +264,16 @@ export interface HeldCalendarChange {
   /** change: edit the event; cancel: delete it and email the guests;
    *  invite: add the outside guests left off a new event. */
   kind: 'change' | 'cancel' | 'invite';
+  /** The event as Google had it when it was held, so the card says when it is.
+   *  Absent on a card held before this was kept. */
+  event?: HeldEventNow;
   /** What the guests will see change, for the card. */
   what: {
     start?: string; end?: string; timeZone?: string;
     title?: string; location?: string; description?: string;
     invite?: string[]; remove?: string[]; meet?: boolean;
+    /** How it would repeat. */
+    recurrence?: string[];
   };
   /** Google emails the guests about it. */
   notify: boolean;

@@ -9,7 +9,7 @@ export type IconName =
   | 'bell' | 'folder' | 'terminal' | 'code' | 'web' | 'mcp' | 'sparkle'
   | 'expand' | 'minimize' | 'clock' | 'mic' | 'ledger' | 'info' | 'sidebar'
   | 'image' | 'edit' | 'git' | 'file' | 'sheet' | 'help' | 'external' | 'mail' | 'lock' | 'send'
-  | 'shield' | 'search' | 'book' | 'flag';
+  | 'shield' | 'search' | 'book' | 'flag' | 'money' | 'people' | 'briefcase' | 'megaphone' | 'applicant';
 
 /** Each icon is one or more path `d` strings on a 24 unit grid. */
 const paths: Record<IconName, string[]> = {
@@ -57,6 +57,12 @@ const paths: Record<IconName, string[]> = {
   shield: ['M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z', 'm9 12 2 2 4-4'],
   search: ['M11 17a6 6 0 1 0 0-12 6 6 0 0 0 0 12z', 'm20 20-4.5-4.5'],
   book: ['M4 19.5A2.5 2.5 0 0 1 6.5 17H20', 'M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z', 'M9 7h7'],
+  // The Dictionary's topics (docs/designs/dictionary-screen.md, section 6).
+  money: ['M3 7h18v11H3z', 'M12 15a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z', 'M6 4h12'],
+  people: ['M16 20v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2', 'M9.5 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z', 'M21 20v-2a4 4 0 0 0-3-3.8', 'M16 3.2a3.5 3.5 0 0 1 0 6.6'],
+  briefcase: ['M4 8h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z', 'M9 8V5h6v3', 'M3 13h18'],
+  megaphone: ['M4 10v4h3l9 5V5L7 10z', 'M20 9.5a4 4 0 0 1 0 5'],
+  applicant: ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z', 'M12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z', 'M8.5 18a3.5 3.5 0 0 1 7 0'],
   // The top bar's Report a problem (Lucide flag).
   flag: ['M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z', 'M4 22v-7']
 };

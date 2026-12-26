@@ -15,6 +15,12 @@ export const departments = {
   team:         { l: '#EDEBF6', m: '#D8D5EA', d: '#C4C0DE', acc: '#6C6884' }
 } as const;
 export type DepartmentName = keyof typeof departments;
+/** A department's accent dark enough to read on its own pastel (the Dictionary's
+ *  topics, light theme; on dark the family's accent already is). */
+export const departmentInk: Record<DepartmentName, string> = {
+  'front-desk': '#C23D66', support: '#2468B8', sales: '#8F5C07', finance: '#157D4D', marketing: '#B4501D',
+  people: '#7043E6', it: '#4356AE', operations: '#0F6E75', team: '#5C5874'
+};
 
 /** The `card` surface in each theme (tokens.css `--cth-card`), for colors code
  *  mixes into it, such as a department's card wash. Keep in step with tokens.css. */
