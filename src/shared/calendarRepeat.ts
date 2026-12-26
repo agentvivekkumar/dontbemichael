@@ -19,6 +19,15 @@ const WEEKDAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
 
 export const isDay = (v: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(v);
 
+/** False for a date that is not on the calendar: JavaScript reads February 30
+ *  as March 2, which nobody asked for. Text that starts with no date passes. */
+export function realDate(v: string): boolean {
+  const day = /^\d{4}-\d{2}-\d{2}/.exec(v)?.[0];
+  if (!day) return true;
+  const at = Date.parse(`${day}T00:00:00Z`);
+  return !Number.isNaN(at) && new Date(at).toISOString().slice(0, 10) === day;
+}
+
 export function validZone(timeZone: string): boolean {
   try { new Date(0).toLocaleString('sv-SE', { timeZone }); return true; } catch { return false; }
 }

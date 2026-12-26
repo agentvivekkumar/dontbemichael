@@ -19,7 +19,7 @@ import {
 import { FLAGGED_NOTE, UNTRUSTED_NOTE, flagInstructionLike } from '../shared/untrustedText';
 import { GoogleAuthError, type GoogleTokens } from './googleAuth';
 import { randomUUID } from 'node:crypto';
-import { MAX_REPEAT_COUNT, REPEATS, dayIn, isDay, moveSeries, repeatKey, repeatLine, validZone, withRepeatEnd, type RepeatEnd, type Repeats } from '../shared/calendarRepeat';
+import { MAX_REPEAT_COUNT, REPEATS, dayIn, isDay, moveSeries, realDate, repeatKey, repeatLine, validZone, withRepeatEnd, type RepeatEnd, type Repeats } from '../shared/calendarRepeat';
 import { TODAY_EVENT_TYPES, firstHttpsLink, joinLink, openLink, type TodayEventType, type TodayRow } from '../shared/todayEvents';
 
 export const CALENDAR_API = 'https://www.googleapis.com/calendar/v3';
@@ -141,7 +141,7 @@ function eventBody(b: Record<string, unknown>, creating: boolean): { body?: Reco
   const tz = str(b.time_zone, 64);
   const when = (v: unknown): Record<string, string> | null => {
     const s = str(v, 64);
-    if (!s) return null;
+    if (!s || !realDate(s)) return null;
     if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return { date: s };
     if (Number.isNaN(Date.parse(s))) return null;
     return { dateTime: s, ...(tz ? { timeZone: tz } : {}) };
@@ -180,7 +180,7 @@ function repeatAsked(b: Record<string, unknown>): { repeats?: Repeats; end?: Rep
   const count = typeof b.repeat_count === 'string' && /^\d+$/.test(b.repeat_count) ? Number(b.repeat_count) : b.repeat_count;
   if (repeats !== undefined && !(typeof repeats === 'string' && Object.hasOwn(REPEATS, repeats))) return { error: `repeats must be one of ${Object.keys(REPEATS).join(', ')}.` };
   if (until !== undefined && count !== undefined) return { error: 'Give repeat_until or repeat_count, not both.' };
-  if (until !== undefined && !(typeof until === 'string' && isDay(until) && !Number.isNaN(Date.parse(until)))) return { error: 'repeat_until must be a date (2027-03-31), the last day it may fall on.' };
+  if (until !== undefined && !(typeof until === 'string' && isDay(until) && realDate(until))) return { error: 'repeat_until must be a date (2027-03-31), the last day it may fall on.' };
   if (count !== undefined && !(typeof count === 'number' && Number.isInteger(count) && count >= 2 && count <= MAX_REPEAT_COUNT)) return { error: `repeat_count must be a whole number from 2 to ${MAX_REPEAT_COUNT}.` };
   return {
     ...(repeats !== undefined ? { repeats: repeats as Repeats } : {}),
@@ -550,13 +550,15 @@ export async function makeHeldCalendarChange(deps: GoogleRequestDeps, h: HeldCal
   const send = `sendUpdates=${h.notify ? 'all' : 'none'}`;
   try {
     // The owner approves the event at the time the card shows. One moved since
-    // comes back on the card with its new time first.
-    if (h.event?.start) {
+    // comes back on the card with its new time first, and one called off since
+    // is left alone: its guests are never emailed about it.
+    if (h.event?.start || h.kind !== 'cancel') {
       let cur: GEvent | undefined;
       // One already gone is left to the cancel below, which takes that as done.
       try { cur = await api(deps, h.accountId, at) as GEvent; } catch (e) { if (!(h.kind === 'cancel' && e instanceof GoogleApiError && (e.status === 404 || e.status === 410))) throw e; }
+      if (h.kind !== 'cancel' && cur?.status === 'cancelled') return { ok: false, reason: 'This event has been cancelled since this card came up, so nothing was sent. You can close the card.' };
       const now = eventNow(cur);
-      if (now.start && cur?.status !== 'cancelled' && !sameTime(h.event, now)) return { ok: false, reason: 'The event moved after this card came up. The card now shows its new time. Check it and approve again.', event: now };
+      if (h.event?.start && now.start && cur?.status !== 'cancelled' && !sameTime(h.event, now)) return { ok: false, reason: 'The event moved after this card came up. The card now shows its new time. Check it and approve again.', event: now };
     }
     if (h.kind === 'cancel') {
       try { await api(deps, h.accountId, `${at}?${send}`, { method: 'DELETE' }); } catch (e) { if (!(e instanceof GoogleApiError && e.status === 410)) throw e; }

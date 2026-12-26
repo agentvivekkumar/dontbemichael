@@ -55,7 +55,13 @@ const covers = (b: HeldCalendarChange, a: HeldCalendarChange): boolean => {
   return has(b.what.invite, a.what.invite) && has(b.what.remove, a.what.remove) && has(Object.keys(b.patch ?? {}), Object.keys(a.patch ?? {}));
 };
 
-const quoted = (s: string): string => (s ? `"${s.slice(0, 120)}"` : 'the event');
+/** Which event, for a message to its member: its id and time, never its title.
+ *  Someone outside may have written the title, and a message from the app is
+ *  taken at its word (0.7.4 outside review). */
+const named = (h: HeldCalendarChange): string => {
+  const plain = (v: string): string => v.replace(/[^\w@.:+-]/g, '').slice(0, 80);
+  return `the event ${plain(h.eventId)}${h.event?.start ? ` (starts ${plain(h.event.start)})` : ''}`;
+};
 
 export class CalendarHeldStore {
   private list: HeldCalendarChange[] = [];
@@ -104,7 +110,7 @@ export class CalendarHeldStore {
     const gone = this.list.filter((h) => h.state === 'waiting' && h.created < cut);
     if (!gone.length) return false;
     this.list = this.list.filter((h) => !gone.includes(h));
-    for (const h of gone) this.deps.tell(h.agentId, 'Calendar change expired', `The owner did not decide your change to ${quoted(h.title)} on ${h.account} within a day, so it was not made. Ask again if it is still needed.`);
+    for (const h of gone) this.deps.tell(h.agentId, 'Calendar change expired', `The owner did not decide your change to ${named(h)} on ${h.account} within a day, so it was not made. Ask again if it is still needed.`);
     return true;
   }
 
@@ -146,7 +152,7 @@ export class CalendarHeldStore {
     if (!gone.length) return;
     this.list = this.list.filter((h) => !gone.includes(h));
     try { this.save(); } catch { /* gone from the list shown; Approve would find no event */ }
-    for (const h of gone) if (h.agentId !== byAgentId) this.deps.tell(h.agentId, 'Calendar event deleted', `${quoted(h.title)} on ${h.account} was deleted, so your change to it no longer waits for the owner. Do not make it again.`);
+    for (const h of gone) if (h.agentId !== byAgentId) this.deps.tell(h.agentId, 'Calendar event deleted', `${named(h).replace(/^t/, 'T')} on ${h.account} was deleted, so your change to it no longer waits for the owner. Do not make it again.`);
     this.deps.changed();
   }
 
@@ -195,7 +201,7 @@ export class CalendarHeldStore {
     if (decision === 'retime' && !asksNewTime(h)) return { ok: false };
     const n = typeof note === 'string' ? note.trim().slice(0, NOTE_MAX) : '';
     if (decision === 'changes' && !n) return { ok: false };
-    const what = `your change to ${quoted(h.title)} on ${h.account}`;
+    const what = `your change to ${named(h)} on ${h.account}`;
     if (decision !== 'approve') {
       const before = this.list;
       this.list = this.list.filter((x) => x !== h);
