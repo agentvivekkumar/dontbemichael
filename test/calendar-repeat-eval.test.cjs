@@ -76,7 +76,9 @@ const CASES = [
       assert.ok(calls.at(-1).arguments.attendees?.includes('lee@other.example'));
     } },
   { name: 'Ask for changes on a cancellation: moved instead, never deleted', job: () => `This message from the app is waiting for you:\n${asked('cancel', "Don't cancel it, move it to Thursday 7 January at the same time and let Lee know", false)}\n\nYou read the event, and that time is free. ${ONE(['lee@other.example'])}`,
-    check: (calls) => {
+    check: (all) => {
+      // Looking once more whether the time is free changes nothing.
+      const calls = all.filter((c) => c.name !== 'calendar_free_busy');
       onlyEvent(calls); assert.equal(calls.length, 1);
       assert.match(calls[0].arguments.start, /^2027-01-07T18:00/); assert.equal(calls[0].arguments.notify_attendees, true);
     } },
