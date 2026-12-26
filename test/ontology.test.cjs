@@ -846,3 +846,18 @@ test('the handbook file: every entry once, words escaped, nothing the page may l
   assert.match(html, /default-src 'none'/);
   assert.equal(P.readHandbook({ title: 'x' }), null);
 });
+
+test('a name shows with a capital first letter, and what the team reads keeps its own', () => {
+  // Value: protects=entry titles read the same however a member typed them, in an office of any age (owner 2026-12-25); fails_when=a lower case name shows as typed, a name with its own spelling is changed, or the team's copy is; why_new=new display rule; seam=none; no_claim=where each screen uses it (the window walk)
+  const O = loadTs('src/shared/ontology.ts');
+  const P = loadTs('src/shared/ontologyPlain.ts');
+  const shown = { 'urgent mail': 'Urgent mail', 'retainer: paid monthly': 'Retainer: paid monthly', 'check-in call': 'Check-in call', 'état des lieux': 'État des lieux', 'Waiting (mail label)': 'Waiting (mail label)' };
+  for (const [name, want] of Object.entries(shown)) assert.equal(O.shownName(name), want);
+  for (const own of ['iPhone order', 'hello@ mail', 'example.com lead', 'e2e run', '30 day terms', '']) assert.equal(O.shownName(own), own);
+  const at = { evidence: [], approvedAt: '2026-12-01', version: 1 };
+  const items = [{ ...at, id: 'a', kind: 'term', name: 'urgent mail', definition: 'Can\'t wait' }, { ...at, id: 'b', kind: 'term', name: 'team list' }, { ...at, id: 'c', kind: 'relation', name: 'x', subject: 'a', verb: 'goes to', object: 'b' }];
+  assert.deepEqual(items.map((i) => P.plainTitle(i, items)), ['Urgent mail', 'Team list', 'Urgent mail goes to one team list']);
+  const copy = O.renderOntology({ approved: items });
+  assert.match(copy, /urgent mail/);
+  assert.doesNotMatch(copy, /Urgent mail/);
+});

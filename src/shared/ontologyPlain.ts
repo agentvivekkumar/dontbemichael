@@ -10,7 +10,7 @@
  *     ─► the owner checks them all in one pass ─► plain
  * No electron or node imports.
  */
-import { itemLine, line, type ApprovedItem, type OntologyFields, type OntologyKind } from './ontology';
+import { itemLine, line, shownName, type ApprovedItem, type OntologyFields, type OntologyKind } from './ontology';
 
 export const PLAIN_TOPICS = ['inbox', 'money', 'customers', 'work', 'public', 'hiring', 'safety', 'other'] as const;
 export type PlainTopic = typeof PLAIN_TOPICS[number];
@@ -72,7 +72,7 @@ export const toCheck = (items: ApprovedItem[]): ApprovedItem[] => items.filter((
 export const unwritten = (items: ApprovedItem[]): ApprovedItem[] => items.filter((i) => i.kind !== 'relation' && !i.plain && !i.plainDraft);
 
 /** An entry's heading on the easy screens: a rule by its short phrase. */
-export const plainTitle = (i: OntologyFields, named: ApprovedItem[]): string => (i.kind === 'term' ? i.name : (i.kind === 'rule' && i.plain?.short) || itemLine(i, named));
+export const plainTitle = (i: OntologyFields, named: ApprovedItem[]): string => shownName(i.kind === 'term' ? i.name : (i.kind === 'rule' && i.plain?.short) || itemLine(i, named));
 /** What stands under that heading: a term's short line, a rule in full. */
 export const plainText = (i: OntologyFields): string => (i.kind === 'term' ? i.plain?.short || i.definition || '' : i.kind === 'rule' && i.plain ? i.text || i.name : '');
 

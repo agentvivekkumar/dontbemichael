@@ -123,6 +123,9 @@ approved words change ─► the old lines go, and Michael is asked for new ones
   at most. An entry without lines is never hidden: House rules and the Handbook show it in full.
 - Lines the app can't keep are answered with what is wrong. They never cost the entry itself.
 - An office whose entries have no lines yet opens on All entries.
+- A name shows with a capital first letter however it was sent in (`shownName`, owner 2026-12-25), on
+  every dictionary screen, its cards and the PDF. Display only: the saved name, the edit form and the
+  copy the team reads keep their own letters, and a name with its own spelling (iPhone) is left alone.
 
 Code: `shared/ontologyPlain.ts`, `components/DictionaryWays.tsx`, `DictionaryHandbook.tsx`,
 `DictionaryCheck.tsx`, `plainParts.tsx`, `Ontology.askPlain`, `takePlain` and `ownerPlain`. Tests: `ontology`,

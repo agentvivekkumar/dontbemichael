@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PLAIN_TOPICS, type EntryPlain } from '@shared/ontologyPlain';
-import type { ApprovedItem } from '@shared/ontology';
+import { shownName, type ApprovedItem } from '@shared/ontology';
 import { WayHead } from './DictionaryWays';
 import { Failed, dictLink, entryLine, useDictionaryCall, type Dictionary } from './dictionaryParts';
 import { hint } from './fieldText';
@@ -47,7 +47,7 @@ export function DictionaryCheck({ items, dict, onDone }: { items: ApprovedItem[]
                   <TopicDot topic={p.topic} size={36} />
                   <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 5 }}>
                     <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px 10px' }}>
-                      <b dir="auto" style={{ fontSize: 15, lineHeight: '21px', fontWeight: 600, letterSpacing: '-0.01em' }}>{i.kind === 'term' ? i.name : p.short}</b>
+                      <b dir="auto" style={{ fontSize: 15, lineHeight: '21px', fontWeight: 600, letterSpacing: '-0.01em' }}>{shownName(i.kind === 'term' ? i.name : p.short)}</b>
                       {i.kind === 'rule' && p.stance && <StanceTag stance={p.stance} small>{t(`ontology.stance.${p.stance}`)}</StanceTag>}
                     </div>
                     {i.kind === 'term' && <span dir="auto" style={{ fontSize: 13.5, lineHeight: '20px', color: 'var(--cth-ink-2)' }}>{p.short}</span>}
@@ -60,7 +60,7 @@ export function DictionaryCheck({ items, dict, onDone }: { items: ApprovedItem[]
                       </div>
                     )}
                   </div>
-                  <button type="button" style={{ ...dictLink, flexShrink: 0 }} aria-expanded={editing} aria-label={t('ontology.list.editAria', { name: i.kind === 'term' ? i.name : p.short })} onClick={() => setOpen(editing ? null : i.id)}>{t(editing ? 'ontology.check.close' : 'ontology.list.edit')}</button>
+                  <button type="button" style={{ ...dictLink, flexShrink: 0 }} aria-expanded={editing} aria-label={t('ontology.list.editAria', { name: shownName(i.kind === 'term' ? i.name : p.short) })} onClick={() => setOpen(editing ? null : i.id)}>{t(editing ? 'ontology.check.close' : 'ontology.list.edit')}</button>
                 </li>
               );
             })}

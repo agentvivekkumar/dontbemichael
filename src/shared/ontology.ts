@@ -289,6 +289,14 @@ export function relationSentence(r: OntologyFields, terms: Array<OntologyFields 
   return `${s} ${r.verb ?? ''} ${r.many ? 'many' : 'one'} ${o}`.replace(/\s+/g, ' ').trim();
 }
 
+/** A name as the owner's screens show it: with a capital first letter, however
+ *  it was sent in. Display only: what is saved, matched and read by agents
+ *  keeps its own letters. A first word with its own spelling (iPhone, hello@,
+ *  example.com) stays as it is. */
+export function shownName(s: string): string {
+  return /^\p{Ll}[\p{Ll}\p{M}'’-]*(?=$|[\s(),:;])/u.test(s) ? s[0].toUpperCase() + s.slice(1) : s;
+}
+
 /** What an item says, in one line, for cards, Michael's notes and the copy. */
 export function itemLine(f: OntologyFields, terms: Array<OntologyFields & { id: string }>): string {
   if (f.kind === 'term') return `${f.name}${f.definition ? `: ${f.definition}` : ''}`;

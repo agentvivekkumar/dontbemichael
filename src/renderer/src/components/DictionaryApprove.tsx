@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '@/store/store';
 import { refreshOntology, useOntology } from '@/shell/useNeedsYou';
-import type { ApprovedItem, DraftItem, OntologyKind, OntologyView } from '@shared/ontology';
+import { shownName, type ApprovedItem, type DraftItem, type OntologyKind, type OntologyView } from '@shared/ontology';
 import { hint } from './fieldText';
 import { Icon } from './Icon';
 import { CandidateBlock } from './OntologyCard';
@@ -123,7 +123,7 @@ export function DictionaryApprove({ unsaved }: { unsaved: ReturnType<typeof useU
 /** A draft in one line: the entry it would add, or the one it would change or retire. */
 const heading = (d: DraftItem, named: ApprovedItem[]): string => {
   const about = d.op === 'add' ? d : named.find((i) => i.id === d.target);
-  return about ? entryLine(about, named) : d.name;
+  return about ? entryLine(about, named) : shownName(d.name);
 };
 
 /** Green for what went in, plain for what did not. */

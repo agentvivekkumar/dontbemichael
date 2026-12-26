@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useResolvedGodName } from '@/hooks/useResolvedGodName';
 import { PLAIN_TOPICS, type PlainStance, type PlainTopic } from '@shared/ontologyPlain';
-import { DictionarySearch, type Dictionary } from './dictionaryParts';
+import { DictionarySearch, entryLine, type Dictionary } from './dictionaryParts';
 import { Icon } from './Icon';
 import { StanceTag, TopicDot, stanceLook, useTopicLook } from './plainParts';
 
@@ -133,7 +133,7 @@ export function RulesWay({ dict, sel, onOpen }: WayProps) {
               const c = look(i.plain?.topic);
               return (
                 <button key={i.id} type="button" className="cth-dict-chip" aria-expanded={sel === i.id} onClick={() => onOpen(i.id)} style={{ background: c.soft, ['--ring' as string]: c.ink }}>
-                  <i aria-hidden style={{ background: c.ink }} /><span dir="auto">{i.name}</span>
+                  <i aria-hidden style={{ background: c.ink }} /><span dir="auto">{entryLine(i, dict.named)}</span>
                 </button>
               );
             })}

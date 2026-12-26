@@ -115,7 +115,7 @@ export function WordsHere({ text, row }: { text: string; row?: { label: CSSPrope
   const ids = words ? termsIn(text, words.matcher).filter((id) => !words.skip.has(id)).slice(0, WORDS_HERE) : [];
   const terms = ids.flatMap((id) => dict.items.find((i) => i.id === id) ?? []);
   if (!terms.length) return null;
-  const marks = terms.map((i) => <span key={i.id} dir="auto"><WordMark id={i.id}>{i.name}</WordMark></span>);
+  const marks = terms.map((i) => <span key={i.id} dir="auto"><WordMark id={i.id}>{entryLine(i, dict.named)}</WordMark></span>);
   const line: CSSProperties = { display: 'flex', flexWrap: 'wrap', gap: '2px 10px' };
   if (row) return <><dt style={row.label}>{t('ontology.word.here')}</dt><dd style={{ ...row.value, ...line }}>{marks}</dd></>;
   return <div style={{ ...hint, ...line, marginTop: 6 }}><span>{t('ontology.word.here')}</span>{marks}</div>;

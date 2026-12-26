@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { useTranslation } from 'react-i18next';
 import { useStore } from '@/store/store';
 import { refreshOntology, useOntology } from '@/shell/useNeedsYou';
-import { itemLine, type ApprovedItem, type DraftItem, type OntologyItem, type OntologyKind, type PastItem } from '@shared/ontology';
+import { itemLine, shownName, type ApprovedItem, type DraftItem, type OntologyItem, type OntologyKind, type PastItem } from '@shared/ontology';
 import { rulesByTerm, termsIn, wordMatcher } from '@shared/ontologyWords';
 import { Icon } from './Icon';
 import { InfoTip } from './InfoTip';
@@ -38,7 +38,7 @@ export function useDictionary(): Dictionary {
 }
 
 /** An entry as one line: a term's name, a rule's words, a relationship's sentence. */
-export const entryLine = (i: OntologyItem, named: ApprovedItem[]): string => (i.kind === 'term' ? i.name : itemLine(i, named));
+export const entryLine = (i: OntologyItem, named: ApprovedItem[]): string => shownName(i.kind === 'term' ? i.name : itemLine(i, named));
 
 /** A member's name, on the team now or before. */
 export function useMemberName(): (id: string) => string | undefined {
@@ -222,7 +222,7 @@ export function Entry({ item, dict, onOpen, onGone }: { item: ApprovedItem; dict
         <Actions top={2}>
           <select className="cth-input" value={into} disabled={busy} onChange={(e) => setInto(e.target.value)} aria-label={t('ontology.list.mergeAria', { name: title })} style={dictSelect}>
             <option value="">{t('ontology.card.pickTerm')}</option>
-            {others.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+            {others.map((o) => <option key={o.id} value={o.id}>{shownName(o.name)}</option>)}
           </select>
           <PixelButton variant="primary" size="sm" disabled={busy || !into} onClick={() => void run(() => window.cth.ontologyMerge(item.id, into), () => onGone(into))}>{t('ontology.card.merge')}</PixelButton>
           <button type="button" disabled={busy} style={dictLink} onClick={back}>{t('ontology.list.cancel')}</button>
@@ -238,7 +238,7 @@ export function Entry({ item, dict, onOpen, onGone }: { item: ApprovedItem; dict
       )}
       <Failed>{error}</Failed>
       {showPast && past.map((h, i) => (
-        <div key={i} style={hint}>{t('ontology.list.until', { date: day(h.until), why: t(`ontology.list.why.${h.why}`) })} <span dir="auto">{itemLine(h, dict.named)}</span></div>
+        <div key={i} style={hint}>{t('ontology.list.until', { date: day(h.until), why: t(`ontology.list.why.${h.why}`) })} <span dir="auto">{shownName(itemLine(h, dict.named))}</span></div>
       ))}
       <Tied title={t('ontology.screen.rulesUsing')} items={rules} dict={dict} onOpen={onOpen} />
       <Tied title={t('ontology.list.relations')} items={relations} dict={dict} onOpen={onOpen} />

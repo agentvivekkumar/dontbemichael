@@ -232,7 +232,7 @@ export function DictionaryView() {
             <Actions top={0}>
               {confirm === 'merge' && twoTerms ? <>
                 <span>{t('ontology.screen.whichStays')}</span>
-                {chosen.map((c) => <PixelButton key={c.id} variant="secondary" size="sm" disabled={bulk.busy} onClick={() => mergeInto(c)}>{c.name}</PixelButton>)}
+                {chosen.map((c) => <PixelButton key={c.id} variant="secondary" size="sm" disabled={bulk.busy} onClick={() => mergeInto(c)}>{entryLine(c, named)}</PixelButton>)}
               </> : confirm === 'retire' ? <>
                 <span>{t('ontology.screen.retireMany', { count: chosen.length })}</span>
                 {chosen.some((i) => i.kind === 'term') && <InfoTip text={t('ontology.list.retireTermTip')} />}
@@ -261,7 +261,7 @@ export function DictionaryView() {
                 </label>
                 <button type="button" aria-expanded={on} onClick={() => open(i.id)} style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'baseline', gap: 16, padding: '10px 18px 10px 4px', border: 'none', background: 'transparent', cursor: 'pointer', textAlign: 'start', fontFamily: 'var(--cth-font-ui)' }}>
                   {i.kind === 'term' ? <>
-                    <span dir="auto" style={{ ...entryBody, fontWeight: 600, width: side ? 140 : 190, flexShrink: 0 }}>{i.name}</span>
+                    <span dir="auto" style={{ ...entryBody, fontWeight: 600, width: side ? 140 : 190, flexShrink: 0 }}>{line}</span>
                     <span dir="auto" style={{ ...entryBody, color: 'var(--cth-ink-2)', flex: 1, minWidth: 0, ...(side ? oneLine : {}) }}>{i.definition}</span>
                   </> : <span dir="auto" style={{ ...entryBody, flex: 1, minWidth: 0 }}>{line}</span>}
                   {searching && i.kind !== 'term' && <span style={{ ...hint, flexShrink: 0 }}>{t(`ontology.kind.${i.kind}`)}</span>}

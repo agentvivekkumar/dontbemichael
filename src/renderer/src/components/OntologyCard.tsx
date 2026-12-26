@@ -13,7 +13,7 @@ import { useKeep } from './unsavedWords';
 import { DeptTag, useMemberDept } from './MemberDept';
 import { PlainFields, PlainPreview, plainForm, plainReady, plainSent, type PlainForm } from './plainParts';
 import {
-  DEFINITION_MAX, NAME_MAX, RULE_MAX, SEED_TYPES, cardPage, itemLine, skipAheadPage, relationSentence, termNamed,
+  DEFINITION_MAX, NAME_MAX, RULE_MAX, SEED_TYPES, cardPage, itemLine, skipAheadPage, relationSentence, shownName, termNamed,
   type ApprovedItem, type DraftItem, type OntologyDecision, type OntologyEvidence, type OntologyFields, type OntologyKind, type OntologyView
 } from '@shared/ontology';
 
@@ -85,7 +85,7 @@ export function OntologyCard({ ids, rowKey, taskId, title, q, askedAt, raiserId,
   const skipAhead = (): void => setPage(skipAheadPage(ids, shown, pending, QUESTIONS_PER_PAGE));
   const doneCount = loaded ? ids.length - pending.length : 0;
 
-  const nameOf = (id: string): string => names.current[id] ?? (decided[id]?.name || t('ontology.card.unnamed'));
+  const nameOf = (id: string): string => shownName(names.current[id] ?? (decided[id]?.name || t('ontology.card.unnamed')));
   const summary = (): string => ids.map((id) => {
     const o = outcome(id) ?? { how: 'elsewhere' as const, name: '' };
     const name = nameOf(id);
@@ -219,7 +219,7 @@ export function CandidateBlock({ draft, view, memberName, isMichael, onDecided, 
     const r = await window.cth.ontologyDecide(draft.id, action, fields, mergeInto).catch(() => null);
     setBusy(false);
     if (r?.ok) {
-      note(draft.id, { name: draft.name, ...(action === 'merge' ? { how: 'merged' as const, into: terms.find((x) => x.id === mergeInto)?.name ?? '' } : { how: action === 'approve' ? 'approved' as const : 'rejected' as const }) });
+      note(draft.id, { name: draft.name, ...(action === 'merge' ? { how: 'merged' as const, into: shownName(terms.find((x) => x.id === mergeInto)?.name ?? '') } : { how: action === 'approve' ? 'approved' as const : 'rejected' as const }) });
       onDecided();
       return;
     }
@@ -242,7 +242,7 @@ export function CandidateBlock({ draft, view, memberName, isMichael, onDecided, 
           <span style={{ color: 'var(--cth-ink-3)' }}>{t('ontology.card.needLabel')}</span>{' '}<span dir="auto">{draft.need}</span>
         </div>
       )}
-      {match && <div style={muted}>{t('ontology.card.mayMatch', { name: match.name })}</div>}
+      {match && <div style={muted}>{t('ontology.card.mayMatch', { name: shownName(match.name) })}</div>}
       <ul style={{ listStyle: 'none', margin: page ? '14px 0 0' : '8px 0 0', padding: 0, display: 'flex', flexDirection: 'column', gap: page ? 10 : 4 }}>
         {draft.evidence.slice(0, EVIDENCE_SHOWN).map((e, i) => (
           <li key={i} style={{ fontSize: page ? 12.5 : 11.5, lineHeight: page ? '19px' : '16px', color: 'var(--cth-ink-2)' }}>
@@ -265,7 +265,7 @@ export function CandidateBlock({ draft, view, memberName, isMichael, onDecided, 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
           <select className="cth-input" value={into} disabled={busy} onChange={(e) => setInto(e.target.value)} aria-label={t('ontology.card.pickTerm')} style={selectStyle}>
             <option value="">{t('ontology.card.pickTerm')}</option>
-            {terms.map((term) => <option key={term.id} value={term.id}>{term.name}</option>)}
+            {terms.map((term) => <option key={term.id} value={term.id}>{shownName(term.name)}</option>)}
           </select>
         </div>
       )}
@@ -305,7 +305,7 @@ function ItemWords({ draft, target, approved, page }: { draft: DraftItem; target
   if (draft.op === 'retire') {
     return (
       <div style={{ marginTop: 6 }}>
-        {!page && <div dir="auto" style={strong}>{target ? itemLine(target, approved) : draft.name}</div>}
+        {!page && <div dir="auto" style={strong}>{shownName(target ? itemLine(target, approved) : draft.name)}</div>}
         <div style={muted}>{t('ontology.card.retireLine')}</div>
       </div>
     );
@@ -313,20 +313,20 @@ function ItemWords({ draft, target, approved, page }: { draft: DraftItem; target
   if (draft.op === 'change') {
     return (
       <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 4 }}>
-        <div><span style={lineLabel}>{t('ontology.card.now')}</span> <span dir="auto" style={{ fontSize: 12.5, color: 'var(--cth-ink-2)' }}>{target ? itemLine(target, approved) : ''}</span></div>
-        <div><span style={lineLabel}>{t('ontology.card.proposed')}</span> <span dir="auto" style={{ fontSize: 12.5, color: 'var(--cth-ink)' }}>{itemLine(draft, approved)}</span></div>
+        <div><span style={lineLabel}>{t('ontology.card.now')}</span> <span dir="auto" style={{ fontSize: 12.5, color: 'var(--cth-ink-2)' }}>{target ? shownName(itemLine(target, approved)) : ''}</span></div>
+        <div><span style={lineLabel}>{t('ontology.card.proposed')}</span> <span dir="auto" style={{ fontSize: 12.5, color: 'var(--cth-ink)' }}>{shownName(itemLine(draft, approved))}</span></div>
       </div>
     );
   }
   if (draft.kind === 'term') {
     return (
       <div style={{ marginTop: 6 }}>
-        {!page && <div dir="auto" style={strong}>{draft.name}</div>}
+        {!page && <div dir="auto" style={strong}>{shownName(draft.name)}</div>}
         {draft.definition && <div dir="auto" style={{ marginTop: page ? 6 : 2, fontSize: page ? 16 : 12.5, lineHeight: page ? '26px' : '18px', color: page ? 'var(--cth-ink)' : 'var(--cth-ink-2)' }}>{draft.definition}</div>}
       </div>
     );
   }
-  return page ? null : <div dir="auto" style={{ ...strong, marginTop: 6 }}>{draft.kind === 'rule' ? (draft.text || draft.name) : relationSentence(draft, approved)}</div>;
+  return page ? null : <div dir="auto" style={{ ...strong, marginTop: 6 }}>{shownName(draft.kind === 'rule' ? (draft.text || draft.name) : relationSentence(draft, approved))}</div>;
 }
 
 // ─── Shared with the dictionary (dictionaryParts.tsx) ──────────────────────
@@ -454,7 +454,7 @@ export function OntologyFieldsForm({ kind, values, onChange, disabled, terms, li
   const termSelect = (key: 'subject' | 'object', label: string) => field(key, label, (
     <select id={`${id}-${key}`} className="cth-input" value={values[key]} disabled={disabled} onChange={(e) => set({ [key]: e.target.value } as Partial<FormValues>)} style={selectStyle}>
       <option value="">{t('ontology.card.pickTerm')}</option>
-      {(terms ?? []).map((term) => <option key={term.id} value={term.id}>{term.name}</option>)}
+      {(terms ?? []).map((term) => <option key={term.id} value={term.id}>{shownName(term.name)}</option>)}
     </select>
   ));
   return (

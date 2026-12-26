@@ -24,7 +24,8 @@ const item = (id: string, kind: OntologyKind, by: string, days: number, rest: Pa
 const view: OntologyView = {
   approved: [
     item('customer', 'term', 'owner', 60, { name: 'Customer', definition: 'A business that has paid us at least once.', aliases: ['client'] }),
-    item('credit', 'term', 'kelly', 3, { name: 'Goodwill credit', definition: 'Money off the next invoice, given when we got something wrong.' }),
+    // Sent in without a capital: every screen still shows "Goodwill credit".
+    item('credit', 'term', 'kelly', 3, { name: 'goodwill credit', definition: 'Money off the next invoice, given when we got something wrong.' }),
     item('rush', 'term', 'kelly', 45, { name: 'Rush job', definition: 'Work promised in under three working days, for an extra fee.' }),
     item('handover', 'term', 'ryan', 50, { name: 'Handover pack', definition: 'The files and notes a customer gets when a job ends.' }),
     item('launch', 'term', 'ryan', 2, { name: 'Launch week', definition: 'The seven days after a website goes live.' }),

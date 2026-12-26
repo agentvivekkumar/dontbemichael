@@ -122,7 +122,7 @@ function Meaning({ pop, onUnmarked }: { pop: Pop; onUnmarked: (word: { id: strin
           <button type="button" style={dictLink} onClick={() => setEdit(true)}>{t('ontology.list.edit')}</button>
           <button type="button" style={dictLink} onClick={open}>{t('ontology.word.open')}</button>
           {item.kind === 'term' && !dict.unmarked.has(item.id) && (
-            <button type="button" disabled={busy} style={dictLink} onClick={() => void run(() => window.cth.ontologyMark(item.id, false), () => { onUnmarked({ id: item.id, name: item.name }); close(); })}>{t('ontology.word.unmark')}</button>
+            <button type="button" disabled={busy} style={dictLink} onClick={() => void run(() => window.cth.ontologyMark(item.id, false), () => { onUnmarked({ id: item.id, name: title }); close(); })}>{t('ontology.word.unmark')}</button>
           )}
         </div>
         <Failed>{error}</Failed>
