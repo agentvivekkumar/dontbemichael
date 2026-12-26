@@ -1,6 +1,6 @@
 # Don't Be Michael: features and changes
 
-Everything the app does today, and every release that got it here (0.0.1 to 0.7.3). Part 1 is
+Everything the app does today, and every release that got it here (0.0.1 to 0.7.4). Part 1 is
 written to be lifted onto the GitHub page and the website as it is; Part 2 is the full list, release
 by release.
 
@@ -96,7 +96,8 @@ moving, and brings you only the decisions that need you.
   or IT: it keeps Michael's own cards in view, says how many others are waiting, and marks a
   team whose new card arrives meanwhile. A Company foundations question files under the area
   it is about. Email approvals, schedule changes and Work style updates fold like questions,
-  one card open at a time.
+  one card open at a time. A team member's department shows beside their name, like "Oscar Finance",
+  so you can tell who is asking.
 - When Claude Code updates underneath your team, Michael says so on Ask me, with Close office and
   reopen to switch everyone over or Later; no chip or popup in the corner.
 - Answer an Ask me question with a file: paste a screenshot into the answer box, drop files on
@@ -317,7 +318,9 @@ moving, and brings you only the decisions that need you.
   with Google in Settings, Connections, Google finishes in your browser, as many accounts as you
   like, none tied to your Claude login. On each member's Access tab, give Calendar or Drive per
   account: Off, Read only or Can change. Members read and plan with your calendar, give an event
-  a Google Meet link, and read and write the Drive files the office makes or you share with it.
+  a Google Meet link, make it repeat (daily, weekly, every two weeks, monthly or yearly), change or
+  cancel one date or the whole series, and read and write the Drive files the office makes or you
+  share with it.
   Event invites go out only when the work asks for it, and text from outside the business is
   screened as with email. For members on Claude; a build without the app's Google key shows
   Google as not in this build.
@@ -338,7 +341,9 @@ moving, and brings you only the decisions that need you.
   makes it without them and the member tells Michael. Changing what outside guests see,
   emailing them about an event or cancelling it with a notice waits the same way. The card shows
   exactly what changes and whether Google emails the guests, and Approve has the app make it at
-  Google and tell the member; Don't change tells them too. Undecided after a day, it is not made.
+  Google and tell the member; Don't change tells them too. It says when the event is, the old and
+  new time for a move, and whether the event repeats; one approval covers every date. Ask for changes
+  sends the member your words and brings you a corrected card. Undecided after a day, it is not made.
   A new time or a Meet link with no email to the guests always goes through.
 - GitHub through the app's own GitHub integration: connect GitHub on its own line in Settings, Connections, with a token from any
   GitHub account, limited to the repos the team may use, then give it to a member. The app keeps the token, and the member
@@ -533,6 +538,23 @@ moving, and brings you only the decisions that need you.
 
 ## Part 2: Every change, release by release
 
+### 0.7.4 (2026-12-25)
+
+- A question you skip comes straight back once the team has your other answers. Only you put one off,
+  with "Not yet" or a date. New questions for you are asked as soon as they are ready.
+- The dictionary has three easier ways to read it: What happens when, House rules and a Handbook that
+  saves as a PDF. Michael writes the short lines and you check them once.
+- Entries that need your approval are on the Dictionary screen, one at a time, with each decision
+  shown. Entries seen in one piece of work are under Seen once so far, and you can decide early.
+- An older business fills up too: entries the app could not read are answered with the format, stuck
+  ones get a second look, and the team is asked once more after 10 days of work, and once about
+  relationships.
+- Calendar events can repeat, with one approval for every date. A change says one date or all.
+- Calendar cards show the date, time, place, Meet link and whether the event repeats. Ask for changes
+  brings a corrected card, which replaces the old one.
+- Names show their department on Needs you and in the Dictionary, and entry names start with a capital.
+- No false "isn't signed in" as the office opens. Members learn at once when their tools change.
+
 ### 0.7.3 (2026-12-24)
 
 - The Needs you card you are answering stays open and in place when a new one arrives. The new one
@@ -671,8 +693,7 @@ moving, and brings you only the decisions that need you.
 - A team member whose Claude quits saying it is signed out always brings a card to Needs you with
   Sign in (or Change key), even when Claude's own check says the account is signed in. The member
   starts again on its own after the sign in. When only team members stopped, the other cards on
-  Needs you stay in view (#869). The app says the account is signed out only after checking again,
-  so opening the office while Claude renews its sign in raises no card.
+  Needs you stay in view (#869).
 - When team members reply to each other past the limit of 12 and the app stops the thread, Michael
   now gets the stopped message's text, not only its subject, and its sender is told it did not
   arrive and not to send it again (#870).
@@ -773,11 +794,6 @@ moving, and brings you only the decisions that need you.
   already watched does not count.
 - A held calendar change that asks a new time has Find another time, for when the owner blocked
   the time themselves; the member is told to pick another slot.
-- Every held calendar card has Ask for changes: the owner's own words go to the member, nothing is
-  made or emailed, and the corrected change comes back as a new card. A member deleting an event
-  takes its waiting cards away, and a corrected request replaces the card it corrects.
-- After an app update, a member that carries on its conversation is told which of the app's own
-  tools changed and what they take now, since Claude Code keeps showing it the old copy.
 - Failure reports and Report a problem carry the office's memory use: the app, the team member
   sessions, their helpers and the computer's memory, measured every five minutes.
 - House rule 13: a member that finds facts that disagree (an email, its notes, a teammate's record,
@@ -840,12 +856,7 @@ moving, and brings you only the decisions that need you.
   and for any member whose job sends that work elsewhere. Use it saves the job; Not now keeps it a
   one time hand off.
 - Approve on Needs you makes a held calendar change at Google and tells the member; undecided
-  after a day, it is not made. A guest added since it was held stays. The card says when the event
-  is, and the old and new time for a move; one that moves while the card waits shows its new time
-  before Approve does anything.
-- Calendar events can repeat (daily, weekly, every two weeks, monthly, yearly), as one event with
-  one approval for every date. A change or cancellation of one says whether it is for one date or
-  the whole series, and so does its card. A card for an event that doesn't repeat says that too.
+  after a day, it is not made. A guest added since it was held stays.
 - Offered meeting times are the earliest free ones, an email that offers times has a Find earlier
   times link, and a card never asks you what the calendar answers.
 - A card's description leads with who it waits on, then a dated timeline, newest first; Michael
@@ -924,9 +935,8 @@ moving, and brings you only the decisions that need you.
   "From the owner" folder, and Michael sends them on with the work. Keys, login files and the
   app's private files are never copied.
 - The team fills the business dictionary: the message rules show the format, Michael points
-  members to it and never puts the app's own workings on Needs you. An office asked before is
-  asked once more, only the members with no entry on record, and a message the app can't read
-  gets the format back instead of being dropped.
+  members to it and never puts the app's own workings on Needs you, and an office the first ask
+  left empty is asked once more.
 - A busy member's floor card reads "No details yet"; Needs you's answer box says a question goes
   there too; a Michael whose engine never started gets his own card with Start again.
 
@@ -1170,7 +1180,7 @@ moving, and brings you only the decisions that need you.
   file it saved and the email, both a click away from the file tab. In an email tab, a click on an
   attachment opens it in its own app; programs, scripts and other kinds the office doesn't take in
   stay in your mail app.
-- A question you skip comes straight back to Needs you, on the same card, or on a new one when that card is done. The team never puts off, drops or settles a question meant for you unless you said so, in a note, in a message to Michael or with "Not yet", and Michael keeps your words on the card. New questions reach you as soon as they are ready too, with their deadline. One waits only when what it asks about has not happened yet, and the card says so. A question you put off comes back at its time, even after the card is done. Ask Michael where a question went and he answers from the card's history.
+- A question you leave unanswered, or answer "Not yet", is never just dropped. The team member who asked decides it: drop it, settle it, ask again now, or ask again later, however far off. Michael keeps that decision on the card, and a later one comes back at its time, even after the card is done. Ask Michael where a question went and he answers from the card's history.
 - Anything a team member finds for you now reaches Ask me, never only a line in a report: things only you can do wait on a card until you press Done, and notices with real stakes (money, a deadline, a customer waiting, a platform rejecting something, security or legal) show as notices. Routine email stays with the team. "Don't show me these" on a notice stops that kind, and after you clear three of one kind with Got it, Michael asks whether to keep showing them.
 - A Word document keeps its headings, bulleted and numbered lists and tables when the team reads
   it, so a copy a team member makes reads like the original, and a Word file in a tab shows

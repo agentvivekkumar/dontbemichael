@@ -51,7 +51,7 @@ As built, where it differs from the plan above:
   office. Now a round asks only the members with no entry on record (approved, draft, past or
   turned down), and tells them their own copy is in `outbox/.sent`. A message to `ontology` with
   no entry the app can read gets the format back, naming the message and the copy, three times a
-  day at most for each member; after that it is only logged (`no-entry`). Checked with the real
+  day at most for each member (counted since the app opened); after that it is only logged (`no-entry`). Checked with the real
   model: `test/dictionary-ask-again-eval.test.cjs`.
 - **The app's own names stay out (owner, 2026-12-08).** "Needs you" reached the owner as a term:
   the office writes about the app, so its release notes and customer replies passed the checks.

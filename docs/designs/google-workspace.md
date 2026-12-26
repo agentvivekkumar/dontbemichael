@@ -154,7 +154,9 @@ First slice (G5):
 `repeat_count`. An event that repeats is changed or deleted only with `applies_to`: `one_date` or
 `whole_series`; without it nothing reaches Google. A new time for the whole series is given for one
 date and every date moves by the same clock time (`src/shared/calendarRepeat.ts`), so the first
-date and the past ones stay. A repeat on an event with outside guests waits for the owner even
+date and the past ones stay in the series, at the new time. Dates taken out of it, dates added to
+it and its last day move along too; a series with a line the app can't read is refused, never sent
+on half moved (0.7.4 ship review). A repeat on an event with outside guests waits for the owner even
 when no one is emailed. Not covered: several weekdays in one series, "this and following dates"
 (end the series with `repeat_until` and make a new one), and answering an invitation to a whole
 series (`calendar_respond` answers the date it is given).
@@ -164,7 +166,8 @@ and GitHub cards do. The card goes, nothing is made, and the member gets the wor
 id and who is not invited yet, then asks for the change again (`src/main/calendarHeld.ts`). An event
 a member deletes takes its waiting cards with it. A member's newer request for the same event
 replaces its older card when it covers all of it: the same fields and guests, and emails them if the
-old one did. Two different changes keep a card each.
+old one did. Two different changes keep a card each, and so does the same event on
+another calendar of the account.
 
 **A changed tool reaches a resumed member (2026-12-24).** Claude Code keeps the copy of a tool a
 conversation first loaded until it is compacted, and loading it again returns the old copy, so after

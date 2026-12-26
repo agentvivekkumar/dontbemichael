@@ -1,5 +1,5 @@
-- **The card you are answering stays put.**
-- Your business dictionary has its own screen.
-- Arabic and Hebrew reports read right to left.
-- Things the team saw say what they are.
-- Today shows the minutes to your next meeting.
+- **A question you skip comes straight back.**
+- Your business dictionary reads like a handbook, and saves as a PDF.
+- The team can book repeating calendar events.
+- Calendar cards show the date and time, and take your changes.
+- Names say which department they are.

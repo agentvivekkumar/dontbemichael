@@ -1,6 +1,6 @@
 # Skipped questions come straight back
 
-Working plan, 2026-12-24. Status: Built (owner, 2026-12-24). Not released.
+Working plan, 2026-12-24. Status: Built (owner, 2026-12-24), released in 0.7.4.
 Reverses part of [ask-me-leftovers.md](ask-me-leftovers.md) (owner, 2026-11-05).
 
 ## The trigger (owner, 2026-12-24)
@@ -141,8 +141,8 @@ Michael reads the whole reply
   asked again, or where the owner said it).
 - **What counts, for a question left blank:**
   - `now`: an entry after the answered one in the same card's `humanQA`, or one on the card named in `card`
-    that is open or was answered after this reply. Reports, foundation cards and withdrawn questions never
-    count. Order in the list decides, never `askedAt`: agents write that time by hand, and 62 of 766
+    that is open or was answered after this reply. Reports, foundation cards and questions an agent
+    withdrew never count; one that left because the owner closed its card or removed who asked does. Order in the list decides, never `askedAt`: agents write that time by hand, and 62 of 766
     answered questions carry one later than their own answer [measured: tasks.json, four offices].
   - `later`, `settled`, `dropped`: `said` is found in the owner's words in this reply, in the kept copy of
     the message named in `message`, or in the reply on the card named in `card`.
@@ -189,7 +189,7 @@ a reader for the owner's kept messages). If it ships wrong, revert one commit; t
 Not caught by the app: a new question an agent parks as a card's next step (B3). It is free text, so the
 rule and the behavior check carry it. The app also checks only that a quote is really the owner's, not that
 it means "wait": quoting "it is fixed in PostHog" to park the EU question would pass. The behavior check
-covers that, and the quote on the card shows the owner what Michael relied on. Critical gaps: 0.
+covers that, and the quote is kept on the card's record, so Michael can say what he relied on when asked. Critical gaps: 0.
 
 **3. Security.** Agents write `tasks.json`, so a quote could be invented. The app looks for it in
 the reply on the card or in the owner's kept message. An agent that rewrote a saved reply could still get
@@ -228,7 +228,7 @@ decision names one, and remembers the result. No limit on how old that message i
 decisions. After release, count skipped questions by decision again: "later" without a quote should be 0.
 
 **9. Rollout.** One change, no switch. Members learn house rule 8 changed at their next start. The first day
-brings back about 12 parked questions (Baniya Holdings 4, Don't Be Michael 1, Moblize.it 7); 10 more carry
+brings back about 12 parked questions (4, 1 and 7 in three of them); 10 more carry
 notes, and Michael quotes those to keep them parked. Rollback: revert, and old rules return at next start.
 
 **10. Long term.** Reversibility 5 of 5. Risk to watch: more cards for the owner. If that hurts, the answer is
@@ -255,7 +255,7 @@ the order on Needs you, not hiding questions again.
 
 - [x] **T1 (P1, human ~4h, CC ~15min)** Decision check in `src/shared/askLeftovers.ts`, second start time and wiring in `src/main/hive.ts`. Verify: `node --test test/ask-me-leftovers.test.cjs test/ask-me-replaced.test.cjs`, on Node 20
 - [x] **T2 (P1, human ~3h, CC ~15min)** Every text named in section 5. Verify: `node --test test/ask-me-leftovers.test.cjs test/house-rules.test.cjs test/card-triage.test.cjs test/ask-me-options.test.cjs`
-- [x] **T3 (P1, human ~3h, CC ~20min)** The behavior check with its five cases. Verify: `SKIPPED_EVAL=1 node --test test/skipped-questions-eval.test.cjs`, 3 of 3
+- [x] **T3 (P1, human ~3h, CC ~20min)** The behavior check with its seven cases. Verify: `SKIPPED_EVAL=1 node --test test/skipped-questions-eval.test.cjs`, 3 of 3
 - [x] **T4 (P2, human ~1h, CC ~5min)** `docs/FEATURES.md` lines 28 to 33 and 1155, `docs/ARCHITECTURE.md:337`, a "reversed" note on ask-me-leftovers.md D1 and D2, changelog
 
 ## Outside voice (Claude Plan subagent, native fallback)

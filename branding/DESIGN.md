@@ -829,8 +829,9 @@ card's chip also has the area in its tooltip ("Finance question, from Dwight").
     1 px `line-2` ring, 11.5 / 18 `ink`, 5 px apart; a longer answer wraps, start aligned,
     and the chip grows with it, corners 13 px, never wider than the card; pressed like a
     picked row, the Recommended tag inside at 16 px and 10 px, level with the first line); then its field, `.cth-input` at 30 px.
-    Parts 10 px apart. Any part may be left blank; Reply settles the whole ask and the
-    blank ones go to the team member through Michael.
+    Parts 10 px apart. Any part may be left blank; Reply settles the whole ask and Michael
+    asks the blank ones again at once (owner, 2026-12-24;
+    `docs/designs/skipped-questions-come-back.md`).
   - A picked option's question (its `note`, written by Michael) shows whole above the box,
     12 / 18 `ink-2`, wrapping, never clamped, and stays while the owner types; the box then
     reads "Your answer" (owner, 2026-11-05; `docs/designs/ask-me-answer-box.md`).
@@ -938,6 +939,16 @@ card's chip also has the area in its tooltip ("Finance question, from Dwight").
   emails like this without asking" checkbox when it made one, whose kind becomes an
   editable field once ticked; buttons Don't send, Ask for changes (a
   required note) and Approve (primary).
+- **Calendar cards** (CalendarHeldCards, owner, 2026-12-24; docs/designs/google-workspace.md): a
+  change, an invite or a cancellation held for the owner. Folded, the event and when it is. Open,
+  label and value lines (11.5 / 17, labels `ink-3`): Event, When ("First date" for a series), Repeats,
+  Calendar, then what changes; a move shows Old time and New time, a changed pattern Old pattern and
+  New pattern. Repeats is said either way ("No, this date only") unless Google could not be asked. An
+  invite adds Place and Video when the event has them. A cancellation says in `coral-text` whether it takes this date, every
+  date or the event; one line says whether Google emails the guests. Quiet links Open in Google
+  Calendar and, when it asks a new time, Find another time. Buttons Don't change, Ask for changes (a
+  required note, then Cancel and Send note) and Approve (primary). If the event moved while the card
+  waited, Approve makes nothing and the card shows the new time first.
 - **Report cards** (docs/designs/michael-replies.md, 14A): a scheduled outcome, such as
   the weekly money summary, is a card with a "Report" tag (`neutral-soft`, `ink-2`) after
   the questions. Same frame, file rows and reply; a secondary "Got it" clears it and sends
@@ -1866,11 +1877,40 @@ review 2026-11-03). Same card as §7.27a, with these changes:
 
 ### 7.27c The business dictionary (DictionaryView, WordPop)
 
-Its own tab, no bottom bar (docs/designs/dictionary-screen.md). Three columns on `card`: filters
-(196 px on `card-2`, the chosen one filled `ink`), the list, and the open entry (400 px, at most
-38%). Search is 38 px high and keeps at least 240 px: with an entry open in a small window, Sort and
-Add move to a second line. A row is a tick box, the name (600) and its meaning; the open one is
+Its own tab, no bottom bar (docs/designs/dictionary-screen.md). A row on top picks the way to read it:
+What happens when, House rules, Handbook, All entries (34 px, the chosen one `indigo-soft`), then the
+"17 to approve" pill (`coral-soft`) and Add. An office whose entries have no short lines yet opens on
+All entries. An entry opens beside any of the four (400 px, at most 38%), short words first, then "What
+your team follows". Names show with a capital first letter, and a member's department beside their name
+(§7.8).
+
+**All entries.** Three columns on `card`: filters (196 px on `card-2`, the chosen one filled `ink`), the list, and the open entry (400 px, at most
+38%). Search is 38 px high and keeps at least 240 px: with an entry open in a small window, Sort
+moves to a second line. A row is a tick box, the name (600) and its meaning; the open one is
 `indigo-soft`. The rules count, who and the date show only while no entry is open.
+
+**To approve** (owner, 2026-12-25; `DictionaryApprove`) is first in the filters, with a `coral-strong`
+count, only while something needs approval. One entry at a time on a card (`r-2xl`, at most 640 px) over
+`bg`: "1 of 17 to approve" with an `indigo` bar, the entry, and its Needs you card's own Approve
+(primary), Edit, Merge into and Reject. A decision shows for 0.8 seconds where the buttons were, with a
+2 px ring round the card (green for approved or merged, gray for rejected); then the next slides in and
+a line over it keeps saying what was done. Skip for now sits under the card beside the next name. No
+slide or pop under reduced motion. **Seen once so far**, under the three kinds in the filters, is the same screen for
+entries only one piece of work shows: a plain count, never coral. With nothing approved yet, a
+`neutral-soft` line over every tab says how many there are, with Read.
+
+**What happens when.** One row per situation: a 44 px topic dot, the situation (16 / 600) and what the
+team does as a pill: asks first `amber-soft`, never `neutral-soft`, always `green-soft`, each with an
+icon, so color is never alone. Search and topic pills above; what it leaves out is a link to All entries.
+**House rules.** Up to three columns in the same colors, each led by its count at 52 px, then rules with no
+short line in full, then the shared words as chips. **Handbook.** Two pages: the chapter in its color
+with the list of chapters, and its entries. Under 720 px they stack. Save as PDF is secondary and says
+Saved or "Not saved. Try again." beside it. The eight topics take the department colors (§3.4), with
+`departmentInk` for text and icons on them in light.
+
+**Short lines are ready.** A `coral-soft` line over the tabs with Check them opens one list: every new
+short line, Edit on each, then "Approve all 12" (primary) and Later. They show nowhere until approved,
+and the words the team follows never change here.
 
 A **marked word** (`.cth-word`) keeps the text's own color with a 1 px dotted `ink-3` underline;
 hover and open add an `indigo-soft` ground. Its meaning opens beside it: 340 px, `r-xl`, card
@@ -3359,6 +3399,7 @@ Needs you rework on `design/studio-v2`, through 2026-10-01). Each row is **Fix**
 | 2026-12-20 | Wide card: a long Needs you card (email or WhatsApp draft, Work style update, Report card) opens wide in the center beside the column, the indigo row where it was, header and buttons pinned, `t-read`; strip under 560 px; edits kept when it leaves; never remembered (§7.6, §7.8). |
 | 2026-12-21 | Web: speaking to Michael and meeting notes (app 0.6.9, issue 855) on the site, for owners. `/calendar` gains a Meetings section, "From the calendar to the work.", three pictured steps (the Today card with Join, the summary email, two board task cards) and a setup list for Zoom, Google Meet and Teams, plus a hero sentence and an FAQ question (§9.24); the board's `tcard` drawn there too (§9.13); the home FAQ asks "Can it take notes in my meetings?" (§9.19); the Ask Michael tile says how to speak instead of typing on Mac and Windows (§9.22); /security says the app never listens (§9.16). |
 | 2026-12-23 | Web: app 0.6.2 to 0.7.2 on the site, for owners: the four privacy choices (§9.15, §9.16), the whole weekly record with the owner's name and public email (§9.16, §9.19, §9.20), scam and change of bank checks, Watch anyone work in place of Talk 1:1 (§9.22), Antigravity in What goes to Claude, `/email`'s third column (§9.24), fallback v0.7.2. The studio and the office demo are rebuilt from 0.7.2, and the demo picks an industry and types the public email setup now requires. |
+| 2026-12-25 | App 0.7.4: the dictionary's four ways to read it, To approve, Seen once so far and the one check of short lines (§7.27c); calendar cards say when the event is and take Ask for changes, skipped questions are asked again at once, and names carry their department (§7.8). |
 
 ---
 

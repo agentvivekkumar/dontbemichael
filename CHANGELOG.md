@@ -8,6 +8,8 @@ Don't Be Michael keeps its own version line, starting at 0.0.1.
 
 ## [Unreleased]
 
+## [0.7.4] (2026-12-25)
+
 ### Added
 - **Three easier ways to read your business dictionary.** What happens when shows a situation and what your team does then. House rules counts what they ask you first, never do and always do. The Handbook puts every entry in chapters, and saves as a PDF you can print or share. The full list is still there under All entries. Michael writes the short lines these need, for a new entry with its card and for the ones you already approved; you check those once, all together, and the words your team follows don't change. Every entry's name now shows with a capital first letter, however it was sent in.
 - **Approve dictionary entries on the Dictionary screen.** To approve, with a red count, shows every entry that needs your approval one at a time, with the same buttons as its card. Each decision shows clearly on the entry before the next one slides in, and Skip for now leaves one for later. The cards still come to Needs you, and one with nothing left to decide closes itself.
