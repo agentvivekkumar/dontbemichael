@@ -79,7 +79,6 @@ test('each pattern and end, and what is refused before Google is called', async 
     assert.equal(await made({ repeats: 'every_2_weeks' }), 'RRULE:FREQ=WEEKLY;INTERVAL=2');
     assert.equal(await made({ repeats: 'monthly' }), 'RRULE:FREQ=MONTHLY');
     assert.equal(await made({ repeats: 'yearly', start: '2026-12-30', end: '2026-12-31', time_zone: undefined, repeat_until: '2030-12-30' }), 'RRULE:FREQ=YEARLY;UNTIL=20301230', 'all day needs no zone');
-    assert.match(await made({ repeats: 'weekly', repeat_until: '2028-02-29' }), /UNTIL=202803/, 'a real leap day');
     const before = o.calls.length;
     assert.match(await made({ repeats: 'weekly', time_zone: undefined }), /needs time_zone/);
     assert.match(await made({ repeats: 'weekly', time_zone: 'Central' }), /IANA/);
@@ -87,11 +86,21 @@ test('each pattern and end, and what is refused before Google is called', async 
     assert.match(await made({ repeats: 'constructor' }), /repeats must be one of/);
     assert.match(await made({ repeats: 'weekly', repeat_until: '2026-12-29' }), /before the event's first date/);
     assert.match(await made({ repeats: 'weekly', repeat_until: '2027-03-31', repeat_count: 4 }), /not both/);
-    // A day that doesn't exist would roll into the next month, past what was asked (0.7.4 outside review).
-    for (const day of ['2027-02-30', '2027-04-31', '2027-02-29']) assert.match(await made({ repeats: 'weekly', repeat_until: day }), /repeat_until must be a date/, day);
-    assert.match(await made({ start: '2027-02-30T10:00:00', end: '2027-02-30T11:00:00' }), /start must be a date/);
     assert.match(await made({ repeats: 'weekly', repeat_count: 1 }), /from 2 to 730/);
     assert.match(await made({ repeat_until: '2027-03-31' }), /Give repeats/);
+    assert.equal(o.calls.length, before, 'nothing was made');
+  } finally { o.done(); }
+});
+
+test('a date that is not on the calendar is refused, never moved into the next month', async () => {
+  // Value: protects=a series ends on the day asked for; fails_when=February 30 passes and becomes a day in March, for a new series, a changed one or a start; why_new=0.7.4 outside review; seam=calendar tools with a fake Google
+  const o = office('send');
+  try {
+    const made = async (more) => { const r = await o.ask('calendar_create_event', { ...call, ...more }); return r.status === 200 ? o.calls.at(-1).body.recurrence?.[0] : r.body.error; };
+    assert.match(await made({ repeats: 'weekly', repeat_until: '2028-02-29' }), /UNTIL=202803/, 'a real leap day');
+    const before = o.calls.length;
+    for (const day of ['2027-02-30', '2027-04-31', '2027-02-29']) assert.match(await made({ repeats: 'weekly', repeat_until: day }), /repeat_until must be a date/, day);
+    assert.match(await made({ start: '2027-02-30T10:00:00', end: '2027-02-30T11:00:00' }), /start must be a date/);
     assert.equal(o.calls.length, before, 'nothing was made');
   } finally { o.done(); }
 });

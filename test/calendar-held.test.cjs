@@ -541,7 +541,7 @@ test('an event called off while its card waited is never changed and never email
   } finally { rmSync(o.dir, { recursive: true, force: true }); }
 });
 
-test('the title of an event never reaches a member inside the app\'s own words', async () => {
+test('a message from the app never quotes the title of an event', async () => {
   // Value: protects=words an outsider wrote as a title are never read as the app's instructions; fails_when=any message about a held change quotes the title; why_new=0.7.4 outside review; seam=CalendarHeldStore tell
   const dir = mkdtempSync(join(tmpdir(), 'cal-title-'));
   try {
