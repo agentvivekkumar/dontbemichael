@@ -798,7 +798,10 @@ the rest of People.
 
 **Our own relay** (the owner's choice). A very small program on the internet, one for every office, that joins two calls and
 passes sealed bytes between them (`relay/`). Employees need nothing but the invite code. It runs in the app maker's
-Cloudflare account, under a name we own, so it can move without breaking copies of the app that know the address.
+Cloudflare account, under a name we own, so it can move without breaking copies of the app that know the address. If Cloudflare
+says no, it moves to a small rented server. Google Cloud would cost about $44 a month, cuts every connection after an hour, and
+has a similar rule in its terms ([connections](https://docs.cloud.google.com/run/docs/triggering/websockets),
+[prices](https://cloud.google.com/run/pricing), [terms](https://cloud.google.com/terms/service-terms), read once 2026-12-29).
 
 | Considered | Why not |
 |---|---|
@@ -981,6 +984,8 @@ someone asks.
 | "The owner said so" outranks every source | The owner still does. A person's word counts only in their area | Every agent | The person's name on a decision |
 
 ## Decisions for the owner
+
+Settled 2026-12-29: every office uses our one shared relay for now. Businesses don't run their own.
 
 Settled 2026-12-28: people outside the office connect through our own relay, only those the owner allows, and it goes online
 in a separate step; a joined person's cards go to them alone, with one line for the owner; people who can only view may ask
