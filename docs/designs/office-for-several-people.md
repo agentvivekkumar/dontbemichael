@@ -529,6 +529,10 @@ passwords.
 3. A card on the owner's Needs you shows a six digit number, and her screen shows the same one. If they match, the owner
    chooses **Let in**. From then on her app opens straight into marketing.
 
+That card is always first on Needs you and always open, also when the office has stopped and every other card waits behind it,
+because someone is waiting at their screen. If the owner is typing an answer, the page stays still and shows "1 new above"
+(owner, 2026-12-29, after the card was missed in the trial with a second Mac).
+
 She is never asked about the business, its industry or its team: those are the owner's steps, and her window gets what she
 needs from the office, such as its name, the areas she runs and their agents (owner, 2026-12-29). While joining is hidden in
 releases, so is this first screen, and setup starts with the business as before.

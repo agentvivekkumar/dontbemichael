@@ -23,7 +23,13 @@ const card = (id: string, minutes: number, extra: Record<string, unknown> = {}, 
 const quiet = (v: unknown = null) => { const r = Promise.resolve(v); return Object.assign(() => {}, { then: r.then.bind(r), catch: r.catch.bind(r) }); };
 const none = (): null => null;
 const wait = (ms: number): Promise<void> => new Promise((r) => { setTimeout(r, ms); });
+/** Someone asking to join, and a stop only the owner can fix. */
+let joining: Record<string, unknown>[] = [];
+let stop: Record<string, unknown> | null = null;
+const stopHears = new Set<(v: unknown) => void>();
 const base: Record<string, unknown> = {
+  doorState: () => Promise.resolve({ doors: [], joining: [...joining], others: [], elsewhere: [] }),
+  officeBreakView: () => Promise.resolve(stop), onOfficeBreak: (hear: (v: unknown) => void) => { stopHears.add(hear); return () => { stopHears.delete(hear); }; },
   rosterReadSync: none, harnessHomeSync: none, askFileNames: () => Promise.resolve({}),
   hiveTasks: () => Promise.resolve({ tasks: JSON.parse(JSON.stringify(cards)) }),
   hivePatchTask: async (id: string, patch: { humanQA: Card['humanQA'] }) => { cards = cards.map((c) => (c.id === id ? { ...c, humanQA: patch.humanQA } : c)); await wait(60); return { ok: true, landed: true }; },
@@ -81,6 +87,8 @@ const set = (field: HTMLTextAreaElement, v: string): void => {
   scroll: async (top: number) => { box().scrollTop = top; await wait(80); },
   arrive: async (...ids: string[]) => { cards = [...ids.map((id, i) => card(id, i, {}, i ? 'ryan' : 'kelly')), ...cards]; refreshNeedsYou(); await until(() => ids.every((id) => !!el(id)), `${ids} arrive`); await still(350); },
   leave: async (...ids: string[]) => { cards = cards.filter((c) => !ids.includes(c.id)); refreshNeedsYou(); await until(() => ids.every((id) => !el(id) || !!el(id)!.querySelector('[data-wide-gone]') || !!el(id)!.closest('[data-wide-gone]')), `${ids} leave`); await still(350); },
+  join: async () => { joining = [{ id: 'j1', personId: 'p1', person: 'Dana', computer: 'Danas-Laptop', check: '123 456', at: Date.now(), replaces: null }]; refreshNeedsYou(); await until(() => !!document.querySelector('[data-join-card]'), 'the join request shows'); await still(350); },
+  stop: async () => { stop = { until: null, checking: false, reason: 'signin', again: false }; for (const hear of stopHears) hear(stop); await until(() => !el('mine'), 'the other cards fold behind the stop'); await still(350); },
   answeredInChat: async (id: string) => { cards = cards.map((c) => (c.id === id ? { ...c, humanQA: [{ ...c.humanQA[0], a: 'Yes', answeredAt: at(0) }] } : c)); refreshNeedsYou(); await still(350); },
   view: async (floorView: string) => { useStore.setState({ floorView } as never); await wait(120); },
   /** What each moment looked like while something slow ran. */
@@ -89,7 +97,9 @@ const set = (field: HTMLTextAreaElement, v: string): void => {
     const top = (id: string): number | null => { const r = el(id)?.getBoundingClientRect(); return r ? Math.round(r.top) : null; };
     const b = box().getBoundingClientRect();
     const open = document.querySelector<HTMLElement>('.cth-askme-card.is-open');
+    const join = document.querySelector<HTMLElement>('[data-join-card]')?.getBoundingClientRect();
     return {
+      joinInView: !!join && join.top >= b.top - 1 && join.bottom <= b.bottom, joinTop: join ? Math.round(join.top) : null, behind: /\d+ more cards? waits? until/.exec(box().innerText)?.[0] ?? null,
       open: open?.dataset.askmeId ?? null, openInView: !!open && open.getBoundingClientRect().top >= b.top - 1 && open.getBoundingClientRect().top < b.bottom,
       focus: document.activeElement?.tagName, typed: open ? [...open.querySelectorAll('textarea')].map((f) => f.value).filter(Boolean) : [],
       picked: open?.querySelectorAll('.is-on').length ?? 0, above: document.querySelector('.cth-new-above')?.textContent ?? null,

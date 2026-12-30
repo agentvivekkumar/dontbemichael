@@ -142,7 +142,8 @@ export function AskMeTab({ onNewAbove }: {
   const restFolded = blockers > 0 && !showRest;
   // Notices fold with the asks, so the line counts them too: otherwise a
   // notice alone behind a blocker had no line and no way to show it.
-  const restCount = Math.max(0, needsCount - blockers) + noticeCount;
+  // Someone waiting to be let in is never behind it (JoinCards).
+  const restCount = Math.max(0, needsCount - blockers - door.joining.length) + noticeCount;
   const onBreak = !!useOfficeBreak();
   // The office opening (the team clocking in) or closing (closing time): the
   // asks are read only until it is open (askLock below).
@@ -301,7 +302,6 @@ export function AskMeTab({ onNewAbove }: {
     ...scheduleRequests.map((r) => ({ key: `schedule:${r.id}`, dept: deptOf(r.agentId) })),
     ...researchKept.map((k) => ({ key: `kept:${k.id}`, dept: deptOf(k.from) })),
     ...areaHeld.map((h) => ({ key: `area:${h.id}`, dept: deptOf(h.from) })),
-    ...door.joining.map((w) => ({ key: `join:${w.id}`, dept: null })),
     ...personAsks.map((h) => ({ key: `person:${h.id}`, dept: h.agent ? deptOf(h.agent.id) : null })),
     ...offers.map((o) => ({ key: `offer:${decisionId(o.key, o.agentId)}`, dept: deptOf(o.agentId) })),
     ...proposals.map((p) => ({ key: `mail:${p.id}`, dept: deptOf(p.agentId) })),
@@ -436,7 +436,7 @@ export function AskMeTab({ onNewAbove }: {
   // And it keeps its place on screen while other cards come and go.
   const endRef = useRef<HTMLDivElement>(null);
   const visibleKeys = useRef<readonly string[]>([]);
-  visibleKeys.current = cards.filter((c) => !hidden.has(c.key)).map((c) => c.key);
+  visibleKeys.current = [...door.joining.map((w) => `join:${w.id}`), ...cards.filter((c) => !hidden.has(c.key)).map((c) => c.key)];
   const { above, showAbove } = useHeldPlace({ root: rootRef, end: endRef, keys: visibleKeys, active: openId !== undefined, stickyTop: rowHeight, drawn: !restFolded });
   useEffect(() => { onNewAbove?.(above ? { count: above, show: showAbove } : null); }, [above, showAbove, onNewAbove]);
   // "N waiting on you" on a Today event (E4b): every card shown, the first one opened and in view.
@@ -600,6 +600,8 @@ export function AskMeTab({ onNewAbove }: {
       )}
       <div role="status" className="cth-sr-only">{filterStatus}</div>
       <TodayPressStatus />
+      {/* First of all, a stop included: someone waits at their screen. */}
+      <JoinCards joining={door.joining} refresh={refreshNeedsYou} />
       <OfficeBreakCard />
       <EngineSetupCard status={engineCard ? engineSetup : null} />
       {restFolded ? (
@@ -645,7 +647,6 @@ export function AskMeTab({ onNewAbove }: {
       <ResearchKeptCards kept={researchKept} refresh={refreshNeedsYou} look={memberLook} hiddenIds={hiddenOf('kept:')} fold={foldFor('kept:')} />
       {/* What an agent may be told depends on who it works for (areaCheck.ts). */}
       <AreaHeldCards held={areaHeld} refresh={refreshNeedsYou} look={memberLook} hiddenIds={hiddenOf('area:')} fold={foldFor('area:')} />
-      <JoinCards joining={door.joining} refresh={refreshNeedsYou} hiddenIds={hiddenOf('join:')} fold={foldFor('join:')} />
       <PersonAskCards held={personAsks} refresh={refreshNeedsYou} hiddenIds={hiddenOf('person:')} fold={foldFor('person:')} />
       <WorkStyleUpdateCards offers={offers} look={memberLook} hiddenIds={hiddenOf('offer:')} fold={foldFor('offer:')} />
       <MailProposalCards proposals={proposals} refresh={refreshNeedsYou} look={memberLook} hiddenIds={hiddenOf('mail:')} fold={foldFor('mail:')} />
