@@ -85,7 +85,7 @@ test('Who talks to whom is hidden: an office left on it opens on Office, and a l
   assert.deepEqual(r, { first: 'office', fixed: 'office', linked: 'office', saved: 'office' });
   const app = read('src/renderer/src/App.tsx');
   assert.match(app, /\{floorView === 'graph' && \(\s*<MemoryGraphPanel godId=\{godId\} onJumpToMemory=\{\(id\) => useStore\.getState\(\)\.openAgentMemory\(id\)\} \/>/);
-  assert.match(read('src/renderer/src/shell/TopBar.tsx'), /\{SHOW_WHO_TALKS && tab\('graph', t\('floorView\.graph'\)\)\}/);
+  assert.match(read('src/renderer/src/shell/TopBar.tsx'), /\{SHOW_WHO_TALKS && !EMPLOYEE && tab\('graph', t\('floorView\.graph'\)\)\}/);
 });
 
 test('clicking an agent in the graph opens its memory on Michael\'s panel', () => {

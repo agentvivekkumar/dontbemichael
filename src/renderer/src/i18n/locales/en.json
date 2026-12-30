@@ -252,7 +252,8 @@
       "missing": "This card was already answered.",
       "empty": "Write an answer first.",
       "gone": "That agent is no longer on the team. Reject this, or give the work to someone else.",
-      "failed": "That didn't work, and nothing was sent. Try again."
+      "failed": "That didn't work, and nothing was sent. Try again.",
+      "file": "The file couldn't be opened."
     },
     "keptTitle": {
       "name": "{{name}} needs your OK to search a name",
@@ -4157,6 +4158,7 @@
   "staff": {
     "theOffice": "the office",
     "runs": "Runs {{areas}}",
+    "sees": "Can view {{areas}}",
     "joinTitle": "Join an office",
     "code": "Invite code",
     "codeTip": "The owner of the office makes it in Settings, People. It works once, for one day. You have to be on the same network as the office computer, unless the owner lets you connect from outside.",
@@ -4188,14 +4190,10 @@
     "leaveYes": "Leave",
     "connected": "Connected",
     "notConnected": "Not connected",
-    "needs": "Needs you",
-    "work": "Work",
     "files": "Files",
     "agents": "Agents",
     "askEmpty": "Ask a question or give your agents work.",
     "askEmptyView": "Ask a question about what you can view.",
-    "write": "Write to {{name}}",
-    "send": "Send",
     "ownerReads": "The owner can read this conversation.",
     "askOwner": "Ask the owner",
     "turn": {
@@ -4205,35 +4203,17 @@
       "working": "Being worked on."
     },
     "failed": "That didn't work. Try again.",
-    "failedAway": "The office can't be reached, so nothing was sent.",
-    "failedMany": "You've sent a lot in a short time. Try again in a while.",
-    "needsEmpty": "Nothing waits for you.",
-    "need": {
-      "email": "{{agent}} wants to send an email",
-      "whatsapp": "{{agent}} wants to send a WhatsApp message",
-      "github": "{{agent}} wants to change something on GitHub",
-      "calendar": "{{agent}} wants to change the calendar",
-      "command": "{{agent}} wants to run a command",
-      "question": "{{agent}} has a question"
+    "askFailed": {
+      "failed": "That didn't go through. Try again.",
+      "away": "The office can't be reached, so nothing was sent.",
+      "tooMany": "You've sent a lot in a short time. Try again in a while.",
+      "notSaved": "The office couldn't save your message. Try again.",
+      "notAllowed": "You can't write to the office any more. Ask the owner.",
+      "files": "You can send up to 10 files at once.",
+      "big": "These files are too big together. The limit is 25 MB.",
+      "kind": "One of these files can't be sent. Pictures, PDFs, documents, spreadsheets and text files work."
     },
-    "to": "To",
-    "cc": "Copy to",
-    "from": "From",
-    "subject": "Subject",
-    "card": "Card",
-    "about": "About",
-    "message": "Message",
     "download": "Download",
-    "exact": "See the exact change",
-    "answer": "Your answer",
-    "addWords": "Add something, if you like",
-    "sendAnswer": "Send answer",
-    "whatChange": "What should change?",
-    "sendBack": "Send back",
-    "decline": "Decline",
-    "changes": "Ask for changes",
-    "approve": "Approve",
-    "approveSend": "Approve and send",
     "needFailed": {
       "away": "The office can't be reached, so nothing was decided.",
       "gone": "This was already decided, or now waits for the owner.",
@@ -4244,16 +4224,6 @@
       "runs": "This kind of file can run something on your computer, so it isn't saved. Ask the owner for it.",
       "busy": "The office is still busy with your last request. Try again in a moment."
     },
-    "workEmpty": "No work yet.",
-    "status": {
-      "doing": "In progress",
-      "waiting": "Waiting",
-      "todo": "Next",
-      "done": "Done"
-    },
-    "waitingOn": "waiting on {{what}}",
-    "noDetail": "Nothing more on this card.",
-    "showAll": "Show all {{count}}",
     "viewOnly": "{{area}}, view only",
     "now": {
       "working": "Working",

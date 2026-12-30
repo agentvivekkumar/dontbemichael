@@ -19,11 +19,13 @@ import { privateRoot } from '../shared/agentPrivatePaths';
 import { closestFolders } from '../shared/areaCheck';
 import { askAsText, cardText, isAnswered, isWithdrawn, readAskShape, withoutDetail } from '../shared/askMeRouting';
 import { cardReplyEmail, isGroup, isWhatsApp, type MailProposal } from '../shared/mailProposals';
+import { attachmentKind } from '../shared/attachmentKind';
+import { isNextAt } from '../shared/cardGuards';
 import type { HeldWrite } from '../shared/github';
 import type { HeldCalendarChange } from '../shared/google';
 import type { MemberAsk } from '../shared/memberAsks';
 import {
-  DOOR_VERSION, aboutMoney, isDoorAction, looksSuspicious, type JoinWaiting, type NeedChoice, type OfficeAgent, type OfficeCard, type OfficeFile, type OfficeFileView,
+  ASK_BYTES_MAX, ASK_FILES_MAX, DOOR_VERSION, aboutMoney, isDoorAction, isLive, looksSuspicious, type JoinWaiting, type NeedChoice, type OfficeAgent, type OfficeCard, type OfficeFile, type OfficeFileView,
   type OfficeNeed, type OfficeView, type OthersWaiting, type PersonDoor
 } from '../shared/officeDoor';
 import { areasRunBy, areasViewedBy, personMay, personMayGiveWork, personMayMessageMichael, type OfficePeople, type OfficePerson } from '../shared/officePeople';
@@ -83,6 +85,11 @@ interface DoorFile {
 interface Ask { q?: unknown; kind?: unknown; options?: unknown; parts?: unknown; [k: string]: unknown }
 interface Card { id: string; title?: string; status?: string; assignee?: string; description?: string; result?: string; createdAt?: string; closedAt?: string; waitingOn?: unknown; humanQA?: Ask[]; [k: string]: unknown }
 
+/** What they changed on a card before they decided, and what they wrote. */
+export interface DecideWords { subject?: string; body?: string; files?: number[]; people?: number[]; note?: string }
+/** A file sent with a message to Michael: its name is only a label. */
+export interface AskFile { name: string; ending: string; bytes: Buffer }
+
 export interface DoorDeskDeps {
   home: () => string | null;
   org: () => OfficePeople;
@@ -100,16 +107,18 @@ export interface DoorDeskDeps {
   commands: () => MemberAsk[];
   /** An email it answers came from someone the office marked as a suspect. */
   suspectMail: (p: MailProposal) => boolean;
+  /** A mailbox's address, for the card. */
+  address?: (mailbox: string) => string | undefined;
   /** An attached file's bytes, checked against what was proposed. */
   attachment: (proposalId: string, index: number) => { name: string; bytes: Buffer } | null;
   /** The same handlers the owner's window uses, with this person's name on
    *  what the agent is told and on the record. */
-  decide: (person: OfficePerson, area: string, kind: OfficeNeed['kind'], id: string, choice: NeedChoice, words: { body?: string; note?: string }) => Promise<{ ok: boolean; why?: string }>;
+  decide: (person: OfficePerson, area: string, kind: OfficeNeed['kind'], id: string, choice: NeedChoice, words: DecideWords) => Promise<{ ok: boolean; why?: string }>;
   answer: (person: OfficePerson, area: string, card: Card, index: number, words: string, picked?: number) => boolean;
   /** Whether an email or message they changed is about money, whatever the
    *  words; null when it could not be told. */
   money: (text: string) => Promise<boolean | null>;
-  desk: { ask: (personId: string, text: string) => { ok: boolean; why?: string }; askOwner: (personId: string, id: string) => boolean; conversation: (personId: string) => PersonTurn[] };
+  desk: { ask: (personId: string, text: string, files: AskFile[]) => { ok: boolean; why?: string }; askOwner: (personId: string, id: string) => boolean; conversation: (personId: string) => PersonTurn[] };
   record: (by: { id: string; name: string } | null, did: 'approved' | 'declined' | 'changed' | 'stopped', about: string) => void;
   random?: (n: number) => Buffer;
   now?: () => number;
@@ -323,7 +332,7 @@ export class DoorDesk {
       const says = [p.subject, p.body, p.approved?.subject, p.approved?.body, p.to, p.cc, ...files, ...people, ...(p.promises ?? [])];
       // An email it passes on, or files it takes from the mailbox, hold words
       // nobody here has read.
-      add(p.agentId, !!p.forward || !!p.attachFrom?.length || aboutMoney(...says) || looksSuspicious(...says) || this.deps.suspectMail(p), () => mailNeed(p, files));
+      add(p.agentId, !!p.forward || !!p.attachFrom?.length || aboutMoney(...says) || looksSuspicious(...says) || this.deps.suspectMail(p), () => mailNeed(p, this.deps.address?.(p.mailbox) ?? p.mailbox));
     }
     for (const h of this.deps.github()) {
       const input = textIn(h.input);
@@ -333,7 +342,7 @@ export class DoorDesk {
       const warned = h.flags.some((f) => f !== 'public' && f !== 'delete') || h.files.length > GITHUB_FILES || detail.length > DETAIL_MAX;
       add(h.agentId, warned || /visib|collaborat|setting|secret|delete_repo/i.test(h.tool) || aboutMoney(h.says, input) || looksSuspicious(h.says, input), () => ({
         id: h.id, kind: 'github', agent: h.agentId, at: h.created, about: line(h.says, 200) || h.repo,
-        facts: [`${h.repo}, ${h.branch}`, ...(h.visibility === 'public' ? ['Public repo: anyone will see this.'] : []), ...(h.flags.includes('delete') ? ['Deletes a file.'] : []), ...h.files], detail, choices: ['approve', 'changes', 'decline']
+        item: { id: h.id, agentId: h.agentId, tool: h.tool, hash: '', repo: h.repo, branch: h.branch, files: h.files, flags: h.flags, visibility: h.visibility, says: h.says, input: h.input, state: h.state, created: h.created }, choices: ['approve', 'changes', 'decline']
       }));
     }
     for (const h of this.deps.calendar()) {
@@ -343,7 +352,7 @@ export class DoorDesk {
     for (const a of this.deps.commands()) {
       // Outside an agent's own limits it could reach other areas.
       add(a.agentId, a.outside || !SHELL_TOOLS.has(a.tool) || !a.losses?.length || aboutMoney(a.command), () => ({
-        id: a.id, kind: 'command', agent: a.agentId, at: a.created, about: line(a.plain || a.says, 300), detail: a.command, choices: ['approve', 'decline']
+        id: a.id, kind: 'command', agent: a.agentId, at: a.created, about: line(a.plain || a.says, 300), item: commandItem(a), choices: ['approve', 'decline']
       }));
     }
     const all = ((this.deps.tasks() ?? []) as Card[]).filter((c) => c && typeof c.id === 'string' && c.status !== 'triage' && c.status !== 'done');
@@ -401,20 +410,21 @@ export class DoorDesk {
     const views = areasViewedBy(org, personId).filter((a) => !runs.includes(a));
     const cards = (this.deps.boardOf(personId) as Card[]).filter((c) => c && typeof c.id === 'string' && typeof c.assignee === 'string' && personMay(org, personId, 'seeCards', c.assignee));
     const team = this.deps.agents();
+    const god = team.find((a) => a.id === this.deps.godId());
+    const needs = this.waitingForPeople().filter((w) => w.person.id === personId).map((w) => w.need).sort((a, b) => b.at - a.at);
+    const asked = new Set(needs.filter((n) => n.kind === 'question').map((n) => n.id));
     const agents = [...runs, ...views].flatMap((area) => area.members.flatMap((id): OfficeAgent[] => {
       const a = team.find((x) => x.id === id);
       if (!a) return [];
-      const doing = cards.find((c) => c.assignee === id && c.status === 'doing');
       return [{
-        id, name: a.name?.trim() || id, role: line(a.role, 120), areaId: area.id, runs: runs.includes(area), now: a.archived ? 'away' : a.status === 'working' ? 'working' : 'free', doing: doing ? line(doing.title, 160) : null,
+        id, name: a.name?.trim() || id, role: line(a.role, 120), areaId: area.id, runs: runs.includes(area), now: a.archived ? 'away' : a.status === 'working' ? 'working' : 'free', status: live(a.status),
         ...(a.character ? { character: a.character } : {}), ...(a.dept ?? area.dept ? { dept: a.dept ?? area.dept } : {})
       }];
     }));
-    const needs = this.waitingForPeople().filter((w) => w.person.id === personId).map((w) => w.need).sort((a, b) => b.at - a.at);
     return {
-      me: { id: me.id, name: me.name, business: this.deps.business(), michael: this.deps.michael(), mayAsk: personMayMessageMichael(org, personId), runs: personMayGiveWork(org, personId) },
+      me: { id: me.id, name: me.name, business: this.deps.business(), michael: this.deps.michael(), ...(god?.character ? { michaelLook: god.character } : {}), michaelStatus: live(god?.status), mayAsk: personMayMessageMichael(org, personId), runs: personMayGiveWork(org, personId) },
       areas: [...runs.map((a) => ({ id: a.id, name: a.name, runs: true })), ...views.map((a) => ({ id: a.id, name: a.name, runs: false }))],
-      agents, needs, turns: this.deps.desk.conversation(personId), cards: cards.map(cardView).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 500)
+      agents, needs, turns: this.deps.desk.conversation(personId), cards: cards.map((c) => cardView(c, asked)).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 500)
     };
   }
 
@@ -524,21 +534,23 @@ export class DoorDesk {
   // — one request —
 
   /** Everything but `watch`, which the server keeps open. */
-  async handle(key: string, m: Record<string, unknown>, at: { office: string; outsideOf?: string } = { office: '' }): Promise<DoorReply> {
+  async handle(key: string, m: Record<string, unknown>, at: { office: string; outsideOf?: string } = { office: '' }, bytes?: Buffer): Promise<DoorReply> {
     const act = m.do;
     if (!isDoorAction(act)) return NO;
     if (m.v !== DOOR_VERSION) return { head: { ok: false, why: 'version' } };
     const me = this.personOf(key);
     if (!me) return act === 'join' ? this.join(key, m, at.office, at.outsideOf) : { head: { ok: false, why: 'unknown' } };
     if (!this.mayComeFrom(at.outsideOf, me.id)) return NO;
-    if (act !== 'leave' && this.tooMuch(me.id, COST[act] ?? 1)) return { head: { ok: false, why: 'busy' } };
+    if (act !== 'leave' && this.tooMuch(me.id, bytes ? COST.file! : COST[act] ?? 1)) return { head: { ok: false, why: 'busy' } };
     const org = this.deps.org();
     switch (act) {
       case 'hello': case 'ping': return yes();
       case 'join': return yes({ state: 'in', business: this.deps.business() });
       case 'leave': this.signOut(me.id, { id: me.id, name: me.name }); return yes();
       case 'ask': {
-        const r = this.deps.desk.ask(me.id, str(m.text, 20_000));
+        const files = askFiles(m.files, bytes);
+        if (typeof files === 'string') return { head: { ok: false, why: files } };
+        const r = this.deps.desk.ask(me.id, str(m.text, 20_000), files);
         return r.ok ? yes() : { head: { ok: false, why: r.why ?? 'no' } };
       }
       case 'askOwner': return this.deps.desk.askOwner(me.id, str(m.id, 80)) ? yes() : NO;
@@ -584,21 +596,32 @@ export class DoorDesk {
     // A yes carries no words: there would be nobody to read them first.
     const note = choice === 'approve' ? '' : str(m.note, NOTE_MAX).trim();
     if (choice === 'changes' && !note) return NO;
-    const body = w.need.body !== undefined && typeof m.body === 'string' ? m.body.slice(0, 100_000) : undefined;
-    if (body !== undefined && choice === 'approve') {
-      if (!body.trim()) return NO;
+    const mail = w.need.kind === 'email' || w.need.kind === 'whatsapp' ? w.need.item as MailProposal : null;
+    const was = mail && { subject: mail.subject, body: mail.approved?.body ?? mail.body };
+    const body = mail && typeof m.body === 'string' ? m.body.slice(0, 100_000) : undefined;
+    const subject = mail && w.need.kind === 'email' && typeof m.subject === 'string' ? m.subject.slice(0, 1000) : undefined;
+    // Who and what they left on it. A list that isn't one is refused: guessing
+    // would send it to someone they took off.
+    const files = left(m.files, mail?.files?.items.length ?? 0);
+    const people = left(m.people, mail?.people?.length ?? 0);
+    if (files === null || people === null || (choice === 'approve' && people?.length === 0)) return NO;
+    if (was && choice === 'approve') {
+      if ((body !== undefined && !body.trim()) || (subject !== undefined && !subject.trim())) return NO;
       // Their own words can make it one of the owner's.
-      if (body !== w.need.body) {
-        if (aboutMoney(body) || looksSuspicious(body)) return { head: { ok: false, why: 'money' } };
+      const said = [subject !== was.subject ? subject : '', body !== was.body ? body : ''].filter(Boolean).join('\n');
+      if (said) {
+        if (aboutMoney(said) || looksSuspicious(said)) return { head: { ok: false, why: 'money' } };
         // No list of words catches everything, so new words are read as well.
-        if (body.length > CHECKED_MAX) return { head: { ok: false, why: 'long' } };
-        const money = await this.moneyIn(me.id, body);
+        if (said.length > CHECKED_MAX) return { head: { ok: false, why: 'long' } };
+        const money = await this.moneyIn(me.id, said);
         if (money !== false) return { head: { ok: false, why: money ? 'money' : 'unread' } };
         // It took a moment: still theirs, and still the same card.
-        if (this.personOf(key)?.id !== me.id || !this.mayComeFrom(outsideOf, me.id) || this.open(me.id, w.need.kind, w.need.id)?.need.body !== w.need.body) return { head: { ok: false, why: 'gone' } };
+        if (this.personOf(key)?.id !== me.id || !this.mayComeFrom(outsideOf, me.id) || JSON.stringify(this.open(me.id, w.need.kind, w.need.id)?.need.item) !== JSON.stringify(w.need.item)) return { head: { ok: false, why: 'gone' } };
       }
     }
-    const r = await this.deps.decide(me, w.area, w.need.kind, w.need.id, choice, { ...(body !== undefined ? { body } : {}), ...(note ? { note } : {}) });
+    const r = await this.deps.decide(me, w.area, w.need.kind, w.need.id, choice, {
+      ...(body !== undefined ? { body } : {}), ...(subject !== undefined && subject !== was?.subject ? { subject } : {}), ...(files ? { files } : {}), ...(people ? { people } : {}), ...(note ? { note } : {})
+    });
     return r.ok ? yes() : { head: { ok: false, why: 'failed', words: line(r.why, 300) } };
   }
 }
@@ -611,36 +634,84 @@ function textIn(v: unknown, depth = 0): string {
   return Object.values(v).map((x) => textIn(x, depth + 1)).join('\n');
 }
 
-function mailNeed(p: MailProposal, files: string[]): OfficeNeed {
-  const chat = isWhatsApp(p);
+/** Which of a card's files or people are still on it, by place: undefined when
+ *  nothing was said, null when it makes no sense. */
+function left(v: unknown, of: number): number[] | undefined | null {
+  if (v === undefined || !of) return undefined;
+  return Array.isArray(v) && v.length <= of && new Set(v).size === v.length && v.every((n) => Number.isInteger(n) && n >= 0 && n < of) ? v as number[] : null;
+}
+/** The files sent with a message, cut out of the bytes that came with it; or
+ *  why they are not taken. What each one is comes from its bytes. */
+function askFiles(v: unknown, bytes?: Buffer): AskFile[] | 'no' | 'kind' | 'big' {
+  if (v === undefined && !bytes) return [];
+  if (!Array.isArray(v) || !v.length || v.length > ASK_FILES_MAX || !bytes) return 'no';
+  if (bytes.length > ASK_BYTES_MAX) return 'big';
+  const out: AskFile[] = [];
+  let at = 0;
+  for (const f of v as Array<{ name?: unknown; size?: unknown } | null>) {
+    const size = f?.size;
+    if (typeof size !== 'number' || !Number.isInteger(size) || size < 1 || at + size > bytes.length) return 'no';
+    const part = bytes.subarray(at, at += size);
+    const name = line(basename(str(f?.name, 300).replace(/\\/g, '/')), 160) || 'file';
+    const kind = attachmentKind(part, name);
+    if (!kind) return 'kind';
+    out.push({ name, ending: kind.ending, bytes: part });
+  }
+  return at === bytes.length ? out : 'no';
+}
+const live = (v: unknown): OfficeAgent['status'] => (isLive(v) ? v : 'idle');
+/** The last part of a folder on the office computer: the rest is nobody's business. */
+const last = (p: unknown): string => str(p, 4000).split(/[\\/]/).filter(Boolean).pop() ?? '';
+
+/** The email or message as the owner's card draws it. The email it answers is
+ *  named, not linked: this person has no way into the mailbox. */
+function mailNeed(p: MailProposal, address: string): OfficeNeed {
+  const answers = p.theirLast?.label ?? cardReplyEmail(p)?.label;
   return {
-    id: p.id, kind: chat ? 'whatsapp' : 'email', agent: p.agentId, at: p.createdAt, about: line(p.subject, 200),
-    to: isGroup(p) ? (p.people ?? []).map((x) => `${x.name} <${x.email}>${x.line ? `: ${x.line}` : ''}`) : [p.contact?.name ? `${p.contact.name} (${p.contact.phone ?? p.to})` : p.to],
-    ...(p.cc ? { cc: p.cc } : {}), body: p.approved?.body ?? p.body, facts: chat ? [] : [p.mailbox, ...answersWhat(p), ...(p.promises ?? []).map((x) => `Promises: ${line(x, 300)}`)], ...(files.length ? { files } : {}), choices: ['approve', 'changes', 'decline']
+    id: p.id, kind: isWhatsApp(p) ? 'whatsapp' : 'email', agent: p.agentId, at: p.createdAt, about: line(p.subject, 200),
+    item: {
+      id: p.id, agentId: p.agentId, mailbox: address, to: p.to, ...(p.cc ? { cc: p.cc } : {}), subject: p.subject, body: p.body, createdAt: p.createdAt, state: p.state,
+      ...(p.approved ? { approved: { subject: p.approved.subject, body: p.approved.body } } : {}),
+      ...(p.files ? { files: { key: '', items: p.files.items.map((f) => ({ name: f.name, size: f.size, kind: f.kind, sha256: '', from: last(f.from) })) } } : {}),
+      ...(isGroup(p) ? { people: p.people, removedBefore: p.removedBefore } : {}), ...(answers ? { answers: { mailbox: '', messageId: '', label: line(answers, 300) } } : {}),
+      leftOut: p.leftOut, promises: p.promises, offersTimes: p.offersTimes, parts: p.parts, partsUnchecked: p.partsUnchecked,
+      ...(isWhatsApp(p) ? { channel: 'whatsapp', contact: p.contact, why: p.why, lastInboundAt: p.lastInboundAt } : {})
+    },
+    choices: ['approve', 'changes', 'decline']
   };
 }
-/** What the owner's card says beside the email: what it answers and who it leaves out. */
-function answersWhat(p: MailProposal): string[] {
-  const label = p.theirLast?.label ?? cardReplyEmail(p)?.label;
-  return [
-    ...(label ? [`Answers: ${line(label, 200)}`] : []),
-    ...(p.leftOut ? [`Not on this reply: ${p.leftOut.people.map((x) => line(x.name || x.address, 80)).join(', ')}${p.leftOut.count > p.leftOut.people.length ? ` and ${p.leftOut.count - p.leftOut.people.length} more` : ''}`] : [])
-  ];
-}
 function calendarNeed(h: HeldCalendarChange): OfficeNeed {
-  const w = h.what;
-  const facts = [
-    `Calendar: ${h.account}`, h.event?.recurrence?.length && `The whole series: ${h.event.recurrence.join(' ')}`, h.event?.oneDate && 'Only this date of a series',
-    h.event?.start && `Now: ${h.event.start}${h.event.end ? ` to ${h.event.end}` : ''}`, w.start && `New time: ${w.start}${w.end ? ` to ${w.end}` : ''}${w.timeZone ? ` (${w.timeZone})` : ''}`,
-    w.title && `New title: ${w.title}`, w.location && `Place: ${w.location}`, w.description && `Details: ${w.description}`, w.invite?.length && `Invite: ${w.invite.join(', ')}`,
-    w.remove?.length && `Take off: ${w.remove.join(', ')}`, w.meet && 'Adds a video call', w.recurrence?.length && `Repeats: ${w.recurrence.join(' ')}`, h.notify && 'Google emails the guests'
-  ].filter((x): x is string => !!x);
-  return { id: h.id, kind: 'calendar', agent: h.agentId, at: h.created, about: line(h.title, 200), facts: [{ change: 'Change this event', cancel: 'Cancel this event', invite: 'Invite people to this event' }[h.kind], ...facts], choices: ['approve', 'changes', 'decline'] };
+  return {
+    id: h.id, kind: 'calendar', agent: h.agentId, at: h.created, about: line(h.title, 200),
+    item: { id: h.id, agentId: h.agentId, accountId: '', account: h.account, calendarId: '', eventId: '', title: h.title, kind: h.kind, event: h.event, what: h.what, notify: h.notify, state: h.state, created: h.created },
+    choices: ['approve', 'changes', 'decline']
+  };
 }
-function cardView(c: Card): OfficeCard {
+function commandItem(a: MemberAsk): MemberAsk {
+  return {
+    id: a.id, agentId: a.agentId, tool: a.tool, key: '', cwd: last(a.cwd), command: a.command, says: a.says, plain: a.plain, outside: a.outside, state: a.state, created: a.created,
+    losses: a.losses?.map((l) => ({ ...l, ...(l.where ? { where: last(l.where) } : {}) }))
+  };
+}
+/** A card as their board shows it. `asked` are the questions that wait for
+ *  them; one that waits for someone else is not shown as theirs to answer. */
+function cardView(c: Card, asked: Set<string>): OfficeCard {
   const status = (['todo', 'doing', 'waiting', 'blocked', 'done'] as const).find((s) => s === c.status) ?? 'todo';
-  return { id: c.id, title: cardText(str(c.title, 300) || c.id), about: str(c.description, 4000), agent: c.assignee ?? '', status, waitingOn: line(c.waitingOn, 200) || null, result: str(c.result, 6000) || null, at: str(c.closedAt, 40) || str(c.createdAt, 40) };
+  const asks = (Array.isArray(c.humanQA) ? c.humanQA : []).flatMap((e, at) => {
+    if (!e || typeof e.q !== 'string' || e.kind || e.foundation || e.hire || e.jobChange || suspectOf(e)) return [];
+    if (!isAnswered(e) && !isWithdrawn(e) && !asked.has(`${c.id}#${at}`)) return [];
+    const keep = Object.fromEntries(ASK_FIELDS.filter((k) => e[k] !== undefined).map((k) => [k, e[k]]));
+    return [{ ...keep, q: str(e.q, 20_000), at }];
+  });
+  return {
+    id: c.id, title: cardText(str(c.title, 300) || c.id), about: str(c.description, 4000), agent: c.assignee ?? '', status, waitingOn: line(c.waitingOn, 200) || null, result: str(c.result, 6000) || null,
+    at: str(c.closedAt, 40) || str(c.createdAt, 40), createdAt: str(c.createdAt, 40), priority: typeof c.priority === 'number' ? c.priority : 3,
+    dependsOn: Array.isArray(c.dependsOn) ? c.dependsOn.filter((d): d is string => typeof d === 'string') : [], ...(isNextAt(c.nextAt) ? { nextAt: c.nextAt } : {}),
+    ...(c.closedBy === 'owner' ? { closedBy: 'owner', closedReason: str(c.closedReason, 300) } : {}), asks
+  };
 }
+/** Of a question on a card, what is shown: nothing else on it goes over. */
+const ASK_FIELDS = ['a', 'askedAt', 'answeredAt', 'dismissedAt', 'dismissedReason', 'dismissedBy', 'raisedBy', 'options', 'parts', 'picked', 'partAnswers'];
 /** A question's list with one answer added, by someone who is not the owner. */
 export function withAnswer(qa: Ask[], index: number, words: string, by: string, at: string, picked?: number): Ask[] {
   return qa.map((e, i) => (i === index ? { ...withoutDetail(e), a: words, answeredAt: at, answeredBy: by, ...(picked !== undefined ? { picked } : {}) } : e));

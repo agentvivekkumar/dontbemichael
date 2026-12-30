@@ -108,7 +108,7 @@ test('the card, its detail, its links and its files all follow the one rule', ()
   assert.match(read('components/TasksKanban.tsx'), /<CardLinks\.Provider value=\{suspectLinks\(task\.humanQA\)\}>/);
   assert.match(read('markdown/MarkdownPreview.tsx'), /if \(card && opens && isExternal\(h\) && !opens\(h\)\)/);
   assert.match(read('components/SourceRow.tsx'), /s\.kind === 'web' && opens && !opens\(s\.url\)/);
-  assert.match(read('components/FileChip.tsx'), /const shut = suspectCard && !folder && !!check && !missing && !\(check\.tab && suspectFileOpens\(check\.path\)\);/);
+  assert.match(read('components/FileChip.tsx'), /const shut = EMPLOYEE \|\| suspectCard && !folder && !!check && !missing && !\(check\.tab && suspectFileOpens\(check\.path\)\);/);
   assert.ok(!/MarkdownPreview|FileText|dangerouslySetInnerHTML/.test(read('components/SuspectBlock.tsx')));
   assert.ok(!/openExternal|mailto/.test(read('markdown/cardLinks.tsx')));
 });

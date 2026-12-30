@@ -194,7 +194,7 @@ test('a GitHub change the app warns about, or too long to show, stays the owner\
   const held = (id, more = {}) => ({ id, agentId: 'mia', tool: 'push_files', repo: 'garden/site', branch: 'main', files: ['index.html'], flags: [], visibility: 'private', says: 'New opening hours', input: { files: [] }, state: 'held', created: 1, ...more });
   o.github = [held('g1'), held('g2', { flags: ['workflow'] }), held('g3', { flags: ['secret'] }), held('g4', { files: Array.from({ length: 41 }, (_, i) => `f${i}`) }), held('g5', { input: { content: 'x'.repeat(70_000) } }), held('g6', { flags: ['public'], visibility: 'public' })];
   assert.deepEqual(o.needs('dana').sort(), ['g1', 'g6']);
-  assert.ok(o.desk.view('p-dana').needs.find((n) => n.id === 'g6').facts.some((f) => /anyone will see this/.test(f)));
+  assert.ok(o.desk.view('p-dana').needs.find((n) => n.id === 'g6').item.visibility === 'public');
 });
 
 test('words the owner wrote before stay the owner\'s, and a line break hides nothing', (t) => {
@@ -263,6 +263,73 @@ test('a window only takes parts it can draw', () => {
   assert.deepEqual(D.readParts(null), {});
 });
 
+test('the real cards get what they draw and nothing of the office computer', (t) => {
+  const o = office(t);
+  const secret = '/Users/boss/Private Clients';
+  o.mail = [mail('m1', 'mia', {
+    thread: 't', replyTo: { messageId: 'mid-1' }, theirLast: { mailbox: 'hello', messageId: 'mid-2', label: 'Sam, Monday', at: 1 }, offerStanding: 'news', standingId: 's1', note: 'old',
+    files: { key: 'k-secret', items: [{ name: 'a.pdf', size: 3, kind: 'pdf', sha256: 'hash-secret', from: `${secret}/Mia` }] }
+  })];
+  o.github = [{ id: 'g1', agentId: 'mia', tool: 'push_files', hash: 'hash-secret', toolUseId: 'use-secret', repo: 'garden/site', branch: 'main', files: ['index.html'], flags: [], visibility: 'private', says: 'New page', input: { files: [] }, state: 'held', created: 1 }];
+  o.commands = [{ id: 'c1', agentId: 'mia', tool: 'Bash', key: 'key-secret', cwd: `${secret}/Mia`, command: 'rm old.txt', says: 'Delete old.txt', plain: 'Delete a file', losses: [{ kind: 'delete', where: `${secret}/Mia` }], outside: false, state: 'held', created: 1 }];
+  const v = o.desk.view('p-dana');
+  const by = Object.fromEntries(v.needs.map((n) => [n.id, n.item]));
+  assert.deepEqual(Object.keys(by).sort(), ['c1', 'g1', 'm1']);
+  assert.deepEqual([by.m1.answers.label, by.m1.files.items[0].from, by.m1.body], ['Sam, Monday', 'Mia', 'The garden opens on Monday.']);
+  assert.deepEqual([by.c1.cwd, by.c1.losses[0].where, by.c1.command], ['Mia', 'Mia', 'rm old.txt']);
+  assert.doesNotMatch(JSON.stringify(v), /Private Clients|secret|mid-\d|"standingId"|"offerStanding"/);
+});
+
+test('a card shows its answered questions, and an open one only to whoever it waits for', (t) => {
+  const o = office(t, ['dana', 'al']);
+  const answered = { q: 'Which photo?', a: 'The red one', askedAt: '2026-01-01T00:00:00Z', raisedBy: 'mia', sources: [{ path: '/x' }] };
+  o.tasks = [
+    { ...ask('t1', 'mia', 'Monday or Tuesday?'), priority: 2, dependsOn: ['t2'], createdAt: '2026-01-01T00:00:00Z' },
+    { ...ask('t2', 'mia', 'How much do we pay Sam?') }
+  ];
+  o.tasks[0].humanQA.unshift(answered);
+  const cards = (who) => Object.fromEntries(o.desk.view(`p-${who}`).cards.map((c) => [c.id, c]));
+  assert.deepEqual(cards('dana').t1.asks.map((a) => [a.q, a.at, a.a]), [['Which photo?', 0, 'The red one'], ['Monday or Tuesday?', 1, undefined]]);
+  assert.deepEqual([cards('dana').t1.priority, cards('dana').t1.dependsOn], [2, ['t2']]);
+  assert.equal(cards('dana').t1.asks[0].sources, undefined);
+  assert.deepEqual(cards('dana').t2.asks, [], 'about money: the owner answers it');
+  assert.deepEqual(cards('al').t1.asks.map((a) => a.at), [0], 'someone who only views has nothing to answer');
+});
+
+test('an agent on the floor shows whether it works, never what it types', (t) => {
+  const o = office(t);
+  const v = o.desk.view('p-dana');
+  assert.deepEqual(v.agents.map((a) => [a.id, a.status]).sort(), [['mia', 'idle'], ['sol', 'idle']]);
+  assert.equal(v.me.michaelStatus, 'idle');
+  assert.ok(!v.agents.some((a) => a.id === 'god' || a.id === 'ty'));
+});
+
+test('a changed subject, files and people taken off: checked like the words', async (t) => {
+  const o = office(t);
+  const people = [{ name: 'Ann', email: 'ann@example.com', line: 'Hi Ann' }, { name: 'Bo', email: 'bo@example.com', line: 'Hi Bo' }];
+  o.mail = [mail('m1', 'mia', { people, files: { key: 'k', items: ['a', 'b'].map((n) => ({ name: `${n}.pdf`, size: 1, kind: 'pdf', sha256: '', from: '' })) } })];
+  const yes = (more) => o.as('dana', 'decide', { kind: 'email', id: 'm1', choice: 'approve', ...more });
+  assert.equal((await yes({ subject: 'Refund of $900' })).why, 'money');
+  for (const bad of [{ files: [2] }, { files: [0, 0] }, { files: 'all' }, { people: [] }, { people: [5] }, { people: [0.5] }, { subject: ' ' }]) assert.equal((await yes(bad)).ok, false, JSON.stringify(bad));
+  assert.equal(o.decided.length, 0);
+  assert.equal((await yes({ subject: 'Spring is here', files: [1], people: [0] })).ok, true);
+  assert.deepEqual(o.decided[0][5], { subject: 'Spring is here', files: [1], people: [0] });
+  assert.deepEqual(o.read, ['Spring is here']);
+});
+
+test('files come with a message only as what they are, and never more than was said', async (t) => {
+  const o = office(t);
+  const pdf = Buffer.from('%PDF-1.4 hello');
+  const words = Buffer.from('Opening hours\n9 to 5');
+  const send = (files, bytes, text = 'Put this on the website') => o.as('dana', 'ask', { text, files }, bytes);
+  assert.equal((await send([{ name: '../../x/plan.pdf', size: pdf.length }, { name: 'hours.txt', size: words.length }], Buffer.concat([pdf, words]))).ok, true);
+  assert.deepEqual(o.asked[0][2].map((f) => [f.name, f.ending, f.bytes.toString()]), [['plan.pdf', 'pdf', pdf.toString()], ['hours.txt', 'txt', words.toString()]]);
+  const run = Buffer.from([0x4d, 0x5a, 0x90, 0, 3, 0, 0, 0, 4, 0, 0, 0, 0xff, 0xff]);
+  assert.equal((await send([{ name: 'photo.png', size: run.length }], run)).why, 'kind', 'a program with a picture\'s name');
+  for (const [files, bytes] of [[[{ name: 'a.pdf', size: 99 }], pdf], [[{ name: 'a.pdf', size: 4 }], pdf], [[], pdf], [undefined, pdf], [[{ name: 'a.pdf', size: pdf.length }], undefined], [[null], pdf], [Array(11).fill({ name: 'a', size: 1 }), Buffer.alloc(11)]]) assert.equal((await send(files, bytes)).ok, false);
+  assert.equal(o.asked.length, 1);
+});
+
 test('someone taken off the People list is out from the next request', async (t) => {
   const o = office(t);
   assert.equal((await o.as('dana', 'ping')).ok, true);
@@ -311,6 +378,10 @@ test('joining over the real connection: code, number, let in, live changes, sign
   assert.deepEqual(Object.keys(dana.parts.at(-1)), ['needs'], 'only what changed is sent');
   assert.equal((await dana.link.ask('decide', { kind: 'email', id: 'm1', choice: 'approve' })).head.ok, true);
   assert.equal(o.decided[0][0], 'p-dana');
+  const sent = Buffer.concat([Buffer.from('%PDF-1.4 '), Buffer.alloc(3_000_000, 7)]);
+  assert.equal((await dana.link.ask('ask', { text: 'Use this', files: [{ name: 'plan.pdf', size: sent.length }] }, sent)).head.ok, true);
+  assert.ok(o.asked[0][2][0].bytes.equals(sent), 'a file goes with a message');
+  assert.equal((await dana.link.ask('ask', { text: 'Use this', files: [{ name: 'plan.pdf', size: 26 * 1024 * 1024 }] }, Buffer.alloc(10))).head.why, 'big');
   fs.writeFileSync(path.join(o.folder('mia'), 'big.pdf'), Buffer.alloc(3_000_000, 7));
   assert.equal((await dana.link.ask('download', { agent: 'mia', path: 'big.pdf' })).bytes.length, 3_000_000);
   // As the app does it: with nobody left the office stops listening at once,

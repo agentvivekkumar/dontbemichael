@@ -9,10 +9,18 @@
  *    joined, and for nobody else. Money, anything suspicious, and whatever
  *    could reach outside the agent's own limits stays the owner's.
  */
+import type { HeldWrite } from './github';
+import type { HeldCalendarChange } from './google';
+import type { MailProposal } from './mailProposals';
+import type { MemberAsk } from './memberAsks';
 import type { PersonTurn } from './personAsk';
 
 /** Raised when either side changes what it sends. */
-export const DOOR_VERSION = 2;
+export const DOOR_VERSION = 3;
+
+/** Files someone sends with a message to Michael: this many, and this much in all. */
+export const ASK_FILES_MAX = 10;
+export const ASK_BYTES_MAX = 25 * 1024 * 1024;
 
 export const DOOR_ACTIONS = ['hello', 'join', 'watch', 'ping', 'ask', 'askOwner', 'decide', 'answer', 'files', 'file', 'download', 'attachment', 'leave'] as const;
 export type DoorAction = (typeof DOOR_ACTIONS)[number];
@@ -22,7 +30,7 @@ export type NeedKind = 'email' | 'whatsapp' | 'github' | 'calendar' | 'command' 
 export type NeedChoice = 'approve' | 'changes' | 'decline';
 
 /** One thing waiting for this person. Everything they see before they answer
- *  is in here, as plain words. */
+ *  is in here. */
 export interface OfficeNeed {
   id: string;
   kind: NeedKind;
@@ -30,31 +38,34 @@ export interface OfficeNeed {
   at: number;
   /** One line: the subject, the event, the card. */
   about: string;
-  /** Email: who it goes to, one line each. */
-  to?: string[];
-  cc?: string;
-  /** Email and WhatsApp: the words they can change before they approve. */
-  body?: string;
-  /** What else they should know, one line each. */
-  facts?: string[];
-  /** Exact detail: the command, the change. */
-  detail?: string;
-  files?: string[];
+  /** What the owner's own card draws, without what only the office computer
+   *  needs: folders there, an email's id, a standing yes. A question has none:
+   *  it is on its card. */
+  item?: MailProposal | HeldWrite | HeldCalendarChange | MemberAsk;
   /** `mark` comes back with the answer: it is for these words and no others. */
   question?: { q: string; options: string[]; mark: string };
   choices: NeedChoice[];
 }
 
-export interface OfficeAgent { id: string; name: string; role: string; areaId: string; runs: boolean; now: 'working' | 'free' | 'away'; doing: string | null; character?: string; dept?: string }
+/** What an agent shows of itself on the floor: never what it is typing. */
+export const LIVE = ['idle', 'thinking', 'working', 'waiting', 'blocked', 'success', 'compacting', 'looping'] as const;
+export type Live = (typeof LIVE)[number];
+export const isLive = (v: unknown): v is Live => (LIVE as readonly unknown[]).includes(v);
+
+export interface OfficeAgent { id: string; name: string; role: string; areaId: string; runs: boolean; now: 'working' | 'free' | 'away'; status: Live; character?: string; dept?: string }
 export interface OfficeAreaView { id: string; name: string; runs: boolean }
 export interface OfficeCard {
   id: string; title: string; about: string; agent: string;
   status: 'todo' | 'doing' | 'waiting' | 'blocked' | 'done';
   waitingOn: string | null; result: string | null; at: string;
+  createdAt: string; priority: number; dependsOn: string[]; nextAt?: string; closedBy?: 'owner'; closedReason?: string;
+  /** Its questions: those answered or withdrawn, and the open ones that wait
+   *  for this person. `at` is the question's place on the card. */
+  asks: Array<Record<string, unknown> & { q: string; at: number }>;
 }
 /** All a person's window shows. Sent in parts, each only when it changed. */
 export interface OfficeView {
-  me: { id: string; name: string; business: string; michael: string; mayAsk: boolean; runs: boolean };
+  me: { id: string; name: string; business: string; michael: string; michaelLook?: string; michaelStatus: Live; mayAsk: boolean; runs: boolean };
   areas: OfficeAreaView[];
   agents: OfficeAgent[];
   cards: OfficeCard[];

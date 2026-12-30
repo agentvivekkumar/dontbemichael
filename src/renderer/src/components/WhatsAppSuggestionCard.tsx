@@ -16,6 +16,7 @@ import { InfoTip } from './InfoTip';
 import { ReplyAsks } from './ReplyAsks';
 import { readStoredParts } from '@shared/replyParts';
 import { OpenFailed } from './WhatsAppSetupSteps';
+import { EMPLOYEE, refusalWords } from '@/shell/employee';
 
 const isolate = (s: string): string => `⁨${s}⁩`;
 
@@ -60,7 +61,7 @@ export function WhatsAppSuggestionCard({ p, refresh, look: lk, hide, fold: f, go
   const shown = error ?? p.sendError ?? null;
   // A Send refused for balance: Add funds in Bird leads and Send steps back
   // until the next Send or Copy (docs/designs/whatsapp-setup-review.md, E3, DR-9).
-  const addBalance = showsAddBalance(p);
+  const addBalance = !EMPLOYEE && showsAddBalance(p);
   const [openFailed, setOpenFailed] = useState(false);
   const openBilling = (): void => {
     setOpenFailed(false);
@@ -73,7 +74,7 @@ export function WhatsAppSuggestionCard({ p, refresh, look: lk, hide, fold: f, go
     setError(null);
     try {
       const res = await window.cth.decideWhatsApp(p.id, how, how === 'decline' ? undefined : text, how === 'changes' ? note : how === 'decline' ? whyNot.trim() : undefined);
-      if (!res.ok) setError(res.error && !CODES.has(res.error) ? res.error : t('askMe.mailFailed'));
+      if (!res.ok) setError(res.error && !CODES.has(res.error) ? res.error : refusalWords(p.id, t('askMe.mailFailed'), t));
       else if (useStore.getState().wideCard?.key === `mail:${p.id}`) useStore.getState().setWideCard(null);
     } catch {
       setError(t('askMe.mailFailed'));
@@ -152,7 +153,7 @@ export function WhatsAppSuggestionCard({ p, refresh, look: lk, hide, fold: f, go
             <>
               <PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => setAsking('decline')}>{t('askMe.mailDecline')}</PixelButton>
               <PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => setAsking('changes')}>{t('askMe.mailChanges')}</PixelButton>
-              <PixelButton variant={canSend ? 'secondary' : 'primary'} size="sm" disabled={busy || !text.trim()} onClick={() => void decide('copy')}>{t('askMe.waCopy')}</PixelButton>
+              {!EMPLOYEE && <PixelButton variant={canSend ? 'secondary' : 'primary'} size="sm" disabled={busy || !text.trim()} onClick={() => void decide('copy')}>{t('askMe.waCopy')}</PixelButton>}
               {canSend && <PixelButton variant={addBalance ? 'secondary' : 'primary'} size="sm" disabled={busy || !text.trim()} onClick={() => void decide('send')}>{t('askMe.waSend')}</PixelButton>}
             </>
           )}

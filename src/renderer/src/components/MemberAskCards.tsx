@@ -10,6 +10,7 @@ import { ALWAYS_OPEN, FoldBody, FoldHeader, foldCardClass, foldCardStyle, type F
 import { GrowingTextarea } from './GrowingTextarea';
 import { PixelButton } from './PixelButton';
 import { hint } from './fieldText';
+import { refusalWords } from '@/shell/employee';
 
 /**
  * A member's "may I run this?" held for the owner (docs/designs/
@@ -124,7 +125,7 @@ function AskCard({ a, refresh, look: lk, hide, fold: f }: { a: MemberAsk; refres
           <GrowingTextarea className="cth-input" autoFocus value={note} onChange={(e) => setNote(e.target.value)} disabled={busy} dir="auto"
             placeholder={t('memberAsk.why')} aria-label={t('memberAsk.why')} style={field} />
         )}
-        {failed && <div role="alert" style={{ fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>{t('memberAsk.failed')}</div>}
+        {failed && <div role="alert" style={{ fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>{refusalWords(a.id, t('memberAsk.failed'), t)}</div>}
         <div style={{ display: 'flex', gap: 7, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
           {declining ? (
             <>

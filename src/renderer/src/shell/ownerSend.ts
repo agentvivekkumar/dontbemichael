@@ -3,6 +3,8 @@ import { COMMAND_GROUPS } from '@shared/claudeCommands';
 import { CODEX_COMMAND_GROUPS } from '@shared/codexCommands';
 import { ownerComposeTarget, withAttachments } from '@shared/ownerRequests';
 import { CONTEXT_COMMAND_VERBS } from '@shared/providerAutomation';
+import { ASK_BYTES_MAX, ASK_FILES_MAX, type StaffAnswer } from '@shared/officeDoor';
+import { EMPLOYEE, dropFiles, heldFile } from './employee';
 
 /** Slash commands of every engine Michael can run on (R7): only these go
  *  straight to his terminal; anything else is a question for the dock.
@@ -17,6 +19,27 @@ const COMMANDS: ReadonlySet<string> = new Set([
   ...CONTEXT_COMMAND_VERBS
 ]);
 
+/** From an employee's computer: the words and the files' own bytes, to the
+ *  office that runs elsewhere. Says why it didn't go. */
+async function sendFromHere(text: string, paths: string[]): Promise<string | null> {
+  const files = paths.map(heldFile).filter((f): f is File => !!f);
+  if (files.length > ASK_FILES_MAX) return 'staff.askFailed.files';
+  if (files.some((f) => !f.size)) return 'staff.askFailed.kind';
+  if (files.reduce((n, f) => n + f.size, 0) > ASK_BYTES_MAX) return 'staff.askFailed.big';
+  let r: StaffAnswer;
+  try {
+    const parts = await Promise.all(files.map((f) => f.arrayBuffer()));
+    const bytes = new Uint8Array(parts.reduce((n, b) => n + b.byteLength, 0));
+    let at = 0;
+    for (const b of parts) { bytes.set(new Uint8Array(b), at); at += b.byteLength; }
+    r = await window.staff.ask('ask', { text, ...(files.length ? { files: files.map((f, i) => ({ name: f.name, size: parts[i].byteLength })) } : {}) }, files.length ? bytes : undefined);
+  } catch { r = { ok: false }; }
+  if (!r.ok) return `staff.askFailed.${r.why && ['away', 'kind', 'big', 'tooMany', 'notSaved', 'notAllowed'].includes(r.why) ? r.why : 'failed'}`;
+  dropFiles(paths);
+  useStore.getState().setDock(true);
+  return null;
+}
+
 /**
  * What both composers do with a message to Michael (docs/designs/michael-replies.md,
  * R3, R6, R7): a known command is typed into his terminal as before; anything
@@ -25,7 +48,12 @@ const COMMANDS: ReadonlySet<string> = new Set([
  * composer keeps the draft; `notCopied` hears which attached files could not
  * be copied, so the composer can name them instead of a bare "Not sent".
  */
-export async function sendToMichael(godId: string, text: string, attachments: Array<{ path: string; name: string }>, reply?: { inReplyTo: string; conversation: string }, notCopied?: (names: string[]) => void): Promise<boolean> {
+export async function sendToMichael(godId: string, text: string, attachments: Array<{ path: string; name: string }>, reply?: { inReplyTo: string; conversation: string }, notCopied?: (names: string[]) => void, failed?: (key: string) => void): Promise<boolean> {
+  if (EMPLOYEE) {
+    const why = await sendFromHere(text, attachments.map((a) => a.path));
+    if (why) failed?.(why);
+    return !why;
+  }
   // Attached files are copied into Michael's folder first and the message
   // names the copies (owner, 2026-12-07): he hands on only files from his own
   // folder, and a member can't open a Dropbox path. A file that can't be

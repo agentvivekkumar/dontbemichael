@@ -979,6 +979,8 @@ const api = {
   personAskClaim: (id: string): Promise<{ ok: boolean }> => ipcRenderer.invoke('personAsks:claim', id),
   personAsksHeld: (): Promise<PersonAskHeld[]> => ipcRenderer.invoke('personAsks:held'),
   personAskAnswer: (id: string, what: PersonAskAnswer, own?: string): Promise<PersonAskResult> => ipcRenderer.invoke('personAsks:answer', id, what, own),
+  /** A file sent with it, opened as a copy. */
+  personAskOpenFile: (id: string, index: number): Promise<{ ok: boolean }> => ipcRenderer.invoke('personAsks:openFile', id, index),
   personAllowed: (personId: string): Promise<Array<{ kind: 'file' | 'card'; ref: string; name: string }>> => ipcRenderer.invoke('personAsks:allowed', personId),
   personDisallow: (personId: string, kind: string, ref: string): Promise<{ ok: boolean }> => ipcRenderer.invoke('personAsks:disallow', personId, kind, ref),
   onPersonAsksUpdated: (cb: () => void): (() => void) => {

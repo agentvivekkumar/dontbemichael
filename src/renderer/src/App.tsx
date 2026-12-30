@@ -304,7 +304,9 @@ export function App() {
   // all waits may the office take the window (owner, 2026-10-02).
   const feed = useNeedsYou();
   // People who joined see the agents as they look here (main/doorDesk.ts).
-  useEffect(() => { void window.cth.doorLooks?.(agents.map((a) => ({ id: a.id, character: a.character, dept: departmentOf(a) }))).catch(() => { /* they show an initial */ }); }, [agents.map((a) => `${a.id} ${a.character} ${departmentOf(a)}`).join()]);
+  const restorable = useStore((s) => s.restorableAgents);
+  const looks = [...agents, ...restorable].map((a) => ({ id: a.id, character: a.character, dept: departmentOf(a) }));
+  useEffect(() => { void window.cth.doorLooks?.(looks).catch(() => { /* they show an initial */ }); }, [JSON.stringify(looks)]);
   // New default job descriptions are offered on Needs you (workStyleUpdates.ts).
   useEffect(() => { setWorkStyleOffersSource(readWorkStyleOffers); }, []);
   // Michael's new model card: read again when the online list brings a model.

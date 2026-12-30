@@ -9,6 +9,7 @@ import { ALWAYS_OPEN, FoldBody, FoldHeader, foldCardClass, foldCardStyle, type F
 import { GrowingTextarea } from './GrowingTextarea';
 import { PixelButton } from './PixelButton';
 import { hint } from './fieldText';
+import { refusalWords } from '@/shell/employee';
 
 /**
  * A GitHub write held for the owner (docs/designs/github-connector-modes.md,
@@ -140,7 +141,7 @@ function HeldCard({ h, refresh, look: lk, hide, fold: f }: { h: HeldWrite; refre
           <GrowingTextarea className="cth-input" autoFocus value={note} onChange={(e) => setNote(e.target.value)} disabled={busy} dir="auto"
             placeholder={t('github.note')} aria-label={t('github.note')} style={field} />
         )}
-        {failed && <div role="alert" style={{ fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>{t('github.failed')}</div>}
+        {failed && <div role="alert" style={{ fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>{refusalWords(h.id, t('github.failed'), t)}</div>}
         <div style={{ display: 'flex', gap: 7, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
           {asking ? (
             <>

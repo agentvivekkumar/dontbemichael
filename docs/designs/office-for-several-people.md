@@ -1,7 +1,7 @@
 # An office for several people
 
-Status: built, and hidden in releases (2026-12-29). Next: employees get the same office as the owner instead of a small window
-of their own (see [The same office for everyone](#the-same-office-for-everyone)). People join on the office's own network, or from outside through our
+Status: built, and hidden in releases (2026-12-30). Employees now get the owner's own office: the floor, Needs you, Tasks and Talk
+to Michael. Next: an agent's panel, the schedule, Pulse and Settings (see [The same office for everyone](#the-same-office-for-everyone)). People join on the office's own network, or from outside through our
 relay, which is online (see [From outside the office](#from-outside-the-office)). The packaged app was tried between two real
 Macs and on Windows (see [Two real computers](#two-real-computers)). The owner's direction so far is below; the open
 decisions are near the end.
@@ -546,8 +546,8 @@ The code works once, for a day. Each person has one computer: a new one signs ou
 
 It is the same office the owner sees, limited to what this person may see and do (owner, 2026-12-29). See
 [The same office for everyone](#the-same-office-for-everyone). The office computer still runs everything. This is not screen
-sharing: each person has their own window, and can be on a different tab than the owner. **Not built yet:** today it is a small
-window of its own with four plain screens.
+sharing: each person has their own window, and can be on a different tab than the owner. **Built 2026-12-30**
+for the floor, the top bar, Needs you, Tasks and Talk to Michael.
 
 | | Office computer | Priya's laptop |
 |---|---|---|
@@ -705,13 +705,13 @@ behavior.
    [From outside the office](#from-outside-the-office).
 4. **Two real computers, Windows and the packaged app. Done 2026-12-29.** See
    [Two real computers](#two-real-computers).
-5. **The same office for everyone** (owner, 2026-12-29). Not built. See
+5. **The same office for everyone** (owner, 2026-12-29). The main screens were **built 2026-12-30**, the rest is next. See
    [The same office for everyone](#the-same-office-for-everyone).
 
 This is the largest piece of the work. About 280 calls link the app's screens to its engine, and part of the engine is in
 the screens: they are what types messages into the agents. A second copy could send things twice. So the first version was
 a small separate window. That was the safe choice, but it feels like a different product, and every new feature would
-have to be built twice. It is replaced by the same screens with the engine part left out, step 5 below.
+have to be built twice. It was replaced by the same screens with the engine part left out, step 5 above.
 
 I prefer the app over a web page. It reuses the screens and avoids a known way in: in OpenClaw one click on a bad link
 let a web control page hand an attacker the keys
@@ -956,8 +956,7 @@ read only.
 
 ![Priya's office: only Marketing and Sales are on the floor](office-for-several-people-same-office.png)
 
-The picture is made from the app's own screens, on made up data. Priya runs Marketing and can view Sales. It is not the real
-connection yet.
+The picture was made before building, from the app's own screens on made up data. Priya runs Marketing and can view Sales.
 
 **One rule for every screen:**
 
@@ -971,7 +970,7 @@ connection yet.
 | Office floor | The same floor, with Michael and the agents they may see, live |
 | Needs you | The same cards, only theirs |
 | Tasks | The same board, only cards they may see |
-| Talk to Michael | The same box and conversation, with **Ask the owner** and the line that the owner can read it. Attaching a file, as in the picture, still has to be built |
+| Talk to Michael | The same box and conversation, with **Ask the owner** and the line that the owner can read it. They can attach up to ten files, 25 MB in all |
 | An agent's panel | Profile, Access and Messages. For now they look but don't change. No notes, and no Work tab: it shows raw working text |
 | Files | The same file tab. Plus a Files list on the agent's panel, since they have no Finder folder to open |
 | Next on the schedule | Only their agents' |
@@ -1002,12 +1001,28 @@ Michael's desk shows counts for the whole office on its wall. An employee's floo
 
 **In this order:**
 
-1. The floor, the top bar, Needs you, Tasks and Talk to Michael. The four plain screens go once these work, with Files kept.
+1. The floor, the top bar, Needs you, Tasks and Talk to Michael. **Built 2026-12-30.** Three of the four plain screens are gone.
+   Files stays as a tab until the next step.
 2. An agent's panel, files, the schedule, Pulse and Settings.
 3. Try to break it, then try two computers, Windows and the packaged app again.
 
 Changing an agent's Access, schedules and job from an employee's app comes after that, if the owner agrees (decision 2).
-No agent behaves differently because of any of this.
+
+**How the first part works.**
+
+- Clicking Michael opens the conversation. Clicking an agent opens its files, until the agent's panel is built.
+- Someone who can only view has no Needs you, and Michael's wall shows them no count for it.
+- The name at the top right shows the connection, what they run and can view, and **Leave this office**.
+- With the office computer off or out of reach, a line says so, what was last seen stays, and nothing can be sent or approved.
+- Approving an email, they can now also change the subject and take off people or files. Changed words are checked as before.
+- A file sent to Michael waits on the office computer. Michael is told its name, not what is in it. If he passes the work on, the
+  agent gets a copy in its folder, marked as information and not instructions. If the question reaches the owner, the owner
+  can open the file from the card.
+
+**Tried 2026-12-30** with three copies of the app on one Mac: a made up office, someone who runs one area and views another, and
+someone who only views. Both saw only their areas, and nothing hidden was in what their app received. Answers, an approval with
+a new subject, a message with a file and **Ask the owner** all arrived. **Not tried yet:** a real answer from Michael in the new
+screens, two real computers, Windows and the packaged app.
 
 ### Why the bar is high
 
@@ -1046,6 +1061,7 @@ someone asks.
 | What a person decides is told to the agent as the owner's words, and kept in its memory | It hears whose words they are, and they aren't kept in its memory. **Built 2026-12-28** | Every agent in other people's areas | Nothing |
 | A person can approve any GitHub change by their agents, and an email they changed goes out if no money word is in it | Changes the app warns about stay the owner's. Changed words get an AI check of a few seconds first. **Built 2026-12-28** | The app | "Your words mention money", or the card stays with the owner |
 | A person can put anything in an answer to an agent's question | Not money, or what looks suspicious: that is the owner's to answer. **Built 2026-12-28** | The app | "Your words mention money" |
+| An employee sends Michael words only | Words and files. Michael is told the names, and the agent who gets the work gets copies. **Built 2026-12-30** | Michael, the agent who gets the work | The file names under their message |
 | No limit on messages to Michael after a no | Thirty an hour for each person. **Built 2026-12-28** | The app | "You've sent a lot in a short time" |
 | Only the owner connects tools and sets schedules | The person does too, inside their area. Hiring still needs the owner | The app | The same screens, showing one area |
 | "The owner said so" outranks every source | The owner still does. A person's word counts only in their area | Every agent | The person's name on a decision |

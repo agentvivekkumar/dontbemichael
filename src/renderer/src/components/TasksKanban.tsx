@@ -21,6 +21,7 @@ import { SourceRow } from './SourceRow';
 import { blockedWithNothingAsked, michaelCardState, type WorkHours } from '@shared/ownerRequests';
 import { askAsText, isAnswered, isWithdrawn, readAskShape } from '@shared/askMeRouting';
 import { cardsByEmail, cardsCiting, emailIdsIn, linkBareEmails } from '@shared/emailLink';
+import { EMPLOYEE } from '@/shell/employee';
 
 type Status = TaskStatus;
 
@@ -384,7 +385,8 @@ function TaskCard({ task, done, assigneeName, withGod, nothingAsked, godName, on
             {t('kanban.closedByOwner')}
           </span>
         )}
-        {nothingAsked && (
+        {/* For an employee the question may wait with the owner: this page can't tell. */}
+        {nothingAsked && !EMPLOYEE && (
           <span data-nothing-asked title={t('kanban.nothingAskedTitle', { godName })} style={{
             alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', height: 20, padding: '0 8px', borderRadius: 999,
             fontSize: 10.5, fontWeight: 600, background: 'var(--cth-amber-soft)', color: 'var(--cth-amber-text)'
@@ -415,7 +417,7 @@ function TaskCard({ task, done, assigneeName, withGod, nothingAsked, godName, on
         </span>
       )}
       {/* Dismiss: a sibling button (not nested) so it never opens the card. */}
-      {hover && !waitsOnHuman(task) && !done && (
+      {!EMPLOYEE && hover && !waitsOnHuman(task) && !done && (
         <button
           onClick={(e) => { e.stopPropagation(); onDismiss(); }}
           title={t('kanban.dismissTitle', { godName })}
@@ -506,7 +508,9 @@ export function TaskDetail({ task, all, assigneeName, onMove, onReopen, onAssign
           {/* Facts */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, auto)', justifyContent: 'space-between', gap: 12, paddingTop: 14 }}>
             <div>{label(t('kanban.status'))}
-              <select value={task.status} onChange={(e) => {
+              {EMPLOYEE ? (
+                <span style={{ display: 'inline-flex', alignItems: 'center', height: 30, padding: '0 10px', borderRadius: 'var(--cth-r-md)', background: col.soft, color: col.text, fontSize: 12.5, fontWeight: 600 }}>{t(col.labelKey)}</span>
+              ) : <select value={task.status} onChange={(e) => {
                 const next = e.target.value as Status;
                 // A Done card leaves Done only into To do, with a reason.
                 if (task.status === 'done' && next !== 'done') { setReopening(true); return; }
@@ -522,7 +526,7 @@ export function TaskDetail({ task, all, assigneeName, onMove, onReopen, onAssign
                 {COLUMNS.filter((c) => ((c.key !== 'blocked' && c.key !== 'waiting') || task.status === c.key) && !(task.status === 'done' && c.key === 'doing')).map((c) => (
                   <option key={c.key} value={c.key} disabled={c.key === 'blocked' || c.key === 'waiting'}>{t(c.labelKey)}</option>
                 ))}
-              </select>
+              </select>}
               {task.status === 'waiting' && (
                 <div data-waiting-on style={{ marginTop: 4, fontSize: 11, color: 'var(--cth-amber-text)' }}>
                   {task.waitingOn ? t('kanban.waitingOn', { who: task.waitingOn }) : t('kanban.waitingOnUnknown')}
@@ -671,8 +675,10 @@ export function TaskDetail({ task, all, assigneeName, onMove, onReopen, onAssign
         </div>
         {/* Footer: hand it to Michael, or close */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 20px', borderTop: '1px solid var(--cth-line)' }}>
+          {!EMPLOYEE && <>
           <PixelButton variant="secondary" size="md" onClick={onAssign}>{t('kanban.assign')}</PixelButton>
           <span style={{ fontSize: 11.5, color: 'var(--cth-ink-3)' }}>{t('kanban.assignHint', { godName: detailGodName })}</span>
+          </>}
           <span style={{ flex: 1 }} />
           <PixelButton variant="secondary" size="md" onClick={onClose}>
             {t('common.close')}

@@ -12,7 +12,7 @@ import {
 } from 'node:fs';
 import { promises as fsPromises } from 'node:fs';
 import { randomBytes, createHash } from 'node:crypto';
-import { join, resolve, sep, basename, dirname, isAbsolute } from 'node:path';
+import { extname, join, resolve, sep, basename, dirname, isAbsolute } from 'node:path';
 import { homedir, release as osRelease, tmpdir, totalmem, constants as osConstants } from 'node:os';
 import { agySandboxSupport, mergedMcpFile, ownerEntriesOnly, readAgyObject } from '../shared/agyBridge';
 import { PtyManager, type ProcessLaunch, type PtyExitInfo, type SpawnOptions } from './pty';
@@ -21,7 +21,7 @@ import { buildPtyEnv } from './ptyEnv';
 import { isSameOrInside } from './pathInside';
 import { extractDocumentTextApart } from './docTextProcess';
 import { isImagePath } from './docText';
-import { AttachmentSaveError, TEAMMATE_FILES_FOLDER, copyOwnerFiles, handOverAttachment, ownerFileRefused, inAttachmentsFolder, markFromOutsideNow, saveAttachmentFile, saveFilesInOrder } from './attachmentSave';
+import { ATTACHMENT_MAX_BYTES, AttachmentSaveError, PEOPLE_FILES_FOLDER, TEAMMATE_FILES_FOLDER, copyOwnerFiles, handOverAttachment, ownerFileRefused, inAttachmentsFolder, markFromOutsideNow, saveAttachmentFile, saveFilesInOrder } from './attachmentSave';
 import { OutgoingFiles, parseAttachPaths, readerLaunch, realWalls, type ReaderWalls } from './outgoingFiles';
 import { readOneFile } from './fileReader';
 import { attachmentKind } from '../shared/attachmentKind';
@@ -1817,6 +1817,15 @@ const personDesk = new PersonDesk({
   boardOf: (id) => areaDesk.boardOf(id),
   addCard: (card) => hive.addTask(card),
   give: (personId, to, m) => areaDesk.giveJob(personId, hive.asMichael({ to, act: 'request', subject: m.subject, body: m.body, conversation: m.id }, m.askedFor)),
+  handFiles: (to, files) => {
+    const folder = attachmentFolder(to);
+    if (!folder) return null;
+    return files.flatMap((f) => {
+      const r = readOneFile(f.path, ATTACHMENT_MAX_BYTES);
+      if (!r.ok) return [];
+      try { return [saveAttachmentFile({ folder, name: f.name, ending: extname(f.path).slice(1), bytes: r.bytes, subfolder: PEOPLE_FILES_FOLDER })]; } catch (e) { console.error('[people] file', (e as Error)?.message ?? e); return []; }
+    });
+  },
   personAsked: (id, personId, text) => areaDesk.personAsked(id, personId, text),
   isWork: officeWork,
   readText: officeText,
@@ -1843,6 +1852,7 @@ const doorDesk: DoorDesk = new DoorDesk({
   isWork: officeWork,
   readText: officeText,
   mail: () => mailApprovals.waiting().filter((p) => memberPresent(p.agentId)),
+  address: (id) => readConfig().mailboxes?.find((m) => m.id === id)?.address,
   github: () => githubHeld.waiting().filter((h) => memberPresent(h.agentId)),
   calendar: () => (SHOW_GOOGLE ? calendarHeld.waiting().filter((h) => memberPresent(h.agentId)) : []),
   commands: () => memberAsks.waiting().filter((a) => memberPresent(a.agentId)),
@@ -1863,13 +1873,13 @@ const doorDesk: DoorDesk = new DoorDesk({
     const words = {
       ...said, ...(said.note ? { note: theirNote(person.name, said.note.slice(0, 1800), randomBytes(4).toString('hex')) } : {}),
       // Their new version goes to the agent as theirs, line by line.
-      ...(said.body !== undefined && choice === 'changes' ? { body: `(${person.name}'s text. Every line of it starts with "> ", which is not part of it.)\n${quoted(said.body.slice(0, kind === 'whatsapp' ? 3500 : 20_000))}` } : {})
+      ...((said.body ?? said.subject) !== undefined && choice === 'changes' ? { subject: undefined, body: `(${person.name}'s text. Every line of it starts with "> ", which is not part of it.)\n${quoted(`${said.subject !== undefined ? `Subject: ${said.subject}\n` : ''}${said.body ?? ''}`.slice(0, kind === 'whatsapp' ? 3500 : 20_000))}` } : {})
     };
     const by = { by: person.id, name: person.name };
     const as = <T>(channel: DecisionChannel, args: unknown[], run: () => T | Promise<T>): Promise<T> =>
-      deciding.run({ who: `${person.name}, who runs ${area},`, words: [words.body, words.note].filter((x): x is string => !!x) }, () => decisionBook.by(() => by, decisionWords[channel], args, run));
+      deciding.run({ who: `${person.name}, who runs ${area},`, words: [words.subject, words.body, words.note].filter((x): x is string => !!x) }, () => decisionBook.by(() => by, decisionWords[channel], args, run));
     const r = (x: { ok: boolean; error?: string; reason?: string }): { ok: boolean; why?: string } => ({ ok: x.ok, why: x.error ?? x.reason });
-    const edit = words.body !== undefined ? { body: words.body } : {};
+    const edit = { ...(words.body !== undefined ? { body: words.body } : {}), ...(words.subject !== undefined ? { subject: words.subject } : {}), ...(words.files ? { files: words.files } : {}), ...(words.people ? { people: words.people } : {}) };
     if (kind === 'email') return as('mailProposals:decide', [id, choice, edit, words.note, undefined], () => mailApprovals.decide(id, choice, edit, words.note)).then(r);
     if (kind === 'whatsapp') { const how = choice === 'approve' ? 'send' : choice; return as('whatsapp:decide', [id, how, words.body, words.note], () => whatsappDecide(id, how, words.body, words.note)).then(r); }
     if (kind === 'github') return as('githubHeld:decide', [id, choice, words.note], () => ({ ok: githubHeld.decide(id, choice, words.note) }));
@@ -8543,6 +8553,18 @@ ipcMain.handle('personAsks:held', (evt): PersonAskHeld[] => {
 ipcMain.handle('personAsks:answer', (evt, id: unknown, what: unknown, own: unknown): PersonAskResult => {
   if (!fromAppPage(evt) || typeof id !== 'string' || !['approve', 'reject', 'always'].includes(what as string)) return { ok: false, why: 'missing' };
   try { return personDesk.answer(id, what as PersonAskAnswer, typeof own === 'string' ? own : undefined); } catch (e) { console.error('[people] answer', e); return { ok: false, why: 'failed' }; }
+});
+ipcMain.handle('personAsks:openFile', async (evt, id: unknown, index: unknown): Promise<{ ok: boolean }> => {
+  if (!fromAppPage(evt) || typeof id !== 'string' || typeof index !== 'number') return { ok: false };
+  try {
+    const f = personDesk.file(id, index);
+    const r = f && readOneFile(f.path, ATTACHMENT_MAX_BYTES);
+    if (!r?.ok) return { ok: false };
+    mkdirSync(openedAttachmentsDir(), { recursive: true });
+    const path = saveAttachmentFile({ folder: openedAttachmentsDir(), name: f!.name, ending: extname(f!.path).slice(1), bytes: r.bytes }, markFromOutsideNow);
+    chmodSync(path, 0o444);
+    return { ok: !(await shell.openPath(path)) };
+  } catch (e) { console.error('[people] open file', (e as Error)?.message ?? e); return { ok: false }; }
 });
 ipcMain.handle('personAsks:allowed', (evt, personId: unknown) => {
   if (!fromAppPage(evt) || typeof personId !== 'string') return [];

@@ -8,7 +8,7 @@ import { randomBytes } from 'node:crypto';
 import { createSocket } from 'node:dgram';
 import { DOOR_VERSION, type JoinProblem, type OfficePart, type OfficeView, type StaffState, readParts } from '../shared/officeDoor';
 import { FIND_PORT, findHash } from './doorServer';
-import { TELL_MAX, checkNumber, identity, isLocal, isSalt, localNets, newSalt, openStream, promiseOf, reachOffice, readBytes, readHead, readInvite, sleep, within, writeHead, type Conn, type Identity } from './doorWire';
+import { TELL_MAX, checkNumber, identity, isLocal, isSalt, localNets, newSalt, openStream, promiseOf, reachOffice, readBytes, readHead, readInvite, sleep, within, writeBytes, writeHead, type Conn, type Identity } from './doorWire';
 import { callOffice } from './relayWire';
 
 export interface StaffOffice { office: string; addrs: string[]; joined: boolean; code?: string; business?: string; person?: string;
@@ -188,16 +188,18 @@ export class StaffLink {
   }
 
   /** One request. Throws when the office can't be reached. */
-  async ask(act: string, args: Record<string, unknown>): Promise<{ head: Record<string, unknown>; bytes?: Buffer }> {
+  async ask(act: string, args: Record<string, unknown>, bytes?: Buffer): Promise<{ head: Record<string, unknown>; bytes?: Buffer }> {
     const conn = this.conn;
     if (!conn) throw new Error('not connected');
     return within((async () => {
       const st = openStream(conn);
       await writeHead(st, { ...args, v: DOOR_VERSION, do: act });
+      // Refused before it has them all: its answer is there to read.
+      if (bytes) await writeBytes(st, bytes).catch((e) => { if (st.readableEnded || st.destroyed) throw e; });
       st.end();
       const head = await readHead(st, TELL_MAX);
       return typeof head.size === 'number' ? { head, bytes: await readBytes(st, head.size) } : { head };
-    })(), act === 'download' || act === 'attachment' ? 5 * 60_000 : ASK_MS);
+    })(), bytes || act === 'download' || act === 'attachment' ? 10 * 60_000 : ASK_MS);
   }
 }
 

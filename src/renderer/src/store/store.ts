@@ -578,8 +578,9 @@ function officeView(view: FloorView): { floorView?: FloorView } {
 
 /** 'case-study' is the Case study tab (docs/designs/case-study-tab.md): open
  *  while `caseStudyOpen`, never saved, like a file tab. 'dictionary' is the
- *  business dictionary's, the same way (docs/designs/dictionary-screen.md). */
-export type FloorView = 'office' | 'tasks' | 'pulse' | 'graph' | 'file' | 'case-study' | 'dictionary';
+ *  business dictionary's, the same way (docs/designs/dictionary-screen.md).
+ *  'files' is an employee's alone (staff/Office.tsx). */
+export type FloorView = 'office' | 'tasks' | 'files' | 'pulse' | 'graph' | 'file' | 'case-study' | 'dictionary';
 const initialFloorView: FloorView = (() => {
   try {
     const v = window.localStorage.getItem(LS_FLOOR_VIEW);

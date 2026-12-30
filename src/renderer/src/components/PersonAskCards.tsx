@@ -24,7 +24,7 @@ export function PersonAskCards({ held, refresh, hiddenIds, fold }: {
   const field = useId();
   const [busy, setBusy] = useState(false);
   const [own, setOwn] = useState<Record<string, string>>({});
-  const [failed, setFailed] = useState<{ id: string; why: Extract<PersonAskResult, { ok: false }>['why'] } | null>(null);
+  const [failed, setFailed] = useState<{ id: string; why: Extract<PersonAskResult, { ok: false }>['why'] | 'file' } | null>(null);
 
   const answer = async (id: string, what: PersonAskAnswer): Promise<void> => {
     if (busy) return;
@@ -65,6 +65,14 @@ export function PersonAskCards({ held, refresh, hiddenIds, fold }: {
             } />
             <FoldBody open={f.open} pin={f.pin}>
               <div dir="auto" style={{ maxHeight: 160, overflowY: 'auto', fontSize: 12.5, lineHeight: '18px', color: 'var(--cth-ink)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{h.question}</div>
+              {!!h.files?.length && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  {h.files.map((name, i) => (
+                    <PixelButton key={i} variant="secondary" size="sm" style={{ height: 'auto', minHeight: 26, whiteSpace: 'normal', overflowWrap: 'anywhere', textAlign: 'start' }}
+                      onClick={() => { setFailed(null); void window.cth.personAskOpenFile(h.id, i).then((r) => { if (!r.ok) setFailed({ id: h.id, why: 'file' }); }).catch(() => setFailed({ id: h.id, why: 'file' })); }}><span dir="auto">{name}</span></PixelButton>
+                  ))}
+                </div>
+              )}
               <div dir="auto" style={{ fontSize: 12, lineHeight: '17px', color: 'var(--cth-ink-2)', overflowWrap: 'anywhere' }}>
                 {h.advice ? t('askMe.personAdvice', { god, advice: h.advice }) : t(`askMe.personBecause.${h.because}`, { god, person: h.person })}
               </div>

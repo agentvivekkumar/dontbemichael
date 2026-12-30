@@ -39,4 +39,3 @@ export const hint: CSSProperties = { fontSize: 12.5, lineHeight: '18px', color: 
 export const problem: CSSProperties = { fontSize: 12.5, lineHeight: '18px', color: 'var(--cth-coral-text)' };
 export const card: CSSProperties = { background: 'var(--cth-card)', borderRadius: 'var(--cth-r-xl)', boxShadow: 'inset 0 0 0 1px var(--cth-line), var(--cth-shadow-sm)' };
 export const box: CSSProperties = { width: '100%', boxSizing: 'border-box', padding: '10px 12px', border: 'none', background: 'var(--cth-card)', fontFamily: 'var(--cth-font-ui)', fontSize: 13.5, lineHeight: '21px', color: 'var(--cth-ink)', outline: 'none', resize: 'vertical' };
-export const plainButton: CSSProperties = { border: 'none', background: 'none', padding: 0, margin: 0, font: 'inherit', color: 'inherit', textAlign: 'start', cursor: 'pointer' };

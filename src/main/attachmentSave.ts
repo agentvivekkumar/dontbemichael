@@ -30,6 +30,9 @@ export const TEAMMATE_FILES_FOLDER = 'From teammates';
  *  owner's Dropbox or Downloads was out of its reach (owner, 2026-12-07). */
 export const OWNER_FILES_FOLDER = 'From the owner';
 
+/** Where files someone who works here sent with their message land. */
+export const PEOPLE_FILES_FOLDER = 'From people here';
+
 const COPIES_MAX = 50;
 
 export class AttachmentSaveError extends Error {}

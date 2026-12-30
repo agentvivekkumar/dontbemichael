@@ -22,6 +22,7 @@ import { readStoredParts } from '@shared/replyParts';
 import { sizeWords } from './EmailTabView';
 import { useResolvedGodName } from '@/hooks/useResolvedGodName';
 import { WhatsAppSuggestionCard } from './WhatsAppSuggestionCard';
+import { EMPLOYEE, refusalWords } from '@/shell/employee';
 
 /** Rows shown before "Show all" on a card with many files or people. */
 const FILES_SHOWN = 5;
@@ -344,7 +345,7 @@ function ProposalCard({ p, all, refresh, look: lk, hide, fold: f, gone = false }
                   </div>
                   {(st === 'gone' || st === 'failed') && (
                     <span role="status" style={{ paddingInlineStart: 20, fontSize: 11, lineHeight: '15px', color: 'var(--cth-ink-3)' }}>
-                      {t(st === 'gone' ? 'askMe.mailFileGone' : 'emailTab.attachmentFailed')}
+                      {refusalWords(`${p.id}/${i}`, t(st === 'gone' ? 'askMe.mailFileGone' : 'emailTab.attachmentFailed'), t)}
                     </span>
                   )}
                 </li>
@@ -422,7 +423,7 @@ function ProposalCard({ p, all, refresh, look: lk, hide, fold: f, gone = false }
           </ul>
         </div>
       )}
-      {p.offerStanding && !group && !asking && (
+      {p.offerStanding && !EMPLOYEE && !group && !asking && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--cth-ink)' }}>
             <input type="checkbox" checked={standOn} onChange={(e) => setStandOn(e.target.checked)} disabled={busy} />
@@ -448,7 +449,7 @@ function ProposalCard({ p, all, refresh, look: lk, hide, fold: f, gone = false }
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, ...foldActionsStyle(wide) }}>
       {/* A failed send says so right above the buttons, in view when wide (M4). */}
       {failed && !gone && (
-        <div role="alert" style={{ fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>{t('askMe.mailFailed')}</div>
+        <div role="alert" style={{ fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>{refusalWords(p.id, t('askMe.mailFailed'), t)}</div>
       )}
       {goneLine && <WideGone line={goneLine} copy={() => `${subject}\n\n${body}`} />}
       {/* A card that left the board keeps its text; its buttons go off (2A). */}

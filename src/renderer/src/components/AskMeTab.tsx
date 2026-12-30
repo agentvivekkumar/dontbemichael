@@ -63,6 +63,7 @@ import { CardWideButton, WideMeta, foldActionsStyle, foldCardStyle, type FoldCon
 import { WideButton } from '@/shell/PanelChrome';
 import { WideGone, WideSlot } from '@/shell/wideCard';
 import { cardCentered, longCard } from '@/shell/wideCenter';
+import { EMPLOYEE, refusalWords, useOfficeAway } from '@/shell/employee';
 
 /**
  * ASK ME — first-class human feedback through the task system.
@@ -149,7 +150,9 @@ export function AskMeTab({ onNewAbove }: {
   // asks are read only until it is open (askLock below).
   const officeClosing = useStore((s) => s.officeClosing);
   const officeOpening = useStore((s) => s.opening.kind === 'opening');
-  const askLock: 'closing' | 'opening' | null = officeClosing ? 'closing' : officeOpening ? 'opening' : null;
+  // An employee's office is out of reach: the bar above says so.
+  const officeAway = useOfficeAway();
+  const askLock: 'closing' | 'opening' | 'away' | null = officeAway ? 'away' : officeClosing ? 'closing' : officeOpening ? 'opening' : null;
   const refreshScheduleRequests = refreshNeedsYou;
   // Drafts live in the STORE (keyed by row) — switching tabs unmounts this
   // view, and a half-typed answer must survive the round trip.
@@ -164,6 +167,8 @@ export function AskMeTab({ onNewAbove }: {
   const answerFiles = useStore((s) => s.answerFiles);
   const setAnswerFiles = useStore((s) => s.setAnswerFiles);
   const addFiles = (key: string, incoming: PastedFile[]) => {
+    // An employee's answer is words only; files go to Michael with a message.
+    if (EMPLOYEE) return;
     const prev = useStore.getState().answerFiles[key] ?? [];
     const seen = new Set(prev.map((f) => f.path));
     const fresh = incoming.filter((f) => f.path && !seen.has(f.path));
@@ -964,7 +969,7 @@ export function AskMeTab({ onNewAbove }: {
               </div>
             )}
             {failed === row.key && (
-              <div role="alert" style={{ marginTop: 6, fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>{translate('askMe.mailFailed')}</div>
+              <div role="alert" style={{ marginTop: 6, fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>{refusalWords(t.id, translate('askMe.mailFailed'), translate)}</div>
             )}
             {rowTookBack
               ? <div style={{ marginTop: 6 }}><WideGone line={tookBackWords} notSent={translate('askMe.answerNotSent')} copy={() => withAttachments(answerFor(row, shape), files)} onClose={() => { clearAnswer(row.key); setOpenId(undefined); }} /></div>
@@ -1165,6 +1170,7 @@ const reportTag: CSSProperties = {
  *  attach too. */
 function AddFileButton({ onPick, disabled }: { onPick: () => void; disabled?: boolean }) {
   const { t } = useTranslation();
+  if (EMPLOYEE) return null;
   return (
     <button type="button" className="cth-askme-attach" onClick={onPick} disabled={disabled} aria-label={t('askMe.addFile')} title={t('askMe.addFile')} style={attachButton}>
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

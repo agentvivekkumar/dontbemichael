@@ -54,7 +54,7 @@ test('the Bird kind reaches the card, which leads with Add funds and shows the a
   // Value: protects=the owner sees Add funds after a balance refusal; fails_when=index.ts drops the kind or the card is not wired; why_new=OVE-3; seam=none; no_claim=the rendered card
   assert.match(read('src/main/index.ts'), /mailApprovals\.whatsappSendFailed\(id, words, kind\);/);
   const card = read('src/renderer/src/components/WhatsAppSuggestionCard.tsx');
-  assert.match(card, /const addBalance = showsAddBalance\(p\);/);
+  assert.match(card, /const addBalance = !EMPLOYEE && showsAddBalance\(p\);/);
   assert.match(card, /\{addBalance && <PixelButton variant="primary" size="sm" onClick=\{openBilling\}>\{t\('askMe\.waAddBalance'\)\}<\/PixelButton>\}/);
   assert.match(card, /window\.cth\.openExternal\(BIRD_BILLING_URL\)/);
   assert.match(card, /\{addBalance && openFailed && <OpenFailed url=\{BIRD_BILLING_URL\} \/>\}/);

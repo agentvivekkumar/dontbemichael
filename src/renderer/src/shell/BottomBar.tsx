@@ -18,6 +18,7 @@ import { PANEL_MOVE_MS } from './Dialog';
 import { useDockCentered } from '@/hooks/useCenter';
 import { NextEventChip } from '@/components/TodayCard';
 import { DictateButton } from '@/components/DictateButton';
+import { EMPLOYEE, useEmployeeOffice, useOfficeAway } from './employee';
 
 /**
  * The v2 bottom bar (branding/DESIGN.md 7.19), floating over the stage: brief
@@ -26,6 +27,8 @@ import { DictateButton } from '@/components/DictateButton';
  * queue, same draft, same attachment convention.
  */
 export function BottomBar() {
+  const { view } = useEmployeeOffice();
+  if (EMPLOYEE && !view?.me.mayAsk) return null;
   return (
     <div style={{
       position: 'absolute', insetInlineStart: 24, insetInlineEnd: 22, bottom: 24, zIndex: 70,
@@ -34,11 +37,11 @@ export function BottomBar() {
       <TalkToMichael />
       {/* Centered on the composer's resting height, so they stay put while a
           long message grows the composer upward. */}
-      <div style={{ height: 50, display: 'flex', alignItems: 'center', gap: 14 }}>
+      {!EMPLOYEE && <div style={{ height: 50, display: 'flex', alignItems: 'center', gap: 14 }}>
         <NextJobChip />
         <NextEventChip />
         <HireButton />
-      </div>
+      </div>}
     </div>
   );
 }
@@ -61,7 +64,7 @@ function TalkToMichael() {
   const [replyTo, setReplyTo] = useState<{ inReplyTo: string; conversation: string; text: string } | null>(null);
   const [sending, setSending] = useState(false);
   // Not sent: true, or the attached files that could not be copied.
-  const [sendFailed, setSendFailed] = useState<boolean | string[]>(false);
+  const [sendFailed, setSendFailed] = useState<boolean | string | string[]>(false);
   // A notification click opens the dock at its question (12A).
   useEffect(() => window.cth.onOwnerOpenDock?.((id) => setDock(true, id)), [setDock]);
 
@@ -146,7 +149,9 @@ function TalkToMichael() {
     add(files.map((f) => ({ path: window.cth.pathForFile(f), name: f.name })).filter((a) => a.path));
   };
 
-  const canSend = !!god && !sending && (!!text.trim() || attachments.length > 0);
+  const away = useOfficeAway();
+  // From an employee, files go with words: Michael is told only their names.
+  const canSend = !!god && !sending && !away && (!!text.trim() || (!EMPLOYEE && attachments.length > 0));
   // A known command goes to Michael's terminal; anything else is a question
   // for the dock, handed to him as its own work order (R3, R6, R7).
   const send = async () => {
@@ -154,9 +159,10 @@ function TalkToMichael() {
     setSending(true);
     setSendFailed(false);
     let notCopied: string[] | null = null;
-    const ok = await sendToMichael(godId, text, attachments, replyTo ? { inReplyTo: replyTo.inReplyTo, conversation: replyTo.conversation } : undefined, (names) => { notCopied = names; });
+    let why: string | null = null;
+    const ok = await sendToMichael(godId, text, attachments, replyTo ? { inReplyTo: replyTo.inReplyTo, conversation: replyTo.conversation } : undefined, (names) => { notCopied = names; }, (key) => { why = key; });
     setSending(false);
-    if (!ok) { setSendFailed(notCopied ?? true); return; }
+    if (!ok) { setSendFailed(notCopied ?? why ?? true); return; }
     setDraft(godId, '');
     setAttachments([]);
     setReplyTo(null);
@@ -202,7 +208,7 @@ function TalkToMichael() {
             <button onClick={() => setReplyTo(null)} aria-label={t('dock.cancelReply')} title={t('dock.cancelReply')} style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--cth-ink-3)', fontSize: 13, width: 28, height: 28, display: 'grid', placeItems: 'center', padding: 0, flexShrink: 0 }}>✕</button>
           </div>
         )}
-        {sendFailed && <div role="alert" style={{ fontSize: 11, color: 'var(--cth-ink-2)' }}>{Array.isArray(sendFailed) ? t('dock.filesNotCopied', { files: sendFailed.join(', '), godName }) : t('dock.notSentNow')}</div>}
+        {sendFailed && <div role="alert" style={{ fontSize: 11, color: 'var(--cth-ink-2)' }}>{Array.isArray(sendFailed) ? t('dock.filesNotCopied', { files: sendFailed.join(', '), godName }) : t(typeof sendFailed === 'string' ? sendFailed : 'dock.notSentNow')}</div>}
         {attachments.length > 0 && (
           <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
             {attachments.map((a) => (
@@ -235,7 +241,7 @@ function TalkToMichael() {
           }}
         />
       </div>
-      <DictateButton box={() => composerRef.current?.querySelector('textarea')} style={{ height: 36, width: 32 }} />
+      {!EMPLOYEE && <DictateButton box={() => composerRef.current?.querySelector('textarea')} style={{ height: 36, width: 32 }} />}
       <button onClick={() => void send()} disabled={!canSend} style={{
         height: 36, padding: '0 14px', flexShrink: 0, border: 'none', borderRadius: 11,
         display: 'inline-flex', alignItems: 'center', gap: 7, cursor: canSend ? 'pointer' : 'default',

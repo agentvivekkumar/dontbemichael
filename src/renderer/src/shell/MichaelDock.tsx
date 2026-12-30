@@ -14,6 +14,7 @@ import { firstSentence, replyTargets, waitingQuestion } from './replyTargets';
 import { WideButton } from './PanelChrome';
 import { dockEscAction } from './wideCenter';
 import { isComposingKey } from '@shared/imeGuard';
+import { EMPLOYEE, useEmployeeOffice, useOfficeAway } from './employee';
 import { useDockScroll, type DockPlace } from './useDockScroll';
 
 /**
@@ -104,6 +105,7 @@ export function MichaelDock({ dock, refresh, godId, onFillComposer, onReply, com
 }) {
   const { t } = useTranslation();
   const godName = useResolvedGodName();
+  const runs = !!useEmployeeOffice().view?.me.runs;
   const open = useStore((s) => s.dockOpen);
   const focus = useStore((s) => s.dockFocus);
   const navigation = useStore((s) => s.dockNavigation);
@@ -179,7 +181,8 @@ export function MichaelDock({ dock, refresh, godId, onFillComposer, onReply, com
     return () => document.removeEventListener('mousedown', onDown);
   }, [open, draft, setDock, composerRef]);
 
-  const canReply = useMemo(() => replyTargets(dock.items), [dock.items]);
+  // An employee writes a new message instead: each one is checked by itself.
+  const canReply = useMemo(() => (EMPLOYEE ? new Set<DockReply>() : replyTargets(dock.items)), [dock.items]);
   const hasEarlier = items.length < dock.items.length;
   const queued = queue ?? [];
   // Position in Michael's queue: -1 once typed, 0 when next, N with N ahead.
@@ -238,7 +241,7 @@ export function MichaelDock({ dock, refresh, godId, onFillComposer, onReply, com
         <AgentAvatar id={godId} name={godName} size={26} />
         <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--cth-ink)' }}>{godName}</span>
         {dock.open > 0 && <span style={{ fontSize: 12, color: 'var(--cth-ink-3)' }}>{t('dock.open', { count: dock.open })}</span>}
-        <InfoTip text={t('dock.openInfo', { godName })} />
+        {!EMPLOYEE && <InfoTip text={t('dock.openInfo', { godName })} />}
         {/* Open wide / Back to the side, the panels' button (3A); only it
             changes the remembered choice (7A). */}
         <span style={{ marginInlineStart: 'auto', display: 'inline-flex' }}>
@@ -246,6 +249,7 @@ export function MichaelDock({ dock, refresh, godId, onFillComposer, onReply, com
         </span>
         <button onClick={close} aria-label={t('dock.close')} title={t('dock.close')} style={{ ...quietBtn, fontSize: 14, width: 32, height: 32, display: 'grid', placeItems: 'center', padding: 0 }}>✕</button>
       </div>
+      {EMPLOYEE && <div style={{ padding: '8px 13px 0', fontSize: 11.5, lineHeight: '16px', color: 'var(--cth-ink-3)' }}>{t('staff.ownerReads')}</div>}
       <div ref={listRef} onScroll={scroll.onScroll} style={{
         flex: 1, minHeight: 0, overflowY: 'auto', overflowAnchor: 'none', scrollBehavior: 'auto',
         // Wide, the text is at most 720 px across, centered (wide panel WD8).
@@ -255,12 +259,12 @@ export function MichaelDock({ dock, refresh, godId, onFillComposer, onReply, com
         {dock.items.length === 0 && (
           <div style={{ padding: '14px 4px 10px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, textAlign: 'center' }}>
             <AgentAvatar id={godId} name={godName} size={26} />
-            <div style={{ fontSize: 13, lineHeight: '19px', color: 'var(--cth-ink-2)', whiteSpace: 'pre-line' }}>{t('dock.empty')}</div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
+            <div style={{ fontSize: 13, lineHeight: '19px', color: 'var(--cth-ink-2)', whiteSpace: 'pre-line' }}>{EMPLOYEE ? t(runs ? 'staff.askEmpty' : 'staff.askEmptyView') : t('dock.empty')}</div>
+            {!EMPLOYEE && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
               {(['dock.example1', 'dock.example2'] as const).map((k) => (
                 <button key={k} onClick={() => onFillComposer(t(k))} style={chipBtn}>{t(k)}</button>
               ))}
-            </div>
+            </div>}
           </div>
         )}
         {hasEarlier && (
@@ -316,7 +320,8 @@ function OwnerBubble({ dataKey, q, wide, ahead, onCancel, onRetry, onNudge, onAs
 }) {
   const { t } = useTranslation();
   const godName = useResolvedGodName();
-  const label = statusWords(q, ahead, godName, t);
+  const turn = useEmployeeOffice().view?.turns.find((x) => x.id === q.id);
+  const label = turn && turn.state !== 'answered' ? t(`staff.turn.${turn.state}`, { godName }) : statusWords(q, ahead, godName, t);
   return (
     <div data-q={q.id} data-k={dataKey} style={{ alignSelf: 'flex-end', maxWidth: wide ? 'min(84%, 560px)' : '84%', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 3 }}>
       <div dir="auto" style={{
@@ -325,15 +330,35 @@ function OwnerBubble({ dataKey, q, wide, ahead, onCancel, onRetry, onNudge, onAs
         padding: wide ? '9px 13px' : '8px 11px', fontSize: wide ? 14 : 12.5, lineHeight: wide ? '22px' : '18px', color: 'var(--cth-ink)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere',
         opacity: q.status === 'withdrawn' ? 0.6 : 1
       }}>{q.text}</div>
+      {!!turn?.files?.length && <div dir="auto" style={{ fontSize: 11.5, lineHeight: '16px', color: 'var(--cth-ink-3)', overflowWrap: 'anywhere', textAlign: 'end' }}>{turn.files.join(', ')}</div>}
       <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11.5, color: STATUS_COLOR[q.status], fontWeight: q.status === 'waiting-for-you' ? 600 : 400 }}>
         <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: '50%', background: 'currentColor', flexShrink: 0 }} />
         {onAnswer ? <button onClick={onAnswer} style={{ ...linkBtn, marginInlineStart: 0, fontSize: 'inherit' }}>{label}</button> : label}
+        {turn?.canAskOwner && <AskOwner id={q.id} />}
         {q.status === 'late' && <button onClick={onNudge} style={linkBtn}>{t('dock.nudge')}</button>}
         {q.status === 'couldnt-finish' && <button onClick={onAskAgain} style={linkBtn}>{t('dock.askAgain')}</button>}
         {q.status === 'not-sent' && <button onClick={onRetry} style={linkBtn}>{t('dock.tryAgain')}</button>}
         {q.status === 'sent' && ahead >= 0 && <button onClick={onCancel} style={linkBtn}>{t('dock.cancel')}</button>}
       </div>
     </div>
+  );
+}
+
+/** An employee who was told no, or not enough, can take it to the owner. */
+function AskOwner({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const away = useOfficeAway();
+  const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle');
+  const ask = async (): Promise<void> => {
+    setState('busy');
+    const r = await window.staff.ask('askOwner', { id }).catch(() => ({ ok: false }));
+    setState(r.ok ? 'idle' : 'failed');
+  };
+  return (
+    <>
+      <button onClick={() => void ask()} disabled={away || state === 'busy'} style={linkBtn}>{t('staff.askOwner')}</button>
+      {state === 'failed' && <span role="alert" style={{ color: 'var(--cth-coral-text)' }}>{t('staff.failed')}</span>}
+    </>
   );
 }
 
