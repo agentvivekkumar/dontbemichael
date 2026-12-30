@@ -299,8 +299,8 @@ agent that works for the owner may be told anything, so an office where the owne
 | Michael's message | Waits for the owner if a hidden area wrote anything in that conversation, or if its file isn't from an area the person may see. Otherwise a small AI check reads it. If it looks private he is asked once to reword it, then it becomes a card |
 | A check that can't run | Tried again for 30 minutes, then a card. A text too long to read whole is a card at once. Nothing goes unchecked |
 | News for everyone | Reaches the owner's agents at once, the others after the check |
-| The board | Agents of someone else read their person's copy: cards for areas that person runs or can view, once the check has read the card's words. The office's board, Michael's plan notes, the log and what others filed are closed to them. The copy also has a team list with names and roles |
-| An area changes hands | After a minute to undo, its agents finish what they are doing, for up to an hour, then restart with an empty conversation. Taking an area back restarts them too, but they keep their conversation |
+| The board | Agents of someone else read their person's copy: cards for areas that person runs or can view, once the check has read the card's words, its id included. The office's board, Michael's plan notes, the log and what others filed are closed to them. The copy also has a team list with names and roles |
+| An area changes hands | After a minute to undo, its agents finish what they are doing, for up to an hour, then restart with an empty conversation. Mail from before moves where no agent can read it, and stays in the owner's Messages (2026-12-30). What was waiting to go out is sent first, and Michael is asked to hand over again what is still open. Taking an area back restarts them too, but they keep their conversation |
 
 A refused message is not asked about again. A held file that changed since is not sent.
 
@@ -706,7 +706,8 @@ behavior.
    [From outside the office](#from-outside-the-office).
 4. **Two real computers, Windows and the packaged app. Done 2026-12-29.** See
    [Two real computers](#two-real-computers).
-5. **The same office for everyone** (owner, 2026-12-29). **Built 2026-12-30.** It still has to be attacked. See
+5. **The same office for everyone** (owner, 2026-12-29). **Built and attacked 2026-12-30.** The owner's two Macs are
+   still to try. See
    [The same office for everyone](#the-same-office-for-everyone).
 
 This is the largest piece of the work. About 280 calls link the app's screens to its engine, and part of the engine is in
@@ -1004,7 +1005,8 @@ Michael's desk shows counts for the whole office on its wall. An employee's floo
 
 1. The floor, the top bar, Needs you, Tasks and Talk to Michael. **Built 2026-12-30.**
 2. An agent's panel, files, the schedule, Pulse and Settings. **Built 2026-12-30.** All four plain screens are gone.
-3. Try to break it, then try two computers, Windows and the packaged app again.
+3. Try to break it, then try two computers, Windows and the packaged app again. **Attacked, and tried on
+   GitHub's Mac and Windows computers, 2026-12-30.** The owner's two Macs are next.
 
 Changing an agent's Access, schedules and job from an employee's app comes after that, if the owner agrees (decision 2).
 
@@ -1022,7 +1024,7 @@ Changing an agent's Access, schedules and job from an employee's app comes after
 **Tried 2026-12-30** with three copies of the app on one Mac: a made up office, someone who runs one area and views another, and
 someone who only views. Both saw only their areas, and nothing hidden was in what their app received. Answers, an approval with
 a new subject, a message with a file and **Ask the owner** all arrived. **Not tried yet:** a real answer from Michael in the new
-screens, two real computers, Windows and the packaged app.
+screens.
 
 **How the second part works.**
 
@@ -1037,7 +1039,42 @@ screens, two real computers, Windows and the packaged app.
 
 **Tried 2026-12-30** the same way. Someone who runs Marketing and views Support, and someone who only views Marketing, opened every
 tab, files, Pulse and Settings. A message, a job, a mailbox, a file and the working hours of agents they can't see were there to be
-found, and none showed. **Not tried yet:** a real answer from Michael, two real computers, Windows and the packaged app.
+found, and none showed. **Not tried yet:** a real answer from Michael.
+
+**Trying to break it.** On 2026-12-30 two reviewers attacked it as a curious employee, one at the office computer and one at the
+screens. Nobody got a hidden agent, card, message or file, also not with 14,336 malformed requests. What broke, and is fixed:
+
+| What broke | Now |
+|---|---|
+| A word written as code in a question, or thousands of quotes inside each other, stopped the employee's whole window. The second could also stop the owner's | The first is just a word. The second shows as plain text |
+| A link in an agent's text opened the owner's own window for changing an agent, with Delete in it. The office would have refused it | It is just words. So are links to settings, to hiring and to an agent's folder |
+| Asking for certain file paths kept the office computer busy for up to 18 seconds, for everyone | It looks only inside folders the person may see: 3 thousandths of a second |
+| Reading Messages with 20,000 of them kept it busy for 7 seconds each time | Half a second, and only the first time |
+| A message rerouted to Michael didn't say it was meant for an agent the person can't see. A question on a card could name one | Both are left out |
+| An agent whose area changed hands could still read its mail from before | It can't. The owner still can |
+| A link in a file could say one site and open another | The real site shows beside it |
+| Downloads refused most kinds of files that would run, but not all | 22 more kinds are refused |
+
+The reviewers' attacks were repeated on the fixed app, and none of these worked again.
+
+**What stays possible.** Two agents that share one work folder show each other's files. The AI check on cards and messages can miss
+something. Pulse with years of data was not timed.
+
+**The packaged app, tried again.** On 2026-12-30 a Mac at GitHub ran a made up office, and a Windows computer there was the
+employee, through the online relay. A stand in played Claude, so nobody got a reply from Michael. Everything passed:
+
+| What | Result on Windows |
+|---|---|
+| Put on with the real installer | 25 seconds |
+| The number after pasting the code | 1.7 seconds |
+| Answering a question, sending Michael a message | Both arrived |
+| The agent's panel, a message, a document, a table, Pulse, Tasks, Settings and dark | All opened, and nothing hidden showed |
+| Downloading a file | Saved, and marked as coming from the internet |
+| Quit and opened again | Straight in, with no code |
+| The office computer stopped without warning | The employee is told after 22 seconds, and is back by itself once it runs again |
+| Signed out by the owner | Told within 3 seconds |
+
+The same run passed on one Mac, with the packaged app as both the office and the employee. **Still to do:** the owner's two Macs.
 
 ### Why the bar is high
 
@@ -1076,6 +1113,8 @@ someone asks.
 | What a person decides is told to the agent as the owner's words, and kept in its memory | It hears whose words they are, and they aren't kept in its memory. **Built 2026-12-28** | Every agent in other people's areas | Nothing |
 | A person can approve any GitHub change by their agents, and an email they changed goes out if no money word is in it | Changes the app warns about stay the owner's. Changed words get an AI check of a few seconds first. **Built 2026-12-28** | The app | "Your words mention money", or the card stays with the owner |
 | A person can put anything in an answer to an agent's question | Not money, or what looks suspicious: that is the owner's to answer. **Built 2026-12-28** | The app | "Your words mention money" |
+| An agent whose area changes hands starts a new conversation, but can still read its old mail | Its old mail is out of its reach too. What was waiting to go out is sent first. **Built 2026-12-30** | The agents of that area | The old messages stay in the owner's Messages, until a memory reset |
+| The check on a board card reads its words, not its id | It reads the id too. Michael is told that such a card needs a new one. **Built 2026-12-30** | Michael, the app | A card with a private id stays off that person's board |
 | An employee sends Michael words only | Words and files. Michael is told the names, and the agent who gets the work gets copies. **Built 2026-12-30** | Michael, the agent who gets the work | The file names under their message |
 | No limit on messages to Michael after a no | Thirty an hour for each person. **Built 2026-12-28** | The app | "You've sent a lot in a short time" |
 | Only the owner connects tools and sets schedules | The person does too, inside their area. Hiring still needs the owner | The app | The same screens, showing one area |
