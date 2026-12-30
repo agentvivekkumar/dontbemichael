@@ -1,6 +1,7 @@
 # An office for several people
 
-Status: built, and hidden in releases (2026-12-29). People join on the office's own network, or from outside through our
+Status: built, and hidden in releases (2026-12-29). Next: employees get the same office as the owner instead of a small window
+of their own (see [The same office for everyone](#the-same-office-for-everyone)). People join on the office's own network, or from outside through our
 relay, which is online (see [From outside the office](#from-outside-the-office)). The packaged app was tried between two real
 Macs and on Windows (see [Two real computers](#two-real-computers)). The owner's direction so far is below; the open
 decisions are near the end.
@@ -543,12 +544,14 @@ The code works once, for a day. Each person has one computer: a new one signs ou
 
 ### What the app window is
 
-It is a small window with four screens: Michael (the message box), Needs you, Work and Files, with her agents beside them. It only shows the
-office; the office computer runs it. This is not screen sharing: each person has their own window.
+It is the same office the owner sees, limited to what this person may see and do (owner, 2026-12-29). See
+[The same office for everyone](#the-same-office-for-everyone). The office computer still runs everything. This is not screen
+sharing: each person has their own window, and can be on a different tab than the owner. **Not built yet:** today it is a small
+window of its own with four plain screens.
 
 | | Office computer | Priya's laptop |
 |---|---|---|
-| Screens | Every area | Marketing only |
+| Screens | The office, every area | The same office, Marketing only |
 | Michael and the agents | Run here | Don't run |
 | Claude sign in | Yes | Not needed |
 | Files, knowledge, passwords | Kept here | Not kept |
@@ -702,11 +705,13 @@ behavior.
    [From outside the office](#from-outside-the-office).
 4. **Two real computers, Windows and the packaged app. Done 2026-12-29.** See
    [Two real computers](#two-real-computers).
+5. **The same office for everyone** (owner, 2026-12-29). Not built. See
+   [The same office for everyone](#the-same-office-for-everyone).
 
 This is the largest piece of the work. About 280 calls link the app's screens to its engine, and part of the engine is in
-the screens: they are what types messages into the agents. A second copy could send things twice. So the staff window is
-**a small separate window, not the whole app**: the message box, my cards, approvals, files and my agents. Only the few
-calls those need are let through, each with its own check.
+the screens: they are what types messages into the agents. A second copy could send things twice. So the first version was
+a small separate window. That was the safe choice, but it feels like a different product, and every new feature would
+have to be built twice. It is replaced by the same screens with the engine part left out, step 5 below.
 
 I prefer the app over a web page. It reuses the screens and avoids a known way in: in OpenClaw one click on a bad link
 let a web control page hand an attacker the keys
@@ -944,6 +949,66 @@ The record doesn't say whether the two Macs talked directly or through the relay
 11 on a real PC (GitHub's was Windows Server 2025), or the signed app. The new first screen (**Set up my business** or **Join an
 office**) was tried on Macs, not on Windows.
 
+### The same office for everyone
+
+The owner, 2026-12-29: an employee's app should look and work like the actual office, with what they may not touch hidden or
+read only.
+
+![Priya's office: only Marketing and Sales are on the floor](office-for-several-people-same-office.png)
+
+The picture is made from the app's own screens, on made up data. Priya runs Marketing and can view Sales. It is not the real
+connection yet.
+
+**One rule for every screen:**
+
+- **An area they run:** the same as the owner sees it, with the same buttons for what they may do.
+- **An area they can view:** the same, read only.
+- **An area they can't see:** not there at all. No empty desk, no name, no number that gives it away.
+- **Things about the whole office,** such as closing it, hiring and company settings: hidden.
+
+| Screen | What an employee gets |
+|---|---|
+| Office floor | The same floor, with Michael and the agents they may see, live |
+| Needs you | The same cards, only theirs |
+| Tasks | The same board, only cards they may see |
+| Talk to Michael | The same box and conversation, with **Ask the owner** and the line that the owner can read it. Attaching a file, as in the picture, still has to be built |
+| An agent's panel | Profile, Access and Messages. For now they look but don't change. No notes, and no Work tab: it shows raw working text |
+| Files | The same file tab. Plus a Files list on the agent's panel, since they have no Finder folder to open |
+| Next on the schedule | Only their agents' |
+| Pulse | Only their agents' work. Never what the office costs |
+| Settings | Their name, light or dark, the connection, and Leave this office |
+| Hire, Close office, business menu, updates of the office | Hidden. Their name and connection show where Close office is |
+
+Michael's desk shows counts for the whole office on its wall. An employee's floor counts only what they may see.
+
+**How it is built.**
+
+1. **The screens become one set.** Employees get the real ones, and the four plain screens are deleted. A new feature then
+   shows up for both, unless it is about the whole office.
+2. **The engine part stays on the office computer.** Starting agents, typing to them, waking them and closing time move out of
+   the screens' way, so an employee's app can't run them at all.
+3. **The office computer answers the screens.** On an employee's computer, each thing a screen asks for goes to the office,
+   which checks who is asking and sends only that. Anything not on the list gets nothing back, so a screen we forget shows
+   empty, never too much.
+4. **Hiding a button is only for looks.** The check on the office computer decides, as today.
+5. Joining, the six digit number, being offline and being signed out stay as they are.
+
+**The risks.**
+
+- The real screens ask for about 350 different things, the small window for 7. Each one let through is a place to get wrong, so it is
+  attacked again before anyone uses it.
+- The real screens expect answers at once. Over the internet they take longer, so each has to show that it is waiting.
+- Both computers need versions of the app that fit together. This will matter more than today.
+
+**In this order:**
+
+1. The floor, the top bar, Needs you, Tasks and Talk to Michael. The four plain screens go once these work, with Files kept.
+2. An agent's panel, files, the schedule, Pulse and Settings.
+3. Try to break it, then try two computers, Windows and the packaged app again.
+
+Changing an agent's Access, schedules and job from an employee's app comes after that, if the owner agrees (decision 2).
+No agent behaves differently because of any of this.
+
 ### Why the bar is high
 
 Exposed agent servers were attacked in 2026:
@@ -986,6 +1051,8 @@ someone asks.
 | "The owner said so" outranks every source | The owner still does. A person's word counts only in their area | Every agent | The person's name on a decision |
 
 ## Decisions for the owner
+
+Settled 2026-12-29: an employee sees the actual office, not a different app. What they may not touch is hidden or read only.
 
 Settled 2026-12-29: every office uses our one shared relay for now, on Cloudflare, without asking them about their terms first.
 Businesses don't run their own. No outside security review before release.
