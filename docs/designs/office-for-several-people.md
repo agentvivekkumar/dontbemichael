@@ -896,7 +896,8 @@ is then allowed from outside has to connect there once more first.
 2. Done 2026-12-29: the app moved from Electron 32 to 45, which gets security fixes until about April 27, 2027. Joining
    and working through the relay were tried again on it.
 3. The privacy page says what the relay sees.
-4. An outside person reviews the security.
+
+No outside security review (owner, 2026-12-29). The three reviews above were done by AI, not by an outside person.
 
 Cloudflare's agreement bans using it for a VPN "or other similar proxy services". Ours only joins two copies of our own app, and
 the owner decided not to ask them for now (2026-12-29).
@@ -954,8 +955,7 @@ Exposed agent servers were attacked in 2026:
   password ([advisory](https://github.com/advisories/GHSA-xc7w-v5x6-cc87), read once).
 
 So the bar was: a separate door where only listed actions pass, no self sign up, no typing into terminals or running commands
-through it (people write in the message box), no trust because a request looks local, and an outside
-security review before release.
+through it (people write in the message box), and no trust because a request looks local.
 
 ### Step 3. An office that never sleeps
 
@@ -988,7 +988,7 @@ someone asks.
 ## Decisions for the owner
 
 Settled 2026-12-29: every office uses our one shared relay for now, on Cloudflare, without asking them about their terms first.
-Businesses don't run their own.
+Businesses don't run their own. No outside security review before release.
 
 Settled 2026-12-28: people outside the office connect through our own relay, only those the owner allows, and it goes online
 in a separate step; a joined person's cards go to them alone, with one line for the owner; people who can only view may ask
