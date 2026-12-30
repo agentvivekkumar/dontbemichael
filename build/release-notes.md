@@ -1,4 +1,5 @@
-- **Find words in an open file or email with Cmd+F.**
-- Long files open in about a second.
-- The office takes clicks again after a wide Needs you card.
-- Setup asks before sharing business details in the EU and the UK.
+- **Hire Contracts & Compliance.**
+- A new dictionary rule replaces the old one in one press.
+- More of your computer is closed to the team.
+- Word files show tracked changes and comments.
+- A Claude error is never saved as a job description.
