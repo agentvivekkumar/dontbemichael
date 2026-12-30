@@ -1,8 +1,9 @@
 # An office for several people
 
 Status: built, and hidden in releases (2026-12-29). People join on the office's own network, or from outside through our
-relay, which is online (see [From outside the office](#from-outside-the-office)). The owner's direction so far is below;
-the open decisions are near the end.
+relay, which is online (see [From outside the office](#from-outside-the-office)). The packaged app was tried between two real
+Macs and on Windows (see [Two real computers](#two-real-computers)). The owner's direction so far is below; the open
+decisions are near the end.
 
 The ask (owner, 2026-12-24): the app is made for one person who installs, runs and manages it. Explore how it could
 work for a business with several employees, technically and functionally, with at most one person per job function and
@@ -393,7 +394,7 @@ give only what was asked, 16 of 16 in the last run.
 - **A file copied into a viewed area** is readable there, whatever it says. Can view opens everything those agents keep.
 - **Company knowledge** is open to everyone.
 - The disguised answers were also used to tune the check, so expect worse on new ones.
-- Not tried: a real second person, real email, or Windows.
+- Not tried: a real second person, or real email.
 
 ### What a reply takes
 
@@ -699,6 +700,8 @@ behavior.
    [The window and joining](#the-window-and-joining).
 3. **From outside the office. Built 2026-12-28** after a security review, and online since 2026-12-29. See
    [From outside the office](#from-outside-the-office).
+4. **Two real computers, Windows and the packaged app. Done 2026-12-29.** See
+   [Two real computers](#two-real-computers).
 
 This is the largest piece of the work. About 280 calls link the app's screens to its engine, and part of the engine is in
 the screens: they are what types messages into the agents. A second copy could send things twice. So the staff window is
@@ -744,8 +747,8 @@ using iroh (`@number0/iroh` 2.0.0).
 5. It adds 12 to 19 MB to the app.
 
 **Probably explained since:** the office logged 20 refused connections in the second round marked "authentication failed".
-iroh also opened a second, public address and moved connections to it by itself, where the office didn't expect them. **Not tried:** a home or hotel network, a sleeping laptop, an Intel Mac, a
-packaged and signed app, or the owner's confirmation step.
+iroh also opened a second, public address and moved connections to it by itself, where the office didn't expect them. iroh was
+dropped after this, so what this test left out was tried later with our own connection.
 
 ### The window and joining
 
@@ -777,7 +780,7 @@ work.
 sign out shows in under a second. Refused: a stranger, a wrong or used code, another office's key, a caller who says
 nothing, another area's files, links and paths out of a folder, someone removed, and oversized requests.
 
-**Not tried:** two real computers, Windows, an Intel Mac, a sleeping laptop, or the packaged and signed app.
+**Tried later:** two real computers, Windows and the packaged app, see [Two real computers](#two-real-computers).
 
 **Limits.**
 
@@ -877,8 +880,8 @@ free plan, 100,000 requests a day are plenty for testing, and past that people o
 paid plan ($5 a month), 100 people for 8 hours a workday come to about 1.1 million requests a month, just over the 1 million
 included ([prices](https://developers.cloudflare.com/durable-objects/platform/pricing/)). This is worked out, not yet billed.
 
-**Not tried:** two real computers with the app, a hotel or phone network, a sleeping laptop, the app itself on Windows, an Intel
-Mac, or the packaged and signed app.
+**Tried later:** two real computers, the app itself on Windows and the packaged app, see
+[Two real computers](#two-real-computers).
 
 **Limits.** A download may take five minutes, so a 50 MB file needs about 170 KB a second. A person who joined in the office and
 is then allowed from outside has to connect there once more first.
@@ -893,7 +896,51 @@ is then allowed from outside has to connect there once more first.
 4. The privacy page says what the relay sees.
 5. An outside person reviews the security.
 
-**Why the bar is high.** Exposed agent servers were attacked in 2026:
+### Two real computers
+
+Tried 2026-12-29 with a packaged test copy of the app and made up offices. Michael wasn't signed in, so nobody got a reply from
+him.
+
+**On GitHub's computers, through the online relay.** The packaged Mac app was the office. The Windows app was put on with its real
+installer and joined as the employee:
+
+| What | Result on Windows |
+|---|---|
+| The number shows after pasting the code | 2.2 seconds |
+| Answering a question, opening a file, writing to Michael | Worked, each in under 2 seconds |
+| Downloading a file | Saved with Windows' own Save window, and marked as coming from the internet |
+| Quit and opened again | Straight in, with no code |
+| The office computer's app stopped | The employee is told after about 22 seconds, and is back by itself once it runs again |
+| Signed out by the owner | The employee is told in half a second |
+
+It needed no firewall rule.
+
+**The owner's two Macs.** One was the office, the other was Dana, who runs marketing:
+
+| What | Result | Known from |
+|---|---|---|
+| Joining with a code and a number | In 3 seconds after **Let in** | The office's record |
+| Answering a question, writing to Michael | Both arrived | The office's record |
+| Quit and opened again | Back 20 seconds after quitting, with no code | The office's record |
+| Signed out by the owner | Cut off within a second, and the second Mac said so | The office's record and the owner |
+| Downloading a file | Worked | The owner |
+| Lid closed for two minutes, and a phone hotspot | Reported as working. The office saw only one break, of 2 seconds, so this isn't proven | The owner |
+
+The record doesn't say whether the two Macs talked directly or through the relay.
+
+**What it turned up.**
+
+- The card asking to let Dana in was hidden, because Michael couldn't start. It now always comes first (see
+  [Joining, once per person](#joining-once-per-person)).
+- The owner's **Sign out** asks once more before it acts. That was missed at first, because the test steps didn't mention it.
+
+**Still not tried:** a second person who isn't the owner, a laptop asleep for hours, a hotel network, an Intel Mac, Windows 10 or
+11 on a real PC (GitHub's was Windows Server 2025), or the signed app. The new first screen (**Set up my business** or **Join an
+office**) was tried on Macs, not on Windows.
+
+### Why the bar is high
+
+Exposed agent servers were attacked in 2026:
 
 - Paperclip had a top severity flaw where a self registered account could run commands on the host
   ([SecurityWeek](https://www.securityweek.com/critical-paperclip-flaw-allowed-admin-access-code-execution/)), and it is
@@ -953,7 +1000,7 @@ view includes reading files.
 ## Still unknown
 
 - Whether people's own Team seats could run the office, with one Michael working for all of them.
-- How the relay does from a hotel, a cafe or a phone hotspot. Both tests used GitHub's computers.
+- How the relay does from a hotel, a cafe or a phone hotspot. It was measured only from GitHub's computers.
 - What the relay costs with real use. $5 a month for about 100 employees is worked out from a short test.
 - How long a reply takes in a real office, with large files and several people asking on the same day.
 - What the office costs a month on an API key, for a business smaller than the one measured.
