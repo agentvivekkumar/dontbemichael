@@ -220,7 +220,8 @@ export interface QueuedMessage {
   compactUsed?: number;
 }
 
-export type SidebarTab = 'profile' | 'capabilities' | 'terminal' | 'messages' | 'memory';
+/** 'files' is an employee's alone (components/SidebarTabs.tsx). */
+export type SidebarTab = 'profile' | 'capabilities' | 'terminal' | 'messages' | 'memory' | 'files';
 
 /** Lifecycle of the god agent ("Michael") bootstrap on launch.
  *  'booting' until his PTY is confirmed live, then 'ready' (or 'failed' if the
@@ -578,9 +579,8 @@ function officeView(view: FloorView): { floorView?: FloorView } {
 
 /** 'case-study' is the Case study tab (docs/designs/case-study-tab.md): open
  *  while `caseStudyOpen`, never saved, like a file tab. 'dictionary' is the
- *  business dictionary's, the same way (docs/designs/dictionary-screen.md).
- *  'files' is an employee's alone (staff/Office.tsx). */
-export type FloorView = 'office' | 'tasks' | 'files' | 'pulse' | 'graph' | 'file' | 'case-study' | 'dictionary';
+ *  business dictionary's, the same way (docs/designs/dictionary-screen.md). */
+export type FloorView = 'office' | 'tasks' | 'pulse' | 'graph' | 'file' | 'case-study' | 'dictionary';
 const initialFloorView: FloorView = (() => {
   try {
     const v = window.localStorage.getItem(LS_FLOOR_VIEW);

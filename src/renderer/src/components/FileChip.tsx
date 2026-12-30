@@ -110,8 +110,8 @@ export function FileChip({ path, label, check, who, onGone }: {
   // On a suspect's card a file may be what they sent: only text the office
   // shows in its own tab opens (docs/designs/suspected-scam-cards.md, E4).
   const suspectCard = useContext(CardLinks) !== null;
-  // On an employee's computer the file is not here: Files has the ones they may open.
-  const shut = EMPLOYEE || suspectCard && !folder && !!check && !missing && !(check.tab && suspectFileOpens(check.path));
+  // On an employee's computer a file they may not read is only its name.
+  const shut = EMPLOYEE && !check?.tab || suspectCard && !folder && !!check && !missing && !(check.tab && suspectFileOpens(check.path));
   const reveal = !!check && !check.tab && check.verdict === 'reveal';
   const chip: CSSProperties = {
     display: 'inline-flex', alignItems: 'center', gap: 6, verticalAlign: 'middle', maxWidth: '100%',
@@ -183,7 +183,7 @@ export function FileChip({ path, label, check, who, onGone }: {
   };
 
   const showMenu = (e: { preventDefault: () => void; stopPropagation: () => void }) => {
-    if (!check || missing) return;
+    if (!check || missing || EMPLOYEE) return;
     e.preventDefault();
     e.stopPropagation();
     setCopy('idle');

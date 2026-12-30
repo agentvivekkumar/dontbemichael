@@ -1,5 +1,5 @@
-import { useSyncExternalStore } from 'react';
-import type { OfficeView, StaffState } from '@shared/officeDoor';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import type { OfficeProfile, OfficeView, StaffState } from '@shared/officeDoor';
 
 /**
  * The same screens serve the owner and the people who work in the office
@@ -13,17 +13,40 @@ export const EMPLOYEE = typeof window !== 'undefined' && 'staff' in window;
 export interface EmployeeOffice {
   view: OfficeView | null;
   state: StaffState | null;
-  /** Whose files are open. */
-  agent: string | null;
 }
-let office: EmployeeOffice = { view: null, state: null, agent: null };
+let office: EmployeeOffice = { view: null, state: null };
 const listeners = new Set<() => void>();
 export const employeeOffice = (): EmployeeOffice => office;
 export function setEmployeeOffice(next: Partial<EmployeeOffice>): void { office = { ...office, ...next }; listeners.forEach((l) => l()); }
 const subscribe = (l: () => void): (() => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
+/** Told of every change, outside of React. */
+export const onEmployeeOffice = subscribe;
 export const useEmployeeOffice = (): EmployeeOffice => useSyncExternalStore(subscribe, employeeOffice);
 /** Their office can't be reached, so nothing can be sent or decided. Never on the owner's own computer. */
 export const useOfficeAway = (): boolean => { const o = useEmployeeOffice(); return EMPLOYEE && o.state?.status !== 'in'; };
+
+/** Whether they run this agent's area, or only view it. */
+export const runsAgent = (view: OfficeView | null, agentId: string): boolean => {
+  const area = view?.agents.find((a) => a.id === agentId)?.areaId;
+  return !!view?.areas.some((a) => a.id === area && a.runs);
+};
+/** An agent's Profile and Access from the office computer. Null on the owner's
+ *  own computer, and until it is here. */
+export function useOfficeProfile(agentId: string): OfficeProfile | null {
+  const here = useEmployeeOffice().state?.status === 'in';
+  const [got, setGot] = useState<{ id: string; profile: OfficeProfile } | null>(null);
+  useEffect(() => {
+    if (!EMPLOYEE || !here) return;
+    let alive = true;
+    void window.staff.ask('agent', { agent: agentId }).then((r) => { if (alive && r.ok && r.profile) setGot({ id: agentId, profile: r.profile }); }).catch(() => undefined);
+    return () => { alive = false; };
+  }, [agentId, here]);
+  return got?.id === agentId ? got.profile : null;
+}
+
+/** An employee's file tab: whose folder the file is in, and where in it. */
+export const officeFile = (id: string): { agent: string; path: string } | null => { const at = id.indexOf(':/'); return at > 0 ? { agent: id.slice(0, at), path: id.slice(at + 2) } : null; };
+export const officeFileId = (f: { agent: string; path: string }): string => `${f.agent}:/${f.path}`;
 
 /** Why the office said no, by the card it was about: the text's key, or its own words. */
 const refusals = new Map<string, { key?: string; words?: string }>();

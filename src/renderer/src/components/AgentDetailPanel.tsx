@@ -7,7 +7,9 @@ import { PtyTerminalView } from './PtyTerminalView';
 import { terminalInstanceKey } from './terminalRecovery';
 import { CommandCenterPanel, MemoryTab } from './CommandCenterPanel';
 import { disposeTerminal } from './terminalPool';
-import { SidebarTabs } from './SidebarTabs';
+import { SidebarTabs, employeeTabs } from './SidebarTabs';
+import { EMPLOYEE, runsAgent, useEmployeeOffice } from '@/shell/employee';
+import { AgentAccess, AgentFiles } from '@/staff/AgentTabs';
 import { ThreadsPanel } from './ThreadsPanel';
 import { ProfileTab } from './ProfileTab';
 import { AgentControlStrip } from './AgentControlStrip';
@@ -48,7 +50,10 @@ export function AgentDetailPanel({ agent }: AgentDetailPanelProps) {
 
   const archiveAgent = useStore(s => s.archiveAgent);
   const updateAgent = useStore(s => s.updateAgent);
-  const sidebarTab = useStore(s => s.sidebarTab);
+  const savedTab = useStore(s => s.sidebarTab);
+  const { view } = useEmployeeOffice();
+  const only = EMPLOYEE ? employeeTabs(runsAgent(view, agent.id)) : undefined;
+  const sidebarTab = only && !only.includes(savedTab) ? 'profile' : savedTab;
   const setSidebarTab = useStore(s => s.setSidebarTab);
   const isReal = !!agent.ptyId;
 
@@ -99,7 +104,8 @@ export function AgentDetailPanel({ agent }: AgentDetailPanelProps) {
       <PanelHeader
         agent={agent}
         role={roleOf(agent)}
-        onEdit={() => setEditOpen(true)}
+        onEdit={EMPLOYEE ? undefined : () => setEditOpen(true)}
+        withNote={!EMPLOYEE}
         extra={<>
           {SHOW_OPEN_TERMINAL && (
             <PixelButton variant="secondary" size="md" onClick={openTerminal} disabled={openTerminalState === 'opening'}>
@@ -137,7 +143,7 @@ export function AgentDetailPanel({ agent }: AgentDetailPanelProps) {
       {/* Tabs */}
       {/* Its engine isn't reporting (issue #326, SD14): one amber line. */}
       <SilentPanelLine agentId={agent.id} name={agent.name} />
-      <SidebarTabs current={sidebarTab} accent={agent.accent} onChange={setSidebarTab} />
+      <SidebarTabs current={sidebarTab} accent={agent.accent} onChange={setSidebarTab} only={only} />
 
       {/* Active tab body — fills remaining space. data-panel-body: a wide
           panel keeps its text at most 720 px across, the terminal full width. */}
@@ -176,8 +182,10 @@ export function AgentDetailPanel({ agent }: AgentDetailPanelProps) {
         )}
 
         {sidebarTab === 'capabilities' && (
-          <CapabilitiesTab agent={agent} />
+          EMPLOYEE ? <AgentAccess agent={agent} /> : <CapabilitiesTab agent={agent} />
         )}
+
+        {sidebarTab === 'files' && EMPLOYEE && <AgentFiles key={agent.id} agent={agent} />}
 
         {sidebarTab === 'messages' && (
           <ThreadsPanel agentId={agent.id} />

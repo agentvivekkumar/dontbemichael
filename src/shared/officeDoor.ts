@@ -14,15 +14,18 @@ import type { HeldCalendarChange } from './google';
 import type { MailProposal } from './mailProposals';
 import type { MemberAsk } from './memberAsks';
 import type { PersonTurn } from './personAsk';
+import type { AccessItem } from './agentAccess';
+import type { ScheduledMission } from './missions';
+import type { PulseView } from './pulseView';
 
 /** Raised when either side changes what it sends. */
-export const DOOR_VERSION = 3;
+export const DOOR_VERSION = 4;
 
 /** Files someone sends with a message to Michael: this many, and this much in all. */
 export const ASK_FILES_MAX = 10;
 export const ASK_BYTES_MAX = 25 * 1024 * 1024;
 
-export const DOOR_ACTIONS = ['hello', 'join', 'watch', 'ping', 'ask', 'askOwner', 'decide', 'answer', 'files', 'file', 'download', 'attachment', 'leave'] as const;
+export const DOOR_ACTIONS = ['hello', 'join', 'watch', 'ping', 'ask', 'askOwner', 'decide', 'answer', 'files', 'file', 'find', 'download', 'attachment', 'agent', 'messages', 'pulse', 'leave'] as const;
 export type DoorAction = (typeof DOOR_ACTIONS)[number];
 export const isDoorAction = (v: unknown): v is DoorAction => typeof v === 'string' && (DOOR_ACTIONS as readonly string[]).includes(v);
 
@@ -71,7 +74,17 @@ export interface OfficeView {
   cards: OfficeCard[];
   needs: OfficeNeed[];
   turns: PersonTurn[];
+  /** Their agents' scheduled jobs, without what a job tells its agent. */
+  jobs: OfficeJob[];
 }
+export type OfficeJob = Pick<ScheduledMission, 'id' | 'label' | 'to' | 'intervalMs' | 'weekly' | 'times' | 'focus' | 'enabled' | 'lastFiredAt' | 'scheduledSince'>;
+/** An agent's Profile and Access, read only. */
+export interface OfficeProfile {
+  title: string; summary: string; does: string[]; asksFirst: string[]; workStyle: string; model: string;
+  access: AccessItem[]; connections: Array<{ label: string; level: 'read' | 'change' }>;
+}
+/** A message between an agent and Michael or another agent this person sees. */
+export interface OfficeMessage { id: string; conversation: string; from: string; to: string; act: string; subject: string; body: string; created_at: string }
 export type OfficePart = keyof OfficeView;
 
 /** A file in an agent's folder: `path` is inside that folder. */
@@ -153,12 +166,20 @@ export function readParts(v: unknown): Partial<OfficeView> {
   const out: Record<string, unknown> = {};
   if (!thing(v)) return out;
   if (thing(v.me) && typeof v.me.name === 'string' && typeof v.me.business === 'string') out.me = v.me;
-  for (const k of ['areas', 'agents', 'cards', 'needs', 'turns']) { const list = v[k]; if (Array.isArray(list) && list.every((x) => thing(x) && typeof x.id === 'string')) out[k] = list; }
+  for (const k of ['areas', 'agents', 'cards', 'needs', 'turns', 'jobs']) { const list = v[k]; if (Array.isArray(list) && list.every((x) => thing(x) && typeof x.id === 'string')) out[k] = list; }
   return out as Partial<OfficeView>;
 }
 
 /** What a request from the employee's window comes back with. */
-export interface StaffAnswer { ok: boolean; why?: string; words?: string; files?: OfficeFile[]; file?: OfficeFileView }
+export interface StaffAnswer {
+  ok: boolean; why?: string; words?: string; files?: OfficeFile[]; file?: OfficeFileView;
+  /** Where each named file is, in the order asked; null for one they can't have. */
+  found?: Array<{ agent: string; path: string } | null>;
+  profile?: OfficeProfile;
+  /** Left out when nothing changed since `mark`. */
+  messages?: OfficeMessage[]; mark?: string;
+  pulse?: PulseView;
+}
 
 /** What someone wrote with a decision, on one line and between marks only the
  *  office knows: it can't pass for the office's own words, whatever it says. */

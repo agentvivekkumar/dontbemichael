@@ -849,14 +849,6 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
    offset so it reads against the dark fill. */
 .cth-tour-btn:focus-visible { outline: 2px solid var(--cth-indigo); outline-offset: 2px; }
 
-/* The window of someone who works here from their own computer (src/staff). */
-.cth-staff-tab {
-  display: flex; align-items: center; gap: 9px; width: 100%; min-height: 34px; padding: 5px 10px; box-sizing: border-box;
-  border: none; border-radius: var(--cth-r-md); background: none; cursor: pointer; text-align: start;
-  font: 500 13.5px/19px var(--cth-font-ui); color: var(--cth-ink-2);
-}
-.cth-staff-tab:hover { background: var(--cth-neutral-soft); }
-.cth-staff-tab[aria-current] { background: var(--cth-indigo-soft); color: var(--cth-indigo-text); font-weight: 600; }
 /* The two ways to start on a new computer (OnboardingWizard StartChoice). */
 .cth-start-choice {
   display: flex; align-items: center; gap: 14px; width: 100%; padding: 16px; box-sizing: border-box;

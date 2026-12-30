@@ -11,6 +11,7 @@ import { NotReportingTag, useSilentEpisode } from '@/components/SilentEngine';
 import { closeTarget, columnLocked, focusNeedsYouPill } from './rightColumn';
 import { getNeedsYouFeed } from './useNeedsYou';
 import { MinimizeColumnButton } from './NeedsYouRail';
+import { EMPLOYEE, employeeOffice } from './employee';
 
 /**
  * The header of a person's panel and of Michael's (branding/DESIGN.md 7.10):
@@ -27,6 +28,8 @@ export function PanelHeader({ agent, role, onEdit, extra, withNote = true }: {
   // screen reloads everyone as clocking in, and an idle member sends nothing
   // that would replace it, so the line stayed under an Idle chip for good.
   const arriving = useClockingIn([agent]);
+  // Someone who only views has no Needs you to go back to.
+  const back = EMPLOYEE && !employeeOffice().view?.me.runs ? 'common.close' : 'panel.close';
   const action = agent.action?.trim() ?? '';
   const raw = action && !(action === ACTION_CLOCKING_IN && !arriving.has(agent.id)) ? actionText(action, t) : '';
   // Not reporting: the app can't vouch for its status, so the tag replaces it (SD14).
@@ -61,7 +64,7 @@ export function PanelHeader({ agent, role, onEdit, extra, withNote = true }: {
           )}
           <MinimizeColumnButton />
           <WideButton />
-          <button onClick={() => { const f = getNeedsYouFeed(); const to = closeTarget(columnLocked(f.status, f.count) || !!useStore.getState().firstLook); useStore.getState().setRightColumn(to); if (to === 'closed') focusNeedsYouPill(); }} aria-label={t('panel.close')} title={t('panel.close')} style={{ ...headerBtn, width: 32, padding: 0, justifyContent: 'center' }}>
+          <button onClick={() => { const f = getNeedsYouFeed(); const to = closeTarget(columnLocked(f.status, f.count) || !!useStore.getState().firstLook); useStore.getState().setRightColumn(to); if (to === 'closed') focusNeedsYouPill(); }} aria-label={t(back)} title={t(back)} style={{ ...headerBtn, width: 32, padding: 0, justifyContent: 'center' }}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
         </div>

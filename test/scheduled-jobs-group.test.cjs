@@ -55,7 +55,8 @@ test('the group: a heading with the count and an info icon, rows with when, focu
   const src = read('src/renderer/src/components/ScheduledJobs.tsx');
   assert.match(src, /role="group" aria-label=\{jobs\.length \? `\$\{title\}, \$\{jobs\.length\}` : title\}/);
   assert.match(src, /\{jobs\.length > 0 && <span style=\{\{ fontSize: 12, color: 'var\(--cth-ink-3\)' \}\}>\{jobs\.length\}<\/span>\}/);
-  assert.match(src, /<InfoTip text=\{t\(office \? 'scheduledJobs\.infoOffice' : 'scheduledJobs\.info', \{ name \}\)\} label=\{title\} \/>/);
+  assert.match(src, /<InfoTip text=\{t\(EMPLOYEE \? 'staff\.jobsInfo' : office \? 'scheduledJobs\.infoOffice' : 'scheduledJobs\.info', \{ name \}\)\} label=\{title\} \/>/);
+  assert.match(src, /status !== 'loading' && !EMPLOYEE && \(\s*<button type="button" onClick=\{change\}/, 'someone who works in the office only reads them');
   assert.match(src, /const jobs = orderedJobs\(all, Date\.now\(\)\);/);
   assert.match(src, /fontFamily: 'var\(--cth-font-mono\)'/, 'the when line in mono (DESIGN.md)');
   assert.match(src, /\{off && <span style=\{pausedPill\}>\{t\('scheduledJobs\.paused'\)\}<\/span>\}/);

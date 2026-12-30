@@ -17,16 +17,22 @@ const TABS: { key: SidebarTab; labelKey: string; icon: IconName }[] = [
   { key: 'memory',    labelKey: 'sidebar.memory',    icon: 'ledger' },
   { key: 'terminal', labelKey: 'sidebar.terminal', icon: 'terminal' }
 ];
+/** An employee sees no notes and no working text, and gets the agent's folder
+ *  as a list: it is not on their computer. Messages where they run the area. */
+export const employeeTabs = (runs: boolean): SidebarTab[] => ['profile', 'capabilities', ...(runs ? ['messages' as const] : []), 'files'];
+const FILES = { key: 'files' as const, labelKey: 'staff.files' };
 
 export interface SidebarTabsProps {
   current: SidebarTab;
   accent: AccentColorName;
   onChange: (tab: SidebarTab) => void;
+  /** On an employee's computer: the tabs they get. */
+  only?: SidebarTab[];
 }
 
-export function SidebarTabs({ current, onChange }: SidebarTabsProps) {
+export function SidebarTabs({ current, onChange, only }: SidebarTabsProps) {
   const { t } = useTranslation();
   // Design v2 underline tabs (branding/DESIGN.md 7.11): Profile, Access,
   // Messages, Memory, Work.
-  return <PanelTabs tabs={TABS.map((tab) => ({ key: tab.key, label: t(tab.labelKey) }))} current={current} onChange={onChange} />;
+  return <PanelTabs tabs={(only ? [...TABS, FILES].filter((tab) => only.includes(tab.key)) : TABS).map((tab) => ({ key: tab.key, label: t(tab.labelKey) }))} current={current} onChange={onChange} />;
 }

@@ -197,6 +197,8 @@ So the owner can also tick other areas a person **can view** (owner, 2026-12-27:
 | Downloading a file | No |
 | Mailboxes | No. They hold other people's private messages |
 | Agents' own notes | No |
+| An agent's messages | No. They are only for who runs the area |
+| An agent's job text, access, schedule and Pulse | Yes, read only and without costs |
 | Approving, changing or giving work | No. They see that a card is waiting, and for whom |
 
 - **The owner is told what they are sharing.** Files say more than cards: customer names, prices, bank details. Ticking an
@@ -546,8 +548,7 @@ The code works once, for a day. Each person has one computer: a new one signs ou
 
 It is the same office the owner sees, limited to what this person may see and do (owner, 2026-12-29). See
 [The same office for everyone](#the-same-office-for-everyone). The office computer still runs everything. This is not screen
-sharing: each person has their own window, and can be on a different tab than the owner. **Built 2026-12-30**
-for the floor, the top bar, Needs you, Tasks and Talk to Michael.
+sharing: each person has their own window, and can be on a different tab than the owner. **Built 2026-12-30.**
 
 | | Office computer | Priya's laptop |
 |---|---|---|
@@ -705,7 +706,7 @@ behavior.
    [From outside the office](#from-outside-the-office).
 4. **Two real computers, Windows and the packaged app. Done 2026-12-29.** See
    [Two real computers](#two-real-computers).
-5. **The same office for everyone** (owner, 2026-12-29). The main screens were **built 2026-12-30**, the rest is next. See
+5. **The same office for everyone** (owner, 2026-12-29). **Built 2026-12-30.** It still has to be attacked. See
    [The same office for everyone](#the-same-office-for-everyone).
 
 This is the largest piece of the work. About 280 calls link the app's screens to its engine, and part of the engine is in
@@ -971,11 +972,11 @@ The picture was made before building, from the app's own screens on made up data
 | Needs you | The same cards, only theirs |
 | Tasks | The same board, only cards they may see |
 | Talk to Michael | The same box and conversation, with **Ask the owner** and the line that the owner can read it. They can attach up to ten files, 25 MB in all |
-| An agent's panel | Profile, Access and Messages. For now they look but don't change. No notes, and no Work tab: it shows raw working text |
-| Files | The same file tab. Plus a Files list on the agent's panel, since they have no Finder folder to open |
-| Next on the schedule | Only their agents' |
-| Pulse | Only their agents' work. Never what the office costs |
-| Settings | Their name, light or dark, the connection, and Leave this office |
+| An agent's panel | Profile, Access and Files, and Messages where they run the area. They look but don't change. No notes, and no Work tab: it shows raw working text |
+| Files | The same file tab, with Download where they run the area. A Files list on the agent's panel, since they have no Finder folder to open |
+| Next on the schedule | Only their agents'. A click opens that agent |
+| Pulse | What their agents got done and how long they worked. No costs, no recommendations, nothing about the owner |
+| Settings | Their name and agents, light or dark, the connection, and Leave this office |
 | Hire, Close office, business menu, updates of the office | Hidden. Their name and connection show where Close office is |
 
 Michael's desk shows counts for the whole office on its wall. An employee's floor counts only what they may see.
@@ -1001,18 +1002,17 @@ Michael's desk shows counts for the whole office on its wall. An employee's floo
 
 **In this order:**
 
-1. The floor, the top bar, Needs you, Tasks and Talk to Michael. **Built 2026-12-30.** Three of the four plain screens are gone.
-   Files stays as a tab until the next step.
-2. An agent's panel, files, the schedule, Pulse and Settings.
+1. The floor, the top bar, Needs you, Tasks and Talk to Michael. **Built 2026-12-30.**
+2. An agent's panel, files, the schedule, Pulse and Settings. **Built 2026-12-30.** All four plain screens are gone.
 3. Try to break it, then try two computers, Windows and the packaged app again.
 
 Changing an agent's Access, schedules and job from an employee's app comes after that, if the owner agrees (decision 2).
 
 **How the first part works.**
 
-- Clicking Michael opens the conversation. Clicking an agent opens its files, until the agent's panel is built.
+- Clicking Michael opens the conversation. Clicking an agent opens its panel.
 - Someone who can only view has no Needs you, and Michael's wall shows them no count for it.
-- The name at the top right shows the connection, what they run and can view, and **Leave this office**.
+- The name at the top right shows the connection. A click opens their Settings.
 - With the office computer off or out of reach, a line says so, what was last seen stays, and nothing can be sent or approved.
 - Approving an email, they can now also change the subject and take off people or files. Changed words are checked as before.
 - A file sent to Michael waits on the office computer. Michael is told its name, not what is in it. If he passes the work on, the
@@ -1023,6 +1023,21 @@ Changing an agent's Access, schedules and job from an employee's app comes after
 someone who only views. Both saw only their areas, and nothing hidden was in what their app received. Answers, an approval with
 a new subject, a message with a file and **Ask the owner** all arrived. **Not tried yet:** a real answer from Michael in the new
 screens, two real computers, Windows and the packaged app.
+
+**How the second part works.**
+
+- **Messages start when the agent starts working for them.** Whatever it wrote or got before that, for the owner, stays the owner's.
+  Messages with anyone they can't see are left out whole, and so are the app's own notes.
+- **Someone who can only view an area gets no Messages.** That agent works for someone else and may have been told things this
+  person can't see.
+- **A file named on a card or in a message** opens in a tab if it is theirs. If not, only its name shows, as it is written there.
+- **An open file is read again** when the window comes to the front. If it is gone, it says so.
+- **Pulse counts again for each person,** from their agents alone. The office computer takes the costs out before it sends anything.
+- With the office out of reach, Pulse and the panel keep what was last there.
+
+**Tried 2026-12-30** the same way. Someone who runs Marketing and views Support, and someone who only views Marketing, opened every
+tab, files, Pulse and Settings. A message, a job, a mailbox, a file and the working hours of agents they can't see were there to be
+found, and none showed. **Not tried yet:** a real answer from Michael, two real computers, Windows and the packaged app.
 
 ### Why the bar is high
 

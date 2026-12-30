@@ -33,6 +33,7 @@ const HELD_FILE = 'area-held.json';
 const WAITING_FILE = 'area-waiting.json';
 const CARDS_FILE = 'area-cards.json';
 const FRESH_FILE = 'area-fresh.json';
+const SINCE_FILE = 'area-since.json';
 const THREADS_FILE = 'area-threads.jsonl';
 const HELD_OPEN_MAX = 200;
 const ANSWERED_KEPT = 200;
@@ -522,23 +523,42 @@ export class AreaDesk {
     const fresh = new Map(this.read<[string, string]>(FRESH_FILE));
     const restart: string[] = [];
     const cancel: string[] = [];
+    const moved: string[] = [];
     for (const { id } of this.deps.agents()) {
       const was = personBehind(before, id)?.id;
       const is = personBehind(after, id)?.id;
       if (was === is) continue;
+      moved.push(id);
       if (is) { fresh.set(id, is); restart.push(id); }
       // Back with the owner before it restarted: nothing happened to it yet.
       else if (fresh.delete(id)) cancel.push(id);
       else restart.push(id);
     }
-    if (restart.length || cancel.length) this.write(FRESH_FILE, [...fresh]);
+    if (moved.length) {
+      this.write(FRESH_FILE, [...fresh]);
+      this.write(SINCE_FILE, this.read<[string, string, number]>(SINCE_FILE).filter(([id]) => !moved.includes(id)));
+    }
     return { restart, cancel };
   }
   /** Agents whose fresh start is still to come. */
   freshDue(): string[] { return this.read<[string, string]>(FRESH_FILE).map(([id]) => id); }
+  /** Since when an agent has worked for the person who runs its area: from its
+   *  fresh start on. What it wrote before that was never checked for them, so
+   *  it is null until then, and counts from now where nothing was kept. */
+  worksSince(agentId: string): number | null {
+    const person = personBehind(this.deps.org(), agentId);
+    if (!person || this.freshDue().includes(agentId)) return null;
+    const rows = this.read<[string, string, number]>(SINCE_FILE);
+    const had = rows.find(([id, who]) => id === agentId && who === person.id);
+    if (had) return had[2];
+    const at = this.now();
+    this.write(SINCE_FILE, [...rows.filter(([id]) => id !== agentId), [agentId, person.id, at]]);
+    return at;
+  }
   /** It started with an empty conversation: Michael hears who it works for. */
   startedFresh(agentId: string): void {
     this.write(FRESH_FILE, this.read<[string, string]>(FRESH_FILE).filter(([id]) => id !== agentId));
+    this.worksSince(agentId);
     const person = personBehind(this.deps.org(), agentId);
     if (person) this.deps.tell(this.deps.godId(), areaWords.startedFresh(this.nameOf(agentId), person.name, areasRunBy(this.deps.org(), person.id).map((a) => a.name).join(', ')), null);
   }

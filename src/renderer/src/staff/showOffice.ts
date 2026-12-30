@@ -21,8 +21,8 @@ let parts: Partial<OfficeView> = {};
 /** What the office sent, put where its screens read it. Null: no office any more. */
 export function showOffice(next: Partial<OfficeView> | null): void {
   parts = next ? { ...parts, ...next } : {};
-  const { me, areas, agents, cards, needs, turns } = parts;
-  const view = me && areas && agents && cards && needs && turns ? { me, areas, agents, cards, needs, turns } : null;
+  const { me, areas, agents, cards, needs, turns, jobs } = parts;
+  const view = me && areas && agents && cards && needs && turns && jobs ? { me, areas, agents, cards, needs, turns, jobs } : null;
   if (!view && !employeeOffice().view) return;
   setEmployeeOffice({ view });
   if (view) {
@@ -34,7 +34,7 @@ export function showOffice(next: Partial<OfficeView> | null): void {
       restorableAgents: view.agents.filter((a) => a.now === 'away').map(asMember),
       godStatus: 'ready', launchLock: false, opening: { kind: 'over' }
     } as Partial<ReturnType<typeof useStore.getState>>);
-  } else useStore.setState({ agents: [], restorableAgents: [], rightColumn: 'closed', drafts: {} });
+  } else useStore.setState({ agents: [], restorableAgents: [], rightColumn: 'closed', fileTabs: [], activeFileTab: null, floorView: 'office', drafts: {} });
   officeChanged();
   refreshNeedsYou();
 }

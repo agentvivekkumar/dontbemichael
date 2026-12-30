@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '@/store/store';
 import { useResolvedGodName } from '@/hooks/useResolvedGodName';
+import { EMPLOYEE, employeeOffice } from '@/shell/employee';
 import { gist, localDay, messageView, verbKey, type ThreadRow } from '@shared/messageView';
 
 type HistoryMessage = Awaited<ReturnType<Window['cth']['hiveHistory']>>[number];
@@ -54,14 +55,15 @@ export function ThreadsPanel({ agentId }: ThreadsPanelProps) {
   /** The name the owner knows: Michael by his name, "you" for the owner. */
   const nameOf = (id: string): string => {
     const lower = (id || '').toLowerCase();
-    if (lower === 'human') return t('threads.you');
+    if (lower === 'human') return t(EMPLOYEE ? 'staff.theOwner' : 'threads.you');
     if (lower === 'god' || lower === 'michael') return godName;
     if (lower === 'broadcast') return t('threads.everyone');
     // A message the trust layer sent back (issue #230, design review D22).
     if (lower === PRIVACY_CHECK_SENDER) return t('research.privacyCheck');
     const a = agents.find((x) => x.id === id);
     if (a?.isGod) return godName;
-    return a?.name ?? id;
+    // One who isn't at work is off an employee's floor, never nameless.
+    return a?.name ?? employeeOffice().view?.agents.find((x) => x.id === id)?.name ?? id;
   };
   /** "Dwight asked Pam", "Pam let Oscar know", "Pam finished". */
   const said = (m: HistoryMessage) => t(`threads.verb.${verbKey(m.act)}`, { from: nameOf(m.from), to: nameOf(m.to) });
@@ -86,7 +88,7 @@ export function ThreadsPanel({ agentId }: ThreadsPanelProps) {
     return (
       <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, background: 'var(--cth-paper-200)' }}>
         <p style={{ margin: 0, fontSize: 14, color: 'var(--cth-ink-700)', textAlign: 'center', maxWidth: 280 }}>
-          {t('threads.emptyHistory', { name: self?.name ?? agentId })}
+          {t(EMPLOYEE ? 'staff.noMessages' : 'threads.emptyHistory', { name: nameOf(agentId) })}
         </p>
       </div>
     );

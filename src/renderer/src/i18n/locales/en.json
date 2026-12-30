@@ -4157,8 +4157,6 @@
   },
   "staff": {
     "theOffice": "the office",
-    "runs": "Runs {{areas}}",
-    "sees": "Can view {{areas}}",
     "joinTitle": "Join an office",
     "code": "Invite code",
     "codeTip": "The owner of the office makes it in Settings, People. It works once, for one day. You have to be on the same network as the office computer, unless the owner lets you connect from outside.",
@@ -4230,16 +4228,22 @@
       "free": "Free",
       "away": "Not at work"
     },
-    "noAgents": "No agents yet.",
     "noFiles": "{{name}} has no files yet.",
-    "opening": "Opening…",
     "fileCut": "Only the first part is shown.",
-    "fileDownloadIt": "This kind of file can't be shown here. Download it to open it.",
     "fileFailed": "That didn't work. Try again.",
-    "file": {
-      "gone": "This file is no longer there.",
-      "tooBig": "This picture is too large to show here.",
-      "cantShow": "This kind of file can't be shown here."
-    }
+    "theOwner": "the owner",
+    "name": "Your name",
+    "look": "Appearance",
+    "light": "Light",
+    "dark": "Dark",
+    "noMessages": "No messages yet since {{name}} started working for you.",
+    "jobsInfo": "Work {{name}} does on a timer. The owner sets it up.",
+    "jobsBlurb": "Jobs {{name}} starts by itself at set times.",
+    "connectorsBlurb": "The services {{name}} may use.",
+    "integrationsBlurb": "Other systems {{name}} may use.",
+    "connectorsNone": "None yet",
+    "workTip": "Working time runs from each request a member takes to its last reply, up to an hour each.",
+    "workRow": "{{name}}: {{time}} of work",
+    "keptTip": "Drafts sent as written and finished cards never reopened."
   }
 }

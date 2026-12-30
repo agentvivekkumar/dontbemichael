@@ -43,7 +43,11 @@ import { getNeedsYouFeed, shownQuestions } from '@/shell/useNeedsYou';
 import { FOUNDATION_QUESTIONS, foundationAsk, isFoundationsDoc, type FoundationId, type FoundationsJobRow, type FoundationsMember } from '@shared/foundations';
 import { ADVICE_WINDOW_MS, EARLY_SCALE, REOPEN_MIN } from '@shared/teamAdvice';
 import { fieldLabel, groupName } from '../fieldText';
+import { EMPLOYEE } from '@/shell/employee';
 
+// An employee's Pulse (shared/pulseForPerson.ts): what their agents did, never
+// what anything costs, and nothing about the owner or the whole office.
+const EMPLOYEE_TILES: readonly PulseTile[] = ['email', 'sent', 'task', 'check'];
 const LS_PERIOD = 'cth.pulsePeriod';
 const LS_COMPARE = 'cth.pulseCompare';
 /** Recommendations open: closed until the owner opens them (owner, 2026-10-26). */
@@ -431,7 +435,7 @@ export function PulseView() {
       .sort((a, b) => b.busyMs - a.busyMs);
     const work = teamAtWork(rows);
     const maxBusy = Math.max(1, ...rows.map((m) => m.busyMs));
-    const workGrid: CSSProperties = { display: 'grid', alignItems: 'center', gap: 14, gridTemplateColumns: layout === 'wide' ? '190px minmax(0, 1fr) 66px 86px' : layout === 'mid' ? '170px minmax(0, 1fr) 66px 76px' : 'minmax(0, 1fr) minmax(0, 1fr) 60px 70px' };
+    const workGrid: CSSProperties = { display: 'grid', alignItems: 'center', gap: 14, gridTemplateColumns: EMPLOYEE ? 'minmax(0, 190px) minmax(0, 1fr) 66px' : layout === 'wide' ? '190px minmax(0, 1fr) 66px 86px' : layout === 'mid' ? '170px minmax(0, 1fr) 66px 76px' : 'minmax(0, 1fr) minmax(0, 1fr) 60px 70px' };
     // On a plan or an API key the dollars are a real cost; otherwise a pay per use value.
     const costWord = view.plan || view.billing === 'apiKey' ? 'pulse.work.cost' : 'pulse.work.value';
     // While the plan's rate is learned, no member dollars either (see the Spent tile).
@@ -441,7 +445,7 @@ export function PulseView() {
     const planMoney = view.planLearning ? (): string => t('pulse.measuring') : view.planUnpriced ? (): string => '…' : money;
     const memberMoney = (usd: number, agentId?: string): string => agentId && byId.get(agentId)?.provider === 'antigravity' ? t('pulse.googlePlan') : planMoney(usd);
     // Emails sent names how many went out approved without edits, only once any were sent (owner, 2026-10-19).
-    const outcomeLabel = (o: Outcome): string => t(o.kind === 'sent' && o.total === 0 ? 'pulse.outcome.sentNone' : `pulse.outcome.${o.kind}`, { sub: o.sub ?? 0 });
+    const outcomeLabel = (o: Outcome): string => t(o.kind === 'sent' && (o.total === 0 || EMPLOYEE) ? 'pulse.outcome.sentNone' : `pulse.outcome.${o.kind}`, { sub: o.sub ?? 0 });
     const outcomeAria = (o: Outcome): string => `${outcomeLabel(o)}: ${o.by.map((b) => `${nameOf(b.agentId)} ${b.count}`).join(', ')}`;
     // Your changes shows only once a change was applied (owner, 2026-10-15),
     // one line per change (owner, 2026-11-09). An older main's single total is not shown.
@@ -479,6 +483,7 @@ export function PulseView() {
     // What shows and what folds (owner, 2026-10-19; pulse-smart-view.md, eng D2):
     // one grid in today's order, then a chip for each quiet tile.
     const tilesNow = pulseTiles({ snapshot: s, keptSafe: safe, learning: cur }, pv && pk ? { snapshot: pv, keptSafe: pk, learning: pl } : null, opened);
+    if (EMPLOYEE) { tilesNow.shown = tilesNow.shown.filter((id) => EMPLOYEE_TILES.includes(id)); tilesNow.quiet = tilesNow.quiet.filter((id) => EMPLOYEE_TILES.includes(id)); }
     shownNow = new Set(tilesNow.shown);
     // A tile that just joined the grid, or a chip that just joined the row, fades in (3A).
     const fresh = (id: string, inGrid: boolean): boolean => shownBefore.current !== null && shownBefore.current.has(id) !== inGrid;
@@ -492,8 +497,8 @@ export function PulseView() {
                   : o.kind === 'check'
                   ? <WhoBar by={[{ agentId: '__work', count: o.sub ?? 0 }, { agentId: '__none', count: o.total - (o.sub ?? 0) }]} colorOf={(id) => (id === '__work' ? 'var(--cth-ink-2)' : 'var(--cth-line-2)')} nameOf={(id) => t(id === '__work' ? 'pulse.foundWork' : 'pulse.nothingToDo')} aria={outcomeLabel(o)} />
                   : <WhoBar by={o.by} colorOf={colorOf} nameOf={nameOf} aria={outcomeAria(o)}
-                      {...(o.kind === 'email' && o.total > 0 ? { onPick: (id: string) => setOrganizedOpen({ agentId: id }), pickLabel: (name: string) => t('pulse.organized.openOne', { name }) } : {})} />}
-                {o.kind === 'email' && o.total > 0 && <button type="button" onClick={() => setOrganizedOpen({ agentId: null })} style={{ ...linkBtn, color: 'var(--cth-indigo-text)' }}>{t('pulse.organized.open')}</button>}
+                      {...(o.kind === 'email' && o.total > 0 && !EMPLOYEE ? { onPick: (id: string) => setOrganizedOpen({ agentId: id }), pickLabel: (name: string) => t('pulse.organized.openOne', { name }) } : {})} />}
+                {o.kind === 'email' && o.total > 0 && !EMPLOYEE && <button type="button" onClick={() => setOrganizedOpen({ agentId: null })} style={{ ...linkBtn, color: 'var(--cth-indigo-text)' }}>{t('pulse.organized.open')}</button>}
               </div>
     );
     const oTile = (k: WorkKind): ReactNode => { const o = s.outcomes.find((x) => x.kind === k); return o ? outcomeTile(o) : null; };
@@ -625,7 +630,7 @@ export function PulseView() {
       const fm = view.foundations?.members[m.agentId];
       return (
         <div key={m.agentId} role="listitem"><button type="button" onClick={() => setDetail(m.agentId)}
-          aria-label={fm && fm.answered < fm.total
+          aria-label={EMPLOYEE ? t('staff.workRow', { name: nameOf(m.agentId), time: duration(m.busyMs, t) }) : fm && fm.answered < fm.total
             ? t('pulse.work.rowAriaFoundations', { row: t('pulse.work.rowAria', { name: nameOf(m.agentId), time: duration(m.busyMs, t), value: memberMoney(m.usd, m.agentId) }), foundations: t('pulse.foundations.count', { answered: fm.answered, total: fm.total }) })
             : t('pulse.work.rowAria', { name: nameOf(m.agentId), time: duration(m.busyMs, t), value: memberMoney(m.usd, m.agentId) })}
           style={{ ...workGrid, width: '100%', minHeight: 44, border: 'none', borderTop: '1px solid var(--cth-line)', background: 'none', cursor: 'pointer', textAlign: 'start', fontFamily: 'var(--cth-font-ui)', color: 'var(--cth-ink)', padding: 0 }}>
@@ -648,7 +653,7 @@ export function PulseView() {
             {chip && <span style={{ position: 'absolute', insetInlineEnd: 0, top: -3 }}><WorkChipView chip={chip} /></span>}
           </span>
           <span style={{ ...mono, fontSize: 13, fontWeight: 600, opacity: quiet ? 0.7 : 1 }}>{duration(m.busyMs, t)}</span>
-          <span style={{ ...mono, fontSize: 13, fontWeight: 600, textAlign: 'end' }}>{memberMoney(m.usd, m.agentId)}</span>
+          {!EMPLOYEE && <span style={{ ...mono, fontSize: 13, fontWeight: 600, textAlign: 'end' }}>{memberMoney(m.usd, m.agentId)}</span>}
         </button></div>
       );
     };
@@ -663,7 +668,7 @@ export function PulseView() {
         )}
 
         {/* Before any advice: one short line, the why behind the (i) (1D). */}
-        <Section title={t('pulse.recommendations')} tip={noAdvice && view.adviceFrom ? t('pulse.adviceStarts', { day: fmtDay(view.adviceFrom), since: fmtDay(view.liveSince ?? Date.now()) }) : t('pulse.recommendationsTip')}>
+        {!EMPLOYEE && <Section title={t('pulse.recommendations')} tip={noAdvice && view.adviceFrom ? t('pulse.adviceStarts', { day: fmtDay(view.adviceFrom), since: fmtDay(view.liveSince ?? Date.now()) }) : t('pulse.recommendationsTip')}>
           {/* Run comparisons the owner asked for with "Went wrong" (runCompare.ts). */}
           <RunSuggestions onShown={setRunCards} />
           {/* Before advice: what the advice rules see so far (owner, 2026-10-19),
@@ -767,7 +772,7 @@ export function PulseView() {
               })}
             </div>}
           </div>}
-        </Section>
+        </Section>}
 
         <Section title={t('pulse.whatGotDone')}>
           <div style={grid(cols)}>
@@ -796,14 +801,14 @@ export function PulseView() {
           )}
         </Section>
 
-        <Section title={t('pulse.work.title')} tip={t('pulse.work.tip')}>
+        <Section title={t('pulse.work.title')} tip={t(EMPLOYEE ? 'staff.workTip' : 'pulse.work.tip')}>
           <div style={{ ...card, padding: '12px 16px 10px' }}>
             {work.totalMs <= 0
               ? <div style={{ fontSize: 13, color: 'var(--cth-ink-2)', lineHeight: '19px' }}>{t(`pulse.work.nobody.${s.period}`)}</div>
               : <div style={{ fontSize: 13, color: 'var(--cth-ink-2)', lineHeight: '19px' }}>
                 {work.topTwo && <b style={{ color: 'var(--cth-ink)' }}>{t('pulse.work.headTop', { a: nameOf(work.topTwo.ids[0]), b: nameOf(work.topTwo.ids[1]), pct: pct(work.topTwo.share) })}</b>}
                 {work.quiet.length > 0 && <> {t(work.quiet.length === 1 ? 'pulse.work.headQuietOne' : 'pulse.work.headQuiet', { names: listNames(work.quiet.map(nameOf)) })}</>}
-                {work.costliest && !view.planLearning && !view.planUnpriced && <> {t('pulse.work.headCostly', { name: nameOf(work.costliest.agentId), usd: money(work.costliest.usd), time: duration(work.costliest.busyMs, t) })}</>}
+                {work.costliest && !EMPLOYEE && !view.planLearning && !view.planUnpriced && <> {t('pulse.work.headCostly', { name: nameOf(work.costliest.agentId), usd: money(work.costliest.usd), time: duration(work.costliest.busyMs, t) })}</>}
               </div>}
             {rows.length > 0 && (
               <div role="list" aria-label={t('pulse.work.title')} style={{ marginTop: 6 }}>
@@ -812,7 +817,7 @@ export function PulseView() {
                   <span style={label}>{t('pulse.work.member')}</span>
                   <span style={label}>{t('pulse.work.time')}</span>
                   <span style={label}>{t('pulse.work.hours')}</span>
-                  <span style={{ ...label, justifyContent: 'flex-end' }}>{t(costWord)}</span>
+                  {!EMPLOYEE && <span style={{ ...label, justifyContent: 'flex-end' }}>{t(costWord)}</span>}
                 </div>
                 )}
                 {busyRows.map(memberRow)}
@@ -833,7 +838,7 @@ export function PulseView() {
             {work.totalMs > 0 && (
               <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 11, color: 'var(--cth-ink-3)', alignItems: 'center', paddingTop: 8, borderTop: '1px solid var(--cth-line)' }}>
                 <span><span style={{ display: 'inline-block', width: 1.5, height: 12, background: AVG_DASH, marginInlineEnd: 5, verticalAlign: 'middle' }} />{t('pulse.work.average', { time: duration(work.avgMs, t) })}</span>
-                <span>{t(view.plan ? 'pulse.work.planLegend' : view.billing === 'apiKey' ? 'pulse.work.valueSpent' : 'pulse.work.valueLegend')}</span>
+                {!EMPLOYEE && <span>{t(view.plan ? 'pulse.work.planLegend' : view.billing === 'apiKey' ? 'pulse.work.valueSpent' : 'pulse.work.valueLegend')}</span>}
                 <span style={{ marginInlineStart: 'auto' }}>{t('pulse.work.open')}</span>
               </div>
             )}
@@ -876,12 +881,12 @@ export function PulseView() {
         </span>
         <span style={{ flex: 1 }} />
         {view?.collectingSince && <span style={{ fontSize: 11, color: 'var(--cth-ink-3)' }}>{t('pulse.collectingSince', { day: fmtDay(view.collectingSince) })}</span>}
-        <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+        {!EMPLOYEE && <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
           <PixelButton size="md" variant="secondary" disabled={casePrep === 'preparing'} onClick={() => void startCase()}>
             {casePrep === 'preparing' ? t('caseStudy.preparing') : casePrep === 'ready' ? t('caseStudy.viewReady') : t('caseStudy.getFeatured')}
           </PixelButton>
           <InfoTip text={casePrep === 'preparing' ? t('caseStudy.preparingNotice') : t('caseStudy.getFeaturedTip')} align="end" />
-        </span>
+        </span>}
       </div>
       {view?.caseStudyInvite && !inviteGone && (
         <div role="region" aria-label={t('caseStudy.getFeatured')} style={{ display: 'flex', alignItems: 'center', gap: 14, background: 'var(--cth-card)', border: '1px solid var(--cth-line)', borderRadius: 'var(--cth-r-xl)', boxShadow: 'var(--cth-shadow-md)', padding: '12px 14px' }}>
@@ -1487,21 +1492,21 @@ function MemberDetail({ id, data, name, onClose, money }: { id: string; data: Pu
         </div>
         {m && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12 }}>
-            {fact(t(data.plan || data.billing === 'apiKey' ? 'pulse.work.cost' : 'pulse.value'), agy ? t('pulse.googlePlan') : money(m.usd), t('pulse.shareOfOffice', { pct: Math.round(m.share * 100) }), t(data.plan ? 'pulse.plan.memberTip' : 'pulse.valueTip'))}
-            {fact(t('pulse.perPiece'), m.costForWork.perPiece !== null && !data.planLearning && !data.planUnpriced ? `$${m.costForWork.perPiece.toFixed(2)}` : '…', m.costForWork.kind ? t(`pulse.per.${m.costForWork.kind}`) : t('pulse.tooFew'), t('pulse.perPieceTip'))}
-            {fact(t('pulse.yourTime'), t('pulse.asksCount', { count: m.asks }), m.askWaitMs !== null ? t('pulse.waited', { time: duration(m.askWaitMs, t) }) : '', t('pulse.yourTimeTip'))}
-            {fact(t('pulse.keptAsIs'), m.kept.share !== null ? `${Math.round(m.kept.share * 100)}%` : `${m.kept.kept}/${m.kept.decisions}`, t('pulse.keptLine', { kept: m.kept.kept, decisions: m.kept.decisions }), t('pulse.keptTip'))}
+            {!EMPLOYEE && fact(t(data.plan || data.billing === 'apiKey' ? 'pulse.work.cost' : 'pulse.value'), agy ? t('pulse.googlePlan') : money(m.usd), t('pulse.shareOfOffice', { pct: Math.round(m.share * 100) }), t(data.plan ? 'pulse.plan.memberTip' : 'pulse.valueTip'))}
+            {!EMPLOYEE && fact(t('pulse.perPiece'), m.costForWork.perPiece !== null && !data.planLearning && !data.planUnpriced ? `$${m.costForWork.perPiece.toFixed(2)}` : '…', m.costForWork.kind ? t(`pulse.per.${m.costForWork.kind}`) : t('pulse.tooFew'), t('pulse.perPieceTip'))}
+            {EMPLOYEE ? fact(t('pulse.work.time'), duration(m.busyMs, t), '') : fact(t('pulse.yourTime'), t('pulse.asksCount', { count: m.asks }), m.askWaitMs !== null ? t('pulse.waited', { time: duration(m.askWaitMs, t) }) : '', t('pulse.yourTimeTip'))}
+            {fact(t('pulse.keptAsIs'), m.kept.share !== null ? `${Math.round(m.kept.share * 100)}%` : `${m.kept.kept}/${m.kept.decisions}`, t('pulse.keptLine', { kept: m.kept.kept, decisions: m.kept.decisions }), t(EMPLOYEE ? 'staff.keptTip' : 'pulse.keptTip'))}
             {fact(t('pulse.speed'), m.speedMs !== null ? duration(m.speedMs, t) : '…', t('pulse.speedLine'), t('pulse.speedTip'))}
-            {fact(t('pulse.whileAway'), m.awayShare !== null ? `${Math.round(m.awayShare * 100)}%` : '…', t('pulse.awayMine'), t('pulse.awayTip'))}
+            {!EMPLOYEE && fact(t('pulse.whileAway'), m.awayShare !== null ? `${Math.round(m.awayShare * 100)}%` : '…', t('pulse.awayMine'), t('pulse.awayTip'))}
           </div>
         )}
         {(() => { const f = data.foundations?.members[id]; return f && (f.answered < f.total || f.proof) ? <FoundationsBox f={f} /> : null; })()}
-        <div>
+        {!EMPLOYEE && <div>
           <div style={{ ...label, marginBottom: 6 }}>{t('pulse.fourWeeks')}</div>
           <div role="img" aria-label={trend.map((v) => money(v)).join(', ')} style={{ display: 'flex', gap: 6, alignItems: 'flex-end', height: 44 }}>
             {trend.map((v, i) => <div key={i} style={{ flex: 1, height: `${Math.max(4, (v / max) * 100)}%`, background: i === 3 ? 'var(--cth-ink-2)' : 'var(--cth-line-2)', borderRadius: '4px 4px 0 0' }} />)}
           </div>
-        </div>
+        </div>}
       </div>
     </div>
   );

@@ -76,7 +76,10 @@ import { getBranch, isRepo, addWorktree, removeWorktree } from './git';
 import { linkWorktreeDeps } from './worktreeDeps';
 import { HiveManager, type AgentMeta, type HiveMessage, type HiveTask } from './hive';
 import { emailIsSuspect } from '../shared/suspect';
-import { moneyPrompt, namedFor, personAnswered, type DoorState, type OfficeNeed, quoted, readMoney, theirNote } from '../shared/officeDoor';
+import { moneyPrompt, namedFor, personAnswered, type DoorState, type OfficeNeed, type OfficeProfile, quoted, readMoney, theirNote } from '../shared/officeDoor';
+import { kindOf } from '../shared/askFiles';
+import { parseRoleLine, workStyleBody } from '../shared/agentProfile';
+import type { PulseView } from '../shared/pulseView';
 import { DoorDesk, withAnswer } from './doorDesk';
 import { DoorServer } from './doorServer';
 import { RelayWait } from './relayWire';
@@ -108,7 +111,7 @@ import bakedModelCatalog from '../shared/modelCatalog.json';
 import { listsModel, offeredAtVersion, parseModelCatalog, type ModelCatalog } from '../shared/modelCatalogPayload';
 import type { NewModelContext } from '../shared/newModels';
 import { tokenizeCommand } from '../shared/commandLine';
-import { dayKey, isPeriod } from '../shared/teamPerformance';
+import { dayKey, isPeriod, type Period } from '../shared/teamPerformance';
 import { makeResearchGoal } from './researchGoal';
 import { ownResearchDir } from './researchNotes';
 import { backfilled, runBackfill, SENT_LOG_KINDS } from './pulseBackfill';
@@ -1840,6 +1843,28 @@ hive.setPersonDesk(personDesk);
 // The office's door (main/doorDesk.ts, step 8): people on their own computers.
 /** How each agent looks and its department: the window works both out. */
 const agentLooks = new Map<string, { character?: string; dept?: string }>();
+/** Every business type's job cards, read once: they only change with the app. */
+let jobCards: { packs: ReturnType<typeof loadBundledPacks>['packs']; core: ReturnType<typeof loadBundledPacks>['core'] } | null = null;
+/** An agent's Profile and Access as its own panel shows them, for an employee's
+ *  screen. Who else to send work to is left out: it names other agents. */
+function officeProfile(agentId: string): OfficeProfile | null {
+  const snap = roster.read();
+  const saved = [snap?.agents, snap?.restorable].flatMap((l) => (Array.isArray(l) ? l as unknown[] : [])).find((e) => (e as { id?: unknown } | null)?.id === agentId) as { model?: unknown; sourceCard?: unknown; goal?: unknown; description?: unknown } | undefined;
+  const known = hive.registry().agents[agentId];
+  if (!saved && !known) return null;
+  const text = (v: unknown): string => (typeof v === 'string' ? v : '');
+  const cfg = readConfig();
+  if (!jobCards) { try { const { packs, core } = loadBundledPacks({ packsDir }); jobCards = { packs, core }; } catch (e) { console.error('[door] job cards', e); } }
+  const cards = [...(jobCards?.packs.map((p) => p.pack) ?? []), ...(jobCards?.core ? [jobCards.core] : [])];
+  const own = cards.find((p) => p.businessType === cfg.businessType) ?? jobCards?.core;
+  const card = own?.agents.find((a) => a.id === agentId) ?? cards.flatMap((p) => p.agents.filter((a) => `${p.businessType}/${a.id}` === saved?.sourceCard))[0];
+  const role = parseRoleLine(text(saved?.description) || known?.role);
+  return {
+    title: role.title || card?.role || '', summary: role.summary || card?.summary || '', does: card?.does ?? [], asksFirst: card?.wontDo ?? [], workStyle: workStyleBody(text(saved?.goal)).slice(0, 40_000), model: text(saved?.model),
+    access: agentAccessSummary(cfg, agentId, booksReadRoleIds().has(agentId), memberPresent),
+    connections: (cfg.integrations ?? []).flatMap((i) => { const level = i.enabled ? integrationLevel(cfg, agentId, i.id) : undefined; return level ? [{ label: i.label, level }] : []; })
+  };
+}
 const doorDesk: DoorDesk = new DoorDesk({
   home: () => { const h = readConfig().harnessHome; return h ? expandTilde(h) : null; },
   org: () => officePeople.get(),
@@ -1850,7 +1875,13 @@ const doorDesk: DoorDesk = new DoorDesk({
   tasks: () => hive.boardCards(),
   boardOf: (id) => areaDesk.boardOf(id),
   isWork: officeWork,
-  readText: officeText,
+  // As the office's own file tab shows it: a workbook keeps its sheets and columns.
+  readText: (path) => (['excel', 'word', 'powerpoint', 'pdf'].includes(kindOf(path)) ? documentText(path, undefined, true) : officeText(path)),
+  jobs: () => readConfig().missions ?? [],
+  profile: officeProfile,
+  messages: (id) => hive.messageHistory(id, 1000).map((m) => ({ id: m.id, conversation: m.conversation ?? '', from: m.from, to: m.to, act: m.act, subject: m.subject, body: m.body, created_at: m.created_at })),
+  worksSince: (id) => areaDesk.worksSince(id),
+  pulse: pulseNow,
   mail: () => mailApprovals.waiting().filter((p) => memberPresent(p.agentId)),
   address: (id) => readConfig().mailboxes?.find((m) => m.id === id)?.address,
   github: () => githubHeld.waiting().filter((h) => memberPresent(h.agentId)),
@@ -8098,13 +8129,14 @@ ipcMain.handle('ontology:handbook', async (evt, input: unknown) => {
 });
 ipcMain.handle('ontology:mark', (evt, id: unknown, on: unknown) => !fromAppPage(evt) ? { ok: false, error: 'invalid' } : ontology.ownerMark(id, on));
 ipcMain.handle('ontology:merge', (evt, fromId: unknown, intoId: unknown) => !fromAppPage(evt) ? { ok: false, error: 'invalid' } : ontology.ownerMerge(fromId, intoId));
-ipcMain.handle('pulse:snapshot', (_evt, period: unknown, compare: unknown) => {
+function pulseNow(period: Period, compare: boolean): PulseView {
   // Opening Pulse starts the backfill too, not only the 30 s beat, so a first
   // look right after an update gets the past weeks (the view refreshes when
   // they land).
   try { pulseTelemetry.flush(); const office = pulseOffice(); if (office) { pulseBackfillOnce(office); pulseTick(office); } } catch (e) { console.error('[pulse] snapshot tick', e); }
-  return pulse.snapshot(isPeriod(period) ? period : 'this-week', compare === true);
-});
+  return pulse.snapshot(period, compare);
+}
+ipcMain.handle('pulse:snapshot', (_evt, period: unknown, compare: unknown) => pulseNow(isPeriod(period) ? period : 'this-week', compare === true));
 ipcMain.handle('pulse:apply', (_evt, id: unknown, expected: unknown) => (typeof id === 'string' ? pulse.apply(id, expected) : { ok: false, error: 'stale' }));
 ipcMain.handle('pulse:modelApplied', (_evt, id: unknown, agentId: unknown, from: unknown, to: unknown) =>
   typeof id === 'string' && typeof agentId === 'string' && typeof to === 'string' ? pulse.modelApplied(id, agentId, typeof from === 'string' ? from : null, to) : 0);

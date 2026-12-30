@@ -282,6 +282,24 @@ test('an area that changes hands starts its agents fresh, and an undo in time do
   assert.deepEqual(o.desk.freshDue(), []);
 });
 
+test('an agent\'s earlier messages stay the owner\'s: it counts from its fresh start', async (t) => {
+  const o = await office(t, { org: OWNER_ONLY });
+  assert.equal(o.desk.worksSince('mia'), null, 'the owner\'s own');
+  o.org = ORG;
+  o.desk.changedHands(OWNER_ONLY, ORG);
+  assert.equal(o.desk.worksSince('mia'), null, 'not until it started fresh');
+  o.desk.startedFresh('mia');
+  const since = o.desk.worksSince('mia');
+  assert.equal(since, o.now);
+  o.now += 5000;
+  assert.equal(o.desk.worksSince('mia'), since, 'and it stays');
+  // To the owner and back: from the new start, not the old one.
+  o.desk.changedHands(ORG, OWNER_ONLY); o.org = OWNER_ONLY;
+  assert.equal(o.desk.worksSince('mia'), null);
+  o.org = ORG; o.desk.changedHands(OWNER_ONLY, ORG); o.desk.startedFresh('mia');
+  assert.ok(o.desk.worksSince('mia') > since);
+});
+
 test('the office\'s shared files are closed to an agent of someone else, and its copy opens', { skip: process.platform === 'win32' }, () => {
   const [home, hive, copy] = ['/h/Office', '/h/Office/hive', '/h/Office/hive/areas/p1'];
   const plain = { sandbox: { denyWrite: [], denyRead: [], allowRead: [`${hive}/tasks.json`, `${hive}/triage`, `${home}/roster.json`, `${hive}/PROTOCOL.md`] }, deny: [], sandboxOnly: true };

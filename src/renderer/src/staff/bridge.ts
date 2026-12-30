@@ -1,8 +1,10 @@
 import type { CthApi } from '../../../preload';
-import type { NeedKind, OfficeCard, StaffAnswer } from '@shared/officeDoor';
+import type { NeedKind, OfficeCard, OfficeMessage, StaffAnswer } from '@shared/officeDoor';
+import type { PulseView } from '@shared/pulseView';
+import { kindOf } from '@shared/askFiles';
 import type { DockItem, OwnerDock } from '@shared/ownerRequests';
 import type { PersonTurn } from '@shared/personAsk';
-import { employeeOffice, holdFile, refused } from '../shell/employee';
+import { employeeOffice, holdFile, officeFile, officeFileId, onEmployeeOffice, refused } from '../shell/employee';
 
 /**
  * What the office's own screens call, answered on an employee's computer from
@@ -17,8 +19,10 @@ const items = (kind: NeedKind | NeedKind[]): unknown[] => (view()?.needs ?? []).
 const config = () => ({ onboardingComplete: true, businessName: view()?.me.business ?? '' });
 const configListeners = new Set<(c: unknown) => void>();
 const ownerListeners = new Set<() => void>();
+const jobListeners = new Set<() => void>();
+const listen = <T>(set: Set<T>) => (cb: T): (() => void) => { set.add(cb); return () => { set.delete(cb); }; };
 /** The office sent something new: the screens read again. */
-export function officeChanged(): void { configListeners.forEach((l) => l(config())); ownerListeners.forEach((l) => l()); }
+export function officeChanged(): void { configListeners.forEach((l) => l(config())); ownerListeners.forEach((l) => l()); jobListeners.forEach((l) => l()); }
 
 // — the board —
 
@@ -77,6 +81,67 @@ async function read(ids: string[]): Promise<void> {
   try { window.localStorage.setItem(SEEN, JSON.stringify([...seen])); } catch { /* unread again next time */ }
 }
 
+// — an agent's panel, its files and Pulse —
+
+/** What an agent's Messages tab holds; it asks every few seconds, and the
+ *  office sends the list again only when something is new. */
+const messages = new Map<string, { mark?: string; rows: OfficeMessage[] }>();
+async function history(agentId: string): Promise<OfficeMessage[]> {
+  const had = messages.get(agentId);
+  const r = await window.staff.ask('messages', { agent: agentId, ...(had?.mark ? { mark: had.mark } : {}) });
+  if (!r.ok) throw new Error(r.why ?? 'failed');
+  if (r.messages) messages.set(agentId, { mark: r.mark, rows: r.messages });
+  return messages.get(agentId)?.rows ?? [];
+}
+
+const pulses = new Map<string, PulseView>();
+async function pulse(period: string, compare: boolean): Promise<PulseView> {
+  const r = await window.staff.ask('pulse', { period, compare });
+  const key = `${period} ${compare}`;
+  if (r.ok && r.pulse) pulses.set(key, r.pulse);
+  // While the office can't be reached, what was last there stays.
+  const shown = pulses.get(key);
+  if (!shown) throw new Error(r.why ?? 'failed');
+  return shown;
+}
+/** Pulse is read again while it is open: nothing tells this computer that a figure moved. */
+const PULSE_AGAIN_MS = 60_000;
+
+const bytesOf = (base64: string): number[] => Array.from(atob(base64), (c) => c.charCodeAt(0));
+/** A file as the office's own file tab takes it. */
+async function readFile(id: string): Promise<Record<string, unknown>> {
+  const at = officeFile(id);
+  const no = (error: 'not found' | 'too large' | 'unreadable') => ({ ok: false, error });
+  if (!at) return no('not found');
+  const r = await window.staff.ask('file', at);
+  if (!r.ok || !r.file) return no('unreadable');
+  const f = r.file;
+  if (!f.ok) return no(f.why === 'gone' ? 'not found' : f.why === 'tooBig' ? 'too large' : 'unreadable');
+  const where = { ok: true, place: at.agent, folder: at.path.split('/').slice(0, -1) };
+  if (f.kind === 'image') { const bytes = bytesOf(f.data); return { ...where, kind: 'image', bytes, mime: f.type, size: bytes.length }; }
+  const kind = kindOf(at.path);
+  return {
+    ...where, text: f.text, size: f.text.length, cut: f.cut,
+    kind: f.kind === 'markdown' ? 'markdown' : kind === 'json' || kind === 'csv' ? kind : kind === 'excel' ? 'sheet' : ['word', 'powerpoint', 'pdf'].includes(kind) ? 'document' : 'text'
+  };
+}
+/** Open file tabs read again when the office is back, or the window comes to the front. */
+const fileListeners = new Set<(id: string) => void>();
+const watched = new Set<string>();
+const readAgain = (): void => { if (employeeOffice().state?.status === 'in') for (const id of watched) fileListeners.forEach((l) => l(id)); };
+window.addEventListener('focus', readAgain);
+let wasIn = false;
+onEmployeeOffice(() => { const now = employeeOffice().state?.status === 'in'; if (now && !wasIn) readAgain(); wasIn = now; });
+
+/** The files a card or a message names: a tab for the ones they may read, a plain name for the rest. */
+async function findFiles(paths: string[], who: { raisedBy?: string; assignee?: string }): Promise<unknown[]> {
+  const r = await window.staff.ask('find', { paths, first: [who.raisedBy, who.assignee].filter(Boolean) });
+  return paths.map((path, i) => { const at = r.found?.[i]; return at ? { verdict: 'open', tab: true, path: officeFileId(at) } : { verdict: 'missing', tab: false, path }; });
+}
+
+const copied = async (write: () => Promise<void>): Promise<{ ok: boolean; error?: string }> => { try { await write(); return { ok: true }; } catch (e) { return { ok: false, error: e instanceof Error ? e.message : String(e) }; } };
+const clip = (parts: Record<string, Blob>) => copied(() => navigator.clipboard.write([new ClipboardItem(parts)]));
+
 // — files they send —
 
 function choose(): Promise<{ ok: boolean; files: Array<{ path: string; name: string }> }> {
@@ -101,7 +166,24 @@ const known = {
   onConfigChanged: (cb: (c: unknown) => void) => { configListeners.add(cb); return () => { configListeners.delete(cb); }; },
   hiveRegistry: async () => ({ agents: { god: { name: view()?.me.michael ?? '' } } }),
   hiveLog: async () => [],
-  listMissions: async () => [],
+  listMissions: async () => view()?.jobs ?? [],
+  onMissionsUpdated: listen(jobListeners),
+  runCompareLastRuns: async () => [],
+  quickbooksRoleDefaults: async () => [],
+  hiveHistory: history,
+  pulseSnapshot: pulse,
+  onPulseUpdated: (cb: () => void) => { const timer = setInterval(() => { if (!document.hidden) cb(); }, PULSE_AGAIN_MS); return () => clearInterval(timer); },
+  askFiles: findFiles,
+  readAskFile: readFile,
+  // A picture beside a document in a file tab.
+  readBinary: async (root: string, rel: string) => { const r = await readFile(`${root}/${rel}`); return r.ok && r.kind === 'image' ? { ok: true, bytes: new Uint8Array(r.bytes as number[]), mime: r.mime, size: r.size } : { ok: false, error: 'not found' }; },
+  watchAskFile: async (id: string) => { watched.add(id); },
+  unwatchAskFile: async (id: string) => { watched.delete(id); },
+  onAskFileChanged: listen(fileListeners),
+  openExternal: async (url: string) => { if (/^https?:\/\//i.test(url)) window.open(url, '_blank'); },
+  copyToClipboard: (text: string) => copied(() => navigator.clipboard.writeText(text)),
+  copyRich: (d: { text: string; html?: string }) => clip({ 'text/plain': new Blob([d.text], { type: 'text/plain' }), ...(d.html ? { 'text/html': new Blob([d.html], { type: 'text/html' }) } : {}) }),
+  copyImage: (png: Uint8Array<ArrayBuffer>) => clip({ 'image/png': new Blob([png], { type: 'image/png' }) }),
   listScheduleRequests: async () => [],
   packsList: async () => ({ packs: [] }),
   hiveTasks: async () => ({ tasks: (view()?.cards ?? []).map(asTask) }),

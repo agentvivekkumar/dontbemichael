@@ -6,6 +6,7 @@ import { useCardCentered, useDockCentered } from '@/hooks/useCenter';
 import { cardCentered } from './wideCenter';
 import { useNeedsYouCount } from './useNeedsYou';
 import { railPulses } from './rightColumn';
+import { EMPLOYEE, employeeOffice } from './employee';
 
 /** The minimized column's width: the tab or office takes the rest. */
 export const RAIL_W = 44;
@@ -67,6 +68,8 @@ export function MinimizeColumnButton({ size = 32 }: { size?: number }) {
   const cardWide = useCardCentered();
   if (panelWide) return null;
   if (cardWide) return null;
+  // Someone who only views has no board to shrink to.
+  if (EMPLOYEE && !employeeOffice().view?.me.runs) return null;
   const label = t('shell.minimizeColumn');
   return (
     <button

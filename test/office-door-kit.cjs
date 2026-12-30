@@ -29,7 +29,7 @@ function office(t, joined = ['dana']) {
   const home = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'md-door-')));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const folder = (id) => { const d = path.join(home, 'work', id); fs.mkdirSync(d, { recursive: true }); return d; };
-  const o = { home, folder, org: ORG(), mail: [], github: [], calendar: [], commands: [], tasks: [], suspects: new Set(), decided: [], answered: [], asked: [], records: [], read: [], money: false, now: 1_000_000_000_000 };
+  const o = { home, folder, org: ORG(), mail: [], github: [], calendar: [], commands: [], tasks: [], suspects: new Set(), decided: [], answered: [], asked: [], records: [], read: [], jobs: [], messages: [], since: 0, pulse: null, money: false, now: 1_000_000_000_000 };
   const agents = ['mia', 'wes', 'sol', 'ty'].map((id) => ({ id, name: id, role: '', cwd: folder(id) }));
   o.desk = new DoorDesk({
     home: () => home, org: () => o.org, agents: () => [{ id: 'god', name: 'Michael', cwd: path.join(home, 'work') }, ...agents], godId: () => 'god', michael: () => 'Michael', business: () => 'Garden', now: () => o.now,
@@ -40,6 +40,8 @@ function office(t, joined = ['dana']) {
     decide: async (person, area, kind, id, choice, words) => { o.decided.push([person.id, area, kind, id, choice, words]); return { ok: true }; },
     answer: (person, _area, card, index, words, picked) => { o.answered.push([person.id, card.id, index, words, picked]); return true; },
     desk: { ask: (id, text, files) => { o.asked.push([id, text, files]); return { ok: true }; }, askOwner: () => true, conversation: () => [] },
+    jobs: () => o.jobs, profile: (id) => ({ title: id, summary: '', does: [], asksFirst: [], workStyle: '', model: '', access: [], connections: [] }),
+    messages: (id) => o.messages.filter((m) => m.from === id || m.to === id), worksSince: () => o.since, pulse: () => o.pulse,
     record: (by, did, about) => o.records.push([by?.id ?? 'owner', did, about]), changed: () => o.changed?.()
   });
   o.desk.save({ joined: joined.map(joinedAs) });

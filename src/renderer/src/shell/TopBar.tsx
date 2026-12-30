@@ -18,8 +18,7 @@ import lockupDark from '@brandkit/logo/lockup/dbm-lockup-horizontal-dark.svg?url
 import { BusinessMenu } from './BusinessMenu';
 import { DictionaryLookup } from '@/components/DictionaryLookup';
 import { BidiText } from '@/markdown/BidiText';
-import { EMPLOYEE, keepTheme, useEmployeeOffice, useOfficeAway } from './employee';
-import { LeaveOffice } from './LeaveOffice';
+import { EMPLOYEE, keepTheme, officeFile, useEmployeeOffice, useOfficeAway } from './employee';
 
 /**
  * The v2 top bar (branding/DESIGN.md 7.1): lockup, view tabs, then the clock,
@@ -62,7 +61,7 @@ export function TopBar({ onOpenSettings }: { onOpenSettings: () => void }) {
       {EMPLOYEE ? <OfficeName /> : <BusinessMenu />}
       <ViewTabs />
       <div style={{ marginInlineStart: 'auto', display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-        {EMPLOYEE ? <Me /> : <>
+        {EMPLOYEE ? <Me onOpen={onOpenSettings} /> : <>
         <OpeningStatus />
         <CloseOfficeButton />
         <span className="cth-titlebar-nodrag" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
@@ -75,9 +74,9 @@ export function TopBar({ onOpenSettings }: { onOpenSettings: () => void }) {
         <IconButton label={theme === 'dark' ? t('shell.themeLight') : t('shell.themeDark')} onClick={toggleTheme}>
           {theme === 'dark' ? <SunGlyph /> : <MoonGlyph />}
         </IconButton>
-        {!EMPLOYEE && <IconButton label={t('shell.settings')} onClick={onOpenSettings}>
+        <IconButton label={t('shell.settings')} onClick={onOpenSettings}>
           <GearGlyph />
-        </IconButton>}
+        </IconButton>
         {(!EMPLOYEE || runs) && <NeedsYouButton />}
       </div>
     </div>
@@ -91,48 +90,22 @@ function OfficeName() {
   return <span dir="auto" style={{ minWidth: 0, maxWidth: 220, marginInlineStart: 6, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'var(--cth-font-ui)', fontSize: 13, fontWeight: 600, color: 'var(--cth-ink)' }}>{view?.me.business}</span>;
 }
 
-/** Where the owner closes the office: who they are here, whether the office can
- *  be reached, what they run, and the way out. */
-function Me() {
+/** Where the owner closes the office: who they are here, and whether the
+ *  office can be reached. The rest is in their Settings. */
+function Me({ onOpen }: { onOpen: () => void }) {
   const { t } = useTranslation();
   const { view } = useEmployeeOffice();
   const here = !useOfficeAway();
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const down = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
-    const key = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); setOpen(false); ref.current?.querySelector('button')?.focus(); } };
-    window.addEventListener('pointerdown', down, true);
-    window.addEventListener('keydown', key);
-    return () => { window.removeEventListener('pointerdown', down, true); window.removeEventListener('keydown', key); };
-  }, [open]);
   if (!view) return null;
-  const runs = view.areas.filter((a) => a.runs).map((a) => a.name);
-  const sees = view.areas.filter((a) => !a.runs).map((a) => a.name);
-  const line: CSSProperties = { fontSize: 12.5, lineHeight: '18px', color: 'var(--cth-ink-3)', overflowWrap: 'anywhere' };
   return (
-    <div ref={ref} className="cth-titlebar-nodrag" style={{ position: 'relative', fontFamily: 'var(--cth-font-ui)' }}>
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} style={{
-        display: 'inline-flex', alignItems: 'center', gap: 8, height: 32, maxWidth: 240, padding: '0 10px 0 12px', border: 'none', borderRadius: 'var(--cth-r-pill)', cursor: 'pointer',
-        background: 'transparent', boxShadow: 'inset 0 0 0 1px var(--cth-line)', fontFamily: 'var(--cth-font-ui)', fontSize: 12.5, color: 'var(--cth-ink-2)'
-      }}>
-        <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', flexShrink: 0, background: here ? 'var(--cth-green)' : 'var(--cth-amber)' }} />
-        <span dir="auto" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{view.me.name}</span>
-        <span className="cth-sr-only">{t(here ? 'staff.connected' : 'staff.notConnected')}</span>
-        <ChevronGlyph />
-      </button>
-      {open && (
-        <div style={{ position: 'absolute', top: 38, insetInlineEnd: 0, zIndex: 300, width: 250, boxSizing: 'border-box', padding: 14, display: 'flex', flexDirection: 'column', gap: 10, background: 'var(--cth-card)', borderRadius: 'var(--cth-r-xl)', boxShadow: 'inset 0 0 0 1px var(--cth-line), var(--cth-shadow-lg)' }}>
-          <div>
-            <div style={{ fontSize: 13, fontWeight: 600, lineHeight: '19px', color: 'var(--cth-ink)' }}>{t(here ? 'staff.connected' : 'staff.notConnected')}</div>
-            {runs.length > 0 && <div dir="auto" style={line}>{t('staff.runs', { areas: runs.join(', ') })}</div>}
-            {sees.length > 0 && <div dir="auto" style={line}>{t('staff.sees', { areas: sees.join(', ') })}</div>}
-          </div>
-          <LeaveOffice office={view.me.business} />
-        </div>
-      )}
-    </div>
+    <button type="button" className="cth-titlebar-nodrag" onClick={onOpen} style={{
+      display: 'inline-flex', alignItems: 'center', gap: 8, height: 32, maxWidth: 240, padding: '0 12px', border: 'none', borderRadius: 'var(--cth-r-pill)', cursor: 'pointer',
+      background: 'transparent', boxShadow: 'inset 0 0 0 1px var(--cth-line)', fontFamily: 'var(--cth-font-ui)', fontSize: 12.5, color: 'var(--cth-ink-2)'
+    }}>
+      <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', flexShrink: 0, background: here ? 'var(--cth-green)' : 'var(--cth-amber)' }} />
+      <span dir="auto" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{view.me.name}</span>
+      <span className="cth-sr-only">{t(here ? 'staff.connected' : 'staff.notConnected')}</span>
+    </button>
   );
 }
 
@@ -181,7 +154,7 @@ export function ViewTabs() {
     <div role="group" aria-label={t('floorView.label')} style={{ display: 'flex', alignItems: 'center', gap: 4, marginInlineStart: 26, flex: '0 1 auto', minWidth: 0, overflow: 'clip', overflowClipMargin: 4 }}>
       {tab('office', t('floorView.office'))}
       {tab('tasks', t('floorView.tasks'))}
-      {EMPLOYEE ? tab('files', t('staff.files')) : tab('pulse', t('floorView.pulse'))}
+      {tab('pulse', t('floorView.pulse'))}
       {SHOW_WHO_TALKS && !EMPLOYEE && tab('graph', t('floorView.graph'))}
       {/* Files opened from a reply or a card (docs/designs/open-file-tab.md):
           after a hairline, each a select button and a close button side by
@@ -197,7 +170,7 @@ export function ViewTabs() {
         const on = view === 'file' && activeFileTab === f.id;
         const icon = f.kind === 'email' ? 'mail' : f.kind === 'excel' || f.kind === 'csv' ? 'sheet' : f.kind === 'image' ? 'image' : 'file';
         return (
-          <span key={f.id} className="cth-titlebar-nodrag" title={`⁨${f.email ? f.title : f.id}⁩`} style={{
+          <span key={f.id} className="cth-titlebar-nodrag" title={`⁨${f.email ? f.title : officeFile(f.id)?.path ?? f.id}⁩`} style={{
             display: 'inline-flex', alignItems: 'center', height: 32, flex: '0 1 auto', minWidth: 72,
             borderRadius: 'var(--cth-r-md)', background: on ? 'var(--cth-ink)' : 'transparent',
             transition: 'background var(--cth-dur-fast) var(--cth-ease)'

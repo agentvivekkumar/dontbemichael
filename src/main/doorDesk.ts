@@ -14,8 +14,10 @@
  */
 import { createHash, randomBytes } from 'node:crypto';
 import { closeSync, constants, fstatSync, lstatSync, mkdirSync, readFileSync, readSync, readdirSync, realpathSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { basename, extname, isAbsolute, join, relative, sep } from 'node:path';
 import { privateRoot } from '../shared/agentPrivatePaths';
+import { TEXT_CODE_EXTENSIONS } from '../shared/askFiles';
 import { closestFolders } from '../shared/areaCheck';
 import { askAsText, cardText, isAnswered, isWithdrawn, readAskShape, withoutDetail } from '../shared/askMeRouting';
 import { cardReplyEmail, isGroup, isWhatsApp, type MailProposal } from '../shared/mailProposals';
@@ -26,12 +28,17 @@ import type { HeldCalendarChange } from '../shared/google';
 import type { MemberAsk } from '../shared/memberAsks';
 import {
   ASK_BYTES_MAX, ASK_FILES_MAX, DOOR_VERSION, aboutMoney, isDoorAction, isLive, looksSuspicious, type JoinWaiting, type NeedChoice, type OfficeAgent, type OfficeCard, type OfficeFile, type OfficeFileView,
-  type OfficeNeed, type OfficeView, type OthersWaiting, type PersonDoor
+  type OfficeJob, type OfficeMessage, type OfficeNeed, type OfficeProfile, type OfficeView, type OthersWaiting, type PersonDoor
 } from '../shared/officeDoor';
 import { areasRunBy, areasViewedBy, personMay, personMayGiveWork, personMayMessageMichael, type OfficePeople, type OfficePerson } from '../shared/officePeople';
 import { SHELL_TOOLS } from '../shared/lossList';
 import { suspectOf } from '../shared/suspect';
 import type { PersonTurn } from '../shared/personAsk';
+import { isRoutine } from '../shared/messageView';
+import { ownerOf, type ScheduledMission } from '../shared/missions';
+import { pulseFor } from '../shared/pulseForPerson';
+import type { PulseView } from '../shared/pulseView';
+import { isPeriod, type Period } from '../shared/teamPerformance';
 import type { DeskAgent } from './areaDesk';
 import { writeFileAtomic } from './atomicFile';
 import { openNoFollow } from './noFollow';
@@ -58,7 +65,14 @@ const DETAIL_MAX = 60_000;
 /** What a person's app may ask for in ten seconds: opening a file weighs more. */
 const ASKED_MS = 10_000;
 const ASKED_COST = 200;
-const COST: Partial<Record<string, number>> = { files: 4, file: 10, download: 10, attachment: 10 };
+const COST: Partial<Record<string, number>> = { files: 4, file: 10, find: 4, download: 10, attachment: 10, agent: 4, messages: 4, pulse: 10 };
+const FIND_MAX = 20;
+/** Messages of one agent: the newest, each cut, and this much in all. */
+const MESSAGES_SHOWN = 100;
+const MESSAGE_MAX = 8000;
+const MESSAGES_TEXT = 400_000;
+/** Pulse reads the whole period again: one answer serves everyone for a moment. */
+const PULSE_MS = 5000;
 const LISTED_MS = 2000;
 /** New words read for money: this long, and this many times an hour for one person. */
 const CHECKED_MAX = 20_000;
@@ -119,6 +133,14 @@ export interface DoorDeskDeps {
    *  words; null when it could not be told. */
   money: (text: string) => Promise<boolean | null>;
   desk: { ask: (personId: string, text: string, files: AskFile[]) => { ok: boolean; why?: string }; askOwner: (personId: string, id: string) => boolean; conversation: (personId: string) => PersonTurn[] };
+  /** Every scheduled job in the office. */
+  jobs: () => ScheduledMission[];
+  profile: (agentId: string) => OfficeProfile | null;
+  /** An agent's messages, newest first, with secrets taken out. */
+  messages: (agentId: string) => OfficeMessage[];
+  /** Since when this agent has worked for who runs its area (main/areaDesk.ts). */
+  worksSince: (agentId: string) => number | null;
+  pulse: (period: Period, compare: boolean) => PulseView;
   record: (by: { id: string; name: string } | null, did: 'approved' | 'declined' | 'changed' | 'stopped', about: string) => void;
   random?: (n: number) => Buffer;
   now?: () => number;
@@ -146,6 +168,7 @@ export class DoorDesk {
   /** New words already read for money, and when each person had some read. */
   private readonly verdicts = new Map<string, boolean>();
   private readonly reads = new Map<string, number[]>();
+  private readonly pulses = new Map<string, { at: number; view: PulseView }>();
   constructor(private readonly deps: DoorDeskDeps) {}
   private now(): number { return (this.deps.now ?? Date.now)(); }
   /** Only so many at once for one person: another one is told to wait. */
@@ -424,8 +447,50 @@ export class DoorDesk {
     return {
       me: { id: me.id, name: me.name, business: this.deps.business(), michael: this.deps.michael(), ...(god?.character ? { michaelLook: god.character } : {}), michaelStatus: live(god?.status), mayAsk: personMayMessageMichael(org, personId), runs: personMayGiveWork(org, personId) },
       areas: [...runs.map((a) => ({ id: a.id, name: a.name, runs: true })), ...views.map((a) => ({ id: a.id, name: a.name, runs: false }))],
-      agents, needs, turns: this.deps.desk.conversation(personId), cards: cards.map((c) => cardView(c, asked)).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 500)
+      agents, needs, jobs: this.jobs(org, personId), turns: this.deps.desk.conversation(personId), cards: cards.map((c) => cardView(c, asked)).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 500)
     };
+  }
+
+  /** Their agents' jobs, never Michael's: his name what the whole office does. */
+  private jobs(org: OfficePeople, personId: string): OfficeJob[] {
+    const god = this.deps.godId();
+    return this.deps.jobs().flatMap((m): OfficeJob[] => {
+      if ((m.kind ?? 'dispatch') !== 'dispatch' || ownerOf(m, god) === god || !personMay(org, personId, 'seeAgent', m.to)) return [];
+      return [{
+        id: m.id, label: m.label, to: m.to, intervalMs: m.intervalMs, enabled: m.enabled, ...(m.weekly ? { weekly: m.weekly } : {}), ...(m.times ? { times: m.times } : {}), ...(m.focus ? { focus: m.focus } : {}),
+        ...(m.lastFiredAt !== undefined ? { lastFiredAt: m.lastFiredAt } : {}), ...(m.scheduledSince !== undefined ? { scheduledSince: m.scheduledSince } : {})
+      }];
+    });
+  }
+  /** What passed between an agent and Michael or another agent this person
+   *  sees, since it has worked for them. Anyone else is left out whole, and so
+   *  are the app's own notes: they can name what is hidden, and nobody checked
+   *  them. */
+  private messages(org: OfficePeople, personId: string, agentId: string): OfficeMessage[] {
+    const since = personMay(org, personId, 'readMessages', agentId) ? this.deps.worksSince(agentId) : null;
+    if (since === null) return [];
+    const god = this.deps.godId();
+    const shown = (id: string): string | null => (id === 'human' ? 'human' : id === god || id === 'god' ? 'god' : personMay(org, personId, 'seeCards', id) ? id : null);
+    const out: OfficeMessage[] = [];
+    let text = 0;
+    for (const m of this.deps.messages(agentId)) {
+      if (!(Date.parse(m.created_at) >= since) || (m.from !== agentId && m.to !== agentId) || isRoutine(m)) continue;
+      const from = shown(m.from);
+      const to = shown(m.to);
+      if (!from || !to) continue;
+      const body = str(m.body, MESSAGE_MAX);
+      text += body.length;
+      if (out.length >= MESSAGES_SHOWN || text > MESSAGES_TEXT) break;
+      // The office's own name for a conversation can hold a card's title.
+      out.push({ id: sha(m.id).slice(0, 24), conversation: sha(m.conversation || m.id).slice(0, 24), from, to, act: str(m.act, 40), subject: str(m.subject, 300), body, created_at: m.created_at });
+    }
+    return out;
+  }
+  private pulse(org: OfficePeople, personId: string, period: Period, compare: boolean): PulseView {
+    const key = `${period} ${compare}`;
+    let had = this.pulses.get(key);
+    if (!had || Math.abs(Date.now() - had.at) > PULSE_MS) { had = { at: Date.now(), view: this.deps.pulse(period, compare) }; this.pulses.set(key, had); }
+    return pulseFor(had.view, (id) => personMay(org, personId, 'seeAgent', id));
   }
 
   // — files —
@@ -484,6 +549,25 @@ export class DoorDesk {
     const org = this.deps.org();
     return owners.includes(agentId) && personMay(org, personId, action, agentId) ? path : null;
   }
+  /** A file a card or a message names, as one of their agents' files. What they
+   *  may not have looks the same as what is not there. */
+  private find(personId: string, named: string, first: string[]): { agent: string; path: string } | null {
+    if (!named || named.includes('\0')) return null;
+    const org = this.deps.org();
+    const all = this.folders();
+    const theirs = all.filter((f) => personMay(org, personId, 'readFiles', f.id));
+    const full = named.startsWith('~/') ? join(homedir(), named.slice(2)) : named;
+    if (isAbsolute(full)) {
+      const path = real(full);
+      const owners = path ? this.ownersOf(all, path) : [];
+      const at = theirs.find((f) => owners.includes(f.id));
+      const rel = path && at ? relative(at.dir, path).split(sep).join('/') : '';
+      return at && this.fileFor(personId, 'readFiles', at.id, rel) ? { agent: at.id, path: rel } : null;
+    }
+    const rel = named.replace(/^\.\//, '');
+    const at = [...theirs].sort((a, b) => Number(first.includes(b.id)) - Number(first.includes(a.id))).find((f) => this.fileFor(personId, 'readFiles', f.id, rel));
+    return at ? { agent: at.id, path: rel } : null;
+  }
   private readFile(path: string, max: number): Buffer | null {
     let fd: number | null = null;
     try {
@@ -503,7 +587,7 @@ export class DoorDesk {
       return b ? { ok: true, kind: 'image', data: b.toString('base64'), type: IMAGES[ext] } : { ok: false, why: 'tooBig' };
     }
     const md = ext === '.md' || ext === '.markdown';
-    if (!md && !TEXT.has(ext) && !DOCS.has(ext)) return { ok: false, why: 'cantShow' };
+    if (!md && !TEXT.has(ext) && !TEXT_CODE_EXTENSIONS.has(ext.slice(1)) && !DOCS.has(ext)) return { ok: false, why: 'cantShow' };
     const text = DOCS.has(ext) ? await this.deps.readText(path) : this.readFile(path, 5 * 1024 * 1024)?.toString('utf8') ?? null;
     return text === null ? { ok: false, why: 'cantShow' } : { ok: true, kind: md ? 'markdown' : 'text', text: text.slice(0, TEXT_SHOWN), cut: text.length > TEXT_SHOWN };
   }
@@ -575,6 +659,22 @@ export class DoorDesk {
         const file = DOCS.has(extname(path).toLowerCase()) ? await this.few(`parse ${me.id}`, PARSES_MAX, () => this.fileView(path)) : await this.fileView(path);
         return file ? yes({ file }) : { head: { ok: false, why: 'busy' } };
       }
+      case 'find': {
+        const paths = Array.isArray(m.paths) ? m.paths.slice(0, FIND_MAX) : [];
+        const first = Array.isArray(m.first) ? m.first.filter((x): x is string => typeof x === 'string').slice(0, 4) : [];
+        return yes({ found: paths.map((p) => this.find(me.id, str(p, 1024), first)) });
+      }
+      case 'agent': {
+        const id = str(m.agent, 80);
+        const profile = personMay(org, me.id, 'seeAgent', id) ? this.deps.profile(id) : null;
+        return profile ? yes({ profile }) : NO;
+      }
+      case 'messages': {
+        const messages = this.messages(org, me.id, str(m.agent, 80));
+        const mark = sha(messages.map((x) => x.id).join()).slice(0, 24);
+        return yes(m.mark === mark ? { mark } : { mark, messages });
+      }
+      case 'pulse': return yes({ pulse: this.pulse(org, me.id, isPeriod(m.period) ? m.period : 'this-week', m.compare === true) });
       case 'download': {
         const path = this.fileFor(me.id, 'downloadFiles', str(m.agent, 80), str(m.path, 2000));
         const bytes = path && this.readFile(path, FILE_MAX);

@@ -19,7 +19,7 @@ test('Capabilities is the tab after Profile, for team members and for Michael', 
   const side = read('src/renderer/src/components/SidebarTabs.tsx');
   assert.ok(side.indexOf("key: 'capabilities'") > side.indexOf("key: 'profile'"));
   assert.ok(side.indexOf("key: 'capabilities'") < side.indexOf("key: 'messages'"));
-  assert.match(read('src/renderer/src/components/AgentDetailPanel.tsx'), /sidebarTab === 'capabilities' && \(\s*<CapabilitiesTab agent=\{agent\} \/>/);
+  assert.match(read('src/renderer/src/components/AgentDetailPanel.tsx'), /sidebarTab === 'capabilities' && \(\s*EMPLOYEE \? <AgentAccess agent=\{agent\} \/> : <CapabilitiesTab agent=\{agent\} \/>/);
   const cc = read('src/renderer/src/components/CommandCenterPanel.tsx');
   // On Michael, ASK ME stays second (owner, 2026-09-25); Capabilities follows it.
   assert.ok(cc.indexOf("key: 'capabilities'") > cc.indexOf("key: 'human'") && cc.indexOf("key: 'capabilities'") < cc.indexOf("key: 'terminal'"));

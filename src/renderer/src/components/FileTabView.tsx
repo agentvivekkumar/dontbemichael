@@ -22,12 +22,13 @@ import { CSV_ROW_LIMIT, parseDelimited, parseSheets, rowsFound } from './delimit
 import { cleanCopy, onePost, copyPicture, encodeShownPicture, escapeHtml, tableCopy, type CopyData, type CopyResult } from './fileTabCopy';
 import { BidiText } from '@/markdown/BidiText';
 import { FindBox } from './FindBox';
+import { EMPLOYEE, officeFile, runsAgent, useEmployeeOffice, useOfficeAway } from '@/shell/employee';
 import { canFindInPage, useFindInPage } from './findInPage';
 
 type Read =
   | { status: 'reading' }
   | { status: 'not found' | 'too large' | 'unreadable' }
-  | { status: 'ok'; kind: 'markdown' | 'text' | 'json' | 'csv' | 'sheet' | 'image' | 'document'; text?: string; url?: string; size: number; place: string; folder: string[] };
+  | { status: 'ok'; kind: 'markdown' | 'text' | 'json' | 'csv' | 'sheet' | 'image' | 'document'; text?: string; url?: string; size: number; place: string; folder: string[]; /** An employee's: only the first part came. */ cut?: boolean };
 
 export function FileTabView() {
   const tab = useStore((s) => s.fileTabs.find((f) => f.id === s.activeFileTab));
@@ -80,7 +81,7 @@ function FileTabBody({ tab }: { tab: FileTab }) {
       if (r.kind === 'image' && r.bytes) url = URL.createObjectURL(new Blob([new Uint8Array(r.bytes)], { type: r.mime }));
       if (blobUrl.current) URL.revokeObjectURL(blobUrl.current);
       blobUrl.current = url ?? null;
-      setRead({ status: 'ok', kind: r.kind, text: r.text, url, size: r.size, place: r.place, folder: r.folder });
+      setRead({ status: 'ok', kind: r.kind, text: r.text, url, size: r.size, place: r.place, folder: r.folder, cut: (r as { cut?: boolean }).cut });
       requestAnimationFrame(() => { if (scroller.current) scroller.current.scrollTop = top; });
     };
     void load();
@@ -199,7 +200,7 @@ function FileTabBody({ tab }: { tab: FileTab }) {
     body = read.status === 'not found' ? quiet(t('askMe.fileNotFound')) : (
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         {quiet(t(read.status === 'too large' ? 'fileTab.tooLarge' : 'fileTab.unreadable'))}
-        {canOpenInApp
+        {EMPLOYEE ? null : canOpenInApp
           ? <PixelButton variant="secondary" size="sm" onClick={openInApp}>{t('fileTab.openInApp')}</PixelButton>
           : <PixelButton variant="secondary" size="sm" onClick={reveal}>{revealLabel}</PixelButton>}
       </div>
@@ -245,7 +246,7 @@ function FileTabBody({ tab }: { tab: FileTab }) {
         <div style={{ minWidth: 0, flex: '1 1 140px' }}>
           <div ref={title} tabIndex={-1} dir="auto" style={{ fontSize: 14, fontWeight: 600, color: 'var(--cth-ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', outline: 'none' }}><BidiText text={tab.title} /></div>
           {where && (
-            <div dir="auto" title={`⁨${tab.id}⁩`} style={{ fontSize: 12, color: 'var(--cth-ink-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{where}</div>
+            <div dir="auto" title={`⁨${officeFile(tab.id)?.path ?? tab.id}⁩`} style={{ fontSize: 12, color: 'var(--cth-ink-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{where}</div>
           )}
         </div>
         {canFind && <FindBox label={t('fileTab.find')} found={found} onWords={setWords} onStep={step} />}
@@ -261,14 +262,38 @@ function FileTabBody({ tab }: { tab: FileTab }) {
         )}
         <span className="cth-sr-only" aria-live="polite">{copy === 'done' ? t('fileTab.copied') : copy === 'error' ? t('fileTab.copyFailed') : said}</span>
         {/* A file that is gone has nothing to open or show. */}
+        {EMPLOYEE ? read.status !== 'not found' && <Download id={tab.id} /> : <>
         {read.status !== 'not found' && canOpenInApp && <PixelButton variant="secondary" size="sm" onClick={openInApp}>{t('fileTab.openInApp')}</PixelButton>}
         {read.status !== 'not found' && <PixelButton variant="secondary" size="sm" onClick={reveal}>{revealLabel}</PixelButton>}
+        </>}
       </div>
       {/* cth-file-tab lifts the Markdown reading cap: a report fills the pane. */}
       <div ref={scroller} className="cth-file-tab" onCopy={copySelection} style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: read.status === 'ok' && (read.kind === 'markdown' || read.kind === 'document') && read.size > 0 ? 0 : '16px 20px' }}>
         {body}
+        {read.status === 'ok' && read.cut && <p style={{ margin: '12px 0 0', fontSize: 12.5, color: 'var(--cth-ink-3)' }}>{t('staff.fileCut')}</p>}
       </div>
     </div>
+  );
+}
+
+/** On an employee's computer: a copy of the file, where they run the area. */
+function Download({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const { view } = useEmployeeOffice();
+  const away = useOfficeAway();
+  const [failed, setFailed] = useState('');
+  const at = officeFile(id);
+  if (!at || !runsAgent(view, at.agent)) return null;
+  const save = async (): Promise<void> => {
+    setFailed('');
+    const r = await window.staff.get('download', at);
+    if (!r.ok && r.why !== 'cancelled') setFailed(r.why === 'runs' || r.why === 'busy' ? `staff.needFailed.${r.why}` : 'staff.fileFailed');
+  };
+  return (
+    <>
+      <PixelButton variant="secondary" size="sm" disabled={away} onClick={() => void save()}>{t('staff.download')}</PixelButton>
+      {failed && <span role="alert" style={{ flexBasis: '100%', fontSize: 12.5, color: 'var(--cth-coral-text)' }}>{t(failed)}</span>}
+    </>
   );
 }
 

@@ -37,11 +37,13 @@ export function BottomBar() {
       <TalkToMichael />
       {/* Centered on the composer's resting height, so they stay put while a
           long message grows the composer upward. */}
-      {!EMPLOYEE && <div style={{ height: 50, display: 'flex', alignItems: 'center', gap: 14 }}>
+      <div style={{ height: 50, display: 'flex', alignItems: 'center', gap: 14 }}>
         <NextJobChip />
+        {!EMPLOYEE && <>
         <NextEventChip />
         <HireButton />
-      </div>}
+        </>}
+      </div>
     </div>
   );
 }
@@ -341,7 +343,7 @@ function NextJobChip() {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(timer); }, []);
 
-  let best: { at: number; label: string; who?: string } | null = null;
+  let best: { at: number; label: string; who?: string; to: string } | null = null;
   for (const m of missions) {
     // Auto-compaction is housekeeping, not a job anyone asked for.
     if (!m.enabled || m.kind === 'compact') continue;
@@ -349,7 +351,7 @@ function NextJobChip() {
     if (at === null) continue;
     if (!best || at < best.at) {
       const who = (m.to === 'god' ? agents.find((a) => a.isGod) : agents.find((a) => a.id === m.to))?.name;
-      best = { at, label: m.label, who };
+      best = { at, label: m.label, who, to: m.to };
     }
   }
   if (!best) return null;
@@ -359,7 +361,10 @@ function NextJobChip() {
     ? when.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
     : when.toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
 
+  const { to } = best;
   const open = () => {
+    // An employee sees whose job it is; Michael's schedule is the whole office's.
+    if (EMPLOYEE) { useStore.getState().setSidebarTab('profile'); useStore.getState().select(to); return; }
     const god = useStore.getState().agents.find((a) => a.isGod);
     if (god) useStore.getState().select(god.id);
     useStore.getState().requestCommandCenterTab('triggers');

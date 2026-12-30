@@ -13,6 +13,7 @@ import { SENDING_LABEL_KEY } from './sendingLabels';
 import { effectiveWorkStyle } from '@shared/michaelWorkStyle';
 import { ScheduledJobsList } from './ScheduledJobs';
 import { groupName } from './fieldText';
+import { EMPLOYEE, useOfficeProfile } from '@/shell/employee';
 
 /**
  * PROFILE: who this agent is, the first tab on every agent (owner, 2026-09-25;
@@ -66,6 +67,8 @@ export function ProfileTab({ agent }: { agent: Agent }) {
   const godName = useResolvedGodName();
   const [card, setCard] = useState<AgentDefinitionV2 | undefined>(undefined);
   const [office, setOffice] = useState<OfficeInfo | null>(null);
+  // On an employee's computer all of it comes from the office computer.
+  const theirs = useOfficeProfile(agent.id);
   const agents = useStore((s) => s.agents);
   const [showInstructions, setShowInstructions] = useState(false);
   const [folderError, setFolderError] = useState(false);
@@ -89,15 +92,15 @@ export function ProfileTab({ agent }: { agent: Agent }) {
 
   const role = useMemo(() => parseRoleLine(agent.description), [agent.description]);
   // Michael runs with his default Work style until the owner writes one (F6).
-  const instructions = workStyleBody(effectiveWorkStyle(agent));
+  const instructions = EMPLOYEE ? theirs?.workStyle ?? '' : workStyleBody(effectiveWorkStyle(agent));
   const name = agent.isGod ? godName : agent.name;
-  const title = role.title || card?.role || (agent.isGod ? t('profile.officeManager') : '');
+  const title = theirs?.title || role.title || card?.role || (agent.isGod ? t('profile.officeManager') : '');
   const god = !!agent.isGod;
   // Michael has no pack card: his profile says what his instructions tell him
   // to do (hive.ts godPrompt), in the owner's words.
-  const summary = god ? t('profile.god.summary', { name }) : (role.summary || card?.summary || '');
-  const does = god ? (t('profile.god.does', { returnObjects: true, name }) as string[]) : (card?.does ?? []);
-  const asksFirst = god ? (t('profile.god.asksFirst', { returnObjects: true }) as string[]) : (card?.wontDo ?? []);
+  const summary = god ? t('profile.god.summary', { name }) : (theirs?.summary || role.summary || card?.summary || '');
+  const does = god ? (t('profile.god.does', { returnObjects: true, name }) as string[]) : (theirs?.does ?? card?.does ?? []);
+  const asksFirst = god ? (t('profile.god.asksFirst', { returnObjects: true }) as string[]) : (theirs?.asksFirst ?? card?.wontDo ?? []);
   const team = god ? agents.filter((a) => !a.isGod && !a.isAssistant && !a.archived) : [];
   const businessLine = office?.business.name
     ? [office.business.name, office.business.city].filter(Boolean).join(t('profile.listJoiner'))
@@ -113,7 +116,7 @@ export function ProfileTab({ agent }: { agent: Agent }) {
   }, [agent.id]);
   const booksDefault = booksAnswer?.id === agent.id ? booksAnswer.on : undefined;
   // QuickBooks waits for its role default, as on the Access tab.
-  const uses = config
+  const uses = theirs ? theirs.access : config
     ? agentAccessSummary(config, agent.id, booksDefault === true).filter((i) => i.kind !== 'quickbooks' || booksDefault !== undefined)
     : [];
   const useLabel = (i: AccessItem): string =>
@@ -123,6 +126,8 @@ export function ProfileTab({ agent }: { agent: Agent }) {
         : i.kind === 'whatsapp' ? t('whatsapp.title')
         : i.kind === 'google' ? `${i.email} (${t('google.title')})`
         : i.key;
+  const useLabels = [...uses.map(useLabel), ...(theirs?.connections ?? []).map((c) => c.label)];
+  const model = theirs?.model || agent.model;
 
   return (
     <div style={{ flex: 1, minWidth: 0, minHeight: 0, overflowY: 'auto', background: 'var(--cth-paper-200)' }}>
@@ -134,7 +139,7 @@ export function ProfileTab({ agent }: { agent: Agent }) {
         )}
         {summary ? (
           <p style={{ margin: '8px 0 0', fontSize: 16, lineHeight: '24px', color: 'var(--cth-ink-900)' }}>{summary}</p>
-        ) : (
+        ) : (!EMPLOYEE || theirs) && (
           <p style={{ margin: '8px 0 0', fontSize: 14, lineHeight: '20px', color: 'var(--cth-ink-500)' }}>{t('profile.noRole', { name })}</p>
         )}
 
@@ -185,7 +190,7 @@ export function ProfileTab({ agent }: { agent: Agent }) {
           </Section>
         )}
 
-        <Section title={t('profile.facts')}>
+        {(!EMPLOYEE || useLabels.length > 0 || !!model) && <Section title={t('profile.facts')}>
           <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: 'max-content 1fr', columnGap: 16, rowGap: 6 }}>
             {god && businessLine && <Fact label={t('profile.god.businessFact')}>{businessLine}</Fact>}
             {agent.cwd && (
@@ -197,14 +202,14 @@ export function ProfileTab({ agent }: { agent: Agent }) {
                 </span>
               </Fact>
             )}
-            {uses.length > 0 && (
+            {useLabels.length > 0 && (
               <Fact label={t('profile.connections')}>
-                {uses.map(useLabel).join(t('profile.listJoiner'))}
+                {useLabels.join(t('profile.listJoiner'))}
               </Fact>
             )}
-            {agent.model && <Fact label={t('profile.model')}>{agent.model}</Fact>}
+            {model && <Fact label={t('profile.model')}>{model}</Fact>}
           </dl>
-        </Section>
+        </Section>}
 
         {instructions && (
           <Section title={t('profile.instructions', { name })}>

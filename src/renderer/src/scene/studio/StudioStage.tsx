@@ -41,7 +41,7 @@ import { SHOW_MAILBOXES, SHOW_WHATSAPP } from '@shared/buildFeatures';
 import { mailboxNeedsAttention } from '@shared/mailboxes';
 import { whatsappHolder } from '@shared/whatsapp';
 import { ChannelBase, DECOR, Decor, Flow, Hub, MailPost, PhoneStand, Platform, Pod, PodGlow, StudioDefs, plateAt, plateWidth, type DeskState } from './StudioArt';
-import { EMPLOYEE, employeeOffice, setEmployeeOffice, useEmployeeOffice } from '@/shell/employee';
+import { EMPLOYEE, employeeOffice, useEmployeeOffice } from '@/shell/employee';
 
 /** The program mark's letter size on the stage: small enough to sit inside the
  *  platform's side band, between its top edge and the light line. */
@@ -95,12 +95,11 @@ function useTaskSnapshot(godId: string): TaskSnapshot {
 }
 
 /** On an employee's computer: Michael opens their conversation with him, an
- *  agent its files. */
+ *  agent its panel, as for the owner. */
 function openForEmployee(id: string): void {
   const { view } = employeeOffice();
   if (id === 'god') { if (view?.me.mayAsk) useStore.getState().setDock(true); return; }
-  setEmployeeOffice({ agent: id });
-  useStore.getState().setFloorView('files');
+  useStore.getState().select(id);
 }
 
 /** Jobs Michael handed out today: his `request` messages in the hive log. */

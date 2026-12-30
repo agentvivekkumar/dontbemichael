@@ -1,7 +1,7 @@
 'use strict';
 /** The office on an employee's computer: what its own screens call is answered
  *  from what the office sent (src/renderer/src/staff/bridge.ts; docs/designs/
- *  office-for-several-people.md, step 12). */
+ *  office-for-several-people.md, steps 12 and 13). */
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const loadTs = require('./load-ts.cjs');
@@ -10,7 +10,9 @@ const kept = new Map();
 const sent = [];
 let reply = { ok: true };
 globalThis.window = globalThis;
+const heard = new Map();
 globalThis.document = { addEventListener: () => undefined };
+globalThis.addEventListener = (e, f) => heard.set(e, f);
 Object.defineProperty(globalThis, 'navigator', { value: { platform: 'MacIntel' }, configurable: true });
 globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)) };
 globalThis.staff = { ask: async (act, args) => { sent.push([act, args]); return reply; }, get: async () => reply };
@@ -98,4 +100,92 @@ test('a chosen file is held here until it is sent', () => {
   E.dropFiles([held.path]);
   assert.equal(E.heldFile(held.path), undefined);
   assert.equal(typeof B.officeChanged, 'function');
+});
+
+test('a file opens by whose folder it is in, as the office\'s own file tab takes it', async () => {
+  const id = E.officeFileId({ agent: 'mia', path: 'drafts/roses.md' });
+  assert.deepEqual(E.officeFile(id), { agent: 'mia', path: 'drafts/roses.md' });
+  assert.equal(E.officeFile('/Users/x/roses.md'), null);
+  reply = { ok: true, file: { ok: true, kind: 'markdown', text: '# Roses', cut: true } };
+  assert.deepEqual(await cth.readAskFile(id), { ok: true, place: 'mia', folder: ['drafts'], text: '# Roses', size: 7, cut: true, kind: 'markdown' });
+  assert.deepEqual(sent.pop(), ['file', { agent: 'mia', path: 'drafts/roses.md' }]);
+  reply = { ok: true, file: { ok: true, kind: 'text', text: 'a,b', cut: false } };
+  assert.equal((await cth.readAskFile(E.officeFileId({ agent: 'mia', path: 'a.csv' }))).kind, 'csv');
+  reply = { ok: true, file: { ok: true, kind: 'image', data: 'AQI=', type: 'image/png' } };
+  assert.deepEqual((await cth.readAskFile(E.officeFileId({ agent: 'mia', path: 'a.png' }))).bytes, [1, 2]);
+  for (const [why, error] of [['gone', 'not found'], ['tooBig', 'too large'], ['kind', 'unreadable']]) {
+    reply = { ok: true, file: { ok: false, why } };
+    assert.deepEqual(await cth.readAskFile(id), { ok: false, error });
+  }
+  reply = { ok: false, why: 'no' };
+  assert.equal((await cth.readAskFile(id)).ok, false);
+  sent.length = 0;
+  assert.deepEqual(await cth.readAskFile('/etc/hosts'), { ok: false, error: 'not found' });
+  assert.deepEqual(sent, [], 'a place on this computer is never asked for');
+});
+
+test('a file named on a card is a tab only where the office says it is theirs', async () => {
+  reply = { ok: true, found: [{ agent: 'mia', path: 'post.md' }, null] };
+  assert.deepEqual(await cth.askFiles(['post.md', 'ty/servers.md'], { raisedBy: 'mia' }), [
+    { verdict: 'open', tab: true, path: 'mia:/post.md' }, { verdict: 'missing', tab: false, path: 'ty/servers.md' }]);
+  assert.deepEqual(sent.pop(), ['find', { paths: ['post.md', 'ty/servers.md'], first: ['mia'] }]);
+  reply = { ok: false, why: 'away' };
+  assert.deepEqual((await cth.askFiles(['post.md'], {})).map((x) => x.verdict), ['missing']);
+});
+
+test('messages come again only when something is new, and stay on a mark alone', async () => {
+  reply = { ok: true, mark: 'a', messages: [{ id: '1' }] };
+  assert.deepEqual(await cth.hiveHistory('mia'), [{ id: '1' }]);
+  reply = { ok: true, mark: 'a' };
+  assert.deepEqual(await cth.hiveHistory('mia'), [{ id: '1' }]);
+  assert.deepEqual(sent.pop(), ['messages', { agent: 'mia', mark: 'a' }]);
+  assert.deepEqual(await cth.hiveHistory('max'), [], 'never another agent\'s');
+  reply = { ok: false, why: 'no' };
+  await assert.rejects(cth.hiveHistory('mia'));
+});
+
+test('Pulse keeps the last figures while the office is away, each period its own', async () => {
+  const week = { available: true };
+  reply = { ok: true, pulse: week };
+  assert.equal(await cth.pulseSnapshot('this-week', false), week);
+  reply = { ok: false, why: 'away' };
+  assert.equal(await cth.pulseSnapshot('this-week', false), week);
+  await assert.rejects(cth.pulseSnapshot('today', false));
+});
+
+test('the schedule is the jobs the office sent, told of every change', async () => {
+  show({ jobs: [{ id: 'j-1', label: 'Newsletter', to: 'mia' }] });
+  assert.deepEqual((await cth.listMissions()).map((j) => j.id), ['j-1']);
+  let told = 0;
+  const off = cth.onMissionsUpdated(() => { told++; });
+  B.officeChanged(); off(); B.officeChanged();
+  assert.equal(told, 1);
+  E.setEmployeeOffice({ view: null });
+  assert.deepEqual(await cth.listMissions(), []);
+});
+
+test('an open file is read again when the window comes to the front, not while the office is away', async () => {
+  const seen = [];
+  const off = cth.onAskFileChanged((id) => seen.push(id));
+  await cth.watchAskFile('mia:/post.md');
+  E.setEmployeeOffice({ state: { status: 'away' } });
+  heard.get('focus')();
+  assert.deepEqual(seen, []);
+  E.setEmployeeOffice({ state: { status: 'in' } });
+  assert.deepEqual(seen, ['mia:/post.md'], 'and once when the office is back');
+  heard.get('focus')();
+  await cth.unwatchAskFile('mia:/post.md');
+  heard.get('focus')(); off();
+  assert.equal(seen.length, 2);
+});
+
+test('an employee gets Messages only where they run the area, and never notes or working text', () => {
+  const view = { areas: [{ id: 'm', runs: true }, { id: 's', runs: false }], agents: [{ id: 'mia', areaId: 'm' }, { id: 'sol', areaId: 's' }] };
+  assert.equal(E.runsAgent(view, 'mia'), true);
+  assert.equal(E.runsAgent(view, 'sol'), false);
+  assert.equal(E.runsAgent(view, 'ty'), false);
+  assert.equal(E.runsAgent(null, 'mia'), false);
+  const tabs = require('node:fs').readFileSync('src/renderer/src/components/SidebarTabs.tsx', 'utf8').match(/export const employeeTabs = [^\n]+/)[0];
+  assert.match(tabs, /runs \? \['messages' as const\] : \[\]/);
+  assert.doesNotMatch(tabs, /memory|terminal/);
 });
