@@ -138,6 +138,7 @@ function Office({ view, state }: { view: OfficeView; state: StaffState }) {
   const { t } = useTranslation();
   const { me } = view;
   const here = state.status === 'in';
+  const runs = view.areas.filter((a) => a.runs).map((a) => a.name);
   useEffect(() => { setGodName(me.michael); }, [me.michael]);
   const [pane, setPane] = useState<Pane>(view.needs.length ? 'needs' : me.mayAsk ? 'ask' : 'work');
   const [agent, setAgent] = useState<string | null>(null);
@@ -156,6 +157,7 @@ function Office({ view, state }: { view: OfficeView; state: StaffState }) {
         <div style={{ padding: '4px 18px 18px' }}>
           <div dir="auto" style={{ fontSize: 16, lineHeight: '21px', fontWeight: 600, letterSpacing: '-0.02em', overflowWrap: 'anywhere' }}>{me.business}</div>
           <div dir="auto" style={hint}>{me.name}</div>
+          {runs.length > 0 && <div dir="auto" style={{ ...hint, overflowWrap: 'anywhere' }}>{t('staff.runs', { areas: runs.join(', ') })}</div>}
         </div>
         <nav aria-label={me.business} style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '0 10px' }}>
           {tabs.map((x) => (

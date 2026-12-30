@@ -524,9 +524,14 @@ passwords.
 ### Joining, once per person
 
 1. The owner adds Priya, gives her the marketing area, and the app makes an invite code.
-2. She installs the same app, chooses **Join an office** and pastes the code.
+2. She installs the same app. Its first screen asks only one thing: **Set up my business** or **Join an office**. She
+   chooses Join an office and pastes the code.
 3. A card on the owner's Needs you shows a six digit number, and her screen shows the same one. If they match, the owner
    chooses **Let in**. From then on her app opens straight into marketing.
+
+She is never asked about the business, its industry or its team: those are the owner's steps, and her window gets what she
+needs from the office, such as its name, the areas she runs and their agents (owner, 2026-12-29). While joining is hidden in
+releases, so is this first screen, and setup starts with the business as before.
 
 The code works once, for a day. Each person has one computer: a new one signs out the old one. To end it, the owner chooses
 **Sign out** in Settings, People, or removes the person. Her app then clears its screen.

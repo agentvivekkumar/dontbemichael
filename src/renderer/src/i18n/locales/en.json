@@ -836,6 +836,7 @@
       "intro": "Only the public email is required. {{godName}} and the team use these for signatures, scheduling and prices. You can change them later in Settings, Company profile."
     },
     "stepTitle": {
+      "start": "Welcome",
       "resume": "Welcome back",
       "business": "Your business",
       "details": "Company details",
@@ -864,10 +865,11 @@
       "yourOffice": "Your office",
       "notPicked": "{{names}}, not picked"
     },
-    "join": {
-      "line": "Does your office already run on another computer?",
-      "button": "Join an office",
-      "tip": "Someone who runs an office gave you a code. This computer then opens that office and has none of its own."
+    "start": {
+      "own": "Set up my business",
+      "ownLine": "You run the office, on this computer.",
+      "join": "Join an office",
+      "joinLine": "Your company gave you an invite code."
     }
   },
   "office": {
@@ -4154,6 +4156,7 @@
   },
   "staff": {
     "theOffice": "the office",
+    "runs": "Runs {{areas}}",
     "joinTitle": "Join an office",
     "code": "Invite code",
     "codeTip": "The owner of the office makes it in Settings, People. It works once, for one day. You have to be on the same network as the office computer, unless the owner lets you connect from outside.",

@@ -857,6 +857,13 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
 }
 .cth-staff-tab:hover { background: var(--cth-neutral-soft); }
 .cth-staff-tab[aria-current] { background: var(--cth-indigo-soft); color: var(--cth-indigo-text); font-weight: 600; }
+/* The two ways to start on a new computer (OnboardingWizard StartChoice). */
+.cth-start-choice {
+  display: flex; align-items: center; gap: 14px; width: 100%; padding: 16px; box-sizing: border-box;
+  border: none; border-radius: var(--cth-r-lg); background: var(--cth-card); box-shadow: inset 0 0 0 1px var(--cth-line);
+  cursor: pointer; text-align: start; font-family: var(--cth-font-ui);
+}
+.cth-start-choice:hover { background: var(--cth-card-2); }
 .cth-staff-row {
   display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 16px; box-sizing: border-box;
   border: none; background: none; cursor: pointer; text-align: start; font-family: var(--cth-font-ui); color: var(--cth-ink);

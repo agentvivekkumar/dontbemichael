@@ -1931,6 +1931,7 @@ function elsewhere(kind: OfficeNeed['kind'], id: string): boolean {
 }
 /** The app as an employee's window (main/staffApp.ts). */
 function openStaff(): void {
+  installAppMenu(true);
   openStaffApp({
     title: APP_NAME, preload: join(__dirname, '../preload/staff.js'),
     page: { file: join(__dirname, '../renderer/staff.html'), ...(isDev && process.env.ELECTRON_RENDERER_URL ? { url: `${process.env.ELECTRON_RENDERER_URL}/staff.html` } : {}) },
@@ -4318,8 +4319,10 @@ const reporter = createReporter<BrowserWindow>({
 let findKey: { command: FindCommand; at: number } | null = null;
 
 /** Build + install the application menu: standard role-based items so
- *  copy/paste/quit work per platform, trimmed to what an office owner uses. */
-function installAppMenu(): void {
+ *  copy/paste/quit work per platform, trimmed to what an office owner uses.
+ *  `staff`: this computer only looks into an office on another one, so nothing
+ *  here says it closes that office, and there is no Find in that window. */
+function installAppMenu(staff = false): void {
   // Named here so an owner can find them. The keys themselves are read by the
   // window (createWindow), so a press the menu also hears is not done twice.
   const find = (label: string, accelerator: string, command: FindCommand): Electron.MenuItemConstructorOptions => ({
@@ -4334,7 +4337,7 @@ function installAppMenu(): void {
   // Michael" put "Quit" and "Don't" side by side, which read as a double
   // negative (owner, 2026-09-24). Both keep their roles, so Cmd+Q, Cmd+H and
   // the quit guard behave exactly as before.
-  const quitItem = { role: 'quit' as const, label: QUIT_LABEL };
+  const quitItem = { role: 'quit' as const, label: staff ? 'Close' : QUIT_LABEL };
   // Only what an office owner uses (owner, 2026-10-03): no File menu on the
   // Mac (its multi-window item opened a separate, empty office, and Close Window left the
   // office running in the Dock while looking like a quit); View keeps zoom and
@@ -4351,7 +4354,7 @@ function installAppMenu(): void {
           { type: 'separator' as const },
           { role: 'services' as const },
           { type: 'separator' as const },
-          { role: 'hide' as const, label: HIDE_LABEL },
+          { role: 'hide' as const, label: staff ? 'Hide' : HIDE_LABEL },
           { role: 'hideOthers' as const },
           { role: 'unhide' as const },
           { type: 'separator' as const },
@@ -4386,10 +4389,12 @@ function installAppMenu(): void {
         { role: 'copy' as const, registerAccelerator: false },
         { role: 'paste' as const, registerAccelerator: false },
         { role: 'selectAll' as const, registerAccelerator: false },
-        { type: 'separator' as const },
-        find('Find', 'CmdOrCtrl+F', 'find'),
-        find('Find Next', 'CmdOrCtrl+G', 'next'),
-        find('Find Previous', 'CmdOrCtrl+Shift+G', 'previous')
+        ...(staff ? [] : [
+          { type: 'separator' as const },
+          find('Find', 'CmdOrCtrl+F', 'find'),
+          find('Find Next', 'CmdOrCtrl+G', 'next'),
+          find('Find Previous', 'CmdOrCtrl+Shift+G', 'previous')
+        ])
       ]
     },
     {
@@ -9213,7 +9218,6 @@ app.whenReady().then(() => {
   // This computer belongs to an office that runs on another one: only its
   // window opens here, and nothing of an office of its own starts.
   if (peopleOn() && isStaffComputer()) {
-    installAppMenu();
     openStaff();
     app.on('activate', openStaff);
     return;

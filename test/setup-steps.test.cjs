@@ -11,7 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const loadTs = require('./load-ts.cjs');
 
-const { setupSteps, stepAfter, stepBefore, draftStep } = loadTs('src/shared/setupSteps.ts');
+const { firstScreen, setupSteps, stepAfter, stepBefore, draftStep } = loadTs('src/shared/setupSteps.ts');
 const read = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
 const wizard = read('src/renderer/src/components/OnboardingWizard.tsx');
 
@@ -69,4 +69,15 @@ test('Ready opens the office on another engine, with nothing about Claude to wai
   assert.match(wizard, /appSetUp \? 'onboarding\.errEngineNotInstalledReady' : 'onboarding\.errEngineNotInstalled'/);
   const en = JSON.parse(read('src/renderer/src/i18n/locales/en.json')).onboarding;
   assert.equal(en.readyOtherEngine, '{{godName}} runs on {{engine}}, as in your other businesses.');
+});
+
+test('someone who works in an office on another computer is asked nothing about a business', () => {
+  // Value: protects=owner 2026-12-29: an employee gets everything from the office they join; fails_when=a new computer opens on the business questions while people can join, or Join an office sits among them again; why_new=joining was a small button on the first setup step; seam=firstScreen and source pins; no_claim=the drawn screen
+  assert.equal(firstScreen({ adding: false, people: true }), 'start');
+  assert.equal(firstScreen({ adding: true, people: true }), 'business', 'adding a business is always the owner');
+  assert.equal(firstScreen({ adding: false, people: false }), 'business', 'nobody can join yet, so there is nothing to choose');
+  const start = wizard.slice(wizard.indexOf("{step === 'start' && ("), wizard.indexOf('{!add && !preview && step === first'));
+  assert.match(start, /window\.cth\.joinAnOffice\(\)/);
+  assert.equal(wizard.split('joinAnOffice').length, 2, 'the only way to join is the first screen');
+  assert.match(wizard, /step === 'business' \|\| step === 'resume' \? 'start' :/, 'Back leads to the choice');
 });
