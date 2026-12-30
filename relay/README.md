@@ -21,8 +21,9 @@ All in the Cloudflare dashboard:
    program is loose, and a rule stops a flood before it counts as use.
 2. The paid Workers plan ($5 a month). On the free plan, people outside can't connect once 100,000 requests are used in a day.
 3. A spending limit and a notification for unusual use.
-4. Ask Cloudflare whether this use is fine under section 2.2.1(j) of its agreement, which rules out VPN and similar proxy
-   services. This only joins two copies of our own app.
+
+Section 2.2.1(j) of Cloudflare's agreement rules out VPN and similar proxy services. This only joins two copies of our own app,
+and the owner decided on 2026-12-29 not to ask them for now.
 
 ## What it can and can't do
 

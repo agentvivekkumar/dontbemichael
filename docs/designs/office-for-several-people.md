@@ -799,7 +799,7 @@ the rest of People.
 **Our own relay** (the owner's choice). A very small program on the internet, one for every office, that joins two calls and
 passes sealed bytes between them (`relay/`). Employees need nothing but the invite code. It runs in the app maker's
 Cloudflare account, under a name we own, so it can move without breaking copies of the app that know the address. If Cloudflare
-says no, it moves to a small rented server. Google Cloud would cost about $44 a month, cuts every connection after an hour, and
+ever objects, it moves to a small rented server. Google Cloud would cost about $44 a month, cuts every connection after an hour, and
 has a similar rule in its terms ([connections](https://docs.cloud.google.com/run/docs/triggering/websockets),
 [prices](https://cloud.google.com/run/pricing), [terms](https://cloud.google.com/terms/service-terms), read once 2026-12-29).
 
@@ -893,11 +893,13 @@ is then allowed from outside has to connect there once more first.
 
 1. Done 2026-12-29: the relay is online and was tested from GitHub's computers. Still to do in Cloudflare: the rule against
    floods, the paid plan and a spending limit (`relay/README.md`).
-2. Cloudflare's agreement bans using it for a VPN "or other similar proxy services". This looks different, but ask them.
-3. Done 2026-12-29: the app moved from Electron 32 to 45, which gets security fixes until about April 27, 2027. Joining
+2. Done 2026-12-29: the app moved from Electron 32 to 45, which gets security fixes until about April 27, 2027. Joining
    and working through the relay were tried again on it.
-4. The privacy page says what the relay sees.
-5. An outside person reviews the security.
+3. The privacy page says what the relay sees.
+4. An outside person reviews the security.
+
+Cloudflare's agreement bans using it for a VPN "or other similar proxy services". Ours only joins two copies of our own app, and
+the owner decided not to ask them for now (2026-12-29).
 
 ### Two real computers
 
@@ -985,7 +987,8 @@ someone asks.
 
 ## Decisions for the owner
 
-Settled 2026-12-29: every office uses our one shared relay for now. Businesses don't run their own.
+Settled 2026-12-29: every office uses our one shared relay for now, on Cloudflare, without asking them about their terms first.
+Businesses don't run their own.
 
 Settled 2026-12-28: people outside the office connect through our own relay, only those the owner allows, and it goes online
 in a separate step; a joined person's cards go to them alone, with one line for the owner; people who can only view may ask
