@@ -189,3 +189,33 @@ test('an employee gets Messages only where they run the area, and never notes or
   assert.match(tabs, /runs \? \['messages' as const\] : \[\]/);
   assert.doesNotMatch(tabs, /memory|terminal/);
 });
+
+test('a word between backticks on a card never asks the page for more than it has', async () => {
+  assert.deepEqual(await cth.askFileNames(['spring newsletter']), {});
+  assert.deepEqual(sent, []);
+});
+
+test('settings, hiring, an agent\'s job and its folder are words, not buttons', (t) => {
+  const Module = require('node:module');
+  const path = require('node:path');
+  const resolve = Module._resolveFilename;
+  Module._resolveFilename = function (req, ...rest) { return req === '@/shell/employee' ? path.join(__dirname, '../src/renderer/src/shell/employee.ts') : req === '@/store/store' ? 'stub:store' : req.startsWith('@/') ? 'stub:parts' : resolve.call(this, req, ...rest); };
+  t.after(() => { Module._resolveFilename = resolve; });
+  const team = { agents: [{ id: 'mia', name: 'Mia' }], restorableAgents: [], archivedAgents: [] };
+  require.cache['stub:parts'] = { id: 'stub:parts', filename: 'stub:parts', loaded: true, exports: new Proxy({}, { get: () => () => null }) };
+  require.cache['stub:store'] = { id: 'stub:store', filename: 'stub:store', loaded: true, exports: { useStore: Object.assign((f) => f(team), { getState: () => team }) } };
+  const { createElement } = require('react');
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const { MarkdownPreview } = loadTs('src/renderer/src/markdown/MarkdownPreview.tsx');
+  const html = (source, more = {}) => renderToStaticMarkup(createElement(MarkdownPreview, { source, variant: 'card', placeLinks: true, ...more }));
+  for (const to of ['settings/connections', 'hire', 'member/mia/job']) assert.doesNotMatch(html(`[Go](dbm:${to})`), /<button/, to);
+  assert.match(html('[Go](dbm:member/mia/access)'), /<button/);
+  assert.doesNotMatch(html("It is in Mia's folder.", { folderTeam: [{ id: 'mia', name: 'Mia' }] }), /<button/);
+  assert.match(html('[my bank.com](https://evil.example/q) and [https://bank.example](https://evil.example/q)', { variant: 'document' }), /\(evil\.example\)/);
+});
+
+test('what would run on their computer is not saved', () => {
+  const { wouldRun } = loadTs('src/main/fromElsewhere.ts');
+  for (const n of ['a.msixbundle', 'a.search-ms', 'a.wsb', 'a.pyz', 'a.ftploc', 'a.sparseimage', 'a.AppImage', 'a.deb', 'a.exe.']) assert.equal(wouldRun(n), true, n);
+  for (const n of ['a.md', 'a.csv', 'a.pdf', 'a.docx', 'a.png']) assert.equal(wouldRun(n), false, n);
+});

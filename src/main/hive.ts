@@ -105,7 +105,8 @@ import { FILE_STAYED, isPeerAssignment, rerouteToMichael, hopDropNotice, hopDrop
 import { hopDropContext } from '../shared/failureReport';
 import {
   legacyOwnerSentDir, legacyOwnerStatePath, pluginsDisabledForSession,
-  privateOwnerSentDir, privateOwnerStatePath, privateRoot
+  privateOwnerSentDir, privateOwnerStatePath, privateRoot,
+  areaMailDir
 } from '../shared/agentPrivatePaths';
 import { HOUSE_RULES_CHANGED_SUBJECT, houseRulesNoticeBody, houseRulesToTell } from '../shared/houseRulesNotice';
 import { TOOLS_CHANGED_SUBJECT, toolsChangedBody, toolsToTell, type AppTool } from '../shared/toolChanges';
@@ -178,6 +179,8 @@ export interface HiveMessage {
   /** Who the asking agent works for, when that is not the owner. The app's
    *  stamp (areaCheck.ts), never read from a message's file. */
   asked_for?: string;
+  /** Who it was for, on a copy the app gave Michael instead. The app's stamp. */
+  first_to?: string[];
   /** Michael's terminal words, filed by the app for the owner (R8). */
   from_notes?: boolean;
 }
@@ -218,6 +221,7 @@ export interface RedactedMessage {
   owner: string;
   /** True when read from an archived/handled subfolder (inbox/.done, outbox/.sent). */
   archived: boolean;
+  first_to?: string[];
   created_at: string;
 }
 
@@ -4114,6 +4118,7 @@ export class HiveManager {
         this.deliver({
           ...msg,
           to: godId,
+          first_to: [t],
           subject: `[bounced — "${t}" is the send-only prep assistant; route work to a real agent] ${msg.subject}`
         }, godId);
         continue;
@@ -4136,6 +4141,7 @@ export class HiveManager {
         this.deliver({
           ...msg,
           to: godId,
+          first_to: [t],
           subject: `[undeliverable — no agent "${t}" on this floor; check the id against the roster] ${msg.subject}`
         }, godId);
       }
@@ -6049,7 +6055,7 @@ export class HiveManager {
     const what = names.length === 1
       ? `${who} isn't reporting to the app; route this to someone else, or send it to ${names[0]} again once ${names[0]} reports`
       : `${who} aren't reporting to the app; route this to someone else, or send it to them again once they report`;
-    this.deliver({ ...msg, id: `${msg.id}-held`, to: godId, subject: `[held: ${what}] ${msg.subject}` }, godId);
+    this.deliver({ ...msg, id: `${msg.id}-held`, to: godId, first_to: [...ids], subject: `[held: ${what}] ${msg.subject}` }, godId);
   }
   onOwnerReply(cb: ((msg: HiveMessage) => void) | null): void { this.ownerReplyListener = cb; }
 
@@ -6223,7 +6229,7 @@ export class HiveManager {
       const base = this.agentDir(owner);
       // Research's mail is its to write: only what the app delivered shows,
       // handled or not (cachedMessages checks each stamp; D3).
-      const dirs = [[join(base, 'inbox'), false] as const, [join(base, 'inbox', '.done'), true] as const];
+      const dirs = [[join(base, 'inbox'), false] as const, [join(base, 'inbox', '.done'), true] as const, [join(this.mailAside(owner), 'inbox'), true] as const];
       for (const [dir, archived] of dirs) {
         for (const m of this.cachedMessages(dir, live)) {
           if (!m || typeof m.id !== 'string' || seen.has(m.id)) continue;
@@ -6235,7 +6241,7 @@ export class HiveManager {
             id: m.id, conversation: this.shownConversation(owner, m.conversation), from: m.from, to: m.to, act: m.act,
             subject: redactSecrets(m.subject), body: redactSecrets(m.body),
             requires_reply: !!m.requires_reply, direction: 'inbox', owner, archived,
-            created_at: m.created_at, dir: received ? 'in' : 'out'
+            created_at: m.created_at, dir: received ? 'in' : 'out', ...(Array.isArray(m.first_to) ? { first_to: m.first_to } : {})
           });
         }
       }
@@ -6244,6 +6250,31 @@ export class HiveManager {
     for (const path of this.historyCache.keys()) if (!live.has(path)) this.historyCache.delete(path);
     out.sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
     return out.slice(0, Math.max(1, Math.min(1000, Math.round(limit))));
+  }
+
+  /** Where an agent's mail from before its area changed hands is kept: closed
+   *  to every agent, and still in the owner's Messages. */
+  private mailAside(id: string): string { return join(areaMailDir(this.getHome()!), id); }
+  /** Its area went to someone else (docs/designs/office-for-several-people.md):
+   *  what it was told and wrote before `before` can hold what that person may
+   *  not see, so the agent itself no longer has it. What it left to send goes
+   *  out first, as the old conversation's. */
+  setMailAside(id: string, before: number): void {
+    if (!this.root() || !isSafeMessageId(id) || id === RESEARCH_ID) return;
+    this.routeOnce();
+    const base = this.agentDir(id);
+    for (const [from, to, all] of [[['inbox'], 'inbox', false], [['inbox', '.done'], 'inbox', false], [['outbox', '.sent'], 'sent', true], [['outbox', '.refused'], 'sent', true]] as const) {
+      const dir = join(base, ...from);
+      if (!existsSync(dir) || !this.plainHiveFolder(dir)) continue;
+      const dest = join(this.mailAside(id), to);
+      mkdirSync(dest, { recursive: true });
+      for (const f of readdirSync(dir)) {
+        if (f.startsWith('.')) continue;
+        // A message since then was checked for the person it now works for.
+        if (!all && Date.parse(this.readJson<{ created_at?: string } | null>(join(dir, f), null)?.created_at ?? '') >= before) continue;
+        this.archiveOutboxFile(join(dir, f), dest, f);
+      }
+    }
   }
 
   /** Parsed message files by path, for messageHistory: the Messages tab polls it

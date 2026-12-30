@@ -282,6 +282,55 @@ test('an area that changes hands starts its agents fresh, and an undo in time do
   assert.deepEqual(o.desk.freshDue(), []);
 });
 
+test('mail from before an area changed hands leaves the agent, and stays in the owner\'s Messages', async (t) => {
+  const o = await office(t, { org: OWNER_ONLY });
+  o.now = Date.now();
+  const at = (...p) => path.join(o.hive.root(), 'agents', 'mia', ...p);
+  const names = (...p) => fs.readdirSync(at(...p)).filter((f) => f.endsWith('.json'));
+  o.send('hal', { to: 'mia', act: 'inform', subject: 'Pay', body: 'SECRET 61,000' });
+  o.send('hal', { to: 'mia', act: 'inform', subject: 'Leave', body: 'SECRET July' });
+  o.send('mia', { to: 'god', act: 'inform', subject: 'Report', body: 'SECRET report' });
+  await o.route();
+  // One handled, one unread, and one it had not sent yet when it stopped.
+  const [first] = names('inbox');
+  fs.renameSync(at('inbox', first), at('inbox', '.done', first));
+  o.org = ORG; o.now = Date.now() + 1; o.desk.changedHands(OWNER_ONLY, ORG);
+  await new Promise((r) => setTimeout(r, 10));
+  o.send('sol', { to: 'mia', act: 'inform', subject: 'New leads', body: 'Three' });
+  o.send('mia', { to: 'god', act: 'inform', subject: 'Last word', body: 'SECRET left behind' });
+  await o.route();
+  o.send('mia', { to: 'god', act: 'inform', subject: 'Very last', body: 'SECRET left behind too' });
+  o.hive.setMailAside('mia', o.desk.freshSince('mia'));
+  assert.deepEqual([o.inbox('mia').map((m) => m.subject), names('inbox', '.done'), names('outbox'), names('outbox', '.sent')], [['New leads'], [], [], []]);
+  assert.ok(o.from('god', 'mia').some((m) => m.subject === 'Very last'), 'nothing it left is lost');
+  assert.deepEqual(o.hive.messageHistory('mia').map((m) => m.subject).filter((s) => ['Pay', 'Leave', 'Report', 'New leads'].includes(s)).sort(), ['Leave', 'New leads', 'Pay', 'Report']);
+  assert.equal(o.desk.freshSince('mia') <= Date.now(), true);
+});
+
+test('a copy Michael gets instead still says who it was for, whatever the agent wrote', async (t) => {
+  const o = await office(t);
+  o.send('mia', { to: 'hal', act: 'request', subject: 'Do this', body: 'x', first_to: ['sol'] });
+  o.send('mia', { to: 'god', act: 'inform', subject: 'Plain', body: 'x', first_to: ['sol'] });
+  await o.route();
+  const mail = o.from('god', 'mia');
+  assert.deepEqual(mail.map((m) => [/handoff/.test(m.subject), m.first_to]).sort(), [[false, undefined], [true, ['hal']]]);
+  assert.deepEqual(o.hive.messageHistory('mia').find((m) => /handoff/.test(m.subject)).first_to, ['hal']);
+});
+
+test('a card kept off someone\'s board is not named by the cards that wait for it', async (t) => {
+  const o = await office(t, { verdict: (p) => (/lay-off-tom/.test(p) ? { ok: false, area: 'HR', note: 'x' } : { ok: true }) });
+  o.desk.ready();
+  const cards = [{ id: 'lay-off-tom', title: 'x', assignee: 'mia', status: 'todo' }, { id: 'b', title: 'Post', assignee: 'mia', status: 'todo', dependsOn: ['lay-off-tom', 'c'] }, { id: 'c', title: 'Photo', assignee: 'mia', status: 'todo' }];
+  for (let i = 0; i < 6; i++) { o.desk.boards(cards); await new Promise((r) => setTimeout(r, 5)); }
+  const board = o.desk.boardOf('p-dana');
+  assert.deepEqual(board.map((c) => [c.id, c.dependsOn]), [['b', ['c']], ['c', undefined]]);
+});
+
+test('a card\'s id is read with its words, as it can say what the title no longer does', () => {
+  assert.match(A.cardWords({ id: 'lay-off-tom', title: 'Spring plan', status: 'todo' }), /lay-off-tom/);
+  assert.equal(A.cardWords({ id: 'a', title: 'x', status: 'todo' }), A.cardWords({ id: 'a', title: 'x', status: 'done' }));
+});
+
 test('an agent\'s earlier messages stay the owner\'s: it counts from its fresh start', async (t) => {
   const o = await office(t, { org: OWNER_ONLY });
   assert.equal(o.desk.worksSince('mia'), null, 'the owner\'s own');

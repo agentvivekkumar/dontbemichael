@@ -110,6 +110,38 @@ test('files: a link inside the folder leads nowhere', { skip: process.platform =
   }
 });
 
+test('files: a named path elsewhere is never looked up, so it reaches no other computer', async (t) => {
+  const o = office(t, ['dana', 'al']);
+  fs.writeFileSync(path.join(o.folder('mia'), 'post.md'), 'x'); fs.writeFileSync(path.join(o.folder('ty'), 'servers.md'), 'x');
+  const real = fs.realpathSync.native;
+  const seen = [];
+  fs.realpathSync.native = (p, ...r) => { seen.push(String(p)); return real(p, ...r); };
+  t.after(() => { fs.realpathSync.native = real; });
+  const mine = path.join(o.folder('mia'), 'post.md');
+  const away = ['//evil.example/share/a.md', '\\\\evil.example\\share\\a.md', '/net/evil.example/a', '/Volumes/other/a.md', '~/Desktop/pay.xlsx', path.join(o.folder('ty'), 'servers.md'), path.join(o.folder('mia'), '..', 'ty', 'servers.md')];
+  for (const who of ['dana', 'al']) assert.deepEqual((await o.as(who, 'find', { paths: [...away, mine] })).found, [...away.map(() => null), { agent: 'mia', path: 'post.md' }]);
+  const folders = ['mia', 'wes', 'sol', 'ty'].map((id) => o.folder(id));
+  assert.deepEqual(seen.filter((p) => !folders.includes(p) && !['mia', 'sol'].some((id) => p.startsWith(o.folder(id) + path.sep))), []);
+});
+
+test('messages: read once for a moment, and one the app gave Michael instead stays out when its agent is hidden', async (t) => {
+  const o = office(t);
+  const m = (id, more) => ({ id, conversation: id, from: 'mia', to: 'god', act: 'inform', subject: id, body: 'x', created_at: '2026-12-30T10:00:00.000Z', ...more });
+  o.messages = [m('plain', {}), m('for Ty', { first_to: ['ty'] }), m('for Sol', { first_to: ['sol'] }), m('for both', { first_to: ['sol', 'ty'] })];
+  const get = async () => (await o.as('dana', 'messages', { agent: 'mia' })).messages.map((x) => x.subject);
+  assert.deepEqual(await get(), ['plain', 'for Sol']);
+  o.messages = [];
+  assert.deepEqual(await get(), ['plain', 'for Sol'], 'from memory');
+  let n = 0; while ((await o.as('dana', 'find', { paths: Array(20).fill('a') })).ok) n++;
+  assert.ok(n < 9, 'twenty names weigh more than one');
+});
+
+test('a card never says a hidden agent asked', (t) => {
+  const o = office(t);
+  o.tasks = [{ id: 'c', title: 'x', assignee: 'mia', status: 'done', humanQA: [{ q: 'one', a: 'yes', raisedBy: 'ty' }, { q: 'two', a: 'yes', raisedBy: 'sol' }, { q: 'three', a: 'yes', raisedBy: 'god' }] }];
+  assert.deepEqual(o.desk.view('p-dana').cards[0].asks.map((a) => a.raisedBy), [undefined, 'sol', 'god']);
+});
+
 test('a computer nobody knows can hand in an invite and nothing else; a code works once, for a day', async (t) => {
   const o = office(t, []);
   const stranger = 'f'.repeat(64), id = 'ab'.repeat(32);
@@ -259,7 +291,10 @@ test('switched off while new words are being read: nothing goes out', async (t) 
 });
 
 test('a window only takes parts it can draw', () => {
-  assert.deepEqual(D.readParts({ me: 'x', agents: {}, cards: [null], needs: [{ id: 'a' }], turns: 7, other: [] }), { needs: [{ id: 'a' }] });
+  const need = { id: 'a', kind: 'question', agent: 'mia', at: 1, about: 'Newsletter', choices: [] };
+  assert.deepEqual(D.readParts({ me: 'x', agents: {}, cards: [null], needs: [need], turns: 7, other: [] }), { needs: [need] });
+  // One without what is drawn would stop the whole window.
+  for (const bad of [{ needs: [{ id: 'a' }] }, { needs: [{ ...need, kind: 'email', item: { id: 'a' } }] }, { agents: [{ id: 'mia' }] }, { turns: [{ id: 't', at: 1, text: 'x', state: 'sent', replies: [{}] }] }, { cards: [{ id: 'c', title: {}, asks: [] }] }]) assert.deepEqual(D.readParts(bad), {});
   assert.deepEqual(D.readParts(null), {});
 });
 

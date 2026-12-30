@@ -315,7 +315,7 @@ export function FileText({ source, who, checks: given, variant = 'card', root, b
       .then((v) => {
         namedCache.set(cacheKey, { at: Date.now(), v });
         if (namedCache.size > NAMED_CACHE_MAX) namedCache.delete(namedCache.keys().next().value as string);
-        if (alive) setNamed(v);
+        if (alive) setNamed(v ?? {});
       })
       .catch(() => undefined);
     return () => { alive = false; };

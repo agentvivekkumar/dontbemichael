@@ -20,11 +20,12 @@
  * link. An email address copies and never starts an email, and a card about a
  * suspect opens only its own sources (cardLinks.tsx). Documents (file tabs) show links as written.
  */
-import { memo, useContext, useMemo, useState, type ReactNode } from 'react';
+import { Component, memo, useContext, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import ReactMarkdown, { type Components, type Options } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useWorkspaceImage } from '@/hooks/useWorkspaceImage';
+import { EMPLOYEE } from '@/shell/employee';
 import { isBareLink, isExternal, labelMismatch, linkName, resolveLocalImageRel } from './mdLinks';
 import { Icon } from '@/components/Icon';
 import { CardLinks, CopyAddress } from './cardLinks';
@@ -103,6 +104,18 @@ function MarkedWord({ node, children }: { node?: { properties?: Record<string, u
   return <WordMark id={String(node?.properties?.dataTerm ?? '')}>{children}</WordMark>;
 }
 
+/** Text the reader can't take, such as thousands of quotes inside each other
+ *  from an email, shows as it was written and leaves the window standing. */
+class PlainIfBroken extends Component<{ source: string; children: ReactNode }, { broken: string | null }> {
+  state = { broken: null as string | null };
+  static getDerivedStateFromError(): { broken: string } { return { broken: '' }; }
+  componentDidCatch(e: Error): void { console.error('[markdown] shown as plain text', e.message); this.setState({ broken: this.props.source }); }
+  componentDidUpdate(): void { if (this.state.broken && this.state.broken !== this.props.source) this.setState({ broken: null }); }
+  render(): ReactNode {
+    return this.state.broken === null ? this.props.children : <div dir="auto" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{this.props.source}</div>;
+  }
+}
+
 export const MarkdownPreview = memo(function MarkdownPreview({
   source, baseRel, root, variant = 'document', fileChip, placeLinks = false, folderTeam, words
 }: MarkdownPreviewProps) {
@@ -126,6 +139,7 @@ export const MarkdownPreview = memo(function MarkdownPreview({
   const { t } = useTranslation();
   return (
     <div className={card ? 'cth-md-preview cth-md-card' : 'cth-md-preview'}>
+      <PlainIfBroken source={source}>
       <ReactMarkdown
         remarkPlugins={remarkPlugins}
         rehypePlugins={hasRtl(source) ? DIRECTION_PLUGINS : undefined}
@@ -154,7 +168,7 @@ export const MarkdownPreview = memo(function MarkdownPreview({
               const email = card ? parseEmailHref(h) : null;
               return email ? <EmailChip email={email} words={hastText(node)}>{children}</EmailChip> : <>{children}</>;
             }
-            if (card && /^mailto:/i.test(h)) {
+            if ((card || EMPLOYEE) && /^mailto:/i.test(h)) {
               const address = linkName(h);
               if (!address) return <>{children}</>;
               const words = hastText(node);
@@ -195,7 +209,10 @@ export const MarkdownPreview = memo(function MarkdownPreview({
                 );
               }
             }
+            // A document from another computer names the site its words hide.
+            const other = EMPLOYEE && clickable ? labelMismatch(hastText(node), h) : null;
             return (
+              <>
               <a
                 href={h || undefined}
                 onClick={onClick}
@@ -204,6 +221,8 @@ export const MarkdownPreview = memo(function MarkdownPreview({
               >
                 {children}
               </a>
+              {other && <span className="cth-md-linkhost"> ({other})</span>}
+              </>
             );
           },
           // A table sits in its own box, which scrolls sideways when it is too
@@ -243,6 +262,7 @@ export const MarkdownPreview = memo(function MarkdownPreview({
       >
         {bracketSpacedPathLinks(source)}
       </ReactMarkdown>
+      </PlainIfBroken>
     </div>
   );
 });

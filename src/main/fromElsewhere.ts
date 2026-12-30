@@ -10,7 +10,8 @@ import { extname } from 'node:path';
 
 const RUNS = new Set([
   '.app', '.pkg', '.mpkg', '.dmg', '.command', '.terminal', '.tool', '.workflow', '.action', '.scpt', '.scptd', '.applescript', '.osax', '.prefpane', '.mobileconfig', '.inetloc', '.fileloc', '.webloc', '.url', '.desktop', '.jar', '.sh', '.py', '.saver', '.xip', '.jnlp',
-  '.exe', '.msi', '.msix', '.appx', '.appinstaller', '.msp', '.bat', '.cmd', '.com', '.scr', '.pif', '.lnk', '.hta', '.vbs', '.vbe', '.jse', '.wsf', '.wsh', '.ps1', '.psm1', '.reg', '.cpl', '.chm', '.dll', '.sys', '.iso', '.img', '.vhd', '.vhdx', '.library-ms', '.settingcontent-ms', '.application', '.gadget', '.scf', '.xll', '.msc', '.ws', '.wsc', '.sct', '.pyw', '.appref-ms', '.diagcab', '.rdp'
+  '.exe', '.msi', '.msix', '.appx', '.appinstaller', '.msp', '.bat', '.cmd', '.com', '.scr', '.pif', '.lnk', '.hta', '.vbs', '.vbe', '.jse', '.wsf', '.wsh', '.ps1', '.psm1', '.reg', '.cpl', '.chm', '.dll', '.sys', '.iso', '.img', '.vhd', '.vhdx', '.library-ms', '.settingcontent-ms', '.application', '.gadget', '.scf', '.xll', '.msc', '.ws', '.wsc', '.sct', '.pyw', '.appref-ms', '.diagcab', '.rdp',
+  '.msixbundle', '.appxbundle', '.searchconnector-ms', '.search-ms', '.wsb', '.website', '.pyz', '.pyzw', '.theme', '.themepack', '.ftploc', '.mailloc', '.afploc', '.vncloc', '.sparseimage', '.sparsebundle', '.smi', '.shortcut', '.appimage', '.deb', '.rpm', '.run'
 ]);
 /** Opening it would run something. Windows also runs a script file. */
 export const wouldRun = (name: string, platform: NodeJS.Platform = process.platform): boolean => {

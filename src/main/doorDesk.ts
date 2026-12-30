@@ -15,7 +15,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { closeSync, constants, fstatSync, lstatSync, mkdirSync, readFileSync, readSync, readdirSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, extname, isAbsolute, join, relative, sep } from 'node:path';
+import { basename, extname, isAbsolute, join, normalize, relative, sep } from 'node:path';
 import { privateRoot } from '../shared/agentPrivatePaths';
 import { TEXT_CODE_EXTENSIONS } from '../shared/askFiles';
 import { closestFolders } from '../shared/areaCheck';
@@ -65,7 +65,9 @@ const DETAIL_MAX = 60_000;
 /** What a person's app may ask for in ten seconds: opening a file weighs more. */
 const ASKED_MS = 10_000;
 const ASKED_COST = 200;
-const COST: Partial<Record<string, number>> = { files: 4, file: 10, find: 4, download: 10, attachment: 10, agent: 4, messages: 4, pulse: 10 };
+const COST: Partial<Record<string, number>> = { files: 4, file: 10, find: 4, download: 10, attachment: 10, agent: 4, messages: 6, pulse: 10 };
+/** Each file a `find` names is looked for on the disk. */
+const findCost = (paths: unknown): number => COST.find! + (Array.isArray(paths) ? Math.min(paths.length, FIND_MAX) : 0);
 const FIND_MAX = 20;
 /** Messages of one agent: the newest, each cut, and this much in all. */
 const MESSAGES_SHOWN = 100;
@@ -73,6 +75,8 @@ const MESSAGE_MAX = 8000;
 const MESSAGES_TEXT = 400_000;
 /** Pulse reads the whole period again: one answer serves everyone for a moment. */
 const PULSE_MS = 5000;
+/** An agent's messages are read from every member's mail: the same way. */
+const MAIL_MS = 3000;
 const LISTED_MS = 2000;
 /** New words read for money: this long, and this many times an hour for one person. */
 const CHECKED_MAX = 20_000;
@@ -103,6 +107,9 @@ interface Card { id: string; title?: string; status?: string; assignee?: string;
 export interface DecideWords { subject?: string; body?: string; files?: number[]; people?: number[]; note?: string }
 /** A file sent with a message to Michael: its name is only a label. */
 export interface AskFile { name: string; ending: string; bytes: Buffer }
+
+/** `first_to`: who it was for, where the app gave Michael a copy instead. */
+export type OfficeMail = OfficeMessage & { first_to?: string[] };
 
 export interface DoorDeskDeps {
   home: () => string | null;
@@ -137,7 +144,7 @@ export interface DoorDeskDeps {
   jobs: () => ScheduledMission[];
   profile: (agentId: string) => OfficeProfile | null;
   /** An agent's messages, newest first, with secrets taken out. */
-  messages: (agentId: string) => OfficeMessage[];
+  messages: (agentId: string) => OfficeMail[];
   /** Since when this agent has worked for who runs its area (main/areaDesk.ts). */
   worksSince: (agentId: string) => number | null;
   pulse: (period: Period, compare: boolean) => PulseView;
@@ -155,6 +162,10 @@ const str = (v: unknown, max: number): string => (typeof v === 'string' ? v.slic
 const line = (v: unknown, max: number): string => (typeof v === 'string' ? v.replace(/[\s\p{C}]+/gu, ' ').trim().slice(0, max) : '');
 const sha = (s: string): string => createHash('sha256').update(s).digest('hex');
 const inside = (dir: string, p: string): boolean => { const r = relative(dir, p); return r === '' || (!!r && r !== '..' && !r.startsWith(`..${sep}`) && !isAbsolute(r)); };
+/** The same by its words alone, in any case where the disk has no case. */
+const within = (dir: string, p: string): boolean => (process.platform === 'linux' ? inside(dir, p) : inside(dir.toLowerCase(), p.toLowerCase()));
+/** `named` is the folder as the office has it, before any link is followed. */
+interface Folder { id: string; dir: string; named: string }
 const real = (p: string): string | null => { try { return realpathSync.native(p); } catch { return null; } };
 
 export class DoorDesk {
@@ -162,6 +173,7 @@ export class DoorDesk {
   private readonly shown = new Set<string>();
   private readonly here = new Set<string>();
   private readonly busy = new Map<string, number>();
+  private readonly mails = new Map<string, { at: number; all: OfficeMail[] }>();
   private readonly listed = new Map<string, { at: number; files: OfficeFile[] }>();
   /** What each person asked for lately, by weight. */
   private readonly asked = new Map<string, Array<{ at: number; cost: number }>>();
@@ -447,7 +459,7 @@ export class DoorDesk {
     return {
       me: { id: me.id, name: me.name, business: this.deps.business(), michael: this.deps.michael(), ...(god?.character ? { michaelLook: god.character } : {}), michaelStatus: live(god?.status), mayAsk: personMayMessageMichael(org, personId), runs: personMayGiveWork(org, personId) },
       areas: [...runs.map((a) => ({ id: a.id, name: a.name, runs: true })), ...views.map((a) => ({ id: a.id, name: a.name, runs: false }))],
-      agents, needs, jobs: this.jobs(org, personId), turns: this.deps.desk.conversation(personId), cards: cards.map((c) => cardView(c, asked)).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 500)
+      agents, needs, jobs: this.jobs(org, personId), turns: this.deps.desk.conversation(personId), cards: cards.map((c) => cardView(c, asked, (id) => id === this.deps.godId() || id === 'god' || id === 'human' || personMay(org, personId, 'seeCards', id))).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 500)
     };
   }
 
@@ -467,17 +479,21 @@ export class DoorDesk {
    *  are the app's own notes: they can name what is hidden, and nobody checked
    *  them. */
   private messages(org: OfficePeople, personId: string, agentId: string): OfficeMessage[] {
+    this.dropOld(this.mails, MAIL_MS);
     const since = personMay(org, personId, 'readMessages', agentId) ? this.deps.worksSince(agentId) : null;
     if (since === null) return [];
     const god = this.deps.godId();
     const shown = (id: string): string | null => (id === 'human' ? 'human' : id === god || id === 'god' ? 'god' : personMay(org, personId, 'seeCards', id) ? id : null);
     const out: OfficeMessage[] = [];
     let text = 0;
-    for (const m of this.deps.messages(agentId)) {
+    let had = this.mails.get(agentId);
+    if (!had) { had = { at: Date.now(), all: this.deps.messages(agentId) }; this.mails.set(agentId, had); }
+    for (const m of had.all) {
       if (!(Date.parse(m.created_at) >= since) || (m.from !== agentId && m.to !== agentId) || isRoutine(m)) continue;
       const from = shown(m.from);
       const to = shown(m.to);
-      if (!from || !to) continue;
+      // One the app gave Michael instead still names who it was for.
+      if (!from || !to || m.first_to?.some((id) => !shown(id))) continue;
       const body = str(m.body, MESSAGE_MAX);
       text += body.length;
       if (out.length >= MESSAGES_SHOWN || text > MESSAGES_TEXT) break;
@@ -495,11 +511,11 @@ export class DoorDesk {
 
   // — files —
 
-  private folders(): Array<{ id: string; dir: string }> {
-    return this.deps.agents().flatMap((a) => { const dir = a.cwd && a.id !== this.deps.godId() ? real(a.cwd) : null; return dir ? [{ id: a.id, dir }] : []; });
+  private folders(): Folder[] {
+    return this.deps.agents().flatMap((a) => { const dir = a.cwd && a.id !== this.deps.godId() ? real(a.cwd) : null; return dir ? [{ id: a.id, dir, named: normalize(a.cwd!) }] : []; });
   }
   /** The agents this file belongs to, by the closest folder around it. */
-  private ownersOf(folders: Array<{ id: string; dir: string }>, path: string): string[] { return closestFolders(folders, (dir) => inside(dir, path)).map((f) => f.id); }
+  private ownersOf(folders: Folder[], path: string): string[] { return closestFolders(folders, (dir) => inside(dir, path)).map((f) => f.id); }
   files(personId: string, agentId: string): OfficeFile[] {
     const org = this.deps.org();
     if (!personMay(org, personId, 'readFiles', agentId)) return [];
@@ -536,9 +552,8 @@ export class DoorDesk {
     return out.sort((a, b) => b.at - a.at).slice(0, FILES_SHOWN);
   }
   /** The file a request names, or null for anything they may not have. */
-  private fileFor(personId: string, action: 'readFiles' | 'downloadFiles', agentId: string, rel: string): string | null {
+  private fileFor(personId: string, action: 'readFiles' | 'downloadFiles', agentId: string, rel: string, folders = this.folders()): string | null {
     if (!rel || isAbsolute(rel) || rel.includes('\0') || rel.split(/[\\/]/).some((s) => s === '..' || s.startsWith('.'))) return null;
-    const folders = this.folders();
     const base = folders.find((f) => f.id === agentId)?.dir;
     if (!base) return null;
     const asked = join(base, rel);
@@ -551,21 +566,24 @@ export class DoorDesk {
   }
   /** A file a card or a message names, as one of their agents' files. What they
    *  may not have looks the same as what is not there. */
-  private find(personId: string, named: string, first: string[]): { agent: string; path: string } | null {
+  private find(personId: string, named: string, first: string[], all: Folder[]): { agent: string; path: string } | null {
     if (!named || named.includes('\0')) return null;
     const org = this.deps.org();
-    const all = this.folders();
     const theirs = all.filter((f) => personMay(org, personId, 'readFiles', f.id));
     const full = named.startsWith('~/') ? join(homedir(), named.slice(2)) : named;
     if (isAbsolute(full)) {
-      const path = real(full);
+      // By its words first: only looking up a path elsewhere can already reach
+      // another computer (\\server\share) or hold the office up.
+      const lies = normalize(full);
+      if (!theirs.some((f) => within(f.dir, lies) || within(f.named, lies))) return null;
+      const path = real(lies);
       const owners = path ? this.ownersOf(all, path) : [];
       const at = theirs.find((f) => owners.includes(f.id));
       const rel = path && at ? relative(at.dir, path).split(sep).join('/') : '';
-      return at && this.fileFor(personId, 'readFiles', at.id, rel) ? { agent: at.id, path: rel } : null;
+      return at && this.fileFor(personId, 'readFiles', at.id, rel, all) ? { agent: at.id, path: rel } : null;
     }
     const rel = named.replace(/^\.\//, '');
-    const at = [...theirs].sort((a, b) => Number(first.includes(b.id)) - Number(first.includes(a.id))).find((f) => this.fileFor(personId, 'readFiles', f.id, rel));
+    const at = [...theirs].sort((a, b) => Number(first.includes(b.id)) - Number(first.includes(a.id))).find((f) => this.fileFor(personId, 'readFiles', f.id, rel, all));
     return at ? { agent: at.id, path: rel } : null;
   }
   private readFile(path: string, max: number): Buffer | null {
@@ -592,6 +610,7 @@ export class DoorDesk {
     return text === null ? { ok: false, why: 'cantShow' } : { ok: true, kind: md ? 'markdown' : 'text', text: text.slice(0, TEXT_SHOWN), cut: text.length > TEXT_SHOWN };
   }
 
+  private dropOld(kept: Map<string, { at: number }>, ms: number): void { for (const [k, v] of kept) if (Math.abs(Date.now() - v.at) > ms) kept.delete(k); }
   /** More than a person could ask for: a changed app, or one that went wrong. */
   private tooMuch(personId: string, cost: number): boolean {
     const now = Date.now();
@@ -625,7 +644,7 @@ export class DoorDesk {
     const me = this.personOf(key);
     if (!me) return act === 'join' ? this.join(key, m, at.office, at.outsideOf) : { head: { ok: false, why: 'unknown' } };
     if (!this.mayComeFrom(at.outsideOf, me.id)) return NO;
-    if (act !== 'leave' && this.tooMuch(me.id, bytes ? COST.file! : COST[act] ?? 1)) return { head: { ok: false, why: 'busy' } };
+    if (act !== 'leave' && this.tooMuch(me.id, bytes ? COST.file! : act === 'find' ? findCost(m.paths) : COST[act] ?? 1)) return { head: { ok: false, why: 'busy' } };
     const org = this.deps.org();
     switch (act) {
       case 'hello': case 'ping': return yes();
@@ -662,7 +681,8 @@ export class DoorDesk {
       case 'find': {
         const paths = Array.isArray(m.paths) ? m.paths.slice(0, FIND_MAX) : [];
         const first = Array.isArray(m.first) ? m.first.filter((x): x is string => typeof x === 'string').slice(0, 4) : [];
-        return yes({ found: paths.map((p) => this.find(me.id, str(p, 1024), first)) });
+        const all = this.folders();
+        return yes({ found: paths.map((p) => this.find(me.id, str(p, 1024), first, all)) });
       }
       case 'agent': {
         const id = str(m.agent, 80);
@@ -795,12 +815,13 @@ function commandItem(a: MemberAsk): MemberAsk {
 }
 /** A card as their board shows it. `asked` are the questions that wait for
  *  them; one that waits for someone else is not shown as theirs to answer. */
-function cardView(c: Card, asked: Set<string>): OfficeCard {
+function cardView(c: Card, asked: Set<string>, sees: (id: string) => boolean): OfficeCard {
   const status = (['todo', 'doing', 'waiting', 'blocked', 'done'] as const).find((s) => s === c.status) ?? 'todo';
   const asks = (Array.isArray(c.humanQA) ? c.humanQA : []).flatMap((e, at) => {
     if (!e || typeof e.q !== 'string' || e.kind || e.foundation || e.hire || e.jobChange || suspectOf(e)) return [];
     if (!isAnswered(e) && !isWithdrawn(e) && !asked.has(`${c.id}#${at}`)) return [];
     const keep = Object.fromEntries(ASK_FIELDS.filter((k) => e[k] !== undefined).map((k) => [k, e[k]]));
+    if (typeof keep.raisedBy !== 'string' || !sees(keep.raisedBy)) delete keep.raisedBy;
     return [{ ...keep, q: str(e.q, 20_000), at }];
   });
   return {

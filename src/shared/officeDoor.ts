@@ -74,7 +74,7 @@ export interface OfficeView {
   cards: OfficeCard[];
   needs: OfficeNeed[];
   turns: PersonTurn[];
-  /** Their agents' scheduled jobs, without what a job tells its agent. */
+  /** Their agents' scheduled jobs. */
   jobs: OfficeJob[];
 }
 export type OfficeJob = Pick<ScheduledMission, 'id' | 'label' | 'to' | 'intervalMs' | 'weekly' | 'times' | 'focus' | 'enabled' | 'lastFiredAt' | 'scheduledSince'>;
@@ -159,6 +159,12 @@ export const moneyPrompt = (text: string, nonce: string): string => [
 /** False only for a plain no; null when there was no answer. */
 export const readMoney = (said: string | null): boolean | null => (said === null ? null : !/^\W*no\W*$/i.test(said.trim()));
 
+/** What the window draws of each: the words, the numbers and the lists it needs. */
+type Drawn = [string[], string[], string[]];
+const DRAWN: Record<string, Drawn> = {
+  areas: [['id', 'name'], [], []], agents: [['id', 'name', 'role', 'areaId', 'now'], [], []], cards: [['id', 'title', 'about', 'agent', 'status', 'at', 'createdAt'], [], ['asks', 'dependsOn']],
+  needs: [['id', 'kind', 'agent', 'about'], ['at'], ['choices']], turns: [['id', 'text', 'state'], ['at'], ['replies']], jobs: [['id', 'label', 'to'], ['intervalMs'], []]
+};
 /** The parts of a view that have the shape the window draws; anything else an
  *  office sends is left out, so it can't leave the window blank. */
 export function readParts(v: unknown): Partial<OfficeView> {
@@ -166,7 +172,14 @@ export function readParts(v: unknown): Partial<OfficeView> {
   const out: Record<string, unknown> = {};
   if (!thing(v)) return out;
   if (thing(v.me) && typeof v.me.name === 'string' && typeof v.me.business === 'string') out.me = v.me;
-  for (const k of ['areas', 'agents', 'cards', 'needs', 'turns', 'jobs']) { const list = v[k]; if (Array.isArray(list) && list.every((x) => thing(x) && typeof x.id === 'string')) out[k] = list; }
+  const drawn = (x: Record<string, unknown>, [words, numbers, lists]: Drawn): boolean => words.every((f) => typeof x[f] === 'string') && numbers.every((f) => typeof x[f] === 'number') && lists.every((f) => Array.isArray(x[f]));
+  for (const [k, needs] of Object.entries(DRAWN)) {
+    const list = v[k];
+    if (Array.isArray(list) && list.every((x) => thing(x) && drawn(x, needs)
+      && (k !== 'turns' || (x.replies as unknown[]).every((r) => thing(r) && typeof r.text === 'string' && typeof r.at === 'number'))
+      && (k !== 'cards' || (x.asks as unknown[]).every((a) => thing(a) && typeof a.q === 'string'))
+      && (k !== 'needs' || x.kind !== 'email' || (thing(x.item) && drawn(x.item, [['id', 'agentId', 'to', 'subject', 'body'], [], []]))))) out[k] = list;
+  }
   return out as Partial<OfficeView>;
 }
 

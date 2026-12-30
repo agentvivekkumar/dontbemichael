@@ -36,7 +36,7 @@ export function isPeerAssignment(
 }
 
 /** The message as Michael receives it: who asked whom, and his choice. */
-export function rerouteToMichael<M extends { from: string; to: string; subject: string; body: string }>(
+export function rerouteToMichael<M extends { from: string; to: string; subject: string; body: string; first_to?: string[] }>(
   msg: M,
   agents: Record<string, RosterEntry | undefined>,
   godId: string
@@ -47,6 +47,7 @@ export function rerouteToMichael<M extends { from: string; to: string; subject: 
   return {
     ...msg,
     to: godId,
+    first_to: [msg.to],
     subject: `[handoff: ${asker} asked ${target}] ${msg.subject}`.slice(0, 200),
     body: `${asker} asked ${target} to do this. Only you assign work: hand it to the right teammate, or answer ${asker} yourself.\n\n${msg.body}`
   };

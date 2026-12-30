@@ -81,6 +81,7 @@ export const PRIVATE_ENTRIES = [
   'area-cards.json',
   'area-fresh.json',
   'area-since.json',
+  'area-mail',
   'area-threads.jsonl',
   'person-asks.json',
   'person-allowed.json',

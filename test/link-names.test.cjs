@@ -107,7 +107,7 @@ test('cards name links; documents show them as written (D3, D5, D6, R2)', () => 
   assert.match(view, /\{'\\u2060'\}/, 'a word joiner keeps the icon on the last word');
   assert.match(view, /t\('markdown\.opensInBrowser'\)/);
   // No address on a card starts an email (owner, 2026-12-22): it is caught before any branch that opens a link.
-  const mail = view.indexOf("if (card && /^mailto:/i.test(h)) {");
+  const mail = view.indexOf("if ((card || EMPLOYEE) && /^mailto:/i.test(h)) {");
   assert.ok(mail > 0 && mail < view.indexOf('openExternal?.(h)'), 'an address copies');
   assert.match(view, /\{real && <span className="cth-md-linkhost"> \(\{real\}\)<\/span>\}/);
   assert.match(read('src/renderer/src/components/Icon.tsx'), /'external' \| 'mail'/);

@@ -44,7 +44,7 @@ export function AgentDetailPanel({ agent }: AgentDetailPanelProps) {
   const clearEditRequest = useStore(s => s.clearEditAgentRequest);
   useEffect(() => {
     // Used once: a later visit to this panel never opens Edit by itself.
-    if (editRequest && editRequest.agentId === agent.id) { setEditEngine(editRequest.engine); setEditChange(editRequest.change); setEditOpen(true); clearEditRequest(); }
+    if (!EMPLOYEE && editRequest && editRequest.agentId === agent.id) { setEditEngine(editRequest.engine); setEditChange(editRequest.change); setEditOpen(true); clearEditRequest(); }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editRequest?.seq]);
 

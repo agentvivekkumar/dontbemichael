@@ -5,7 +5,7 @@ import type { StaffApi } from '../../../preload/staff';
 import { PixelButton } from '@/components/PixelButton';
 import { InfoTip } from '@/components/InfoTip';
 import { useAppTheme } from '@/design/theme';
-import { setEmployeeOffice, useEmployeeOffice } from '@/shell/employee';
+import { onEmployeeOffice, setEmployeeOffice, useEmployeeOffice } from '@/shell/employee';
 import { LeaveOffice } from '@/shell/LeaveOffice';
 import { Office } from './Office';
 import { showOffice } from './showOffice';
@@ -32,10 +32,14 @@ export function StaffApp({ marks }: { marks: { light: string; dark: string } }) 
   return view ? <Office view={view} state={state} /> : <Door state={state} mark={marks[theme]} />;
 }
 
-/** A screen that can't be drawn still leaves the two ways out. */
+/** A screen that can't be drawn still leaves the two ways out, and is tried
+ *  again when the office sends something new. */
 export class StaffCrash extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError(): { failed: boolean } { return { failed: true }; }
+  private off: (() => void) | null = null;
+  componentDidMount(): void { this.off = onEmployeeOffice(() => { if (this.state.failed) this.setState({ failed: false }); }); }
+  componentWillUnmount(): void { this.off?.(); }
   componentDidCatch(e: Error): void { console.error('[staff] a screen crashed', e); }
   render(): ReactNode { return this.state.failed ? <Crashed /> : this.props.children; }
 }

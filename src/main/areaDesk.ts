@@ -33,6 +33,8 @@ const HELD_FILE = 'area-held.json';
 const WAITING_FILE = 'area-waiting.json';
 const CARDS_FILE = 'area-cards.json';
 const FRESH_FILE = 'area-fresh.json';
+/** The agent, who it now works for, and since when. */
+type Fresh = [string, string, number?];
 const SINCE_FILE = 'area-since.json';
 const THREADS_FILE = 'area-threads.jsonl';
 const HELD_OPEN_MAX = 200;
@@ -484,9 +486,12 @@ export class AreaDesk {
         }
         return known === true;
       });
+      // A link to one that is kept back goes too: its id can say what it is about.
+      const ids = new Set(shown.map((c) => c.id));
+      const linked = shown.map((c) => (Array.isArray(c.dependsOn) ? { ...c, dependsOn: c.dependsOn.filter((d) => ids.has(d)) } : c));
       const off = this.offBoard.get(person.id);
       if (off?.length && !unread) { this.offBoard.delete(person.id); this.deps.tell(this.deps.godId(), areaWords.offBoard(person.name, off), null); }
-      const board = JSON.stringify({ tasks: shown }, null, 2);
+      const board = JSON.stringify({ tasks: linked }, null, 2);
       const dir = join(base, person.id);
       const sig = sha(board, roster);
       if (this.boardSig.get(person.id) === sig && existsSync(join(dir, 'tasks.json'))) continue;
@@ -520,7 +525,7 @@ export class AreaDesk {
    *  longer has to because it was put back in time. */
   changedHands(before: OfficePeople, after: OfficePeople): { restart: string[]; cancel: string[] } {
     this.people = after;
-    const fresh = new Map(this.read<[string, string]>(FRESH_FILE));
+    const fresh = new Map(this.read<Fresh>(FRESH_FILE).map(([id, ...r]) => [id, r] as const));
     const restart: string[] = [];
     const cancel: string[] = [];
     const moved: string[] = [];
@@ -529,19 +534,21 @@ export class AreaDesk {
       const is = personBehind(after, id)?.id;
       if (was === is) continue;
       moved.push(id);
-      if (is) { fresh.set(id, is); restart.push(id); }
+      if (is) { fresh.set(id, [is, this.now()]); restart.push(id); }
       // Back with the owner before it restarted: nothing happened to it yet.
       else if (fresh.delete(id)) cancel.push(id);
       else restart.push(id);
     }
     if (moved.length) {
-      this.write(FRESH_FILE, [...fresh]);
+      this.write(FRESH_FILE, [...fresh].map(([id, r]) => [id, ...r]));
       this.write(SINCE_FILE, this.read<[string, string, number]>(SINCE_FILE).filter(([id]) => !moved.includes(id)));
     }
     return { restart, cancel };
   }
   /** Agents whose fresh start is still to come. */
-  freshDue(): string[] { return this.read<[string, string]>(FRESH_FILE).map(([id]) => id); }
+  freshDue(): string[] { return this.read<Fresh>(FRESH_FILE).map(([id]) => id); }
+  /** When its area was given away: its mail from before that is set aside. */
+  freshSince(agentId: string): number { return this.read<Fresh>(FRESH_FILE).find(([id]) => id === agentId)?.[2] ?? this.now(); }
   /** Since when an agent has worked for the person who runs its area: from its
    *  fresh start on. What it wrote before that was never checked for them, so
    *  it is null until then, and counts from now where nothing was kept. */
@@ -557,7 +564,7 @@ export class AreaDesk {
   }
   /** It started with an empty conversation: Michael hears who it works for. */
   startedFresh(agentId: string): void {
-    this.write(FRESH_FILE, this.read<[string, string]>(FRESH_FILE).filter(([id]) => id !== agentId));
+    this.write(FRESH_FILE, this.read<Fresh>(FRESH_FILE).filter(([id]) => id !== agentId));
     this.worksSince(agentId);
     const person = personBehind(this.deps.org(), agentId);
     if (person) this.deps.tell(this.deps.godId(), areaWords.startedFresh(this.nameOf(agentId), person.name, areasRunBy(this.deps.org(), person.id).map((a) => a.name).join(', ')), null);

@@ -174,6 +174,8 @@ const known = {
   pulseSnapshot: pulse,
   onPulseUpdated: (cb: () => void) => { const timer = setInterval(() => { if (!document.hidden) cb(); }, PULSE_AGAIN_MS); return () => clearInterval(timer); },
   askFiles: findFiles,
+  // A file named without its ending stays the words it is.
+  askFileNames: async () => ({}),
   readAskFile: readFile,
   // A picture beside a document in a file tab.
   readBinary: async (root: string, rel: string) => { const r = await readFile(`${root}/${rel}`); return r.ok && r.kind === 'image' ? { ok: true, bytes: new Uint8Array(r.bytes as number[]), mime: r.mime, size: r.size } : { ok: false, error: 'not found' }; },

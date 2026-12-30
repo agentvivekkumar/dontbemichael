@@ -57,7 +57,8 @@ import { cleanDetail, firstMinuteRequest, isFirstDayStep } from '../shared/first
 import { recordFirstDayStep } from './firstDay';
 import { answerKey, catchUpRequests, OwnerAnswerRetry, ownerWorkOrder } from '../shared/ownerRequests';
 import {
-  agentMcpDir, legacyMdMailMcpPath, mdMailMcpPath, privateRoot
+  agentMcpDir, legacyMdMailMcpPath, mdMailMcpPath, privateRoot,
+  areaMailDir
 } from '../shared/agentPrivatePaths';
 import { CHECKED_FILE } from '../shared/checkedRecord';
 import { ORGANIZED_FILE } from '../shared/organizedRecord';
@@ -1879,7 +1880,7 @@ const doorDesk: DoorDesk = new DoorDesk({
   readText: (path) => (['excel', 'word', 'powerpoint', 'pdf'].includes(kindOf(path)) ? documentText(path, undefined, true) : officeText(path)),
   jobs: () => readConfig().missions ?? [],
   profile: officeProfile,
-  messages: (id) => hive.messageHistory(id, 1000).map((m) => ({ id: m.id, conversation: m.conversation ?? '', from: m.from, to: m.to, act: m.act, subject: m.subject, body: m.body, created_at: m.created_at })),
+  messages: (id) => hive.messageHistory(id, 1000).map((m) => ({ id: m.id, conversation: m.conversation ?? '', from: m.from, to: m.to, act: m.act, subject: m.subject, body: m.body, created_at: m.created_at, ...(m.first_to ? { first_to: m.first_to } : {}) })),
   worksSince: (id) => areaDesk.worksSince(id),
   pulse: pulseNow,
   mail: () => mailApprovals.waiting().filter((p) => memberPresent(p.agentId)),
@@ -4970,6 +4971,8 @@ async function spawnAgentCore(opts: AgentSpawnOptions, owner: Electron.WebConten
     opts.resume = false;
     opts.requireResume = false;
     opts.resumeSessionId = undefined;
+    // So can the mail it got and sent before: that goes to the app's folder.
+    try { hive.setMailAside(opts.hive!.id, areaDesk.freshSince(opts.hive!.id)); } catch (e) { console.error('[areas] earlier mail', e); }
     const at = opts.args?.indexOf('--resume') ?? -1;
     if (at >= 0) opts.args = opts.args!.filter((_, i) => i !== at && i !== at + 1);
   }
@@ -7921,6 +7924,7 @@ ipcMain.handle('app:resetMemory', async () => {
   try { persist.close(); } catch (e) { console.error('[memory reset] persist.close:', e); }
 
   const memberIds = memberIdsIn(hiveRoot);
+  const areaMail = areaMailDir(dirname(hiveRoot));
   const targets = memoryResetTargets({
     hiveRoot,
     memberIds,
@@ -7929,12 +7933,13 @@ ipcMain.handle('app:resetMemory', async () => {
     projectDirsOf: projectDirs,
     gitTop: gitTopOf,
     research: { id: RESEARCH_ID, desk: researchDesk() },
-    agyHome: join(homedir(), '.gemini', 'antigravity-cli')
+    agyHome: join(homedir(), '.gemini', 'antigravity-cli'),
+    areaMail
   });
   // Marked before the erase, so a reset cut short (the app killed, power lost)
   // still shows in the log.
   hive.appendLog({ kind: 'memory-reset-start', members: memberIds, targets: targets.length });
-  const result = eraseMemoryTargets(targets, [hiveRoot, claudeProjectsRoot(), join(homedir(), '.gemini', 'antigravity-cli')]);
+  const result = eraseMemoryTargets(targets, [hiveRoot, areaMail, claudeProjectsRoot(), join(homedir(), '.gemini', 'antigravity-cli')]);
   if (result.failed.length) console.error('[memory reset] could not remove:', result.failed);
   if (result.refused.length) console.error('[memory reset] refused (outside its folders):', result.refused);
   hive.forgetSessions({

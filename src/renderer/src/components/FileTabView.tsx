@@ -65,6 +65,7 @@ function FileTabBody({ tab }: { tab: FileTab }) {
   const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const mounted = useRef(true);
   const agents = useStore((s) => s.agents);
+  const { view } = useEmployeeOffice();
   // Finder is the Mac's; Windows and Linux both say folder.
   const win = window.cth.platform !== 'darwin';
 
@@ -190,7 +191,7 @@ function FileTabBody({ tab }: { tab: FileTab }) {
 
   // Where it sits, in office words (DD4): "Office / IT" or "Nick / reports".
   const where = read.status === 'ok'
-    ? [read.place === 'office' ? t('fileTab.office') : agents.find((a) => a.id === read.place)?.name ?? t('fileTab.office'), ...read.folder].join(' / ')
+    ? [read.place === 'office' ? t('fileTab.office') : (view?.agents ?? agents).find((a) => a.id === read.place)?.name ?? t('fileTab.office'), ...read.folder].join(' / ')
     : '';
   const quiet = (text: string) => <p style={{ margin: 0, fontSize: 13, color: 'var(--cth-ink-3)' }}>{text}</p>;
 
