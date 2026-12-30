@@ -26,6 +26,7 @@ import ReactMarkdown, { type Components, type Options } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useWorkspaceImage } from '@/hooks/useWorkspaceImage';
 import { EMPLOYEE } from '@/shell/employee';
+import { tooDeep } from './chipPaths';
 import { isBareLink, isExternal, labelMismatch, linkName, resolveLocalImageRel } from './mdLinks';
 import { Icon } from '@/components/Icon';
 import { CardLinks, CopyAddress } from './cardLinks';
@@ -112,7 +113,7 @@ class PlainIfBroken extends Component<{ source: string; children: ReactNode }, {
   componentDidCatch(e: Error): void { console.error('[markdown] shown as plain text', e.message); this.setState({ broken: this.props.source }); }
   componentDidUpdate(): void { if (this.state.broken && this.state.broken !== this.props.source) this.setState({ broken: null }); }
   render(): ReactNode {
-    return this.state.broken === null ? this.props.children : <div dir="auto" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{this.props.source}</div>;
+    return this.state.broken === null && !tooDeep(this.props.source) ? this.props.children : <div dir="auto" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{this.props.source}</div>;
   }
 }
 

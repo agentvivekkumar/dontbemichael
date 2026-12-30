@@ -219,3 +219,12 @@ test('what would run on their computer is not saved', () => {
   for (const n of ['a.msixbundle', 'a.search-ms', 'a.wsb', 'a.pyz', 'a.ftploc', 'a.sparseimage', 'a.AppImage', 'a.deb', 'a.exe.']) assert.equal(wouldRun(n), true, n);
   for (const n of ['a.md', 'a.csv', 'a.pdf', 'a.docx', 'a.png']) assert.equal(wouldRun(n), false, n);
 });
+
+test('quotes and lists thousands deep are plain text, and ordinary ones are not', () => {
+  const { chipPaths, tooDeep } = loadTs('src/renderer/src/markdown/chipPaths.ts');
+  for (const n of [100, 2000, 200000]) for (const mark of ['>', '> ', '- ', '1. ']) {
+    assert.equal(tooDeep(`Hello\n${mark.repeat(n)}hi`), true, `${mark}${n}`);
+    assert.deepEqual(chipPaths(mark.repeat(n) + '`/a/b.md`'), []);
+  }
+  for (const text of ['> > > quoted three times', '- a\n  - b\n    - c', '-'.repeat(300), '* * *', '='.repeat(500), '1. one\n2. two']) assert.equal(tooDeep(text), false, text);
+});

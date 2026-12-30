@@ -1046,7 +1046,7 @@ screens. Nobody got a hidden agent, card, message or file, also not with 14,336 
 
 | What broke | Now |
 |---|---|
-| A word written as code in a question, or thousands of quotes inside each other, stopped the employee's whole window. The second could also stop the owner's | The first is just a word. The second shows as plain text |
+| A word written as code in a question, or thousands of quotes inside each other, stopped the employee's whole window. The second could also stop the owner's | The first is just a word. The second shows as plain text, also when it is thousands of lists |
 | A link in an agent's text opened the owner's own window for changing an agent, with Delete in it. The office would have refused it | It is just words. So are links to settings, to hiring and to an agent's folder |
 | Asking for certain file paths kept the office computer busy for up to 18 seconds, for everyone | It looks only inside folders the person may see: 3 thousandths of a second |
 | Reading Messages with 20,000 of them kept it busy for 7 seconds each time | Half a second, and only the first time |

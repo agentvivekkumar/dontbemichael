@@ -22,6 +22,10 @@ interface Node {
 
 const processor = unified().use(remarkParse).use(remarkGfm).use(remarkFileChips);
 
+/** Quotes or lists inside each other past any real writing: reading them takes
+ *  the page's whole stack, or seconds. Such text is shown as it was written. */
+export const tooDeep = (source: string): boolean => /^(?:[ \t]*(?:>|[-*+](?=[ \t])|\d{1,9}[.)](?=[ \t]))){100}/m.test(source);
+
 /** Each chip's path once, in the order the text names them. */
 export function chipPaths(source: string): string[] {
   const out: string[] = [];
@@ -30,7 +34,9 @@ export function chipPaths(source: string): string[] {
     if (typeof p === 'string' && !out.includes(p)) out.push(p);
     for (const c of n.children ?? []) walk(c);
   };
+  if (tooDeep(source)) return out;
   const text = bracketSpacedPathLinks(source);
-  walk(processor.runSync(processor.parse(text), text) as Node);
+  // What the reader can't take has no chips: it is drawn as plain text.
+  try { walk(processor.runSync(processor.parse(text), text) as Node); } catch { return []; }
   return out;
 }
