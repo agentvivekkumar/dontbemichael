@@ -176,6 +176,8 @@ test('a Windows crash code is named, not reported as other (#790)', () => {
   assert.equal(S.classifyLogEvent({ kind: 'hire-check-fallback', reason: 'hidden session timed out' }), null);
   assert.deepEqual(S.classifyLogEvent({ kind: 'trust-check-failed', error: 'could not submit background check' }), { kind: 'trust-check-failed', detail: 'trust-check-failed:submit-failed' });
   assert.equal(S.classifyLogEvent({ kind: 'office-break', reason: 'credit' }), null);
+  assert.deepEqual(S.classifyLogEvent({ kind: 'file-reader-died', how: 'SIGTRAP:blocked' }), { kind: 'file-reader', detail: 'SIGTRAP:blocked' });
+  assert.deepEqual(S.classifyLogEvent({ kind: 'file-reader-died', how: '/Users/a/x' }), { kind: 'file-reader', detail: 'other' }, 'a path never goes out');
   assert.equal(S.classifyLogEvent({ kind: 'message', from: 'god' }), null);
   assert.equal(S.KIND_CLASS.canary, 'none');
   assert.equal(S.KIND_CLASS['main-uncaught'], 'repo');

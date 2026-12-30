@@ -20,7 +20,7 @@ export const FAILURE_KINDS = [
   'router-throw', 'loop-messages', 'loop-agent', 'outbox-bad', 'research-inbox',
   'canary', 'proxy-degraded', 'owner-outbox-unrouted', 'hook-server', 'cmd-fallback',
   'bridge-install', 'hidden-call-failed', 'trust-check-failed', 'hive-setup', 'agent-stuck',
-  'member-ask-failed'
+  'member-ask-failed', 'file-reader'
 ] as const;
 
 /** What a member still stuck after the app's restart was trying to do
@@ -325,6 +325,9 @@ export const LOG_KIND_CLASS: Readonly<Record<string, FailureClass>> = {
   // A member's ask the app could not hold (reported as member-ask-failed);
   // member-asked is the ordinary count of asks and answers.
   'member-ask-failed': 'repo', 'member-asked': 'none',
+  // The process that reads a file for an email or a teammate ended without an
+  // answer (outgoingFiles.ts); the member only heard "could not be read".
+  'file-reader-died': 'repo',
   // A command too long or too odd to check against the short list; it ran.
   'loss-unread': 'none',
   ...Object.fromEntries(HIDDEN_CALL_KINDS.map((k) => [k, 'repo'])),
@@ -373,6 +376,8 @@ export const LOG_KIND_CLASS: Readonly<Record<string, FailureClass>> = {
 const ERROR_CODE = /^([A-Z][A-Z0-9_]{1,23}|none)$/;
 /** The outbox drops a report carries, each cause its own word (issue 802). */
 const OUTBOX_BAD = new Set(['malformed-json', 'outbox-not-a-file', 'outbox-not-a-member', 'outbox-link', 'outbox-too-big', 'outbox-linked-twice', 'outbox-read-failed']);
+/** How the file reader ended (main/outgoingFiles.ts readerEnd). */
+const FILE_READER_END = /^(not-started|(SIG[A-Z0-9]{2,8}|code-([1-9]\d?|1\d\d|2[0-4]\d|25[0-5])|other)(:blocked)?)$/;
 const SYSTEM_CODE = /^[A-Z][A-Z0-9_]{1,23}$/;
 const DETAIL: Readonly<Record<FailureKind, (d: string) => boolean>> = {
   'main-uncaught': (d) => ERROR_CODE.test(d),
@@ -394,6 +399,7 @@ const DETAIL: Readonly<Record<FailureKind, (d: string) => boolean>> = {
   // store could not be saved (docs/designs/member-asks-to-run.md).
   'member-ask-failed': (d) => d === 'store-unsaved',
   'hook-server': (d) => ERROR_CODE.test(d),
+  'file-reader': (d) => FILE_READER_END.test(d),
   'agent-exit': (d) => /^(SIG[A-Z0-9]{2,8}|code-([1-9]\d?|1\d\d|2[0-4]\d|25[0-5])|ntstatus-[89A-F][0-9A-F]{7}|other)(:(unknown-option|signed-out|command-not-found|file-not-found|not-found|engine-crash|stopped|other))?$/.test(d),
   'loop-messages': (d) => d === 'hop-cap',
   'loop-agent': (d) => /^(repeat|error-storm|velocity|no-progress):(constrained|stopped)$/.test(d),
@@ -467,6 +473,9 @@ export function classifyLogEvent(
     // a sign in).
     const cause = typeof e.cause === 'string' && /^(unknown-option|signed-out|command-not-found|file-not-found|not-found|engine-crash|stopped|other)$/.test(e.cause) ? `:${e.cause}` : '';
     return { kind: 'agent-exit', detail: detail + cause };
+  }
+  if (kind === 'file-reader-died') {
+    return { kind: 'file-reader', detail: typeof e.how === 'string' && FILE_READER_END.test(e.how) ? e.how : 'other' };
   }
   if (kind === 'proxy-degraded') return { kind: 'proxy-degraded', detail: 'proxy-bind' };
   if (kind === 'hook-server-error') {
@@ -821,6 +830,7 @@ export const KIND_SOURCE: Readonly<Record<FailureKind, string>> = {
   'hive-setup': 'src/main/index.ts (bootstrapHiveServices)',
   'agent-stuck': 'src/main/hooks.ts (escalateStuck), reported from src/main/index.ts',
   'member-ask-failed': 'src/main/hooks.ts (permissionRequest), reported from src/main/index.ts',
+  'file-reader': 'src/main/outgoingFiles.ts (readApart), logged from src/main/index.ts',
   'loop-messages': 'src/main/hive.ts (hop-cap drop)',
   'loop-agent': 'src/main/breaker.ts (evaluate), reported from src/main/index.ts',
   'outbox-bad': 'src/main/hive.ts (outbox drop)',

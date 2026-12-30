@@ -1524,6 +1524,11 @@ const outgoingFiles = new OutgoingFiles({
   // Michael works in the business folder, which holds every folder he reads.
   readFolders: (agentId) => { try { return hive.registry().agents[agentId]?.isGod ? [] : foundationReadFolders(agentId); } catch { return []; } },
   check: (agentId, path) => hookServer.readCheck(agentId, path),
+  // Fixed words only: the office log is read by agents, and this is reported.
+  readerDied: (agentId, how) => {
+    console.error('[files] the file reader ended without an answer:', how);
+    hive.appendLog({ kind: 'file-reader-died', agentId, how });
+  },
   launch: (agentId) => {
     const walls = memberWalls.get(agentId);
     if (!walls) return { refused: 'The app has no record of your folder walls since it started, so it can\'t read files for you. Tell Michael.' };

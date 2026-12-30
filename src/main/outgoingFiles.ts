@@ -18,7 +18,7 @@
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { closeSync, constants, mkdirSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, posix, resolve } from 'node:path';
 import { attachmentKind, type AttachmentKindId } from '../shared/attachmentKind';
 import type { ProposalFile, ProposalFiles } from '../shared/mailProposals';
 import { attachmentStem } from './attachmentSave';
@@ -94,6 +94,13 @@ export function realWalls(walls: ReaderWalls, real: (p: string) => string | null
   return { deny: both(walls.deny), allow: both(walls.allow) };
 }
 
+/** Every folder above these, up to the top of the disk, each once. */
+function foldersAbove(paths: string[]): string[] {
+  const out = new Set<string>();
+  for (const p of paths) for (let d = posix.dirname(p); d !== '.' && !out.has(d); d = posix.dirname(d)) out.add(d);
+  return Array.from(out);
+}
+
 const sbString = (p: string): string => `"${p.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
 
 /**
@@ -101,11 +108,20 @@ const sbString = (p: string): string => `"${p.replace(/\\/g, '\\\\').replace(/"/
  * and no writing anywhere. A later rule wins, so a folder the member may read
  * inside a closed one (its own folder in the business folder) stays open, as
  * in its shell's own sandbox.
+ *
+ * The folders above an open one may be looked up, never listed or read:
+ * Electron looks up every folder above its own program as it starts, and
+ * crashes when one is refused. Closing the owner's home folder (2026-12-27)
+ * did that to every app kept inside it, so no file could be sent.
  */
 export function sandboxProfile(walls: ReaderWalls): string {
   const lines = ['(version 1)', '(allow default)', '(deny network*)', '(deny file-write*)'];
   if (walls.deny.length) lines.push(`(deny file-read* ${walls.deny.map((p) => `(subpath ${sbString(p)})`).join(' ')})`);
-  if (walls.allow.length) lines.push(`(allow file-read* ${walls.allow.map((p) => `(subpath ${sbString(p)})`).join(' ')})`);
+  if (walls.allow.length) {
+    lines.push(`(allow file-read* ${walls.allow.map((p) => `(subpath ${sbString(p)})`).join(' ')})`);
+    const above = foldersAbove(walls.allow);
+    if (above.length) lines.push(`(allow file-read-metadata ${above.map((p) => `(literal ${sbString(p)})`).join(' ')})`);
+  }
   return lines.join('\n');
 }
 
@@ -147,8 +163,18 @@ export function readerLaunch(opts: {
   return { file: opts.bwrap, args: [...bwrapArgs(opts.walls, opts.kindOf ?? (() => null)), opts.runner, opts.script], env };
 }
 
-/** One file read by the reader process, with a time limit. */
-export function readApart(launch: ReaderLaunch, path: string, max: number, timeoutMs: number): Promise<{ ok: true; bytes: Buffer } | { ok: false; why: ReadRefusal | 'slow' }> {
+/** How a reader that gave no answer of its own ended, in fixed words for the
+ *  failure report (shared/failureReport.ts `file-reader`), never its text,
+ *  which names folders. `:blocked` when the system refused it something. */
+export function readerEnd(code: number | null, signal: string | null, said: string): string {
+  const how = signal && /^SIG[A-Z0-9]{2,8}$/.test(signal) ? signal
+    : code !== null && Number.isInteger(code) && code >= 1 && code <= 255 ? `code-${code}` : 'other';
+  return /blocked by sandbox|operation not permitted/i.test(said) ? `${how}:blocked` : how;
+}
+
+/** One file read by the reader process, with a time limit. `died` hears how
+ *  a reader that never answered ended. */
+export function readApart(launch: ReaderLaunch, path: string, max: number, timeoutMs: number, died?: (how: string) => void): Promise<{ ok: true; bytes: Buffer } | { ok: false; why: ReadRefusal | 'slow' }> {
   return new Promise((done) => {
     let settled = false;
     const chunks: Buffer[] = [];
@@ -171,6 +197,7 @@ export function readApart(launch: ReaderLaunch, path: string, max: number, timeo
         windowsHide: true
       });
     } catch {
+      died?.('not-started');
       finish({ ok: false, why: 'failed' });
       return;
     }
@@ -185,12 +212,18 @@ export function readApart(launch: ReaderLaunch, path: string, max: number, timeo
       chunks.push(b);
     });
     child.stderr?.setEncoding('utf8');
-    child.stderr?.on('data', (s: string) => { if (err.length < 200) err += s; });
-    child.on('error', () => finish({ ok: false, why: 'failed' }));
-    child.on('close', (code) => {
+    child.stderr?.on('data', (s: string) => { if (err.length < 2000) err += s; });
+    child.on('error', () => {
+      if (!settled) died?.('not-started');
+      finish({ ok: false, why: 'failed' });
+    });
+    child.on('close', (code, signal) => {
+      if (settled) return;
       if (code === 0) { finish({ ok: true, bytes: Buffer.concat(chunks) }); return; }
       const word = err.trim();
-      finish({ ok: false, why: code === REFUSED_EXIT && (READ_REFUSALS as readonly string[]).includes(word) ? word as ReadRefusal : 'failed' });
+      if (code === REFUSED_EXIT && (READ_REFUSALS as readonly string[]).includes(word)) { finish({ ok: false, why: word as ReadRefusal }); return; }
+      died?.(readerEnd(code, signal, err));
+      finish({ ok: false, why: 'failed' });
     });
     timer = setTimeout(() => {
       if (child.pid) hardKillTree(child.pid);
@@ -224,6 +257,8 @@ export interface OutgoingDeps {
   check(agentId: string, path: string): { deny: boolean; reason?: string };
   /** How to start the reader inside this member's walls. */
   launch(agentId: string): ReaderLaunch | { refused: string };
+  /** A reader ended without an answer: how, in fixed words (readerEnd). */
+  readerDied?(agentId: string, how: string): void;
   readMs?: number;
   budgetMs?: number;
   now?: () => number;
@@ -326,7 +361,9 @@ export class OutgoingFiles {
         let r: Awaited<ReturnType<typeof readApart>>;
         try {
           const left = deadline - now();
-          r = left <= 0 ? { ok: false as const, why: 'slow' as const } : await readApart(launch, t.real, room, Math.min(perFile, left));
+          r = left <= 0 ? { ok: false as const, why: 'slow' as const } : await readApart(launch, t.real, room, Math.min(perFile, left), (how) => {
+            try { this.deps.readerDied?.(agentId, how); } catch (e) { console.error('[files] reader report', e); }
+          });
         } finally { release(); }
         if (!r.ok && r.why === 'too-big' && room < OUTGOING_BYTES_MAX) { overTotal = true; continue; }
         if (!r.ok) { out[i] = { error: `${words.lead}: ${shown(t.asked)} ${REFUSED[r.why]}` }; continue; }
