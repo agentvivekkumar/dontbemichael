@@ -14,7 +14,7 @@
  *          POST ─ 2xx ─▶ save { fingerprint, week }
  *            └─ fail ─▶ log fixed words, try at the next check
  *
- * No key (development, CI and source builds) means it never starts. The one
+ * No key (every build but a tagged release) means it never starts. The one
  * choice is the share box, in the countries that have it (shared/shareInfo.ts,
  * owner, 2026-12-26). No other switch, and DO_NOT_TRACK does not apply (owner
  * D2). Failure reports have their own sender and never read the box.

@@ -150,8 +150,10 @@ Nothing in the app shows these records; the developer reads them in PostHog.
   sent.
 - Every business on the computer is counted while its office is the one open; a business whose
   office is never opened after the update is not counted until it is.
-- No key built in, no send: CI, test and source builds carry no key, so they never send. Pinned by a
-  test.
+- No key built in, no send: only a tagged release build carries the key. Dev runs, CI, test copies
+  and source builds carry none, even when `OFFICE_COUNT_KEY` is set on the computer that builds them
+  (owner, 2026-12-29: made up test offices had shown up as businesses, because the key was in the
+  developer's shell). Pinned by a test.
 - Nothing stops it (D2): no switch, and `DO_NOT_TRACK` does not apply. Builds from source never
   send (no destination is built in), as with failure reports.
 - A send that fails waits for the next check (6 hours); at most one try per check, nothing is shown
@@ -203,7 +205,7 @@ The words, the same idea in each place:
 - PostHog US cloud. The host `https://us.i.posthog.com` is a constant in the code, never a build
   value, so no build can send elsewhere. The key is a build value, injected in official release builds only next to `FAILURE_REPORT_KEY` (`release.yml:76`, so
   the Windows leg gets it too); builds from source have none and never send. The release build fails
-  if the key is set and does not start with `phc_` (a personal `phx_` key could read the list), and a
+  if the key does not start with `phc_` (a personal `phx_` key could read the list), and a
   blocking release step before build and publish, on every leg (Mac, Windows, Linux) of a tag build,
   fails when the key is missing; a manual dry run (`workflow_dispatch`) does not need it. The Mac leg
   is the gate (`release.yml:33`: Windows and Linux legs never stop the release), and the secret is
@@ -357,7 +359,7 @@ isDue                        | unit | new week → due           | same week sam
 sender                       | unit | 2xx → state written      | 500/timeout → no write    | concurrent checks → one POST
 no key no send               | unit | key empty → no fetch     | -                         | -
 DO_NOT_TRACK                 | unit | set → this still sends   | -                         | failure reports still stop
-build check                  | unit | phc_ passes              | phx_ / other fails        | empty passes (no send)
+build check                  | unit | phc_ passes in a release | phx_ / other / empty fails | not a release: always empty (no send)
 info icon                    | pin  | setup and Settings       | -                         | -
 docs                         | pin  | new words in TELEMETRY, README, DESIGN.md | old "no usage data" gone | -
 ```
