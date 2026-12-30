@@ -107,6 +107,8 @@ moving, and brings you only the decisions that need you.
 - Each team member works within its role: it does what its role covers, does its part of a mixed
   job and hands Michael the rest, and gives back what is outside its role untouched. When work
   needs a fact it doesn't have, it asks every teammate whose role could know before Michael.
+- A limit on one task never stops a member's regular steps for good: it drops one only when it names
+  it, the next task gets every step again, and Michael answers when a member says it left one out.
 - Records follow roles: Sales keeps the customer list, Marketing the customers you may reference,
   Finance who owes whom. When no one's role covers a job, Michael asks you to give it to someone
   (a link opens their job), hire (a link opens Add agent on the right card) or drop it. He never

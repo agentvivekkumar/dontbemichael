@@ -13,7 +13,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const loadTs = require('./load-ts.cjs');
 
-const { CONTACT_STAGE_RULE, PROSPECT_ROUTING_RULE, REPLY_ASK_RULE, replyMemberRule, stageChangeMemberRule, missingRoleRule, michaelInstructions, teamMemberInstructions } = loadTs('src/main/hive.ts');
+const { CONTACT_STAGE_RULE, PROSPECT_ROUTING_RULE, REPLY_ASK_RULE, replyMemberRule, stageChangeMemberRule, REGULAR_STEPS_RULE, regularStepsMemberRule, missingRoleRule, michaelInstructions, teamMemberInstructions } = loadTs('src/main/hive.ts');
 
 const paths = { inbox: 'i', inboxDone: 'd', outbox: 'o', protocol: 'p', hiveRoot: 'h' };
 const business = { name: 'Northwind Cafe', city: 'Austin' };
@@ -128,4 +128,21 @@ test('Michael hands on every part and names one writer; members list parts, repo
   assert.match(messagePartsMemberRule('Michael'), /send that teammate what your part needs said and by when, and do not reply to that message yourself/);
   assert.match(member, /Do not report the same feeling or item again: keep what you reported in your memory notes\. A request or question in that message is not feeling news: always hand it on, even when the feeling repeats\./);
   for (const t of [MESSAGE_PARTS_RULE, messagePartsMemberRule('Michael')]) assert.doesNotMatch(t, /[–—]| - /);
+});
+
+test('a limit on one hand off never drops a regular step, and Michael answers a reported one', () => {
+  // Value: protects=a member's regular check with a teammate keeps running after one hand off with a limit; fails_when=either side of the rule leaves its prompt, sits away from the hand off wording, or names a person or record; why_new=a check stopped for good on 2026-12-29; seam=prompt text, the real behavior is test/standing-steps-eval.test.cjs
+  const michael = michaelInstructions('Olive', { name: 'Harbor Scheduling' }, paths);
+  assert.ok(michael.includes('and what is out of scope. ' + REGULAR_STEPS_RULE + ' '), 'right after the hand off says what is out of scope');
+  assert.match(REGULAR_STEPS_RULE, /covers that hand off only/);
+  assert.match(REGULAR_STEPS_RULE, /name the step and say whether for this time or for good/);
+  assert.match(REGULAR_STEPS_RULE, /answer that member in the same turn/);
+  const rule = regularStepsMemberRule('Olive');
+  assert.ok(teamMemberInstructions('Lee', 'Customer Support', 'Olive', { name: 'Harbor Scheduling' }, paths).includes(rule));
+  assert.match(rule, /only when it names that step/);
+  assert.match(rule, /The next request of that kind gets every regular step again/);
+  for (const text of [REGULAR_STEPS_RULE, rule]) {
+    assert.doesNotMatch(text, NO_DASHES);
+    assert.doesNotMatch(text, /\b(Michael|Kelly|Ryan|lead|customer)\b/i, 'names nobody and no one kind of record');
+  }
 });
