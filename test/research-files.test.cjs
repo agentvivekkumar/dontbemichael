@@ -73,7 +73,9 @@ test('files an agent obeys by name, hidden files, programs, archives and web pag
   const d = folders(t);
   const proj = path.join(d.desk, 'p');
   put(proj, 'ok.md');
-  for (const f of ['CLAUDE.md', 'docs/claude.md', 'Claude.local.md', 'AGENTS.md', 'GEMINI.md', '.mcp.json', '.claude/settings.json', '.git/config', '.env', 'run.sh', 'go.command', 'x.html', 'odd\nname.md']) put(proj, f);
+  for (const f of ['CLAUDE.md', 'docs/claude.md', 'Claude.local.md', 'AGENTS.md', 'GEMINI.md', '.mcp.json', '.claude/settings.json', '.git/config', '.env', 'run.sh', 'go.command', 'x.html']) put(proj, f);
+  // Windows can't hold a name with a line break at all.
+  if (process.platform !== 'win32') put(proj, 'odd\nname.md');
   put(proj, 'a.zip', Buffer.from([0x50, 0x4b, 3, 4, 0, 0]));
   put(proj, 'tool', Buffer.from([0xcf, 0xfa, 0xed, 0xfe, 0, 0]));
   put(proj, 'fake.txt', Buffer.from([0xcf, 0xfa, 0, 0]));

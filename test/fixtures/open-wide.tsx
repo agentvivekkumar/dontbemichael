@@ -64,6 +64,15 @@ const base: Record<string, unknown> = {
 
 const wait = (ms: number): Promise<void> => new Promise((r) => { setTimeout(r, ms); });
 const until = async (ok: () => boolean, what: string): Promise<void> => { const end = Date.now() + 8000; while (!ok()) { if (Date.now() > end) throw new Error(`never happened: ${what}`); await wait(20); } };
+const frame = (): Promise<void> => new Promise((done, fail) => { const late = setTimeout(() => fail(new Error('the window draws no frames')), 8000); requestAnimationFrame(() => { clearTimeout(late); done(); }); });
+/** At least `ms`, then until the cards and panels have been in place for three frames: on GitHub's Linux machine a move outlasts any guessed time. The office picture never rests, so it is left out. */
+const still = async (ms: number): Promise<void> => {
+  await wait(ms);
+  const look = (): string => (document.getAnimations().some((a) => a.constructor === Animation && a.playState === 'running') ? `moving ${Math.random()}`
+    : [...document.querySelectorAll('[data-wide-header], [data-askme-id], [data-mail-card], [data-wide-button]')].map((c) => { const r = c.getBoundingClientRect(); return `${r.left} ${r.top} ${r.width}`; }).join());
+  const end = Date.now() + 8000;
+  for (let calm = 0, was = ''; calm < 3;) { if (Date.now() > end) throw new Error('it never stopped moving'); await frame(); const now = look(); calm = now === was ? calm + 1 : 0; was = now; }
+};
 const st = () => useStore.getState();
 const q = <T extends HTMLElement>(sel: string): T | null => document.querySelector<T>(sel);
 const seen = (el: Element | null): boolean => { if (!el) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden' && !el.closest('[inert]'); };
@@ -72,34 +81,34 @@ const card = (id: string): HTMLElement | null => q(`[data-askme-id="${id}"]`);
 const box = (el: Element | null | undefined) => { if (!el) return null; const r = el.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; };
 (window as unknown as { wide: unknown }).wide = {
   ready: async () => { useStore.setState({ launchLock: false, opening: { kind: 'open' }, godStatus: 'ready', agents, selectedId: 'god' } as never); st().openNeedsYou(); refreshNeedsYou(); await until(() => !!card('many'), 'the board'); await wait(1500); },
-  openCard: async (id: string) => { const c = id === 'mail' ? q('[data-mail-card]')! : card(id)!; c.querySelector<HTMLElement>('.cth-askme-wideicon')!.click(); await until(() => !!wideButton(), `${id} wide`); await wait(420); },
-  back: async () => { wideButton()!.click(); await wait(420); },
-  pill: async () => { q('#cth-needs-you-pill, [id*="needs-you"]')!.click(); await wait(700); },
-  person: async (id: string) => { st().select(id); await wait(500); },
-  sideButton: async () => { const b = [...document.querySelectorAll<HTMLButtonElement>('button[data-wide-button]')].find((x) => seen(x) && x.getAttribute('aria-pressed') !== 'true' && !x.classList.contains('cth-askme-wideicon'))!; b.focus(); b.click(); await wait(450); },
-  edit: async () => { [...document.querySelectorAll<HTMLButtonElement>('button')].find((b) => seen(b) && b.textContent?.trim() === 'Edit')!.click(); await wait(450); },
-  dock: async (open: boolean) => { st().setDock(open); await wait(450); },
-  esc: async () => { (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); await wait(450); },
-  type: async (sel: string, words: string) => { const f = q<HTMLTextAreaElement>(sel)!; f.focus(); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(f, words); f.dispatchEvent(new Event('input', { bubbles: true })); await wait(80); },
-  pick: async (sel: string) => { q(sel)!.click(); await wait(80); },
-  press: async (words: string) => { const b = [...document.querySelectorAll<HTMLButtonElement>('button')].find((x) => seen(x) && x.textContent?.trim() === words); if (!b) throw new Error(`no button ${words}`); b.click(); await wait(700); },
-  view: async (v: string) => { st().setFloorView(v as never); await wait(300); },
-  gone: async (id: string) => { cards = cards.filter((c) => c.id !== id); refreshNeedsYou(); await wait(700); },
-  arrive: async () => { cards = [{ id: 'new', title: 'A new question', status: 'waiting', assignee: 'kelly', humanQA: [{ q: 'Can I take Friday off?', askedAt: at(0), raisedBy: 'kelly' }] }, ...cards]; refreshNeedsYou(); await wait(700); },
-  close: async () => { [...document.querySelectorAll<HTMLButtonElement>('[data-wide-gone] button')].find((b) => b.textContent === 'Close')?.click(); await wait(400); },
-  closing: async () => { closeAsks.forEach((cb) => cb()); closingEvents.forEach((cb) => cb({ phase: 'started', acked: 0, total: 2, waiting: ['nick', 'kelly'], confirmed: [] })); await wait(900); },
+  openCard: async (id: string) => { const c = id === 'mail' ? q('[data-mail-card]')! : card(id)!; c.querySelector<HTMLElement>('.cth-askme-wideicon')!.click(); await until(() => !!wideButton(), `${id} wide`); await still(420); },
+  back: async () => { wideButton()!.click(); await still(420); },
+  pill: async () => { q('#cth-needs-you-pill, [id*="needs-you"]')!.click(); await still(700); },
+  person: async (id: string) => { st().select(id); await still(500); },
+  sideButton: async () => { const b = [...document.querySelectorAll<HTMLButtonElement>('button[data-wide-button]')].find((x) => seen(x) && x.getAttribute('aria-pressed') !== 'true' && !x.classList.contains('cth-askme-wideicon'))!; b.focus(); b.click(); await still(450); },
+  edit: async () => { [...document.querySelectorAll<HTMLButtonElement>('button')].find((b) => seen(b) && b.textContent?.trim() === 'Edit')!.click(); await still(450); },
+  dock: async (open: boolean) => { st().setDock(open); await still(450); },
+  esc: async () => { (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); await still(450); },
+  type: async (sel: string, words: string) => { const f = q<HTMLTextAreaElement>(sel)!; f.focus(); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(f, words); f.dispatchEvent(new Event('input', { bubbles: true })); await still(80); },
+  pick: async (sel: string) => { q(sel)!.click(); await still(80); },
+  press: async (words: string) => { const b = [...document.querySelectorAll<HTMLButtonElement>('button')].find((x) => seen(x) && x.textContent?.trim() === words); if (!b) throw new Error(`no button ${words}`); b.click(); await still(700); },
+  view: async (v: string) => { st().setFloorView(v as never); await still(300); },
+  gone: async (id: string) => { cards = cards.filter((c) => c.id !== id); refreshNeedsYou(); await still(700); },
+  arrive: async () => { cards = [{ id: 'new', title: 'A new question', status: 'waiting', assignee: 'kelly', humanQA: [{ q: 'Can I take Friday off?', askedAt: at(0), raisedBy: 'kelly' }] }, ...cards]; refreshNeedsYou(); await still(700); },
+  close: async () => { [...document.querySelectorAll<HTMLButtonElement>('[data-wide-gone] button')].find((b) => b.textContent === 'Close')?.click(); await still(400); },
+  closing: async () => { closeAsks.forEach((cb) => cb()); closingEvents.forEach((cb) => cb({ phase: 'started', acked: 0, total: 2, waiting: ['nick', 'kelly'], confirmed: [] })); await still(900); },
   // A real press: whatever is on top at the button's middle gets it, or nothing.
-  tap: async (words: string) => { const b = [...document.querySelectorAll<HTMLButtonElement>('button')].find((x) => x.textContent?.trim() === words && x.getBoundingClientRect().width > 0); if (!b) throw new Error(`no button ${words}`); const r = b.getBoundingClientRect(); (document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) as HTMLElement | null)?.click(); await wait(700); },
-  addBusiness: async () => { window.dispatchEvent(new CustomEvent('cth:add-business', { detail: {} })); await wait(900); },
-  mailIs: async (which: 'group' | 'offer') => { mail = [which === 'group' ? group : offer]; mailEvents.forEach((cb) => cb()); refreshNeedsYou(); await wait(700); },
-  mailGone: async () => { mail = []; mailEvents.forEach((cb) => cb()); refreshNeedsYou(); await wait(700); },
+  tap: async (words: string) => { const b = [...document.querySelectorAll<HTMLButtonElement>('button')].find((x) => x.textContent?.trim() === words && x.getBoundingClientRect().width > 0); if (!b) throw new Error(`no button ${words}`); const r = b.getBoundingClientRect(); (document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) as HTMLElement | null)?.click(); await still(700); },
+  addBusiness: async () => { window.dispatchEvent(new CustomEvent('cth:add-business', { detail: {} })); await still(900); },
+  mailIs: async (which: 'group' | 'offer') => { mail = [which === 'group' ? group : offer]; mailEvents.forEach((cb) => cb()); refreshNeedsYou(); await still(700); },
+  mailGone: async () => { mail = []; mailEvents.forEach((cb) => cb()); refreshNeedsYou(); await still(700); },
   // The conversation, wide, waiting behind a wide card, as after a file over both closed.
-  behind: async () => { useStore.setState({ openWide: true, dockOpen: true, centerClaim: 'dock', sideForNow: false, aside: null } as never); await wait(400); },
-  file: async (id: string) => { st().openFileTab({ id: `/office/${id}.md`, title: id, kind: 'text', who: {} } as never); await wait(500); },
-  focusIn: async (sel: string) => { q(sel)!.focus(); await wait(60); },
+  behind: async () => { useStore.setState({ openWide: true, dockOpen: true, centerClaim: 'dock', sideForNow: false, aside: null } as never); await still(400); },
+  file: async (id: string) => { st().openFileTab({ id: `/office/${id}.md`, title: id, kind: 'text', who: {} } as never); await still(500); },
+  focusIn: async (sel: string) => { q(sel)!.focus(); await still(60); },
   // The card goes back by itself: something else, not the owner's hand, moved it.
-  backAlone: async () => { st().setWideCard(null); await wait(600); },
-  theme: async (t: string) => { document.documentElement.setAttribute('data-cth-theme', t); await wait(300); },
+  backAlone: async () => { st().setWideCard(null); await still(600); },
+  theme: async (t: string) => { document.documentElement.setAttribute('data-cth-theme', t); await still(300); },
   read: () => {
     const column = q('[data-needs-you-column]') ?? q('#cth-needs-you-column');
     const header = [...document.querySelectorAll('[data-wide-header]')].find((h) => seen(h));

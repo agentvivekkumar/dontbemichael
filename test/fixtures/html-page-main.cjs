@@ -7,8 +7,12 @@ const dir = process.argv[2];
 app.setPath('userData', path.join(dir, 'profile'));
 const { frameNavigationAllowed } = require(path.join(dir, 'guard.cjs'));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// Windows and Linux draw no frames in a hidden window (card-stays-put-main.cjs).
+const show = process.platform !== 'darwin';
+for (const flag of ['disable-renderer-backgrounding', 'disable-backgrounding-occluded-windows', 'disable-background-timer-throttling']) app.commandLine.appendSwitch(flag);
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 app.whenReady().then(async () => {
-  const win = new BrowserWindow({ width: 1100, height: 760, useContentSize: true, show: false, webPreferences: { backgroundThrottling: false } });
+  const win = new BrowserWindow({ width: 1100, height: 760, useContentSize: true, show, skipTaskbar: true, webPreferences: { backgroundThrottling: false } });
   const wc = win.webContents;
   const opened = [], asked = [];
   wc.setWindowOpenHandler(({ url }) => { opened.push(url); return { action: 'deny' }; });
@@ -29,7 +33,13 @@ app.whenReady().then(async () => {
   };
   const node = async (sel) => (await cdp('DOM.querySelector', { nodeId: (await root()).nodeId, selector: sel })).nodeId;
   const style = async (sel, name) => (await cdp('CSS.getComputedStyleForNode', { nodeId: await node(sel) })).computedStyle.find((c) => c.name === name).value;
-  const box = async (sel) => { const [x, y, , , , y2] = (await cdp('DOM.getBoxModel', { nodeId: await node(sel) })).model.border; return { x, y, height: y2 - y }; };
+  // Asked again until the page is laid out: on a slow machine its first drawing comes late.
+  const box = async (sel) => {
+    for (const end = Date.now() + 8000; ;) {
+      try { const [x, y, , , , y2] = (await cdp('DOM.getBoxModel', { nodeId: await node(sel) })).model.border; return { x, y, height: y2 - y }; }
+      catch (e) { if (Date.now() > end) throw e; await wait(50); }
+    }
+  };
   const shot = async (name) => { if (process.env.HTML_SHOTS) { await wait(200); fs.writeFileSync(path.join(process.env.HTML_SHOTS, `${name}.png`), (await wc.capturePage()).toPNG()); } };
   const out = {};
   try {
