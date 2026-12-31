@@ -7,7 +7,7 @@
 - **The people you work with can open your office.** Add someone in Settings, People, pick what they run and what they can only view, and send them a code. They see your actual office, with only their part of it.
 - **Each person decides for their own agents.** Their cards wait for them. Money and anything suspicious stay yours, and a list shows who decided what.
 - **From outside the office, only if you allow it.** What passes through our relay is encrypted, and we can't read it. See [Privacy](https://dontbemichael.com/privacy#outside).
-- **A password or card number written in an email waits for your yes.** The card marks the part that needs a look. Attached files aren't read for this.
+- **A password or card number written in an email waits for your yes.** The card marks the part that needs a look. When someone else decides for an agent, its email with one in an attached file still comes to you.
 - A slow computer's background checks get time to start, and a held calendar invite shows its place once.
 - The office itself needs a Mac, or a Linux computer with bubblewrap and socat. People can join from Mac, Windows or Linux. Invite only people you trust.
 

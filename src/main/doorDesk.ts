@@ -368,7 +368,7 @@ export class DoorDesk {
       // One held for a password, card, ID or code is the owner's to decide.
       // An email it passes on, or files it takes from the mailbox, hold words
       // nobody here has read.
-      add(p.agentId, !!p.holds?.length || !!p.forward || !!p.attachFrom?.length || aboutMoney(...says) || looksSuspicious(...says) || this.deps.suspectMail(p), () => mailNeed(p, this.deps.address?.(p.mailbox) ?? p.mailbox));
+      add(p.agentId, !!p.holds?.length || !!p.filesForOwner || !!p.forward || !!p.attachFrom?.length || aboutMoney(...says) || looksSuspicious(...says) || this.deps.suspectMail(p), () => mailNeed(p, this.deps.address?.(p.mailbox) ?? p.mailbox));
     }
     for (const h of this.deps.github()) {
       const input = textIn(h.input);

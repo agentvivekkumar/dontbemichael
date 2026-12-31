@@ -17,7 +17,7 @@ Don't Be Michael keeps its own version line, starting at 0.0.1.
 - **Setup asks which one you are.** A new install starts with Set up my business or Join an office. Someone who joins never sees the business questions.
 
 ### Changed
-- **A password or card number written in an email waits for your yes.** An email or calendar invite to someone outside the business that holds a password, a key, a card number, a government ID or an access code, also inside a link, waits on Needs you with the part marked. Bank details go as before, and attached files aren't read for this. Research's privacy filter knows more kinds of keys by their exact shape too.
+- **A password or card number written in an email waits for your yes.** An email or calendar invite to someone outside the business that holds a password, a key, a card number, a government ID or an access code, also inside a link, waits on Needs you with the part marked. Bank details go as before, and an attached file doesn't hold a send. When a card has files, one that holds any of these, or a document the app can't read, stays the owner's card, whoever runs the agent. Photos aren't read. Research's privacy filter knows more kinds of keys by their exact shape too.
 
 ### Fixed
 - **A busy computer's checks get time to start.** When Claude needed half a minute to start, the app gave up on its short background checks just before it was ready. A reply then showed "parts not checked" or was held for Michael, and a card that asks to run a command had no plain words. Every check now waits about 50 seconds for Claude to start.

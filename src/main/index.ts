@@ -85,7 +85,7 @@ import { parseRoleLine, workStyleBody } from '../shared/agentProfile';
 import type { PulseView } from '../shared/pulseView';
 import { DoorDesk, withAnswer } from './doorDesk';
 import { cantHost, type CantHost } from './doorHost';
-import { dropCopies } from './steadyFile';
+import { dropCopies, readBytes } from './steadyFile';
 import { DoorServer } from './doorServer';
 import { RelayWait } from './relayWire';
 import { localNets } from './doorWire';
@@ -2375,6 +2375,11 @@ async function documentText(path: string, limitMs?: number, display = false): Pr
 
 /** A saved attachment's text, within a minute so the save answers in time. */
 const attachmentText = (path: string): Promise<string | null> => documentText(path, 60_000);
+/** The text of a document that goes with an email, from a private copy. */
+async function outgoingText(f: { name: string; bytes: Buffer }): Promise<string | null> {
+  const home = readConfig().harnessHome;
+  return home ? readBytes(expandTilde(home), f.name, f.bytes, (copy) => documentText(copy, 20_000)) : null;
+}
 
 const integrationBroker = new IntegrationBroker({
   getRecord: integrations.getRecord,
@@ -2425,7 +2430,7 @@ const integrationBroker = new IntegrationBroker({
     log: (line) => console.log(line)
   }, agentId, op, body) : undefined,
   google: SHOW_GOOGLE ? (agentId, op, body) => handleGoogleRequest(googleRequestDeps(), agentId, op, body) : undefined,
-  mail: SHOW_MAILBOXES ? (agentId, op, body) => handleMailRequest(mailService, { outgoing: outgoingFiles, memberFolder: attachmentFolder, documentText: attachmentText, getConfig: () => readConfig(), audit: (event) => { try { hive.appendLog(event); } catch { /* best-effort */ } }, organized: (moved) => hive.recordOrganized(moved), proposals: mailApprovals, fitCheck: standingFit, ...(replyChecker ? { replyCheck: replyChecker } : {}), present: memberPresent, log: (line) => console.log(line), tellMichael: (subject, text) => { if (hive.enabled()) hive.send({ to: hiveGodId(), act: 'inform', subject, body: text }, 'mail'); }, holds: mailHolds, isMichael: (id) => id === hiveGodId() || id === 'god', michaelName: () => foundationsNameOf(hiveGodId()), agentName: (id) => foundationsNameOf(id) }, agentId, op, body) : undefined
+  mail: SHOW_MAILBOXES ? (agentId, op, body) => handleMailRequest(mailService, { outgoing: outgoingFiles, memberFolder: attachmentFolder, documentText: attachmentText, fileText: outgoingText, getConfig: () => readConfig(), audit: (event) => { try { hive.appendLog(event); } catch { /* best-effort */ } }, organized: (moved) => hive.recordOrganized(moved), proposals: mailApprovals, fitCheck: standingFit, ...(replyChecker ? { replyCheck: replyChecker } : {}), present: memberPresent, log: (line) => console.log(line), tellMichael: (subject, text) => { if (hive.enabled()) hive.send({ to: hiveGodId(), act: 'inform', subject, body: text }, 'mail'); }, holds: mailHolds, isMichael: (id) => id === hiveGodId() || id === 'god', michaelName: () => foundationsNameOf(hiveGodId()), agentName: (id) => foundationsNameOf(id) }, agentId, op, body) : undefined
 });
 
 /** Absolute path to the bundled md-git MCP server (same place as md-mail's). */

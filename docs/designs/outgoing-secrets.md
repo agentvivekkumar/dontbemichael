@@ -49,7 +49,9 @@ it may be the correction.
 
 ## Known limits
 
-- Attachments and the original text of a forwarded email are not read.
+- Attachments and the original text of a forwarded email are not read to hold a send. When a card with files is made, the
+  files are read for who decides it: one that holds any of these, or a document that can't be read, stays the owner's
+  card. Photos are not read.
 - Patterns read shapes. "Your door code for the flat is 4471" and a password written in plain words
   or split up pass.
 - A bare "Password: ..." right under a meeting link reads as that meeting's passcode.

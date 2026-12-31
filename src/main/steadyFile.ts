@@ -29,11 +29,15 @@ export function readInPlace(path: string, max: number): Buffer | null {
  *  takes a path would open the file by its name again. */
 export async function readCopy<T>(home: string, path: string, max: number, read: (copy: string) => Promise<T>): Promise<T | null> {
   const bytes = readInPlace(path, max);
-  if (!bytes) return null;
+  return bytes && readBytes(home, path, bytes, read);
+}
+
+/** The same for bytes already read. `name` gives the copy its ending. */
+export async function readBytes<T>(home: string, name: string, bytes: Buffer, read: (copy: string) => Promise<T>): Promise<T> {
   const dir = join(privateRoot(home), 'reading', randomBytes(12).toString('hex'));
   try {
     mkdirSync(dir, { recursive: true, mode: 0o700 });
-    const copy = join(dir, `file${extname(path)}`);
+    const copy = join(dir, `file${extname(name)}`);
     writeFileSync(copy, bytes, { mode: 0o600, flag: 'wx' });
     return await read(copy);
   } finally { rmSync(dir, { recursive: true, force: true }); }
