@@ -122,9 +122,11 @@ export class CalendarHeldStore {
       this.expire();
       const kept = this.list.find((h) => same(input, h));
       if (kept) {
-        // Its one card says when the event is now.
-        if (input.event && kept.state === 'waiting' && JSON.stringify(input.event) !== JSON.stringify(kept.event)) {
-          kept.event = input.event;
+        // Its one card says when the event is now, and what it holds now:
+        // Approve refuses words the card does not show (outgoing-secrets.md).
+        const now = { event: input.event ?? kept.event, holds: input.holds, says: input.says };
+        if (kept.state === 'waiting' && JSON.stringify(now) !== JSON.stringify({ event: kept.event, holds: kept.holds, says: kept.says })) {
+          Object.assign(kept, now);
           try { this.save(); } catch { /* shown; Approve checks the time again */ }
           this.deps.changed();
         }

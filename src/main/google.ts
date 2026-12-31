@@ -384,7 +384,8 @@ export async function handleGoogleRequest(deps: GoogleRequestDeps, agentId: stri
           if (held.length) {
             out.guests_not_invited = held;
             if (mode !== 'draft') {
-              const says = holds.length ? heldWordsShown(words, words.summary ?? '', {}) : undefined;
+              // An invite's card has the event's place in a row of its own.
+              const says = holds.length ? heldWordsShown(words, words.summary ?? '', { location: words.location ?? '' }) : undefined;
               const kept = !!r?.id && hold(deps, { agentId, accountId: acct.id, account: acct.email, calendarId: calRaw, eventId: r.id, title: String(e.body!.summary ?? ''), ...(r.htmlLink ? { link: r.htmlLink } : {}), event: eventNow({ start: e.body!.start as GEvent['start'], end: e.body!.end as GEvent['end'], location: e.body!.location as string | undefined, recurrence: e.body!.recurrence as string[] | undefined, ...r }), kind: 'invite', what: { invite: held }, notify: sendUpdates(body) === 'all', ...(holds.length ? { holds } : {}), ...(says ? { says } : {}) });
               const cause = holds.length ? `The event holds ${heldWords(holds)}` : 'Your email is set to Send on approval';
               out.why = kept
