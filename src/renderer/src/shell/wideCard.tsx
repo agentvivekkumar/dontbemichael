@@ -76,6 +76,16 @@ function WideSlotOn({ wide, title, pin, children }: { wide: FoldWide; title: str
         if (!node.contains(document.activeElement)) node.querySelector<HTMLElement>('[data-wide-button]')?.focus({ preventScroll: true });
       });
     }
+    // Gone back by itself, into a column that is only now coming back in reach:
+    // what had the focus takes it again, or the card's header when it folded,
+    // unless something else took it meanwhile.
+    if (goingBack && hadFocus) {
+      const lost = (): boolean => !document.activeElement || document.activeElement === document.body;
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (lost() && hadFocus.isConnected) hadFocus.focus({ preventScroll: true });
+        if (lost()) node.querySelector<HTMLElement>('.cth-askme-head')?.focus({ preventScroll: true });
+      }));
+    }
     const byHand = goingBack && useStore.getState().wideCardBack?.key === wide.key;
     // Back by the owner's hand: open in the column, focus on its header (M7).
     if (byHand) pinRef.current();

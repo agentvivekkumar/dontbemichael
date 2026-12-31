@@ -680,13 +680,6 @@ export function App() {
           <div style={{ display: closingOpen || barHidden ? 'none' : 'contents' }}>
             <BottomBar />
           </div>
-          {closingOpen && closingBar}
-          {addBusiness && (
-            <OnboardingWizard
-              onComplete={() => setAddBusiness(null)}
-              add={{ draft: addBusiness.draft, openBusinessName: config.businessName ?? '', onClose: () => setAddBusiness(null) }}
-            />
-          )}
         </div>
 
         {columnFull && (
@@ -736,6 +729,20 @@ export function App() {
         {columnShown && railed && (columnOff ? <div aria-hidden style={{ width: RAIL_W + 6, flexShrink: 0 }} /> : <NeedsYouRail />)}
         <CenterHosts center={center} />
         <WideCardNote />
+        {/* Outside the stage, which goes out of reach while anything is open
+            wide: inside it, Cancel took no clicks and they landed on the card
+            underneath. It sits over the office, or over the wide card. */}
+        {closingOpen && (
+          <div style={{ position: 'absolute', insetBlock: 0, insetInlineStart: 0, insetInlineEnd: columnShown && !center ? columnW + 10 : 0, pointerEvents: 'none' }}>
+            {closingBar}
+          </div>
+        )}
+        {addBusiness && (
+          <OnboardingWizard
+            onComplete={() => setAddBusiness(null)}
+            add={{ draft: addBusiness.draft, openBusinessName: config.businessName ?? '', onClose: () => setAddBusiness(null) }}
+          />
+        )}
         {wide && <div aria-hidden style={{ width: sidebarWidth + 6, flexShrink: 0 }} />}
       </div>
 

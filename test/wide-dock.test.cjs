@@ -59,6 +59,8 @@ test('another view while the 1:1 is wide shows that view, and the office brings 
   assert.deepEqual(rule.viewChangedPatch(at({ floorView: 'tasks', sideForNow: true, aside: 'view' }), at({ sideForNow: true, aside: 'view' })), { sideForNow: false, aside: null });
   assert.equal(rule.viewChangedPatch(at({ floorView: 'tasks', sideForNow: true }), at({ sideForNow: true })), null, 'the owner put it at the side');
   assert.equal(rule.viewChangedPatch(at(), at({ dockFocus: 'x' })), null, 'the same view');
+  const wideCard = { key: 'mail:1', asideForFile: false };
+  assert.deepEqual(rule.viewChangedPatch(at({ rightColumn: 'board', wideCard }), at({ rightColumn: 'board', wideCard, floorView: 'tasks' })), { sideForNow: true, aside: 'view' }, 'waiting behind a wide card, it does not cover the view either');
   assert.equal(rule.viewChangedPatch(at({ openWide: false }), at({ openWide: false, floorView: 'tasks' })), null, 'at the side it stays');
 });
 

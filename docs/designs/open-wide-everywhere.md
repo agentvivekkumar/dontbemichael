@@ -95,7 +95,8 @@ What each one holds:
   Unsaved Edit              | "Discard changes to {name}?" before anything replaces it
   Card taken back           | kept with Copy text and Close if the owner had typed (2A)
   Office closing or opening | read only, as in the column
-  Tasks, Pulse, Settings    | the wide card is put away; people and Michael come back wide after
+  Tasks, Pulse              | the wide card is put away; people and Michael come back wide after
+  Settings                  | a window over everything; what was open wide is still there after
 ```
 
 ## Journey

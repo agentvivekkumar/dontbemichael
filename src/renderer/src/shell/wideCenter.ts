@@ -76,13 +76,14 @@ export function fileClosedPatch(s: { aside: Aside }, viewAfter: string): { sideF
   return s.aside === 'file' && viewAfter !== 'file' ? { sideForNow: false, aside: null } : null;
 }
 
-/** Another view picked while the conversation is wide shows that view: the
- *  conversation steps aside, and the office brings it back. */
+/** Another view picked while the conversation is wide, or waits behind a wide
+ *  card that this view puts away, shows that view: the conversation steps
+ *  aside, and the office brings it back. */
 export function viewChangedPatch(before: CenterState, after: CenterState & { aside: Aside }): { sideForNow: boolean; aside: Aside } | null {
   if (before.floorView === after.floorView) return null;
   if (after.floorView === 'office') return after.aside === 'view' ? { sideForNow: false, aside: null } : null;
   if (after.floorView === 'file') return fileShownPatch(after);
-  return centerOf(before) === 'dock' && centerOf(after) === 'dock' ? { sideForNow: true, aside: 'view' } : null;
+  return centerOf(after) === 'dock' ? { sideForNow: true, aside: 'view' } : null;
 }
 
 /** Where everything wide sits, under the top bar (wide panel WD2). */

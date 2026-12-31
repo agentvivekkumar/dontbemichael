@@ -17,6 +17,16 @@ const cases = {
   question: [[`openCard('many')`, `type('${own}', 'Tuesday please')`, "pick('.cth-sides .cth-askme-chip')"], ['back()'], ["openCard('many')"], ['pill()'], ["openCard('many')", 'arrive()'], ["gone('many')"], ['close()'], ["openCard('choice')", "gone('choice')"]],
   mail: [["openCard('mail')", "type('.cth-sides [data-side=write] textarea', 'Hi Dana, changed')"], ['back()']],
   memory: [["person('nick')", 'sideButton()'], ['esc()'], ["person('kelly')"], ['back()'], ["person('nick')"], ['sideButton()', 'pill()'], ['dock(true)'], ["view('tasks')"], ["view('office')"]],
+  closing: [["openCard('many')", 'closing()'], ["tap('Cancel and go back to work')"]],
+  closingPanel: [["person('nick')", 'sideButton()', 'closing()'], ["tap('Cancel and go back to work')"]],
+  business: [["openCard('many')", 'addBusiness()']],
+  behind: [["openCard('many')", 'behind()'], ["view('tasks')"], ["view('office')"], ["openCard('many')", 'behind()', "file('one')"]],
+  behindFile: [["file('one')", "openCard('many')", 'behind()'], ["file('two')"]],
+  people: [["mailIs('group')", "openCard('mail')", "pick('[data-mail-card] button[aria-label*=\"Dana\"]')"], ['mailGone()']],
+  files: [["mailIs('group')", "openCard('mail')", "pick('[data-mail-card] button[title*=\"days.pdf\"]')"], ['mailGone()']],
+  standing: [["mailIs('offer')", "openCard('mail')", "pick('[data-mail-card] input[type=checkbox]')"], ['mailGone()']],
+  untouched: [["mailIs('group')", "openCard('mail')"], ['mailGone()']],
+  focus: [["openCard('many')", `focusIn('${own}')`, 'backAlone()'], ["openCard('many')", 'behind()', 'back()']],
   edit: [["person('nick')", 'sideButton()', 'edit()', "type('[role=dialog] textarea', 'Also call the bakery')", 'pill()'], ["press('Keep editing')"], ['pill()', "press('Discard')"]]
 };
 const run = async (name) => {

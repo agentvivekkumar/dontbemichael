@@ -43,12 +43,22 @@ const config = {
 };
 // What the preload answers with a list, so an empty office answers with none.
 const lists = new Set(['agentsStopped', 'areaHeld', 'areasFreshDue', 'askFiles', 'connectorsPendingRestarts', 'degradedNotices', 'doorConversation', 'drainPendingHires', 'hiveHistory', 'hiveInbox', 'hiveLog', 'hiveOwnerRequests', 'integrationsList', 'integrationsTemplates', 'kgList', 'listCalendarHeld', 'listGitHubHeld', 'listMailProposals', 'listMailStanding', 'listMemberAsks', 'listMissions', 'listScheduleRequests', 'mailRecentSends', 'memoryResetFolders', 'personAllowed', 'personAsksHeld', 'personAsksPending', 'pulseHeld', 'pulseLearned', 'quickbooksRoleDefaults', 'recentDecisions', 'researchKept', 'runCompareLastRuns', 'runCompareSuggestions', 'silentList', 'toolsStatus']);
+const closeAsks = new Set<() => void>(), closingEvents = new Set<(e: unknown) => void>(), mailEvents = new Set<() => void>();
+let cancelled = 0;
+// Emails with something to pick and nothing to type: a group with files, and an offer to send without asking.
+const group = { ...mail[0], id: 'g1', to: '', cc: undefined, subject: 'New delivery days', body: 'We now deliver on Tuesdays.', offersTimes: undefined, parts: undefined, promises: undefined,
+  people: [{ email: 'dana@bakery.example', name: 'Dana' }, { email: 'sam@cafe.example', name: 'Sam' }], files: { items: [{ from: '/office/prices.pdf', name: 'prices.pdf', size: 2000 }, { from: '/office/days.pdf', name: 'days.pdf', size: 2000 }] } } as unknown as MailProposal;
+const offer = { ...mail[0], id: 'o1', offersTimes: undefined, offerStanding: 'Delivery day notes' } as unknown as MailProposal;
 const base: Record<string, unknown> = {
   platform: 'darwin', rosterReadSync: () => ({ agents, archived: [], restorable: [], queues: {}, selectedId: 'god' }), harnessHomeSync: () => '/office',
   getConfig: () => quiet(config), updateConfig: () => quiet(config), hiveRegistry: () => quiet({ agents: { god: { name: 'Morgan', isGod: true } } }),
   hiveTasks: () => quiet({ tasks: JSON.parse(JSON.stringify(cards)) }), mailProposals: () => quiet([...mail]), listMailProposals: () => quiet([...mail]),
   mailProposalState: () => quiet(null), askFileNames: () => quiet({}), doorState: () => quiet({ doors: [], joining: [], others: [], elsewhere: [] }),
-  pathForFile: () => ''
+  pathForFile: () => '',
+  onCloseRequested: (cb: () => void) => { closeAsks.add(cb); return () => closeAsks.delete(cb); },
+  onClosingTime: (cb: (e: unknown) => void) => { closingEvents.add(cb); return () => closingEvents.delete(cb); },
+  onMailProposalsUpdated: (cb: () => void) => { mailEvents.add(cb); return () => mailEvents.delete(cb); },
+  startClosingTime: () => quiet({ ok: true }), cancelClose: () => { cancelled += 1; return quiet(); }
 };
 (window as unknown as { cth: unknown }).cth = new Proxy(base, { get: (t, k: string) => { return k in t ? t[k] : () => quiet(lists.has(k) ? [] : null); } });
 
@@ -77,6 +87,18 @@ const box = (el: Element | null | undefined) => { if (!el) return null; const r 
   gone: async (id: string) => { cards = cards.filter((c) => c.id !== id); refreshNeedsYou(); await wait(700); },
   arrive: async () => { cards = [{ id: 'new', title: 'A new question', status: 'waiting', assignee: 'kelly', humanQA: [{ q: 'Can I take Friday off?', askedAt: at(0), raisedBy: 'kelly' }] }, ...cards]; refreshNeedsYou(); await wait(700); },
   close: async () => { [...document.querySelectorAll<HTMLButtonElement>('[data-wide-gone] button')].find((b) => b.textContent === 'Close')?.click(); await wait(400); },
+  closing: async () => { closeAsks.forEach((cb) => cb()); closingEvents.forEach((cb) => cb({ phase: 'started', acked: 0, total: 2, waiting: ['nick', 'kelly'], confirmed: [] })); await wait(900); },
+  // A real press: whatever is on top at the button's middle gets it, or nothing.
+  tap: async (words: string) => { const b = [...document.querySelectorAll<HTMLButtonElement>('button')].find((x) => x.textContent?.trim() === words && x.getBoundingClientRect().width > 0); if (!b) throw new Error(`no button ${words}`); const r = b.getBoundingClientRect(); (document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) as HTMLElement | null)?.click(); await wait(700); },
+  addBusiness: async () => { window.dispatchEvent(new CustomEvent('cth:add-business', { detail: {} })); await wait(900); },
+  mailIs: async (which: 'group' | 'offer') => { mail = [which === 'group' ? group : offer]; mailEvents.forEach((cb) => cb()); refreshNeedsYou(); await wait(700); },
+  mailGone: async () => { mail = []; mailEvents.forEach((cb) => cb()); refreshNeedsYou(); await wait(700); },
+  // The conversation, wide, waiting behind a wide card, as after a file over both closed.
+  behind: async () => { useStore.setState({ openWide: true, dockOpen: true, centerClaim: 'dock', sideForNow: false, aside: null } as never); await wait(400); },
+  file: async (id: string) => { st().openFileTab({ id: `/office/${id}.md`, title: id, kind: 'text', who: {} } as never); await wait(500); },
+  focusIn: async (sel: string) => { q(sel)!.focus(); await wait(60); },
+  // The card goes back by itself: something else, not the owner's hand, moved it.
+  backAlone: async () => { st().setWideCard(null); await wait(600); },
   theme: async (t: string) => { document.documentElement.setAttribute('data-cth-theme', t); await wait(300); },
   read: () => {
     const column = q('[data-needs-you-column]') ?? q('#cth-needs-you-column');
@@ -90,7 +112,9 @@ const box = (el: Element | null | undefined) => { if (!el) return null; const r 
       column: box(column), sides, boardSeen: seen(card('short')), pill: pill ? { waiting: Number(/\d+/.exec(pill.textContent ?? '')?.[0] ?? 0), off: !!pill.closest('[inert]') } : null,
       typed: [...document.querySelectorAll('textarea')].map((x) => x.value).filter(Boolean), picked: document.querySelectorAll('.cth-askme-chip.is-on, .cth-askme-opt.is-on').length,
       questions: document.querySelectorAll('.cth-askme-card.is-open .cth-askme-chip').length, gone: q('[data-wide-gone] [role="alert"]')?.textContent ?? null, note: st().wideCardNote?.text ?? null,
-      saved: localStorage.getItem('cth.openWide'), asked: /Discard changes to/.test(document.body.innerText)
+      saved: localStorage.getItem('cth.openWide'), asked: /Discard changes to/.test(document.body.innerText),
+      bar: !!q('[data-closing-bar]'), barFocused: !!document.activeElement?.closest('[data-closing-bar]'), cancelled, setup: seen(q('.cth-onb-glow')?.parentElement ?? null) && !!document.elementFromPoint(640, 400)?.closest('.cth-onb-glow, .cth-onb-glow ~ *'),
+      focus: { lost: !document.activeElement || document.activeElement === document.body, inCard: !!document.activeElement?.closest('[data-askme-id="many"]'), inDock: !!document.activeElement?.closest('#cth-dock-center') }
     };
   }
 };

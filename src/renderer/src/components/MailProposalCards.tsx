@@ -155,7 +155,10 @@ function ProposalCard({ p, all, refresh, look: lk, hide, fold: f, gone = false }
   // Open wide (needs-you-card-wide.md): the reading layout, and when the card
   // left the board meanwhile, why, with the owner's text to copy (2A).
   const wide = !!f.wide?.on;
-  const edited = subject !== p.subject || body !== p.body || !!note.trim() || !!whyNot.trim();
+  // People and files taken off, and the offer ticked or reworded, count as much
+  // as typed words.
+  const edited = subject !== p.subject || body !== p.body || !!note.trim() || !!whyNot.trim()
+    || keptPeople.length < people.length || kept.length < files.length || standOn || kind !== (p.offerStanding ?? '');
   const goneLine = useGoneLine(gone, edited,
     async () => goneReason(await window.cth.mailProposalState(p.id)),
     (r) => (r === 'answered' ? t('askMe.wideGoneAnswered', { godName }) : t('askMe.wideGoneTook', { name })));

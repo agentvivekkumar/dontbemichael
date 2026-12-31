@@ -101,5 +101,24 @@ test('everything opens wide in one place, one way back, and nothing typed is los
     assert.deepEqual([r.edit[0].asked, words(r.edit[0]), r.edit[0].boardSeen], [true, true, false]);
     assert.deepEqual([r.edit[1].asked, words(r.edit[1]), r.edit[1].boardSeen], [false, true, false], 'Keep editing');
     assert.deepEqual([r.edit[2].asked, words(r.edit[2]), r.edit[2].boardSeen], [false, false, true], 'Discard');
+
+    // Closing time and a new business sit over whatever is open wide, and take
+    // the clicks: inside the office behind it, Cancel did nothing.
+    for (const c of [r.closing, r.closingPanel]) {
+      wide(c[0], 'closing time'); assert.deepEqual([c[0].bar, c[0].barFocused, c[0].cancelled], [true, true, 0]);
+      wide(c[1], 'cancelled'); assert.deepEqual([c[1].bar, c[1].cancelled], [false, 1], 'Cancel was pressed, not the card under it');
+    }
+    assert.equal(r.business[0].setup, true, 'the new business is on top and in reach');
+
+    // Michael's conversation waiting behind a wide card never covers what is picked next.
+    side(r.behind[1], 'Tasks'); wide(r.behind[2], 'and the office brings it back');
+    side(r.behind[3], 'a file'); wide(r.behindFile[0], 'a card over a file'); side(r.behindFile[1], 'another file');
+
+    // Picks count as edits when a member takes the email back.
+    for (const k of ['people', 'files', 'standing']) { wide(r[k][1], k); assert.match(r[k][1].gone ?? '', /Your edits were not sent/, k); }
+    side(r.untouched[1], 'nothing changed'); assert.ok(r.untouched[1].note, 'and it says why');
+
+    // A card that goes back by itself keeps the keyboard where it was; what still holds the center takes it.
+    assert.deepEqual(r.focus.map((s) => s.focus), [{ lost: false, inCard: true, inDock: false }, { lost: false, inCard: false, inDock: true }]);
   } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); }
 });

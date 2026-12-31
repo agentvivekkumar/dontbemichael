@@ -1028,7 +1028,8 @@ function newQueuedId(): string {
 function fileTakesCenter(s: CenterState & { fileOpened: { seq: number } | null }, id: string): Partial<Pick<State, 'sideForNow' | 'aside' | 'fileOpened' | 'wideCard'>> {
   // A wide Needs you card goes to the side for now too (needs-you-card-wide.md, M6).
   const card = cardFileShownPatch(s.wideCard) ?? {};
-  const patch = fileShownPatch(s);
+  // And so does what waits behind that card, or it would cover the file.
+  const patch = fileShownPatch({ ...s, ...card });
   return patch ? { ...patch, ...card, fileOpened: { id, seq: (s.fileOpened?.seq ?? 0) + 1 } } : card;
 }
 
