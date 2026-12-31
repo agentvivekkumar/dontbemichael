@@ -123,7 +123,7 @@ test('a Windows transcript path matches the projects folder whatever its letter 
 test('Edit agent opened the normal way is as before; a suggestion only fills the box (regression D6)', () => {
   // Value: protects=D6's contract; fails_when=a plain open gets a change, the box runs by itself, or the change survives closing; why_new=D6; seam=source; no_claim=the rendered dialog
   const panel = read('src/renderer/src/components/AgentDetailPanel.tsx');
-  assert.match(panel, /onEdit=\{\(\) => setEditOpen\(true\)\}/, 'the profile\'s Edit passes no change');
+  assert.match(panel, /onEdit=\{EMPLOYEE \? undefined : \(\) => setEditOpen\(true\)\}/, 'the profile\'s Edit passes no change');
   assert.match(panel, /onClose=\{\(\) => \{ setEditOpen\(false\); setEditEngine\(false\); setEditChange\(undefined\); \}\} engineOpen=\{editEngine\} initialChange=\{editChange\}/);
   assert.match(panel, /setEditChange\(editRequest\.change\); setEditOpen\(true\); clearEditRequest\(\);/);
   const modal = read('src/renderer/src/components/EditAgentModal.tsx');

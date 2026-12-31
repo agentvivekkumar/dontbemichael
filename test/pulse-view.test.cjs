@@ -21,7 +21,7 @@ const en = JSON.parse(read('src/renderer/src/i18n/locales/en.json'));
 test('Pulse is a fixed view tab after Tasks, and takes the whole window', () => {
   // Value: protects=D5 location and name, the owner's 2026-10-15 ask (no Needs you column or bottom bar on Pulse); fails_when=the tab moves, is renamed, or the column or bottom bar shows on Pulse; why_new=design D5; seam=none; no_claim=pixel layout (visual QA after build)
   const top = read('src/renderer/src/shell/TopBar.tsx');
-  assert.match(top, /tab\('tasks', t\('floorView\.tasks'\)\)\}\s*\{tab\('pulse', t\('floorView\.pulse'\)\)\}\s*\{SHOW_WHO_TALKS && tab\('graph'/);
+  assert.match(top, /tab\('tasks', t\('floorView\.tasks'\)\)\}\s*\{tab\('pulse', t\('floorView\.pulse'\)\)\}\s*\{SHOW_WHO_TALKS && !EMPLOYEE && tab\('graph'/);
   assert.equal(en.floorView.pulse, 'Pulse');
   const app = read('src/renderer/src/App.tsx');
   assert.match(app, /const columnView = floorView === 'office' \|\| floorView === 'file';\s*const columnShown = columnOpen && columnView;/);
@@ -178,7 +178,7 @@ test('Pulse offers Today, This week and This month from one list, main and the s
   assert.match(view, /PERIODS\.includes\(v as Period\) \? \(v as Period\) : 'this-week'/, 'a stored Last week or Last 4 weeks opens This week');
   const main = read('src/main/index.ts');
   assert.doesNotMatch(main, /PULSE_PERIODS/);
-  assert.match(main, /pulse\.snapshot\(isPeriod\(period\) \? period : 'this-week', compare === true\)/, 'a bad period is This week, anything but true is off');
+  assert.match(main, /pulseNow\(isPeriod\(period\) \? period : 'this-week', compare === true\)/, 'a bad period is This week, anything but true is off');
   assert.match(view, /t\(`pulse\.learning\.sub\.\$\{s\.period\}`\)/);
   assert.doesNotMatch(view, /const span = |const off = |learn\.weeks|view\.weeks|<WeekLine /, 'no week slicing in the screen');
 });
@@ -255,7 +255,7 @@ test('emails sent says how many went out approved without edits, and only once a
   // Value: protects=the owner's 2026-10-19 wording ("as written" read as jargon; "0 as written" said nothing at zero); fails_when=the second part returns at zero or the old words come back; why_new=owner ask 2026-10-19; seam=none
   assert.equal(en.pulse.outcome.sent, 'emails sent for you, {{sub}} approved without edits');
   assert.equal(en.pulse.outcome.sentNone, 'emails sent for you');
-  assert.match(view, /t\(o\.kind === 'sent' && o\.total === 0 \? 'pulse\.outcome\.sentNone' : `pulse\.outcome\.\$\{o\.kind\}`, \{ sub: o\.sub \?\? 0 \}\)/);
+  assert.match(view, /t\(o\.kind === 'sent' && \(o\.total === 0 \|\| EMPLOYEE\) \? 'pulse\.outcome\.sentNone' : `pulse\.outcome\.\$\{o\.kind\}`, \{ sub: o\.sub \?\? 0 \}\)/);
 });
 
 test('before advice, Pulse shows what the rules see so far under a bold line, as facts with nothing to apply (owner, 2026-10-19)', () => {

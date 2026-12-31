@@ -13,9 +13,10 @@ import { REPO_URL } from './updateState';
  * person's report can be matched to the automatic issue
  * (docs/designs/auto-report-failures.md, E7): 12 hex characters each, at most 5;
  * and how much memory the office used (shared/officeMemory.ts memoryLine,
- * owner 2026-12-16), numbers only.
+ * owner 2026-12-16), numbers only; and, from someone who works in an office on
+ * another computer, those fixed words (owner, 2026-12-31).
  */
-export function reportProblemUrl(p: { appVersion: string; platform: string; arch: string; osVersion?: string; fingerprints?: readonly string[]; memory?: string | null }): string {
+export function reportProblemUrl(p: { appVersion: string; platform: string; arch: string; osVersion?: string; fingerprints?: readonly string[]; memory?: string | null; employee?: boolean }): string {
   const os = p.platform === 'darwin' ? (p.arch === 'arm64' ? 'macOS (Apple Silicon)' : 'macOS (Intel)')
     : p.platform === 'win32' ? 'Windows'
     : p.platform === 'linux' ? 'Linux'
@@ -25,6 +26,7 @@ export function reportProblemUrl(p: { appVersion: string; platform: string; arch
   if (p.osVersion) q.set('os-version', p.osVersion.slice(0, 40));
   const fps = (p.fingerprints ?? []).filter((f) => /^[0-9a-f]{12}$/.test(f)).slice(0, 5);
   const logs = [
+    ...(p.employee ? ["From an employee's window"] : []),
     ...(fps.length ? [`Recent automatic reports: ${fps.join(', ')}`] : []),
     // Only the line memoryLine writes: words, numbers and units, nothing else.
     ...(p.memory && /^Office memory: [\w .,();]+$/.test(p.memory) && p.memory.length <= 300 ? [p.memory] : [])

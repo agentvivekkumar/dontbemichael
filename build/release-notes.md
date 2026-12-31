@@ -1,4 +1,5 @@
-- **Find words in an open file or email with Cmd+F.**
-- Long files open in about a second.
-- The office takes clicks again after a wide Needs you card.
-- Setup asks before sharing business details in the EU and the UK.
+- **Long questions open wide, with your answers beside them.**
+- Research can hand a public file to a teammate.
+- An HTML file opens as a page.
+- Waiting is not a loop, and one yes is enough.
+- Files reach teammates if the app is in your home folder.

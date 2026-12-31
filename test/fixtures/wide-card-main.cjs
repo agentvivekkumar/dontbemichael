@@ -5,16 +5,30 @@ const { app, BrowserWindow } = require('electron');
 const path = require('node:path');
 app.setPath('userData', path.join(process.argv[2], 'profile'));
 app.on('window-all-closed', () => {});
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+// Windows and Linux draw no frames in a hidden window (card-stays-put-main.cjs).
+const show = process.platform !== 'darwin';
+for (const flag of ['disable-renderer-backgrounding', 'disable-backgrounding-occluded-windows', 'disable-background-timer-throttling']) app.commandLine.appendSwitch(flag);
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+// In the page: until nothing has moved for three frames, as a move outlasts any guessed time on a slow machine.
+const STILL = `(async () => {
+  const end = Date.now() + 8000;
+  const moving = () => document.getAnimations().some((a) => a.constructor === Animation && a.playState === 'running');
+  for (let calm = 0; calm < 3; calm = moving() ? 0 : calm + 1) {
+    if (Date.now() > end) throw new Error('it never stopped moving');
+    await new Promise((done, fail) => { const late = setTimeout(() => fail(new Error('the window draws no frames')), 8000); requestAnimationFrame(() => { clearTimeout(late); done(); }); });
+  }
+})()`;
 app.whenReady().then(async () => {
-  const win = new BrowserWindow({ width: 1300, height: 900, show: false, webPreferences: { backgroundThrottling: false } });
+  const win = new BrowserWindow({ width: 1300, height: 900, show, skipTaskbar: true, webPreferences: { backgroundThrottling: false } });
   win.webContents.on('console-message', (_e, level, message) => { if (level >= 2) process.stderr.write(`[page] ${message}\n`); });
   const run = (js) => win.webContents.executeJavaScript(js);
+  const wait = async (ms) => { await pause(ms); await run(STILL); };
   const read = () => run('wideTest.read()');
   const steps = {};
   try {
     await win.loadFile(path.join(process.argv[2], 'page.html'));
-    for (let i = 0; i < 50 && !(await run('wideTest.ready()')); i++) await wait(100);
+    for (let i = 0; i < 50 && !(await run('wideTest.ready()')); i++) await pause(100);
     steps.start = await read();
     // Open wide and type: the same card, now in the center.
     await run("wideTest.open('p1')"); await wait(450);
@@ -50,12 +64,11 @@ app.whenReady().then(async () => {
     await run("wideTest.open('p3')"); await wait(450);
     await run('wideTest.setState(null)'); await run('wideTest.list([])'); await wait(400);
     steps.quiet = await read();
-    // The indigo row stands where the card was, and brings it back.
+    // The Needs you button at the top sends the card back to its place.
     await run("wideTest.list(['p4'])"); await wait(200);
     await run("wideTest.open('p4')"); await wait(450);
-    steps.row = await read();
-    await run('wideTest.clickRow()'); await wait(600);
-    steps.rowBack = await read();
+    await run('wideTest.pill()'); await wait(600);
+    steps.pillBack = await read();
     // A file opened while the card is wide puts it aside; closing the file brings it back.
     await run("wideTest.open('p4')"); await wait(450);
     await run('wideTest.openFile()'); await wait(450);

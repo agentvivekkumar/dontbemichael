@@ -4,7 +4,8 @@ import { PixelButton } from './PixelButton';
 import { AgentAvatar } from './AgentAvatar';
 import { askHeadline } from './askHeadline';
 import { DeptTag } from './MemberDept';
-import { FoldBody, FoldHeader, foldCardClass, foldCardStyle, type FoldControl } from './AskCardFold';
+import { FoldBody, FoldHeader, foldCardClass, foldCardStyle, wideLine, type FoldControl } from './AskCardFold';
+import { WideSlot } from '@/shell/wideCard';
 import { JobChangeReview, type ReviseOk } from './JobChangeReview';
 import { jobLinesView } from './WorkStyleUpdateCards';
 import { useStore, type Agent } from '@/store/store';
@@ -66,18 +67,22 @@ export function JobChangeAskCard({ rowKey, member, duty, q, hidden, fold, dept, 
     ? <PixelButton variant="primary" size="sm" disabled={busy} onClick={() => void answer(t('jobChange.askOneTimeAnswer', { name }))}>{t('jobChange.askNotNow')}</PixelButton>
     : <PixelButton variant="primary" size="sm" disabled={busy} onClick={() => void answer(t('jobChange.askCoveredAnswer', { name }))}>{t('askMe.gotIt')}</PixelButton>;
 
+  // Open wide (open-wide-everywhere.md, M8): the same card in the reading
+  // layout; it is one node that moves, so a run in progress goes on.
+  const wide = !!fold.wide?.on;
   return (
+    <WideSlot wide={fold.wide} title={title} pin={fold.pin}>
     <section data-job-change-ask={member.id} data-askme-hidden={hidden || undefined}
       aria-label={dept ? `${title}, ${dept}` : title}
-      className={foldCardClass(fold.open)} style={foldCardStyle(fold.open, hidden)}>
-      <FoldHeader open={fold.open} toggle={fold.toggle} summary={askHeadline(q)} title={
+      className={foldCardClass(fold.open, wide)} style={foldCardStyle(fold.open, hidden, wide)}>
+      <FoldHeader open={fold.open} toggle={fold.toggle} wide={fold.wide} head={{ photo: <AgentAvatar id={member.id} name={name} size={28} />, title, line: wideLine(name, dept) }} summary={askHeadline(q)} title={
         <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12.5, fontWeight: 600, lineHeight: '17px', color: 'var(--cth-ink)' }}>
           <AgentAvatar id={member.id} name={name} size={17} />
           <span>{title}<DeptTag dept={dept} /></span>
         </div>
       } />
-      <FoldBody open={fold.open} pin={fold.pin}>
-        <div style={{ fontSize: 12.5, fontWeight: 600, lineHeight: '18px', color: 'var(--cth-ink)' }}>{askHeadline(q)}</div>
+      <FoldBody open={fold.open} pin={fold.pin} wide={wide}>
+        <div style={{ fontSize: wide ? 14 : 12.5, fontWeight: 600, lineHeight: wide ? '22px' : '18px', color: 'var(--cth-ink)' }}>{askHeadline(q)}</div>
         {unsent !== null ? (
           // Saved, but Michael has not heard: the answer goes again, never a second save.
           <div role="alert" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 11.5, lineHeight: '16px', color: 'var(--cth-coral-text)' }}>
@@ -119,5 +124,6 @@ export function JobChangeAskCard({ rowKey, member, duty, q, hidden, fold, dept, 
         )}
       </FoldBody>
     </section>
+    </WideSlot>
   );
 }

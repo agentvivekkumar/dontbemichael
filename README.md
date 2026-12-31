@@ -43,8 +43,8 @@ runs on your computer.
 > brings you only the calls that need you.
 
 > [!TIP]
-> **New in 0.7.6: hire Contracts & Compliance.** It explains an agreement before you sign, keeps your
-> website policies true to what you do, and warns you before a permit runs out. It is not a lawyer.
+> **New in 0.7.7: long questions open wide,** with the background on one side and your answers on the other.
+> Research can also hand a public file to a teammate, and a dashboard your team makes opens as a real page.
 
 ## Contents
 

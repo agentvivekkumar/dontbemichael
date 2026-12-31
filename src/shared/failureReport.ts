@@ -20,7 +20,7 @@ export const FAILURE_KINDS = [
   'router-throw', 'loop-messages', 'loop-agent', 'outbox-bad', 'research-inbox',
   'canary', 'proxy-degraded', 'owner-outbox-unrouted', 'hook-server', 'cmd-fallback',
   'bridge-install', 'hidden-call-failed', 'trust-check-failed', 'hive-setup', 'agent-stuck',
-  'member-ask-failed'
+  'member-ask-failed', 'file-reader'
 ] as const;
 
 /** What a member still stuck after the app's restart was trying to do
@@ -241,10 +241,11 @@ const TIMED_OUT_OWNERS = new Set(['rate-limited', 'signed-out']);
  *  the log event; cleanContext keeps only the closed words. */
 export function hiddenFailContext(result: HiddenRun): Record<string, string> {
   if (result.ok) return {};
-  const { launch, missing, drew, screen } = result.exitContext ?? {};
+  const { launch, missing, drew, screen, reached, paused } = result.exitContext ?? {};
   const { apiError, status } = result.answeredBy ?? {};
   return {
     ...(launch ? { launch } : {}), ...(missing ? { missing } : {}), ...(drew ? { drew } : {}), ...(screen ? { screen } : {}),
+    ...(reached ? { reached } : {}), ...(paused ? { paused } : {}),
     // Which service error it was (issue 892).
     ...(apiError ? { service: (SERVICE_ERRORS as readonly string[]).includes(apiError) ? apiError : 'other' } : {}),
     ...(apiError && status ? { status: String(status) } : {})
@@ -252,7 +253,7 @@ export function hiddenFailContext(result: HiddenRun): Record<string, string> {
 }
 
 /** What a report reads off a background run. */
-interface HiddenRun { ok: boolean; text?: string; exitContext?: { launch?: string; missing?: string; drew?: string; screen?: string }; answeredBy?: AnsweredBy }
+interface HiddenRun { ok: boolean; text?: string; exitContext?: { launch?: string; missing?: string; drew?: string; screen?: string; reached?: string; paused?: string }; answeredBy?: AnsweredBy }
 
 /** How an answer that could not be read was laid out, never its text (issue
  *  892): nothing, a refusal, a code block, or how many lines. */
@@ -325,6 +326,9 @@ export const LOG_KIND_CLASS: Readonly<Record<string, FailureClass>> = {
   // A member's ask the app could not hold (reported as member-ask-failed);
   // member-asked is the ordinary count of asks and answers.
   'member-ask-failed': 'repo', 'member-asked': 'none',
+  // The process that reads a file for an email or a teammate ended without an
+  // answer (outgoingFiles.ts); the member only heard "could not be read".
+  'file-reader-died': 'repo',
   // A command too long or too odd to check against the short list; it ran.
   'loss-unread': 'none',
   ...Object.fromEntries(HIDDEN_CALL_KINDS.map((k) => [k, 'repo'])),
@@ -348,7 +352,7 @@ export const LOG_KIND_CLASS: Readonly<Record<string, FailureClass>> = {
   'clear-cancelled': 'none', 'clear-handoff-asked': 'none', 'closed-by-owner': 'none', 'compact': 'none',
   // The new model card's one test shows its own outcome to the owner.
   'model-test': 'none',
-  'distinct-check': 'none', 'drain': 'none', 'file-handed-over': 'none', 'files-handed-over': 'none', 'foundations': 'none', 'mail-hold': 'none', 'mail-held': 'none', 'owner-answer-returned': 'none', 'owner-answer-unchecked': 'none', 'restart-request': 'none', 'ontology': 'none', 'member-deleted': 'none', 'job-change-ask-invalid': 'none',
+  'distinct-check': 'none', 'drain': 'none', 'file-handed-over': 'none', 'files-handed-over': 'none', 'research-files-handed-over': 'none', 'research-files-refused': 'none', 'research-file-flagged': 'none', 'foundations': 'none', 'mail-hold': 'none', 'mail-held': 'none', 'owner-answer-returned': 'none', 'owner-answer-unchecked': 'none', 'restart-request': 'none', 'ontology': 'none', 'member-deleted': 'none', 'job-change-ask-invalid': 'none',
   // A member gone quiet goes to Michael, who wakes them (memberQuiet.ts); a
   // turn cut off by sleep or an error is the office's, not a bug of the app.
   'member-quiet': 'none',
@@ -373,6 +377,8 @@ export const LOG_KIND_CLASS: Readonly<Record<string, FailureClass>> = {
 const ERROR_CODE = /^([A-Z][A-Z0-9_]{1,23}|none)$/;
 /** The outbox drops a report carries, each cause its own word (issue 802). */
 const OUTBOX_BAD = new Set(['malformed-json', 'outbox-not-a-file', 'outbox-not-a-member', 'outbox-link', 'outbox-too-big', 'outbox-linked-twice', 'outbox-read-failed']);
+/** How the file reader ended (main/outgoingFiles.ts readerEnd). */
+const FILE_READER_END = /^(not-started|(SIG[A-Z0-9]{2,8}|code-([1-9]\d?|1\d\d|2[0-4]\d|25[0-5])|other)(:blocked)?)$/;
 const SYSTEM_CODE = /^[A-Z][A-Z0-9_]{1,23}$/;
 const DETAIL: Readonly<Record<FailureKind, (d: string) => boolean>> = {
   'main-uncaught': (d) => ERROR_CODE.test(d),
@@ -394,6 +400,7 @@ const DETAIL: Readonly<Record<FailureKind, (d: string) => boolean>> = {
   // store could not be saved (docs/designs/member-asks-to-run.md).
   'member-ask-failed': (d) => d === 'store-unsaved',
   'hook-server': (d) => ERROR_CODE.test(d),
+  'file-reader': (d) => FILE_READER_END.test(d),
   'agent-exit': (d) => /^(SIG[A-Z0-9]{2,8}|code-([1-9]\d?|1\d\d|2[0-4]\d|25[0-5])|ntstatus-[89A-F][0-9A-F]{7}|other)(:(unknown-option|signed-out|command-not-found|file-not-found|not-found|engine-crash|stopped|other))?$/.test(d),
   'loop-messages': (d) => d === 'hop-cap',
   'loop-agent': (d) => /^(repeat|error-storm|velocity|no-progress):(constrained|stopped)$/.test(d),
@@ -468,6 +475,9 @@ export function classifyLogEvent(
     const cause = typeof e.cause === 'string' && /^(unknown-option|signed-out|command-not-found|file-not-found|not-found|engine-crash|stopped|other)$/.test(e.cause) ? `:${e.cause}` : '';
     return { kind: 'agent-exit', detail: detail + cause };
   }
+  if (kind === 'file-reader-died') {
+    return { kind: 'file-reader', detail: typeof e.how === 'string' && FILE_READER_END.test(e.how) ? e.how : 'other' };
+  }
   if (kind === 'proxy-degraded') return { kind: 'proxy-degraded', detail: 'proxy-bind' };
   if (kind === 'hook-server-error') {
     if (typeof e.code === 'string' && OWNER_ERROR_CODES.includes(e.code)) return null;
@@ -527,7 +537,9 @@ export const BUILTIN_TOOLS = [
   // Claude Code's newer tools (issue 849: a stuck report said only "other").
   'PowerShell', 'Agent', 'Skill', 'SlashCommand', 'ToolSearch', 'Monitor', 'NotebookRead', 'LSP',
   'EnterPlanMode', 'EnterWorktree', 'ExitWorktree', 'TaskCreate', 'TaskUpdate', 'TaskList', 'TaskGet',
-  'TaskStop', 'TaskOutput', 'CronCreate', 'CronDelete', 'CronList', 'ListMcpResourcesTool', 'ReadMcpResourceTool'
+  'TaskStop', 'TaskOutput', 'CronCreate', 'CronDelete', 'CronList', 'ListMcpResourcesTool', 'ReadMcpResourceTool',
+  // Issue 897: a loop report said only "other".
+  'ScheduleWakeup', 'SendMessage', 'PushNotification', 'RemoteTrigger', 'ListAgents', 'Workflow', 'SendUserFile', 'ReadMcpResourceDirTool'
 ] as const;
 
 /** The tool a stuck member's prompt named, as a fixed word (issue 849). */
@@ -605,6 +617,16 @@ export function textSizeBucket(chars: number): (typeof TEXT_SIZE)[number] {
  *  typed but not sent, or a screen the app does not know. Never its text. */
 export const WAITING_SCREEN = ['starting', 'empty-box', 'typed', 'unknown'] as const;
 
+/** How far an answer got when time ran out (issue 896): nothing on screen,
+ *  Claude at work, its words being written, or text in its transcript that was
+ *  not the answer yet. */
+export const ANSWER_REACHED = ['nothing', 'working', 'writing', 'wrote'] as const;
+/** The longest the app stood still during a timed out call: a computer that
+ *  slept, or a frozen app (issue 896). */
+export const PAUSED = ['no', '5-30s', 'over-30s'] as const;
+export function pausedBucket(ms: number): (typeof PAUSED)[number] {
+  return ms < 5_000 ? 'no' : ms < 30_000 ? '5-30s' : 'over-30s';
+}
 /** How long a background check's Claude took to show anything, for one that
  *  never took its question or ran out of time (issue 872: a blank screen could
  *  not say a slow start from a stuck one). */
@@ -669,7 +691,7 @@ const CONTEXT: Partial<Record<FailureKind, Readonly<Record<string, (v: string) =
   'agent-stuck': { asked: oneOf(...BUILTIN_TOOLS, 'mcp', 'other', 'none') },
   // A trust check that failed: a message to Research (in) or Research's own
   // (out), and how much text it read (issue 808).
-  'trust-check-failed': { way: oneOf('in', 'out'), size: oneOf(...TEXT_SIZE), launch: oneOf(...EXIT_LAUNCH), missing: oneOf(...EXIT_MISSING), drew: oneOf(...FIRST_DRAW), screen: oneOf(...WAITING_SCREEN), service: oneOf(...SERVICE_ERRORS), status: (v) => /^[45]\d\d$/.test(v) },
+  'trust-check-failed': { way: oneOf('in', 'out'), size: oneOf(...TEXT_SIZE), launch: oneOf(...EXIT_LAUNCH), missing: oneOf(...EXIT_MISSING), drew: oneOf(...FIRST_DRAW), screen: oneOf(...WAITING_SCREEN), reached: oneOf(...ANSWER_REACHED), paused: oneOf(...PAUSED), service: oneOf(...SERVICE_ERRORS), status: (v) => /^[45]\d\d$/.test(v) },
   // How Claude was started and which command was missing (issue 837).
   // reply: how an unreadable answer was laid out (2026-12-17), fixed words
   // that jsonReply.ts replyShape gives (kept here as this file imports
@@ -679,7 +701,7 @@ const CONTEXT: Partial<Record<FailureKind, Readonly<Record<string, (v: string) =
   // service and status: the service error in the answer's place. answer: how
   // an unreadable answer was laid out. ask: how long the command a card asks
   // about was, or that it had none (issue 892).
-  'hidden-call-failed': { launch: oneOf(...EXIT_LAUNCH), missing: oneOf(...EXIT_MISSING), drew: oneOf(...FIRST_DRAW), screen: oneOf(...WAITING_SCREEN), reply: oneOf('empty', 'no-json', 'prose-first', 'json', 'list', 'list-after-words'), noParts: oneOf('no-text', 'own-words', 'question-mark'), service: oneOf(...SERVICE_ERRORS), status: (v) => /^[45]\d\d$/.test(v), answer: oneOf(...ANSWER_LAYOUT), ask: oneOf('empty', ...TEXT_SIZE) },
+  'hidden-call-failed': { launch: oneOf(...EXIT_LAUNCH), missing: oneOf(...EXIT_MISSING), drew: oneOf(...FIRST_DRAW), screen: oneOf(...WAITING_SCREEN), reached: oneOf(...ANSWER_REACHED), paused: oneOf(...PAUSED), reply: oneOf('empty', 'no-json', 'prose-first', 'json', 'list', 'list-after-words'), noParts: oneOf('no-text', 'own-words', 'question-mark'), service: oneOf(...SERVICE_ERRORS), status: (v) => /^[45]\d\d$/.test(v), answer: oneOf(...ANSWER_LAYOUT), ask: oneOf('empty', ...TEXT_SIZE) },
   'main-uncaught': crashContext,
   'main-rejection': crashContext,
   // The component the screen crashed in (componentFromStack).
@@ -821,6 +843,7 @@ export const KIND_SOURCE: Readonly<Record<FailureKind, string>> = {
   'hive-setup': 'src/main/index.ts (bootstrapHiveServices)',
   'agent-stuck': 'src/main/hooks.ts (escalateStuck), reported from src/main/index.ts',
   'member-ask-failed': 'src/main/hooks.ts (permissionRequest), reported from src/main/index.ts',
+  'file-reader': 'src/main/outgoingFiles.ts (readApart), logged from src/main/index.ts',
   'loop-messages': 'src/main/hive.ts (hop-cap drop)',
   'loop-agent': 'src/main/breaker.ts (evaluate), reported from src/main/index.ts',
   'outbox-bad': 'src/main/hive.ts (outbox drop)',

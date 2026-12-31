@@ -1,6 +1,6 @@
 # Don't Be Michael: features and changes
 
-Everything the app does today, and every release that got it here (0.0.1 to 0.7.6). Part 1 is
+Everything the app does today, and every release that got it here (0.0.1 to 0.7.7). Part 1 is
 written to be lifted onto the GitHub page and the website as it is; Part 2 is the full list, release
 by release.
 
@@ -74,10 +74,12 @@ moving, and brings you only the decisions that need you.
 - The Needs you card you are working on stays open and in place when a new one arrives. The new card
   waits folded, and "1 new above" takes you to it. If a question is taken back while you are
   answering it, the card stays, says why, and lets you copy what you wrote.
-- A long email draft, WhatsApp reply, Work style update or Report card on Needs you opens wide in
-  the middle of the window, beside the rest of Needs you, so you can read and edit it at full size.
-  Back to the side, Esc or the row where it was brings it back; if it is taken back meanwhile, your
-  edits stay on screen to copy.
+- A long card on Needs you opens wide in the middle of the window, so you can read and answer it at
+  full size: a question with several parts or a lot of text, an email or WhatsApp reply, a job
+  change, a Work style update or a report. A question shows its background on the left and all its
+  answers on the right; an email shows who it goes to and what they asked beside the message. Needs
+  you waits behind it, one click away. If the card is taken back meanwhile, your words stay on
+  screen to copy.
 - Speak instead of typing: the mic button in Talk to Michael opens your Mac's own Dictation in the
   box (Windows shows the Win+H shortcut for its voice typing). The app never uses the microphone
   itself.
@@ -107,6 +109,8 @@ moving, and brings you only the decisions that need you.
 - Each team member works within its role: it does what its role covers, does its part of a mixed
   job and hands Michael the rest, and gives back what is outside its role untouched. When work
   needs a fact it doesn't have, it asks every teammate whose role could know before Michael.
+- A limit on one task never stops a member's regular steps for good: it drops one only when it names
+  it, the next task gets every step again, and Michael answers when a member says it left one out.
 - Records follow roles: Sales keeps the customer list, Marketing the customers you may reference,
   Finance who owes whom. When no one's role covers a job, Michael asks you to give it to someone
   (a link opens their job), hire (a link opens Add agent on the right card) or drop it. He never
@@ -313,7 +317,11 @@ moving, and brings you only the decisions that need you.
   good: throwing away unsaved changes, deleting a folder or many files, wiping a database or erasing
   saved history. The card on Needs you says in plain words what you would lose; the folder and the
   exact command are under See details. Allow, or Don't allow with your reason if you like. The team
-  member carries on with other work meanwhile, and its own notes and scratch files never ask.
+  member carries on with other work meanwhile, and its own notes and scratch files never ask. One yes
+  counts once, for a day at most, even if the member has moved to another folder since, as long as the
+  same thing would be lost. When that depends on the folder, the yes stays with the folder you saw.
+- A team member clears out files it made itself in the last two hours without asking. A file you or a
+  teammate added or changed, an older one, or a whole folder still asks.
 - When you ask for changes to an email, a post or a quote, you see the changed version before it
   goes. The choice reads "Change it, show me again", and a yes covers only the version you saw.
   Michael rewords any choice that would send your changes without showing you again.
@@ -391,8 +399,9 @@ moving, and brings you only the decisions that need you.
   team: attach a file to give it to them. Enforced by Claude Code's sandbox on a Mac. On Windows,
   the app checks Claude's file tools, but shell commands are not limited yet.
 - House rules for every agent: say where a fact came from, say when it doesn't know, never make up
-  people, customers or quotes. A looping agent is told, then held back while
-  Michael steps in, and never ended.
+  people, customers or quotes. An agent that repeats the same step 8 times
+  in ten minutes is told, then held back while Michael steps in if it does it again, and never
+  ended. Checking on something every few minutes is not a loop.
 - When the team suspects someone, on email, WhatsApp, HubSpot or any other system, the card says why
   in up to three reasons, shows their own words and links the record. Any request to change where
   money goes gets the same card, with who to check with from your own records. Nothing of theirs
@@ -411,6 +420,10 @@ moving, and brings you only the decisions that need you.
   pages or searches, in every office. A trust layer checks every message to Pete for private
   details and cleans Pete's answers. Pete is off until you turn them on, and sees
   none of your files. On a Mac nobody else's commands reach the internet.
+- Pete can also fetch a public file for a teammate who asks for it: a document, a picture, test
+  data or a whole code project. The app checks it, leaves out programs, archives, web pages and
+  anything that could give an AI agent orders, and puts a copy in the teammate's own folder.
+  Code goes only to team members whose commands can't reach the internet.
 - What Pete may be asked follows one rule: words stay in only when they tie a person or a business
   to something private. An amount, a date or an invoice number alone goes; a customer's name with
   what they owe does not, and the question is reworded instead. Passwords, codes, private links,
@@ -442,8 +455,9 @@ moving, and brings you only the decisions that need you.
   office with no team shows a card with Hire on the floor until someone joins.
 - Every team member has a Profile, Access, Messages, Memory and Work tab written for owners, not
   developers. The task board has a view of its own.
-- A person's panel and Edit agent open wide in the center of the window for long reading and
-  writing, and leaving Edit with unsaved changes asks first.
+- A person's panel, Edit agent, Michael's conversation and long cards all open wide in the same
+  place, with the same way back. People and Michael open the way you last left them, and leaving
+  Edit with unsaved changes asks first.
 - When a team member's AI engine stops reporting to the app, Needs you says so with Restart.
   Michael restarts one that never checked in once on his own, its mail goes to him until it
   reports again, and where nothing else guards its files its terminal is stopped until you
@@ -536,7 +550,8 @@ moving, and brings you only the decisions that need you.
   then asks who on the team should read it, and does the job once you give it to them.
 - Report a problem sits in the top bar on every view, hard to miss. One click opens a bug report
   with the app version and your system filled in, and saves a picture of the window in your
-  Downloads, ready to add. Help, Report a problem does the same. Reports are public, so the hover
+  Downloads, ready to add. Help, Report a problem does the same, and so does an employee's window, from
+  their own computer and also before they are in. Reports are public, so the hover
   text says to check the picture first. It also lists your office's recent automatic reports, so
   your words can be matched to them.
 - Failures the developers can fix in code are reported automatically: a crash, a team member stuck
@@ -552,6 +567,14 @@ moving, and brings you only the decisions that need you.
   Europe is running, never which one. The box never affects failure reports.
   The owner's name and public email come with it, only to contact them about the app.
   Email hello@dontbemichael.com to be removed.
+- Where the app is offered: US sanctions don't allow it for a business in Cuba, Iran, North Korea,
+  Crimea or the parts of Ukraine run by the so called Donetsk and Luhansk People's Republics. Only
+  the address the owner types is read. Setup stops there with a plain note, and an office already
+  set up shows the note and its address, with no team, schedules or mail, until the address is
+  corrected and the app opened again. A business in Ukraine adds its region.
+- An HTML file, such as a dashboard a member made, opens as the page it is, in its own look, with
+  search and Copy. Nothing in it runs, loads from the web or sends anything; a line says when that
+  leaves parts out. Links open in the browser, and Show code has its text.
 - Find words in an open file or email: a search box in the header marks every match, says "3 of 40"
   and steps through them. Cmd+F (Ctrl+F on Windows and Linux) goes to it, and to the search box on
   Tasks and in the Dictionary. Capitals, accents and thousands commas never matter, and a long
@@ -562,6 +585,24 @@ moving, and brings you only the decisions that need you.
   as a picture, and a part you select pastes as clean as the whole, in light or dark mode.
 
 ## Part 2: Every change, release by release
+
+### 0.7.7 (2026-12-31)
+
+- The Research agent hands a public file to the teammate who asked: a document, a picture, test data or a
+  code project. The app checks each one, leaves out what isn't safe, and says which and why.
+- Long questions and job changes open wide in two sides. A person's panel, Edit agent, Michael's
+  conversation and long cards all open in the same place, with the same way back.
+- An HTML file opens as the page it is. Nothing in it runs, loads or sends.
+- A member clears out files it made itself in the last two hours without a card.
+- A limit on one task no longer stops a member's regular steps for later tasks.
+- Files reach teammates and emails again when the app sits in the home folder. 0.7.6 broke it.
+- One yes is enough when a member has moved to another folder (#895).
+- Checking on something every few minutes is not a loop, and a member that stops at the warning is not
+  held back (#897).
+- An office behind a linked folder runs its background checks, and resets and guards its conversations
+  (#896). A check that runs out of time says how far the answer got, in fixed words only.
+- A member that carries on its conversation after an update hears that its instructions changed.
+- The app is not offered in places under full US sanctions.
 
 ### 0.7.6 (2026-12-29)
 

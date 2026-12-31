@@ -19,7 +19,7 @@ require.cache['stub:scene'] = { id: 'stub:scene', filename: 'stub:scene', loaded
 require.cache['stub:store'] = { id: 'stub:store', filename: 'stub:store', loaded: true, exports: { useStore: (f) => f({ agents: [], restorableAgents: [] }) } };
 
 loadTs('src/renderer/src/i18n/index.ts');
-const { MemberAskCards } = loadTs('src/renderer/src/components/MemberAskCards.tsx');
+const { MemberAskCards, folderText } = loadTs('src/renderer/src/components/MemberAskCards.tsx');
 const { LOSS_KINDS } = loadTs('src/shared/lossList.ts');
 
 const base = { id: 'a', agentId: 'Nick', tool: 'Bash', key: 'k', cwd: '/w', command: 'git -C /o/website reset --hard', says: 'Use Bash', outside: false, state: 'waiting', created: 1 };
@@ -50,4 +50,16 @@ test('a connector and a command outside the limits keep their own card', () => {
   assert.match(out, /Runs outside Nick's usual limits\./);
   assert.match(out, /List the folder/);
   assert.doesNotMatch(out, /You'd lose/);
+});
+
+test('See details names every folder in full, and says so when it can not be known', () => {
+  // Value: protects=issue 895, the owner is never shown the member's own folder as the one that would go; fails_when=a second folder is left out, or an unknown one shows the member's folder alone; why_new=owner 2026-12-30; seam=the line's text; no_claim=layout
+  const { t } = require('i18next').default ?? require('i18next');
+  const line = (losses) => folderText({ ...base, losses }, 'Nick', t);
+  assert.equal(line([{ kind: 'folder', where: '/o/a' }, { kind: 'folder', where: '/o/b' }, { kind: 'many', where: '/o/a' }]), '/o/a\n/o/b');
+  assert.equal(line([{ kind: 'folder' }]), "Can't be known before it runs. Nick is in /w");
+  assert.equal(line([{ kind: 'folder', where: '/o/a' }, { kind: 'many' }]), "/o/a\nAnother one can't be known before it runs. Nick is in /w");
+  // A database has no folder, and an ask that loses nothing shows where it runs.
+  assert.equal(line([{ kind: 'data' }]), '/w');
+  assert.equal(line(undefined), '/w');
 });

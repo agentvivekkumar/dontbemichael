@@ -20,8 +20,21 @@ mark it done with the date once it is live. Line numbers are from website commit
 | 10 | Same | `test/site.test.js:1948`, `:1953`, `:1982` | These tests check the exact words | With 7 |
 | 18 | New team member, Contracts & Compliance ([plan](designs/contracts-compliance-agent.md)) | Any page that lists the team or the jobs, `public/llms.txt` | Add the job. Never call it a lawyer, legal counsel or legal advice, and never promise a business is compliant: say it reads, tracks and drafts, and a lawyer decides | With or after the app release |
 | 19 | Same | `public/assets/office-demo.html`, `public/assets/studio-lab.html` | Copies of the app's screens; the setup step now offers this job. Make them again if they show that step | After the app release |
-| 20 | People working from outside the office ([plan](designs/office-for-several-people.md#from-outside-the-office)) | `public/privacy.html`, `public/security.html`, `public/llms.txt` | Say that this uses a relay we run at Cloudflare, only for people the owner allows; that it sees the internet addresses of both computers, when they connect and how much passes, and never what is sent; and how long Cloudflare keeps that. Any line that says nothing passes through our servers has to change | Live before the app release that has it, and before the relay is offered to anyone |
+| 24 | The app release that shows People, so people can join an office ([plan](designs/office-for-several-people.md)) | `public/privacy.html`, `public/security.html`, `public/llms.txt`, and the FAQ "Can several people in my business use it?" (twice in `public/index.html`, they must match) | Take out "not in the released app yet" on the first three. The FAQ and `llms.txt` get the [new answer](#words-for-24). In the Google part of the privacy page, "We, the makers, never receive it or any of your Google data" must allow for the relay, which can pass such data on encrypted | With that release, not before |
 | 21 | Electron 45 needs a newer macOS | Any page that says which Macs it runs on, `public/llms.txt`, the download page | Say it needs macOS 13 or later | With the app release that has it |
+| 22 | The app is not offered in places under full US sanctions (`src/shared/servedPlaces.ts`) | The FAQ, the download page, the terms, `public/llms.txt` | Say where the app is not offered, in the words of the note in the app | With the app release that has it |
+
+### Words for 24
+
+**The FAQ, and the line in `public/llms.txt`:**
+
+> Yes. You can let people in your business open your office from their own computer, and you choose what each of them can see and
+> run. Or each person can run their own office.
+
+**The privacy page, the line about Google data:**
+
+> We, the makers, can't read it or any of your Google data. If someone works from outside the office, what they open can pass
+> through our relay, encrypted between the two computers.
 
 ## Done
 
@@ -34,3 +47,5 @@ mark it done with the date once it is live. Line numbers are from website commit
 | 15 | Share box in the EU, the UK, Norway, Iceland and Liechtenstein ([plan](designs/eu-share-checkbox.md)) | `public/privacy.html:168` and near it | Say who is asked (a new office in those countries), what a tick covers (the business details, the owner's name and public email, to understand our user base and for feedback), that nothing of it is sent without a tick, how to stop (the same box in Settings, or email us, who also delete what we hold), that it is kept with PostHog in the US, and that we show such a business on the site only after its owner says yes by email. Also the anonymous count: one more office in Europe, the week, the month its count began and whether it is the first, with no lasting id. Error reports are separate. The "Last updated" date changes too. A privacy lawyer should read it | 2026-12-27, site v3.40.0.0. Still open: the privacy lawyer has not read it |
 | 16 | Same | `public/index.html:347` and `:781`, `public/llms.txt:12`, `public/security.html:207`, `public/how-it-works.html:812` | These say every office is counted with its name. Add that offices in those countries are asked first | 2026-12-27, site v3.40.0.0. The two short lines, on How it works and home's trust card, stay as they were (owner, 2026-12-27) |
 | 17 | Same | `test/site.test.js:1948`, `:1953`, `:1982` | These tests check the exact words | 2026-12-27, site v3.40.0.0 |
+| 20 | People working from outside the office ([plan](designs/office-for-several-people.md#from-outside-the-office)) | `public/privacy.html`, `public/security.html`, `public/llms.txt` | Say what the relay passes on, what Cloudflare sees and for how long, and that no Don't Be Michael server holds the office's data | 2026-12-31, site v3.42.2.0. Each page says it is not in the released app yet, see 24 |
+| 23 | How an office uses its Claude plan is its own business (owner, 2026-12-31) | `public/index.html`, `public/llms.txt`, `test/site.test.js` | Take out everything about sharing a Claude login, Team seats and company keys | 2026-12-31, site v3.42.2.0 |

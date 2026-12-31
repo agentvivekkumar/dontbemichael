@@ -436,11 +436,11 @@ test('Reply shows under a waiting question back and under the latest answer, and
   const got = [...replyTargets(items)].map((x) => x.id).sort();
   assert.deepEqual(got, ['a2', 'b1'], 'latest answer of an answered question, and the waiting question back');
   const dock = read('src/renderer/src/shell/MichaelDock.tsx');
-  assert.match(dock, /const canReply = useMemo\(\(\) => replyTargets\(dock\.items\), \[dock\.items\]\);/);
+  assert.match(dock, /const canReply = useMemo\(\(\) => \(EMPLOYEE \? new Set<DockReply>\(\) : replyTargets\(dock\.items\)\), \[dock\.items\]\);/);
   assert.match(dock, /canReply=\{canReply\.has\(it\)\}/);
   assert.match(dock, /onReply=\{\(\) => question && onReply\(\{ inReplyTo: it\.id, conversation: question\.conversation, text: firstSentence\(it\.text\) \}\)\}/);
   const bar = read('src/renderer/src/shell/BottomBar.tsx');
-  assert.match(bar, /sendToMichael\(godId, text, attachments, replyTo \? \{ inReplyTo: replyTo\.inReplyTo, conversation: replyTo\.conversation \} : undefined, \(names\) => \{ notCopied = names; \}\)/);
+  assert.match(bar, /sendToMichael\(godId, text, attachments, replyTo \? \{ inReplyTo: replyTo\.inReplyTo, conversation: replyTo\.conversation \} : undefined, \(names\) => \{ notCopied = names; \}, \(key\) => \{ why = key; \}\)/);
   assert.match(read('src/renderer/src/shell/ownerSend.ts'), /window\.cth\.ownerAsk\(\{ text: body, \.\.\.\(reply \?\? \{\}\) \}\)/);
 });
 

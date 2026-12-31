@@ -12,6 +12,7 @@ import { currencyOptions } from '@shared/currencies';
 import { CONTACT_EMAIL } from '@shared/appName';
 import type { IndustryAsk } from '@shared/industries';
 import { asksToShare, shareAnswer } from '@shared/shareInfo';
+import { asksHeldArea, placeVerdict } from '@shared/servedPlaces';
 import {
   ENTITY_TYPES, SERVICE_AREAS,
   type CompanyAddress, type CompanyProfile, type RequiredProfileField
@@ -51,6 +52,8 @@ export interface CompanyProfileFieldsProps {
   onOpenKnowledge?: () => void;
   /** Settings only: the business name, first in the essentials panel. */
   businessName?: { value: string; onChange: (v: string) => void };
+  /** Told while the country is being typed, and when the field is left. */
+  onTypingCountry?: (typing: boolean) => void;
 }
 
 /** The Mac's time zone, to prefill a new profile. */
@@ -82,7 +85,7 @@ function supported(kind: 'timeZone' | 'currency'): string[] {
   } catch { return []; }
 }
 
-export function CompanyProfileFields({ value, onChange, parts, asks = 'nothing', contact = false, askShare = false, emailRequired = false, businessType, teamOffer, missing = [], onOpenKnowledge, businessName }: CompanyProfileFieldsProps) {
+export function CompanyProfileFields({ value, onChange, parts, asks = 'nothing', contact = false, askShare = false, emailRequired = false, businessType, teamOffer, missing = [], onOpenKnowledge, onTypingCountry, businessName }: CompanyProfileFieldsProps) {
   const { t, i18n } = useTranslation();
   const timeZones = useMemo(() => supported('timeZone'), []);
   const currencies = useMemo(() => supported('currency'), []);
@@ -106,6 +109,10 @@ export function CompanyProfileFields({ value, onChange, parts, asks = 'nothing',
   const [typingCountry, setTypingCountry] = useState(false);
   const share = askShare ? asksToShare(value.address?.country, typingCountry) : value.shareInfo !== undefined;
   const agreed = value.shareInfo === 'yes';
+  // Where the app is offered (servedPlaces.ts): a region for Ukraine, and the
+  // held area question for the Donetsk and Luhansk regions.
+  const regionNeeded = placeVerdict({ ...value.address, region: undefined }) === 'ask-region' || miss('region');
+  const heldAsked = asksHeldArea(value.address);
   const told = !contact ? {}
     : share && !agreed ? { hint: t('companyProfile.contactNoteAsk'), info: t('companyProfile.shareInfoTip') }
       : { hint: t('companyProfile.contactNote'), info: t('companyProfile.contactInfo', { email: CONTACT_EMAIL }) };
@@ -172,15 +179,16 @@ export function CompanyProfileFields({ value, onChange, parts, asks = 'nothing',
               <input value={text(value.address?.city)} onChange={(e) => setAddress({ city: orUndefined(e.target.value) })}
                 aria-required aria-invalid={miss('city')} className="cth-input" style={fieldStyle} />
             </Field>
-            <Field label={t('companyProfile.region')}>
-              <input value={text(value.address?.region)} onChange={(e) => setAddress({ region: orUndefined(e.target.value) })} className="cth-input" style={fieldStyle} />
+            <Field label={t('companyProfile.region')} required={regionNeeded}>
+              <input value={text(value.address?.region)} onChange={(e) => setAddress({ region: orUndefined(e.target.value) })}
+                aria-required={regionNeeded} aria-invalid={miss('region')} className="cth-input" style={fieldStyle} />
             </Field>
             <Field label={t('companyProfile.postalCode')}>
               <input value={text(value.address?.postalCode)} onChange={(e) => setAddress({ postalCode: orUndefined(e.target.value) })} className="cth-input" style={fieldStyle} />
             </Field>
             <Field label={t('companyProfile.country')} required>
-              <input value={text(value.address?.country)} onChange={(e) => { setTypingCountry(true); setAddress({ country: orUndefined(e.target.value) }); }}
-                onBlur={() => setTypingCountry(false)}
+              <input value={text(value.address?.country)} onChange={(e) => { setTypingCountry(true); onTypingCountry?.(true); setAddress({ country: orUndefined(e.target.value) }); }}
+                onBlur={() => { setTypingCountry(false); onTypingCountry?.(false); }}
                 aria-required aria-invalid={miss('country')} className="cth-input" style={fieldStyle} />
             </Field>
           </div>
@@ -195,6 +203,23 @@ export function CompanyProfileFields({ value, onChange, parts, asks = 'nothing',
                 </label>
                 <InfoTip text={t('companyProfile.shareInfoTip')} label={t('companyProfile.shareInfoTipLabel')} align="end" />
               </>
+            )}
+          </div>
+          {/* Said aloud when it appears: the region above brings it. */}
+          <div role="status" style={heldAsked ? { display: 'flex', flexDirection: 'column', gap: 6 } : { display: 'contents' }}>
+            {heldAsked && (
+              <fieldset aria-invalid={miss('heldArea')} style={{ border: 0, margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <legend style={{ fontSize: 13, lineHeight: '20px', color: 'var(--cth-ink)', padding: 0 }}>{t('companyProfile.heldArea')}{' '}<span style={requiredMark}>{t('companyProfile.required')}</span></legend>
+                <div style={{ display: 'flex', gap: 16 }}>
+                  {(['yes', 'no'] as const).map((v) => (
+                    <label key={v} style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 13, color: 'var(--cth-ink-2)' }}>
+                      <input type="radio" name="heldArea" checked={value.heldArea === v} onChange={() => set({ heldArea: v })}
+                        style={{ accentColor: 'var(--cth-ink)' }} />
+                      {t(v === 'yes' ? 'companyProfile.heldAreaYes' : 'companyProfile.heldAreaNo')}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
             )}
           </div>
           </Panel>

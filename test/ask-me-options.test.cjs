@@ -128,7 +128,8 @@ test('the card: rows to pick, a line per question, Reply on its own row saying w
   assert.doesNotMatch(tab, /recommended\)\s*\?\?|findIndex\(\(o\) => o\.recommended/);
   // A1: with options or questions, Reply is its own row under the box.
   // Reply on its own row, with the paperclip beside it (ask-me-answer-box.md).
-  assert.match(tab, /\{shape\.kind !== 'plain' \? <>[\s\S]*?<GrowingTextarea[\s\S]*?<div style=\{\{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 6, marginTop: 8 \}\}>\s*<AddFileButton[\s\S]*?\/>\s*<PixelButton/);
+  // Open wide the two are one row (needs-you-question-wide.md, M3).
+  assert.match(tab, /const answerBox = shape\.kind !== 'plain' \? <>[\s\S]*?<GrowingTextarea[\s\S]*?<div style=\{\{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 6, marginTop: sidesOn \? 0 : 8 \}\}>\s*<AddFileButton[\s\S]*?\/>\s*<PixelButton/);
   assert.match(tab, /translate\(draft\.trim\(\) \? 'askMe\.replyOptionNote' : 'askMe\.replyOption', \{ n: pk\.pick \+ 1, name: sendTo \}\)/);
   assert.match(tab, /translate\('askMe\.replyPartial', \{ n: partsAnswered, total: shape\.parts\.length, name: sendTo \}\)/);
   // The plain card keeps today's one row.

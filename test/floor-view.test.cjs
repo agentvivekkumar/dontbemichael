@@ -85,7 +85,7 @@ test('Who talks to whom is hidden: an office left on it opens on Office, and a l
   assert.deepEqual(r, { first: 'office', fixed: 'office', linked: 'office', saved: 'office' });
   const app = read('src/renderer/src/App.tsx');
   assert.match(app, /\{floorView === 'graph' && \(\s*<MemoryGraphPanel godId=\{godId\} onJumpToMemory=\{\(id\) => useStore\.getState\(\)\.openAgentMemory\(id\)\} \/>/);
-  assert.match(read('src/renderer/src/shell/TopBar.tsx'), /\{SHOW_WHO_TALKS && tab\('graph', t\('floorView\.graph'\)\)\}/);
+  assert.match(read('src/renderer/src/shell/TopBar.tsx'), /\{SHOW_WHO_TALKS && !EMPLOYEE && tab\('graph', t\('floorView\.graph'\)\)\}/);
 });
 
 test('clicking an agent in the graph opens its memory on Michael\'s panel', () => {
@@ -120,15 +120,16 @@ test('Tasks and Who talks to whom take the whole window: the right column hides 
   // A file tab keeps the column beside it (open-file-tab.md, F1); Tasks and the graph still hide it.
   // Pulse hides it like Tasks (owner, 2026-10-15).
   assert.match(app, /const columnView = floorView === 'office' \|\| floorView === 'file';\s*const columnShown = columnOpen && columnView;/);
-  assert.match(app, /\{columnFull && \(\n\s+<SidebarSplitter/);
+  assert.match(app, /\{columnFull && \(\n[^<]*<div [^\n]*display: 'contents' \}\}>\s*<SidebarSplitter/);
   assert.match(app, /display: columnView && !(minimized|railed) \? 'flex' : 'none', flexDirection: 'column'/);
   assert.match(app, /\{\(columnOpen \|\| exiting\) && \(/, 'the column stays mounted while hidden');
   const store = read('src/renderer/src/store/store.ts');
   assert.match(store, /function officeView\(view: FloorView\): \{ floorView\?: FloorView \} \{\n\s+if \(view === 'office' \|\| view === 'file'\) return \{\};\n\s+try \{ window\.localStorage\.setItem\(LS_FLOOR_VIEW, 'office'\); \}/);
   assert.equal((store.match(/\.\.\.officeView\(s\.floorView\)/g) || []).length, 8, 'select, openAgentMemory, openAgentProfile (Pulse), openAgentWork (a stopped Michael), openAgentEmail (a member link in agent text), openNeedsYou and both Michael tab requests');
   // Each also claims the center from the wide 1:1 (wide-dock.test.cjs, 8A).
-  assert.match(store, /rightColumn: 'person', centerClaim: 'column', columnMinimized: false, \.\.\.officeView\(s\.floorView\) \};/);
-  assert.match(store, /rightColumn: 'board',\n\s+centerClaim: 'column', columnMinimized: false,\n\s+\.\.\.officeView\(s\.floorView\),/);
+  assert.match(store, /rightColumn: 'person', \.\.\.personOpens\(s, id\), \.\.\.officeView\(s\.floorView\) \};/);
+  assert.match(store, /return \{ centerClaim: 'column', columnMinimized: false,/);
+  assert.match(store, /rightColumn: 'board',\n(?:\s+\/\/[^\n]*\n)*\s+centerClaim: 'column', columnMinimized: false,\n\s+wideCard: null, [^\n]*\n\s+\.\.\.officeView\(s\.floorView\),/);
 });
 
 test('the program mark is a link on the platform\'s right side, over the pods, opening the chamber\'s site in the browser', () => {

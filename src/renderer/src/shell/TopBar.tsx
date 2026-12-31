@@ -11,6 +11,7 @@ import { UpdateBadge } from '@/components/UpdateBadge';
 import { OfficeBreakChip } from '@/components/OfficeBreakNotice';
 import { pillState, useNeedsYou, useNeedsYouCount } from './useNeedsYou';
 import { NEEDS_YOU_PILL_ID, pillHidden } from './rightColumn';
+import { centerOf } from './wideCenter';
 import { useTodayCardShows } from './useToday';
 import { useResolvedGodName } from '@/hooks/useResolvedGodName';
 import lockupLight from '@brandkit/logo/lockup/dbm-lockup-horizontal-light.svg?url';
@@ -18,6 +19,7 @@ import lockupDark from '@brandkit/logo/lockup/dbm-lockup-horizontal-dark.svg?url
 import { BusinessMenu } from './BusinessMenu';
 import { DictionaryLookup } from '@/components/DictionaryLookup';
 import { BidiText } from '@/markdown/BidiText';
+import { EMPLOYEE, keepTheme, officeFile, useEmployeeOffice, useOfficeAway } from './employee';
 
 /**
  * The v2 top bar (branding/DESIGN.md 7.1): lockup, view tabs, then the clock,
@@ -28,9 +30,11 @@ import { BidiText } from '@/markdown/BidiText';
 export function TopBar({ onOpenSettings }: { onOpenSettings: () => void }) {
   const { t } = useTranslation();
   const theme = useAppTheme();
+  const runs = !!useEmployeeOffice().view?.me.runs;
 
   const toggleTheme = () => {
     const next = toggleAppTheme();
+    if (EMPLOYEE) { keepTheme(); return; }
     // Running programs are told the theme flipped (DEC mode 2031), and agents
     // started from now on get the matching Claude theme. Scoped to this app's
     // agents; the owner's global Claude theme is never touched.
@@ -55,9 +59,10 @@ export function TopBar({ onOpenSettings }: { onOpenSettings: () => void }) {
       <img className="cth-lockup-dark" src={lockupDark} alt="Don't Be Michael" style={{ height: 22, width: 'auto', flexShrink: 0 }} />
       {/* The open business, and switching (separate-businesses.md, DT1). Shown
           only once each business keeps its own settings. */}
-      <BusinessMenu />
+      {EMPLOYEE ? <OfficeName /> : <BusinessMenu />}
       <ViewTabs />
       <div style={{ marginInlineStart: 'auto', display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+        {EMPLOYEE ? <Me onOpen={onOpenSettings} /> : <>
         <OpeningStatus />
         <CloseOfficeButton />
         <span className="cth-titlebar-nodrag" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
@@ -66,15 +71,43 @@ export function TopBar({ onOpenSettings }: { onOpenSettings: () => void }) {
           <OfficeBreakChip />
         </span>
         <DictionaryLookup />
+        </>}
+        {EMPLOYEE && <ReportProblemButton />}
         <IconButton label={theme === 'dark' ? t('shell.themeLight') : t('shell.themeDark')} onClick={toggleTheme}>
           {theme === 'dark' ? <SunGlyph /> : <MoonGlyph />}
         </IconButton>
         <IconButton label={t('shell.settings')} onClick={onOpenSettings}>
           <GearGlyph />
         </IconButton>
-        <NeedsYouButton />
+        {(!EMPLOYEE || runs) && <NeedsYouButton />}
       </div>
     </div>
+  );
+}
+
+/* ── An employee's own part of the bar ─────────────────────────────────────── */
+
+function OfficeName() {
+  const { view } = useEmployeeOffice();
+  return <span dir="auto" style={{ minWidth: 0, maxWidth: 'clamp(130px, calc(40vw - 280px), 220px)', marginInlineStart: 6, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'var(--cth-font-ui)', fontSize: 13, fontWeight: 600, color: 'var(--cth-ink)' }}>{view?.me.business}</span>;
+}
+
+/** Where the owner closes the office: who they are here, and whether the
+ *  office can be reached. The rest is in their Settings. */
+function Me({ onOpen }: { onOpen: () => void }) {
+  const { t } = useTranslation();
+  const { view } = useEmployeeOffice();
+  const here = !useOfficeAway();
+  if (!view) return null;
+  return (
+    <button type="button" className="cth-titlebar-nodrag" onClick={onOpen} style={{
+      display: 'inline-flex', alignItems: 'center', gap: 8, height: 32, maxWidth: 'clamp(104px, calc(40vw - 306px), 240px)', padding: '0 12px', border: 'none', borderRadius: 'var(--cth-r-pill)', cursor: 'pointer',
+      background: 'transparent', boxShadow: 'inset 0 0 0 1px var(--cth-line)', fontFamily: 'var(--cth-font-ui)', fontSize: 12.5, color: 'var(--cth-ink-2)'
+    }}>
+      <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', flexShrink: 0, background: here ? 'var(--cth-green)' : 'var(--cth-amber)' }} />
+      <span dir="auto" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{view.me.name}</span>
+      <span className="cth-sr-only">{t(here ? 'staff.connected' : 'staff.notConnected')}</span>
+    </button>
   );
 }
 
@@ -124,7 +157,7 @@ export function ViewTabs() {
       {tab('office', t('floorView.office'))}
       {tab('tasks', t('floorView.tasks'))}
       {tab('pulse', t('floorView.pulse'))}
-      {SHOW_WHO_TALKS && tab('graph', t('floorView.graph'))}
+      {SHOW_WHO_TALKS && !EMPLOYEE && tab('graph', t('floorView.graph'))}
       {/* Files opened from a reply or a card (docs/designs/open-file-tab.md):
           after a hairline, each a select button and a close button side by
           side. They shrink to fit (DD2); the fixed tabs and Needs you never move. */}
@@ -139,7 +172,7 @@ export function ViewTabs() {
         const on = view === 'file' && activeFileTab === f.id;
         const icon = f.kind === 'email' ? 'mail' : f.kind === 'excel' || f.kind === 'csv' ? 'sheet' : f.kind === 'image' ? 'image' : 'file';
         return (
-          <span key={f.id} className="cth-titlebar-nodrag" title={`⁨${f.email ? f.title : f.id}⁩`} style={{
+          <span key={f.id} className="cth-titlebar-nodrag" title={`⁨${f.email ? f.title : officeFile(f.id)?.path ?? f.id}⁩`} style={{
             display: 'inline-flex', alignItems: 'center', height: 32, flex: '0 1 auto', minWidth: 72,
             borderRadius: 'var(--cth-r-md)', background: on ? 'var(--cth-ink)' : 'transparent',
             transition: 'background var(--cth-dur-fast) var(--cth-ease)'
@@ -330,7 +363,7 @@ export function NeedsYouButton() {
   // the buttons beside it close the gap (needs-you-pill-hides.md, D1 and D2).
   // The screen reader line stays (E1).
   const nothingWaits = state === 'quiet' && reports === 0;
-  const hidden = useStore((s) => pillHidden(s.rightColumn, s.floorView, nothingWaits));
+  const hidden = useStore((s) => pillHidden(s.rightColumn, s.floorView, nothingWaits, !!centerOf(s)));
   // Hiding and coming back ease (global.css, .cth-pill-slot): the pill's width
   // (a grid column from 0fr to 1fr, so its real width, whatever its text) and
   // the row's 8 px gap move together, so the buttons beside it glide. Going
@@ -438,7 +471,7 @@ export function NeedsYouStrip() {
  * aria-description, so the public warning reaches keyboard and screen reader
  * users too. Main opens the report and saves a picture of the window.
  */
-function ReportProblemButton() {
+export function ReportProblemButton() {
   const { t } = useTranslation();
   const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle');
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);

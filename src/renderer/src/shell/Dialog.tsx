@@ -104,11 +104,11 @@ export function Dialog({ title, onClose, busy = false, width = 520, footer, chil
           fontFamily: 'var(--cth-font-ui)', color: 'var(--cth-ink)'
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '16px 18px 14px 22px', borderBottom: '1px solid var(--cth-line)', flexShrink: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: below ? '14px 24px 12px' : '16px 18px 14px 22px', borderBottom: '1px solid var(--cth-line)', flexShrink: 0 }}>
           <h2 style={{ margin: 0, flex: 1, minWidth: 0, fontSize: 16, fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--cth-ink)' }}>{title}</h2>
           {actions}
           {closable && (
-            <CloseButton onClose={close} busy={busy} label={t('common.close')} />
+            <CloseButton onClose={close} busy={busy} label={t('common.close')} size={actions ? 32 : 30} />
           )}
         </div>
         <div style={{ padding: '18px 22px', overflowY: 'auto', minHeight: 0, flex: 1, display: 'flex', flexDirection: 'column', gap: 14, ...bodyStyle }}>
@@ -131,7 +131,7 @@ export const PANEL_MOVE_EVENT = 'cth:panel-move';
 export const PANEL_MOVE_MS = 320;
 
 /** Extracted so it can hold its own hover state without polluting Dialog. */
-function CloseButton({ onClose, busy, label }: { onClose: () => void; busy: boolean; label: string }) {
+function CloseButton({ onClose, busy, label, size }: { onClose: () => void; busy: boolean; label: string; size: number }) {
   const [hover, setHover] = useState(false);
   return (
     <button
@@ -142,7 +142,7 @@ function CloseButton({ onClose, busy, label }: { onClose: () => void; busy: bool
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
       style={{
-        ...closeBtn,
+        ...closeBtn, width: size, height: size,
         background: hover && !busy ? 'var(--cth-neutral-soft)' : 'var(--cth-card)',
         color: hover && !busy ? 'var(--cth-ink)' : 'var(--cth-ink-2)',
         transition: 'background var(--cth-dur-fast) var(--cth-ease), color var(--cth-dur-fast) var(--cth-ease)'
@@ -154,6 +154,6 @@ function CloseButton({ onClose, busy, label }: { onClose: () => void; busy: bool
 }
 
 const closeBtn: CSSProperties = {
-  width: 30, height: 30, display: 'grid', placeItems: 'center', border: 'none', cursor: 'pointer', borderRadius: 'var(--cth-r-md)',
+  display: 'grid', placeItems: 'center', border: 'none', cursor: 'pointer', borderRadius: 'var(--cth-r-md)',
   background: 'var(--cth-card)', boxShadow: 'inset 0 0 0 1px var(--cth-line-2)', color: 'var(--cth-ink-2)', flexShrink: 0
 };

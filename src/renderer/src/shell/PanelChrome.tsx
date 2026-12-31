@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStore, actionText, ACTION_CLOCKING_IN, type Agent } from '@/store/store';
 import { useClockingIn } from '@/hooks/useClockingIn';
-import { useDockCentered } from '@/hooks/useCenter';
+import { useCenter } from '@/hooks/useCenter';
 import { PixelBadge, type StatusKind } from '@/components/PixelBadge';
 import { isComposingKey } from '@shared/imeGuard';
 import { PersonAvatar } from '@/scene/office/props';
@@ -11,6 +11,7 @@ import { NotReportingTag, useSilentEpisode } from '@/components/SilentEngine';
 import { closeTarget, columnLocked, focusNeedsYouPill } from './rightColumn';
 import { getNeedsYouFeed } from './useNeedsYou';
 import { MinimizeColumnButton } from './NeedsYouRail';
+import { EMPLOYEE, employeeOffice } from './employee';
 
 /**
  * The header of a person's panel and of Michael's (branding/DESIGN.md 7.10):
@@ -27,13 +28,34 @@ export function PanelHeader({ agent, role, onEdit, extra, withNote = true }: {
   // screen reloads everyone as clocking in, and an idle member sends nothing
   // that would replace it, so the line stayed under an Idle chip for good.
   const arriving = useClockingIn([agent]);
+  // Someone who only views has no Needs you to go back to.
+  const back = EMPLOYEE && !employeeOffice().view?.me.runs ? 'common.close' : 'panel.close';
   const action = agent.action?.trim() ?? '';
   const raw = action && !(action === ACTION_CLOCKING_IN && !arriving.has(agent.id)) ? actionText(action, t) : '';
   // Not reporting: the app can't vouch for its status, so the tag replaces it (SD14).
   const silent = useSilentEpisode(agent.id);
   const caption = raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : '';
+  const wide = useCenter() === 'panel';
+  const badge = silent ? <NotReportingTag style={{ fontSize: 10.5, lineHeight: '14px', padding: '1px 8px' }} /> : <PixelBadge status={agent.status as StatusKind} style={{ fontSize: 10.5, lineHeight: '14px', padding: '1px 8px' }} />;
+  const close = (): void => { const f = getNeedsYouFeed(); const to = closeTarget(columnLocked(f.status, f.count) || !!useStore.getState().firstLook); useStore.getState().setRightColumn(to); if (to === 'closed') focusNeedsYouPill(); };
+  const edit = onEdit && (
+    <button onClick={onEdit} aria-label={t('panel.editAria', { name: agent.name })} style={headerBtn}>
+      <PencilGlyph /> {t('panel.edit')}
+    </button>
+  );
+  // Keyed by person, so a half written note never saves onto whoever is picked next.
+  const note = withNote && !agent.isGod && <NoteRow key={agent.id} agent={agent} />;
+  // Wide, everyone's header is the same one (open-wide-everywhere.md, M1). The
+  // note is the same child in both, so words being typed in it survive the move.
   return (
-    <div style={{ flexShrink: 0, padding: '14px 14px 10px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+    <div style={{ flexShrink: 0, padding: wide ? '0 0 10px' : '14px 14px 10px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+      {wide ? (
+        <WideHeader
+          photo={<PersonAvatar who={agent} size={28} />} title={agent.name} badge={badge}
+          line={[role, caption].filter(Boolean).join(', ')}
+          back={<WideButton who="column" />} onClose={close} closeLabel={t(back)}
+        >{extra}{edit}</WideHeader>
+      ) : (
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 11 }}>
         <PersonAvatar who={agent} size={44} />
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -42,7 +64,7 @@ export function PanelHeader({ agent, role, onEdit, extra, withNote = true }: {
               wider than the line (owner 2026-12-07: "K.." beside Working). */}
           <div data-panel-name-row="" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 3, minWidth: 0 }}>
             <span title={agent.name} style={{ maxWidth: '100%', fontSize: 15, fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--cth-ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{agent.name}</span>
-            {silent ? <NotReportingTag style={{ fontSize: 10.5, lineHeight: '14px', padding: '1px 8px' }} /> : <PixelBadge status={agent.status as StatusKind} style={{ fontSize: 10.5, lineHeight: '14px', padding: '1px 8px' }} />}
+            {badge}
           </div>
           <div style={{ fontSize: 12, color: 'var(--cth-ink-3)', marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{role}</div>
           {caption && (
@@ -54,48 +76,94 @@ export function PanelHeader({ agent, role, onEdit, extra, withNote = true }: {
         </div>
         <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
           {extra}
-          {onEdit && (
-            <button onClick={onEdit} aria-label={t('panel.editAria', { name: agent.name })} style={headerBtn}>
-              <PencilGlyph /> {t('panel.edit')}
-            </button>
-          )}
+          {edit}
           <MinimizeColumnButton />
-          <WideButton />
-          <button onClick={() => { const f = getNeedsYouFeed(); const to = closeTarget(columnLocked(f.status, f.count) || !!useStore.getState().firstLook); useStore.getState().setRightColumn(to); if (to === 'closed') focusNeedsYouPill(); }} aria-label={t('panel.close')} title={t('panel.close')} style={{ ...headerBtn, width: 32, padding: 0, justifyContent: 'center' }}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
-          </button>
+          <WideButton who="column" />
+          <HeaderClose onClose={close} label={t(back)} />
         </div>
       </div>
-      {/* Keyed by person, so a half written note never saves onto whoever is picked next. */}
-      {withNote && !agent.isGod && <NoteRow key={agent.id} agent={agent} />}
+      )}
+      {note && <div style={wide ? { padding: '10px 24px 0' } : { display: 'contents' }}>{note}</div>}
     </div>
   );
 }
 
-/** Opens the panel wide in the center of the window and back (wide panel WD6,
- *  WD7). The choice is remembered; the button keeps focus as it switches. */
-/** `size` matches the header it sits in: 32 in a panel header, 30 beside a
- *  dialog's close button (design review). `on` and `onToggle` let the 1:1 with
- *  Michael use it for its own choice; a panel shows wide only while the 1:1
- *  does not hold the center (8A). */
-export function WideButton({ disabled = false, size = 32, on, onToggle }: {
-  disabled?: boolean; size?: number; on?: boolean; onToggle?: () => void;
+/**
+ * The one header of everything open wide (docs/designs/open-wide-everywhere.md,
+ * M1): a person, Michael, his conversation and the Needs you cards. A 28 px
+ * photo, the name or title, one quiet line, then the buttons, the way back
+ * always in the same place. Long words are cut, the buttons never move.
+ */
+export function WideHeader({ photo, title, badge, line, back, onClose, closeLabel, children, style }: {
+  photo: ReactNode; title: string; badge?: ReactNode; line?: ReactNode; back: ReactNode;
+  onClose?: () => void; closeLabel?: string; children?: ReactNode; style?: CSSProperties;
+}) {
+  return (
+    <div data-wide-header style={{
+      flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, background: 'var(--cth-card)',
+      // One pixel in on every side, so the frame's hairline shows around it.
+      margin: '1px 1px 0', padding: '13px 23px 12px', borderRadius: 'var(--cth-r-xl) var(--cth-r-xl) 0 0',
+      boxShadow: '0 1px 0 var(--cth-line)', fontFamily: 'var(--cth-font-ui)', ...style
+    }}>
+      {photo}
+      <div className="cth-askme-head" tabIndex={-1} style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 10, outline: 'none' }}>
+        <span dir="auto" title={title} style={{ minWidth: 0, fontSize: 15, fontWeight: 600, lineHeight: '20px', letterSpacing: '-0.02em', color: 'var(--cth-ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</span>
+        {badge && <span style={{ flexShrink: 0, display: 'inline-flex' }}>{badge}</span>}
+        {/* The quiet line gives way before the title does. */}
+        {line && <span style={{ minWidth: 0, flexShrink: 8, fontSize: 12, lineHeight: '20px', color: 'var(--cth-ink-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{line}</span>}
+      </div>
+      {children}
+      {back}
+      {onClose && <HeaderClose onClose={onClose} label={closeLabel ?? ''} />}
+    </div>
+  );
+}
+
+/** A panel header's close, boxed like the button beside it. */
+export function HeaderClose({ onClose, label }: { onClose: () => void; label: string }) {
+  return (
+    <button type="button" onClick={onClose} aria-label={label} title={label} style={{ ...headerBtn, width: 32, padding: 0, justifyContent: 'center', flexShrink: 0 }}>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+    </button>
+  );
+}
+
+/** Whose button had the focus as its header was replaced, until the new one mounts. */
+let heldFocus: 'dock' | 'column' | null = null;
+
+/** Open wide and Back to the side, one size in every header (M2). `who` is
+ *  what it moves: the right column's panel (and Edit over it), or the
+ *  conversation with Michael; the choice is remembered for both (D2). A Needs
+ *  you card passes `on` and `onToggle` instead: it is never remembered. */
+export function WideButton({ who = 'column', disabled = false, on, onToggle }: {
+  who?: 'dock' | 'column'; disabled?: boolean; on?: boolean; onToggle?: () => void;
 }) {
   const { t } = useTranslation();
-  const dockWide = useDockCentered();
-  const panelWide = useStore((s) => s.panelWide) && !dockWide;
-  const wide = on ?? panelWide;
+  const center = useCenter();
+  const wide = on ?? center === (who === 'dock' ? 'dock' : 'panel');
   const label = wide ? t('panel.backToSide') : t('panel.openWide');
+  // The header is drawn anew as it goes wide or back: the button keeps focus.
+  const ref = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (heldFocus === who) { heldFocus = null; el?.focus({ preventScroll: true }); }
+    return () => {
+      if (!el || document.activeElement !== el) return;
+      heldFocus = who;
+      setTimeout(() => { heldFocus = null; }, 0);
+    };
+  }, [who]);
   return (
     <button
+      ref={ref}
       type="button"
       data-wide-button
-      onClick={onToggle ?? (() => useStore.getState().setPanelWide(!wide))}
+      onClick={onToggle ?? (() => useStore.getState().setOpenWide(!wide, who))}
       disabled={disabled}
       aria-label={label}
       aria-pressed={wide}
       title={label}
-      style={{ ...headerBtn, width: size, height: size, padding: 0, justifyContent: 'center', color: 'var(--cth-ink-2)', cursor: disabled ? 'default' : 'pointer', opacity: disabled ? 0.5 : 1 }}
+      style={{ ...headerBtn, width: 32, padding: 0, flexShrink: 0, justifyContent: 'center', color: 'var(--cth-ink-2)', cursor: disabled ? 'default' : 'pointer', opacity: disabled ? 0.5 : 1 }}
     >
       <Icon name={wide ? 'minimize' : 'expand'} />
     </button>

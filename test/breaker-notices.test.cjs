@@ -44,13 +44,15 @@ test('a constrain tells Michael once, with the member and the reason in plain wo
   const b = makeBreaker();
   loop(b, 'kelly');
   beatMessages(b, ['kelly'], T0);                       // steer
-  const sent = beatMessages(b, ['kelly'], T0 + BEAT);   // constrain
+  assert.deepEqual(beatMessages(b, ['kelly'], T0 + BEAT), [], 'stopped at the warning: nobody is told');
+  b.recordToolUse('kelly', 'Bash', { cmd: 'same' });    // it did not stop
+  const sent = beatMessages(b, ['kelly'], T0 + 2 * BEAT); // constrain
   assert.deepEqual(sent.map((m) => m.to), ['kelly', 'god']);
   const note = sent[1];
   assert.equal(note.act, 'inform');
   assert.equal(note.subject, 'Kelly is held back and needs your call');
   assert.match(note.body, /Kelly \(kelly\)/);
-  assert.match(note.body, /it ran the same Bash step 8 times in a row/);
+  assert.match(note.body, /it ran the same Bash step 9 times in a row/);
   assert.match(note.body, /split the task, hand it to another team member, or ask the owner/);
   assert.doesNotMatch(`${note.subject} ${note.body}`, /[–—]| - |circuit breaker/i);
 });
@@ -59,7 +61,8 @@ test('a member that stays held back sends Michael nothing more', () => {
   const b = makeBreaker();
   loop(b, 'kelly');
   beatMessages(b, ['kelly'], T0);
-  beatMessages(b, ['kelly'], T0 + BEAT);
+  b.recordToolUse('kelly', 'Bash', { cmd: 'same' });
+  assert.equal(beatMessages(b, ['kelly'], T0 + BEAT).length, 2);
   b.recordToolUse('kelly', 'Bash', { cmd: 'same' });   // still looping
   assert.deepEqual(beatMessages(b, ['kelly'], T0 + 2 * BEAT), []);
   assert.deepEqual(beatMessages(b, ['kelly'], T0 + 3 * BEAT), []);

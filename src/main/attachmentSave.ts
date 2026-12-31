@@ -8,7 +8,7 @@
 
 import { execFile, execFileSync } from 'node:child_process';
 import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readSync, realpathSync, rmSync, writeFileSync, type Stats } from 'node:fs';
-import { openNoFollow } from './noFollow';
+import { openNoFollow, openedInPlace } from './noFollow';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { isSameOrInside } from './pathInside';
 import { attachmentKind } from '../shared/attachmentKind';
@@ -29,6 +29,9 @@ export const TEAMMATE_FILES_FOLDER = 'From teammates';
  *  member's folder. A member reads only its own folders, so a path in the
  *  owner's Dropbox or Downloads was out of its reach (owner, 2026-12-07). */
 export const OWNER_FILES_FOLDER = 'From the owner';
+
+/** Where files someone who works here sent with their message land. */
+export const PEOPLE_FILES_FOLDER = 'From people here';
 
 const COPIES_MAX = 50;
 
@@ -61,6 +64,16 @@ export function markFromOutsideNow(path: string): void {
   } else markFromOutside(path);
 }
 
+/** The download mark on many files at once (a project from Research), in one
+ *  call, never through a link. Best effort, as for one file. */
+export function markAllFromOutside(paths: readonly string[]): void {
+  if (!paths.length) return;
+  if (process.platform === 'darwin') {
+    const value = `0081;${Math.floor(Date.now() / 1000).toString(16)};Don't Be Michael;`;
+    execFile('xattr', ['-s', '-w', 'com.apple.quarantine', value, ...paths], (e) => { if (e) console.warn('[research] file mark:', e.message); });
+  } else for (const p of paths) markFromOutside(p);
+}
+
 /** The file's name without its ending, safe on every system. */
 export function attachmentStem(name: string): string {
   const base = basename(name.replace(/\\/g, '/')).replace(/\.[^.]*$/, '');
@@ -77,7 +90,7 @@ function plainAttachmentsDir(realFolder: string, sub = ATTACHMENTS_FOLDER): stri
 
 /** The subfolder, made if need be. Refused when anything on the way is a link
  *  that leads out of the member's folder. */
-function attachmentsDir(folder: string, sub = ATTACHMENTS_FOLDER): string {
+export function attachmentsDir(folder: string, sub = ATTACHMENTS_FOLDER): string {
   let real: string;
   try { real = realpathSync(folder); } catch { throw new AttachmentSaveError('Your folder could not be found.'); }
   const dir = join(real, sub);
@@ -116,6 +129,10 @@ export function saveAttachmentFile(
       continue;
     }
     let failed: NodeJS.ErrnoException | undefined;
+    if (!openedInPlace(fd, path)) {
+      closeSync(fd);
+      throw new AttachmentSaveError(`${input.subfolder ?? ATTACHMENTS_FOLDER} in your folder is not a plain folder, so nothing was saved.`);
+    }
     try {
       writeFileSync(fd, input.bytes);
       savedFiles.add(fileId(fstatSync(fd)));

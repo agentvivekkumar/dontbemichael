@@ -329,3 +329,13 @@ test('a password or key inside a web link is held, and an invite or reset link s
   }
   for (const t of [`Join: https://app.acme.example/invite?token=${token}`, 'Reset: https://acme.example/reset?token=9fA83kdKQ02mZ', 'Mail https://acme.example/find?q=a:b@c.example']) assert.deepEqual(heldKinds(t), [], t);
 });
+
+test('an email or event held for what it holds waits for the owner, never for an employee', (t) => {
+  // Value: protects=only the owner decides whether a secret leaves; fails_when=a held card shows on an employee's board; why_new=new holds on both kinds; seam=DoorDesk through the door kit
+  const o = require('./office-door-kit.cjs').office(t);
+  const mail = (id, more) => ({ id, agentId: 'mia', mailbox: 'hello@example.com', to: 'spring@example.com', subject: 'Spring news', body: 'The garden opens on Monday.', state: 'waiting', createdAt: 1, ...more });
+  const event = (id, more) => ({ id, agentId: 'mia', account: 'hello@example.com', title: 'Garden visit', kind: 'invite', what: { invite: ['rob@client.example'] }, notify: true, state: 'waiting', created: 1, ...more });
+  o.mail = [mail('plain'), mail('held', { holds: ['code'] })];
+  o.calendar = [event('visit'), event('heldvisit', { holds: ['code'] })];
+  assert.deepEqual(o.needs('dana').sort(), ['plain', 'visit']);
+});

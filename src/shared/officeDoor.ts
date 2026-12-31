@@ -9,12 +9,23 @@
  *    joined, and for nobody else. Money, anything suspicious, and whatever
  *    could reach outside the agent's own limits stays the owner's.
  */
+import type { HeldWrite } from './github';
+import type { HeldCalendarChange } from './google';
+import type { MailProposal } from './mailProposals';
+import type { MemberAsk } from './memberAsks';
 import type { PersonTurn } from './personAsk';
+import type { AccessItem } from './agentAccess';
+import type { ScheduledMission } from './missions';
+import type { PulseView } from './pulseView';
 
 /** Raised when either side changes what it sends. */
-export const DOOR_VERSION = 2;
+export const DOOR_VERSION = 4;
 
-export const DOOR_ACTIONS = ['hello', 'join', 'watch', 'ping', 'ask', 'askOwner', 'decide', 'answer', 'files', 'file', 'download', 'attachment', 'leave'] as const;
+/** Files someone sends with a message to Michael: this many, and this much in all. */
+export const ASK_FILES_MAX = 10;
+export const ASK_BYTES_MAX = 25 * 1024 * 1024;
+
+export const DOOR_ACTIONS = ['hello', 'join', 'watch', 'ping', 'ask', 'askOwner', 'decide', 'answer', 'files', 'file', 'find', 'download', 'attachment', 'agent', 'messages', 'pulse', 'leave'] as const;
 export type DoorAction = (typeof DOOR_ACTIONS)[number];
 export const isDoorAction = (v: unknown): v is DoorAction => typeof v === 'string' && (DOOR_ACTIONS as readonly string[]).includes(v);
 
@@ -22,7 +33,7 @@ export type NeedKind = 'email' | 'whatsapp' | 'github' | 'calendar' | 'command' 
 export type NeedChoice = 'approve' | 'changes' | 'decline';
 
 /** One thing waiting for this person. Everything they see before they answer
- *  is in here, as plain words. */
+ *  is in here. */
 export interface OfficeNeed {
   id: string;
   kind: NeedKind;
@@ -30,37 +41,50 @@ export interface OfficeNeed {
   at: number;
   /** One line: the subject, the event, the card. */
   about: string;
-  /** Email: who it goes to, one line each. */
-  to?: string[];
-  cc?: string;
-  /** Email and WhatsApp: the words they can change before they approve. */
-  body?: string;
-  /** What else they should know, one line each. */
-  facts?: string[];
-  /** Exact detail: the command, the change. */
-  detail?: string;
-  files?: string[];
+  /** What the owner's own card draws, without what only the office computer
+   *  needs: folders there, an email's id, a standing yes. A question has none:
+   *  it is on its card. */
+  item?: MailProposal | HeldWrite | HeldCalendarChange | MemberAsk;
   /** `mark` comes back with the answer: it is for these words and no others. */
   question?: { q: string; options: string[]; mark: string };
   choices: NeedChoice[];
 }
 
-export interface OfficeAgent { id: string; name: string; role: string; areaId: string; runs: boolean; now: 'working' | 'free' | 'away'; doing: string | null; character?: string; dept?: string }
+/** What an agent shows of itself on the floor: never what it is typing. */
+export const LIVE = ['idle', 'thinking', 'working', 'waiting', 'blocked', 'success', 'compacting', 'looping'] as const;
+export type Live = (typeof LIVE)[number];
+export const isLive = (v: unknown): v is Live => (LIVE as readonly unknown[]).includes(v);
+
+export interface OfficeAgent { id: string; name: string; role: string; areaId: string; runs: boolean; now: 'working' | 'free' | 'away'; status: Live; character?: string; dept?: string }
 export interface OfficeAreaView { id: string; name: string; runs: boolean }
 export interface OfficeCard {
   id: string; title: string; about: string; agent: string;
   status: 'todo' | 'doing' | 'waiting' | 'blocked' | 'done';
   waitingOn: string | null; result: string | null; at: string;
+  createdAt: string; priority: number; dependsOn: string[]; nextAt?: string; closedBy?: 'owner'; closedReason?: string;
+  /** Its questions: those answered or withdrawn, and the open ones that wait
+   *  for this person. `at` is the question's place on the card. */
+  asks: Array<Record<string, unknown> & { q: string; at: number }>;
 }
 /** All a person's window shows. Sent in parts, each only when it changed. */
 export interface OfficeView {
-  me: { id: string; name: string; business: string; michael: string; mayAsk: boolean; runs: boolean };
+  me: { id: string; name: string; business: string; michael: string; michaelLook?: string; michaelStatus: Live; mayAsk: boolean; runs: boolean };
   areas: OfficeAreaView[];
   agents: OfficeAgent[];
   cards: OfficeCard[];
   needs: OfficeNeed[];
   turns: PersonTurn[];
+  /** Their agents' scheduled jobs. */
+  jobs: OfficeJob[];
 }
+export type OfficeJob = Pick<ScheduledMission, 'id' | 'label' | 'to' | 'intervalMs' | 'weekly' | 'times' | 'focus' | 'enabled' | 'lastFiredAt' | 'scheduledSince'>;
+/** An agent's Profile and Access, read only. */
+export interface OfficeProfile {
+  title: string; summary: string; does: string[]; asksFirst: string[]; workStyle: string; model: string;
+  access: AccessItem[]; connections: Array<{ label: string; level: 'read' | 'change' }>;
+}
+/** A message between an agent and Michael or another agent this person sees. */
+export interface OfficeMessage { id: string; conversation: string; from: string; to: string; act: string; subject: string; body: string; created_at: string }
 export type OfficePart = keyof OfficeView;
 
 /** A file in an agent's folder: `path` is inside that folder. */
@@ -135,6 +159,12 @@ export const moneyPrompt = (text: string, nonce: string): string => [
 /** False only for a plain no; null when there was no answer. */
 export const readMoney = (said: string | null): boolean | null => (said === null ? null : !/^\W*no\W*$/i.test(said.trim()));
 
+/** What the window draws of each: the words, the numbers and the lists it needs. */
+type Drawn = [string[], string[], string[]];
+const DRAWN: Record<string, Drawn> = {
+  areas: [['id', 'name'], [], []], agents: [['id', 'name', 'role', 'areaId', 'now'], [], []], cards: [['id', 'title', 'about', 'agent', 'status', 'at', 'createdAt'], [], ['asks', 'dependsOn']],
+  needs: [['id', 'kind', 'agent', 'about'], ['at'], ['choices']], turns: [['id', 'text', 'state'], ['at'], ['replies']], jobs: [['id', 'label', 'to'], ['intervalMs'], []]
+};
 /** The parts of a view that have the shape the window draws; anything else an
  *  office sends is left out, so it can't leave the window blank. */
 export function readParts(v: unknown): Partial<OfficeView> {
@@ -142,12 +172,27 @@ export function readParts(v: unknown): Partial<OfficeView> {
   const out: Record<string, unknown> = {};
   if (!thing(v)) return out;
   if (thing(v.me) && typeof v.me.name === 'string' && typeof v.me.business === 'string') out.me = v.me;
-  for (const k of ['areas', 'agents', 'cards', 'needs', 'turns']) { const list = v[k]; if (Array.isArray(list) && list.every((x) => thing(x) && typeof x.id === 'string')) out[k] = list; }
+  const drawn = (x: Record<string, unknown>, [words, numbers, lists]: Drawn): boolean => words.every((f) => typeof x[f] === 'string') && numbers.every((f) => typeof x[f] === 'number') && lists.every((f) => Array.isArray(x[f]));
+  for (const [k, needs] of Object.entries(DRAWN)) {
+    const list = v[k];
+    if (Array.isArray(list) && list.every((x) => thing(x) && drawn(x, needs)
+      && (k !== 'turns' || (x.replies as unknown[]).every((r) => thing(r) && typeof r.text === 'string' && typeof r.at === 'number'))
+      && (k !== 'cards' || (x.asks as unknown[]).every((a) => thing(a) && typeof a.q === 'string'))
+      && (k !== 'needs' || x.kind !== 'email' || (thing(x.item) && drawn(x.item, [['id', 'agentId', 'to', 'subject', 'body'], [], []]))))) out[k] = list;
+  }
   return out as Partial<OfficeView>;
 }
 
 /** What a request from the employee's window comes back with. */
-export interface StaffAnswer { ok: boolean; why?: string; words?: string; files?: OfficeFile[]; file?: OfficeFileView }
+export interface StaffAnswer {
+  ok: boolean; why?: string; words?: string; files?: OfficeFile[]; file?: OfficeFileView;
+  /** Where each named file is, in the order asked; null for one they can't have. */
+  found?: Array<{ agent: string; path: string } | null>;
+  profile?: OfficeProfile;
+  /** Left out when nothing changed since `mark`. */
+  messages?: OfficeMessage[]; mark?: string;
+  pulse?: PulseView;
+}
 
 /** What someone wrote with a decision, on one line and between marks only the
  *  office knows: it can't pass for the office's own words, whatever it says. */

@@ -16,25 +16,52 @@ const loadTs = require('./load-ts.cjs');
 
 const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const rule = loadTs('src/renderer/src/shell/wideCenter.ts');
-const base = { dockOpen: true, dockWide: true, dockSideForNow: false, panelWideOpen: false, claim: 'dock' };
+const base = { openWide: true, sideForNow: false, dockOpen: true, selectedId: 'a', rightColumn: 'closed', floorView: 'office', centerClaim: 'dock', wideCard: null };
 
-test('who holds the center: the 1:1 when chosen wide and opened last, else a wide panel; Needs you never moves it', () => {
-  // Value: protects=8A last opened wins, 7A Esc is for now, and the owner's rule that Needs you sits beside the wide 1:1 (2026-10-17); fails_when=both go wide at once, the board or a panel at the side pushes the 1:1 away, or Esc's side sticks after close; why_new=new rule; seam=pure dockCentered()/panelCentered()
+test('who holds the center: one remembered choice, and whatever the owner opened last', () => {
+  // Value: protects=one place and one memory for people, Edit and the 1:1 (owner, 2026-12-30), last opened wins (8A), Esc is for now (7A); fails_when=both go wide at once, Needs you opens under something wide, a panel shows wide on Tasks, or Esc's side is lost; seam=pure centerOf()
+  const person = { dockOpen: false, rightColumn: 'person', centerClaim: 'column' };
   const rows = [
-    [{}, true, 'chosen wide and open'],
-    [{ dockOpen: false }, false, 'closed'],
-    [{ dockWide: false }, false, 'the owner chose narrow'],
-    [{ dockSideForNow: true }, false, 'Esc sent it to the side for now'],
-    [{ claim: 'column', panelWideOpen: true }, false, 'a wide panel was opened last'],
-    [{ claim: 'column', panelWideOpen: false }, true, 'the board or a panel at the side opened last: it sits beside the 1:1'],
-    [{ claim: 'dock', panelWideOpen: true }, true, 'opened after the wide panel'],
-    [{ claim: null, panelWideOpen: true }, true, 'nothing claimed yet']
+    [{}, 'dock', 'chosen wide and open'],
+    [{ dockOpen: false }, null, 'closed'],
+    [{ openWide: false }, null, 'the owner chose the side'],
+    [{ sideForNow: true }, null, 'Esc sent it to the side for now'],
+    [{ centerClaim: null }, 'dock', 'nothing claimed yet'],
+    [person, 'panel', 'a person, by the same choice'],
+    [{ ...person, openWide: false }, null, 'and at the side by the same choice'],
+    [{ ...person, sideForNow: true }, null],
+    [{ ...person, floorView: 'file' }, 'panel', 'beside a file tab the column shows, so it can be wide'],
+    [{ ...person, floorView: 'tasks' }, null, 'the column does not show on Tasks'],
+    [{ ...person, selectedId: null }, null, 'nobody picked'],
+    [{ ...person, dockOpen: true }, 'panel', 'a person opened over the 1:1'],
+    [{ ...person, dockOpen: true, centerClaim: 'dock' }, 'dock', 'the 1:1 opened over a person'],
+    [{ rightColumn: 'board', centerClaim: 'column' }, null, 'Needs you opened last: the 1:1 goes to the side so it shows'],
+    [{ rightColumn: 'board', centerClaim: 'dock' }, 'dock', 'the 1:1 opened last: Needs you is hidden behind it']
   ];
-  for (const [patch, want, why] of rows) assert.equal(rule.dockCentered({ ...base, ...patch }), want, why);
-  assert.equal(rule.panelCentered({ panelWide: true, panelOpen: true, dockCentered: false }), true);
-  assert.equal(rule.panelCentered({ panelWide: true, panelOpen: true, dockCentered: true }), false, 'one center: the panel goes to the side');
-  assert.equal(rule.panelCentered({ panelWide: false, panelOpen: true, dockCentered: false }), false);
-  assert.equal(rule.panelCentered({ panelWide: true, panelOpen: false, dockCentered: false }), false, 'the board never goes wide');
+  for (const [over, want, why] of rows) assert.equal(rule.centerOf({ ...base, ...over }), want, why);
+});
+
+test('the choice an owner already made is kept: either old one being wide counts (D2)', () => {
+  // Value: protects=an update never forgets how the owner likes it; fails_when=the old keys are ignored, or win over the new one; seam=pure storedWide()
+  const from = (o) => rule.storedWide((k) => o[k] ?? null);
+  assert.equal(from({}), false, 'a new office starts at the side');
+  assert.equal(from({ 'cth.panelWide': '1', 'cth.dockWide': '0' }), true);
+  assert.equal(from({ 'cth.panelWide': '0', 'cth.dockWide': '1' }), true);
+  assert.equal(from({ 'cth.panelWide': '0', 'cth.dockWide': '0' }), false);
+  assert.equal(from({ 'cth.openWide': '0', 'cth.panelWide': '1' }), false, 'the new choice wins once made');
+  assert.equal(from({ 'cth.openWide': '1', 'cth.panelWide': '0' }), true);
+});
+
+test('another view while the 1:1 is wide shows that view, and the office brings the 1:1 back', () => {
+  // Value: protects=Tasks picked under a wide 1:1 is seen, and only the move it made is undone; fails_when=the view opens behind the 1:1, or an Esc is undone by coming back; seam=pure viewChangedPatch()
+  const at = (over) => ({ ...base, aside: null, ...over });
+  assert.deepEqual(rule.viewChangedPatch(at(), at({ floorView: 'tasks' })), { sideForNow: true, aside: 'view' });
+  assert.deepEqual(rule.viewChangedPatch(at({ floorView: 'tasks', sideForNow: true, aside: 'view' }), at({ sideForNow: true, aside: 'view' })), { sideForNow: false, aside: null });
+  assert.equal(rule.viewChangedPatch(at({ floorView: 'tasks', sideForNow: true }), at({ sideForNow: true })), null, 'the owner put it at the side');
+  assert.equal(rule.viewChangedPatch(at(), at({ dockFocus: 'x' })), null, 'the same view');
+  const wideCard = { key: 'mail:1', asideForFile: false };
+  assert.deepEqual(rule.viewChangedPatch(at({ rightColumn: 'board', wideCard }), at({ rightColumn: 'board', wideCard, floorView: 'tasks' })), { sideForNow: true, aside: 'view' }, 'waiting behind a wide card, it does not cover the view either');
+  assert.equal(rule.viewChangedPatch(at({ openWide: false }), at({ openWide: false, floorView: 'tasks' })), null, 'at the side it stays');
 });
 
 test('Esc: wide goes to the side for now, from the box too; at the side it closes from the conversation only', () => {
@@ -46,49 +73,64 @@ test('Esc: wide goes to the side for now, from the box too; at the side it close
   assert.equal(esc({ wide: false, inDock: false }), 'none', 'narrow: Esc in the box does nothing, as before');
   assert.equal(esc({ wide: true, inDock: true, composing: true }), 'none', 'an IME keeps its Esc');
   const dock = read('src/renderer/src/shell/MichaelDock.tsx');
-  assert.match(dock, /if \(action === 'side'\) useStore\.getState\(\)\.setDockSideForNow\(true\);\n\s*else close\(\);/);
+  assert.match(dock, /if \(action === 'side'\) useStore\.getState\(\)\.setSideForNow\(\);\n\s*else close\(\);/);
   const bar = read('src/renderer/src/shell/BottomBar.tsx');
   assert.match(bar, /if \(dockEscAction\(\{ wide: true, inDock: false, composing: isComposingKey\(e\) \}\) !== 'side'\) return;/);
   assert.match(bar, /onKeyDown=\{onSheetKey\}/, 'the sheet, which holds the box, takes the box\'s Esc');
 });
 
-test('the 1:1 remembers wide on its own, only its button changes it, and nothing else is remembered', () => {
-  // Value: protects=1A and 7A; fails_when=the 1:1 shares the panels' key, Esc or close rewrite the choice, the claim or side is saved, or an ask arriving steals the center; why_new=new state; seam=source pins (the store needs a window)
+test('one remembered choice, set only by the Open wide button, and nothing else is remembered (D2)', () => {
+  // Value: protects=D2 and 7A; fails_when=a second key comes back, Esc or close rewrite the choice, the claim or side is saved, or an ask arriving steals the center; seam=source pins (the store needs a window)
   const store = read('src/renderer/src/store/store.ts');
-  assert.match(store, /const LS_DOCK_WIDE = 'cth\.dockWide';/);
-  assert.match(store, /try \{ return window\.localStorage\.getItem\(LS_DOCK_WIDE\) === '1'; \} catch \{ return false; \}/);
-  assert.match(store, /try \{ window\.localStorage\.setItem\(LS_DOCK_WIDE, on \? '1' : '0'\); \} catch \{ \/\* noop \*\/ \}/);
-  assert.equal(store.match(/localStorage\.setItem\(LS_DOCK_WIDE/g).length, 1, 'only setDockWide writes it');
-  assert.doesNotMatch(store, /localStorage[^\n]*(centerClaim|SideForNow)/, 'the claim and Esc\'s side are never saved');
-  // A file's move ends with it too (open-file-from-wide-dock.md).
-  assert.match(store, /\{ dockOpen: false, dockFocus: undefined, dockSideForNow: false, dockAsideForFile: false, dockNavigation: s\.dockNavigation \+ 1 \}/, 'closing ends Esc\'s for now');
-  assert.match(store, /\? \{ dockOpen: true, dockFocus: focus, centerClaim: 'dock', dockNavigation: s\.dockNavigation \+ 1 \}/, 'opening the 1:1 claims the center');
-  // Only the header button calls setDockWide.
+  assert.equal(store.match(/localStorage\.setItem\(LS_OPEN_WIDE/g).length, 1, 'only setOpenWide writes it');
+  assert.doesNotMatch(store, /panelWide|dockWide/, 'the two old choices are gone');
+  assert.doesNotMatch(store, /localStorage[^\n]*(centerClaim|sideForNow)/, 'the claim and Esc\'s side are never saved');
+  assert.match(store, /setSideForNow: \(\) => set\(\{ sideForNow: true, aside: null \}\),/, 'Esc leaves the choice as it is');
+  assert.match(store, /if \(s\.dockOpen && !centerOf\(s\)\) return opened;/, 'a message sent with the 1:1 at the side leaves it there');
+  // Only the button in a header calls it.
   const callers = [];
   const walk = (dir) => {
     for (const e of fs.readdirSync(path.join(__dirname, '..', dir), { withFileTypes: true })) {
       const rel = `${dir}/${e.name}`;
       if (e.isDirectory()) walk(rel);
-      else if (/\.tsx?$/.test(e.name) && /setDockWide\(/.test(read(rel))) callers.push(rel);
+      else if (/\.tsx?$/.test(e.name) && /setOpenWide\(/.test(read(rel))) callers.push(rel);
     }
   };
   walk('src/renderer/src');
-  assert.deepEqual(callers, ['src/renderer/src/shell/MichaelDock.tsx']);
-  assert.match(read('src/renderer/src/shell/MichaelDock.tsx'), /<WideButton on=\{wide\} onToggle=\{\(\) => setDockWide\(!wide\)\} \/>/);
+  assert.deepEqual(callers, ['src/renderer/src/shell/PanelChrome.tsx']);
   // The app opening Needs you by itself never takes the center (8A counts the owner's actions).
   const app = read('src/renderer/src/App.tsx');
   assert.match(app, /setRightColumn\('board', \{ claim: false \}\)/);
   assert.match(app, /st\.setRightColumn\(next, \{ claim: false \}\)/);
 });
 
-test('wide, the conversation and box are drawn outside the office, beside the right column and never over it', () => {
-  // Value: protects=eng R1 (D14) and the owner's rule (2026-10-17): a box you can type in while the office is inert, with Needs you live beside it; fails_when=the host moves inside the stage, covers or dims the column, the column goes inert, or the bar loses the box's slot; why_new=new layout; seam=source pins; no_claim=focus and inert in the real page (live check)
+test('one header on everything wide (M1, M2)', () => {
+  // Value: protects=the same photo, title and buttons in the same places; fails_when=a wide view grows its own header or button size again; seam=source pins; no_claim=the look (checked in a window)
+  const chrome = read('src/renderer/src/shell/PanelChrome.tsx');
+  assert.match(chrome, /export function WideHeader\(/);
+  assert.equal((chrome.match(/<WideHeader\n/g) ?? []).length, 1, 'people and Michael\'s panel');
+  assert.match(read('src/renderer/src/shell/MichaelDock.tsx'), /\{wide \? \(\s*<WideHeader/, 'the 1:1');
+  assert.match(read('src/renderer/src/components/AskCardFold.tsx'), /<WideHeader photo/, 'every card');
+  for (const f of ['shell/MichaelDock', 'components/AskCardFold', 'components/AskMeTab', 'components/EditAgentModal']) {
+    assert.doesNotMatch(read(`src/renderer/src/${f}.tsx`), /<WideButton[^>]*size=/, `${f}: no size of its own`);
+  }
+});
+
+test('everything wide sits in one frame outside the office, with Needs you hidden behind it (D1)', () => {
+  // Value: protects=eng R1 (D14), a box you can type in while the office is inert, and one place for everything (owner, 2026-12-30); fails_when=the hosts move inside the stage, one of them gets another frame, or the hidden column takes a click or a Tab; seam=source pins; no_claim=focus and inert in the real page (live check)
   const app = read('src/renderer/src/App.tsx');
-  const host = app.indexOf('<div id={DOCK_CENTER_ID}');
-  assert.ok(host > app.indexOf('<BottomBar />') && host > app.indexOf('className="cth-wide-scrim"'), 'after the stage closes, beside the column');
-  assert.match(app, /\.\.\.\(columnShown \? \{ insetInlineStart: 24, insetInlineEnd: columnW \+ 28 \} : \{ insetInlineStart: '10%', insetInlineEnd: '10%' \}\),\n\s*display: dockWide \? 'flex' : 'none'/, 'left of the column when it shows, else the wide panel frame');
-  assert.match(app, /\.\.\.\(dockWide && columnShown \? \{ insetInlineEnd: columnW \+ 16 \} : \{\}\)/, 'the dimming stops at the column');
-  assert.equal((app.match(/columnRef\.current\?\.toggleAttribute\('inert', [^)]*\)/g) || []).join(), "columnRef.current?.toggleAttribute('inert', launchLock)", 'the column stays live: only the launch lock holds it');
+  assert.ok(app.indexOf('<CenterHosts center={center} />') > app.indexOf('<BottomBar />'), 'after the stage closes');
+  assert.match(app, /columnRef\.current\?\.toggleAttribute\('inert', launchLock \|\| columnOff\)/, 'the hidden column is out of reach');
+  const hosts = read('src/renderer/src/shell/CenterHosts.tsx');
+  assert.match(hosts, /<div id=\{DOCK_CENTER_ID\} style=\{host\(center === 'dock'\)\} \/>\s*<div id=\{CARD_CENTER_ID\} style=\{host\(center === 'card'\)\} \/>/);
+  assert.match(hosts, /\.\.\.WIDE_FRAME, display: on \? 'flex' : 'none'/, 'both in the one frame');
+  assert.match(hosts, /if \(center === 'panel'\) return \{ \.\.\.WIDE_FRAME, width: 'auto', margin: 0, overflow: 'visible' \};\s*return center \? \{ visibility: 'hidden' \} : \{\};/, 'a panel too; else the column keeps its place unseen');
+  assert.match(hosts, /className="cth-wide-scrim" style=\{\{ position: 'absolute', inset: 0, zIndex: 190/, 'the whole office dims, under the top bar');
+  assert.deepEqual({ ...rule.WIDE_FRAME }, { position: 'absolute', top: 12, bottom: 12, insetInlineStart: '10%', insetInlineEnd: '10%', zIndex: 200 });
+  // An employee's app is the same office.
+  const office = read('src/renderer/src/staff/Office.tsx');
+  assert.match(office, /<CenterHosts center=\{center\} \/>/);
+  assert.match(office, /\.\.\.columnPlace\(center\)/);
   const bar = read('src/renderer/src/shell/BottomBar.tsx');
   assert.match(bar, /\{createPortal\(\n\s*<div ref=\{composerRef\}/);
   assert.match(bar, /<div aria-hidden="true" style=\{\{ \.\.\.slot, minHeight: 50 \}\} \/>/, 'the bar keeps the slot');
@@ -121,26 +163,25 @@ test('wide reads at 14 / 22 in a 720 px column, with no fold and tables at their
 
 test('a file shown while the 1:1 is wide takes the center, and closing it brings the 1:1 back (open-file-from-wide-dock.md)', () => {
   // Value: protects=a file opened from the wide 1:1 or a Needs you card is seen, and only the move the file made is undone on close; fails_when=the file opens behind the 1:1, Esc's own side is undone, a closed or narrow 1:1 is moved, or a file still shown brings the 1:1 back; why_new=owner report 2026-10-26 (the file opened unseen); seam=pure fileShownPatch()/fileClosedPatch(); no_claim=layout, focus and VoiceOver on screen (hand checks)
-  const open = { dockOpen: true, dockWide: true, dockSideForNow: false };
-  assert.deepEqual(rule.fileShownPatch(open), { dockSideForNow: true, dockAsideForFile: true });
-  assert.equal(rule.fileShownPatch({ ...open, dockSideForNow: true }), null, 'already at the side (Esc): left there');
-  assert.equal(rule.fileShownPatch({ ...open, dockOpen: false }), null, 'closed');
-  assert.equal(rule.fileShownPatch({ ...open, dockWide: false }), null, 'chosen narrow');
-  // With the patch the 1:1 no longer holds the center.
-  assert.equal(rule.dockCentered({ ...base, ...rule.fileShownPatch(open) }), false);
-  assert.deepEqual(rule.fileClosedPatch({ dockAsideForFile: true }, 'office'), { dockSideForNow: false, dockAsideForFile: false }, 'no file shown: back wide');
-  assert.equal(rule.fileClosedPatch({ dockAsideForFile: true }, 'file'), null, 'another file still shown');
-  assert.equal(rule.fileClosedPatch({ dockAsideForFile: false }, 'office'), null, 'the owner sent it to the side');
-  assert.equal(rule.dockCentered({ ...base, dockSideForNow: true, ...rule.fileClosedPatch({ dockAsideForFile: true }, 'office') }), true);
+  assert.deepEqual(rule.fileShownPatch(base), { sideForNow: true, aside: 'file' });
+  assert.deepEqual(rule.fileShownPatch({ ...base, dockOpen: false, rightColumn: 'person', centerClaim: 'column' }), { sideForNow: true, aside: 'file' }, 'a wide person the same way');
+  assert.equal(rule.fileShownPatch({ ...base, sideForNow: true }), null, 'already at the side (Esc): left there');
+  assert.equal(rule.fileShownPatch({ ...base, dockOpen: false }), null, 'closed');
+  assert.equal(rule.fileShownPatch({ ...base, openWide: false }), null, 'at the side by choice');
+  assert.equal(rule.centerOf({ ...base, ...rule.fileShownPatch(base) }), null, 'the file is seen');
+  assert.deepEqual(rule.fileClosedPatch({ aside: 'file' }, 'office'), { sideForNow: false, aside: null }, 'no file shown: back wide');
+  assert.equal(rule.fileClosedPatch({ aside: 'file' }, 'file'), null, 'another file still shown');
+  assert.equal(rule.fileClosedPatch({ aside: null }, 'office'), null, 'the owner sent it to the side');
+  assert.equal(rule.centerOf({ ...base, sideForNow: true, ...rule.fileClosedPatch({ aside: 'file' }, 'office') }), 'dock');
 
   // The store applies them where a file tab is shown or closed, and every other way out clears the note.
   const store = read('src/renderer/src/store/store.ts');
   assert.match(store, /openFileTab: \(tab\) => set\(\(s\) => \(\{ \.\.\.openTab\(s, \{ \.\.\.tab, openedAt: Date\.now\(\) \}\), floorView: 'file', taskDetailId: null, \.\.\.fileTakesCenter\(s, tab\.id\) \}\)\),/);
   assert.match(store, /selectFileTab: \(id\) => set\(\(s\) => \(s\.fileTabs\.some\(\(f\) => f\.id === id\) \? \{ activeFileTab: id, floorView: 'file', \.\.\.fileTakesCenter\(s, id\) \} : \{\}\)\),/);
   assert.match(store, /return \{ fileTabs: r\.fileTabs, activeFileTab: r\.activeFileTab, floorView, \.\.\.\(fileClosedPatch\(s, floorView\) \?\? \{\}\) \};/);
-  assert.match(store, /set\(\{ floorView: view, lastFixedView: view, dockAsideForFile: false \}\);/, 'another view: stays at the side');
-  assert.match(store, /\{ dockOpen: false, dockFocus: undefined, dockSideForNow: false, dockAsideForFile: false,/, 'closing the 1:1 clears it');
-  assert.match(store, /\{ dockWide: on, dockSideForNow: false, dockAsideForFile: false, centerClaim: 'dock' \}/, 'Open wide clears it');
+  assert.match(store, /set\(\(s\) => \(\{ floorView: view, lastFixedView: view, aside: s\.aside === 'file' \? null : s\.aside \}\)\);/, 'another view: stays at the side');
+  assert.match(store, /\{ openWide: on, sideForNow: false, aside: null, centerClaim: who, columnMinimized: false, wideCard: null \}/, 'Open wide clears it');
+  assert.match(store, /\{ \.\.\.opened, centerClaim: 'dock', sideForNow: false, aside: null,/, 'and so does opening the 1:1 anew');
 
   // The file's title takes the focus on the next frame (the office stops being inert after), and a line says it opened.
   const view = read('src/renderer/src/components/FileTabView.tsx');

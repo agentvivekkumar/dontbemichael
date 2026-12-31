@@ -13,7 +13,10 @@ const api = {
   again: (): Promise<void> => ipcRenderer.invoke('staff:again'),
   leave: (): Promise<void> => ipcRenderer.invoke('staff:leave'),
   own: (): Promise<void> => ipcRenderer.invoke('staff:own'),
-  ask: (act: string, args: Record<string, unknown>): Promise<StaffAnswer> => ipcRenderer.invoke('staff:ask', act, args),
+  /** Report a problem (main/reportProblem.ts), from this computer: nothing of it goes through the office. */
+  report: (): Promise<{ ok: boolean; error?: string }> => ipcRenderer.invoke('app:reportProblem'),
+  /** `bytes`: the files sent with a message, one after the other. */
+  ask: (act: string, args: Record<string, unknown>, bytes?: Uint8Array): Promise<StaffAnswer> => ipcRenderer.invoke('staff:ask', act, args, bytes),
   get: (act: 'download' | 'attachment', args: Record<string, unknown>): Promise<StaffAnswer> => ipcRenderer.invoke('staff:get', act, args),
   onState: on<StaffState>('staff:state'),
   onParts: on<Partial<OfficeView>>('staff:parts')

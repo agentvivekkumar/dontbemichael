@@ -1,4 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { NotServedScreen } from './components/NotServed';
+import { officeMayOpen } from '@shared/companyProfile';
 import { useStore, selectedAgent, ROSTER_BOOT_HOME, ACTION_CLOCKING_IN } from '@/store/store';
 import { rosterNeedsReload } from '@/store/rosterSource';
 import type { HarnessConfig } from '@/store/config';
@@ -52,8 +54,8 @@ import { watchReturningBindings } from '@/shell/releaseBindings';
 import { NEEDS_YOU_PILL_ID, columnEscAction, columnLocked, focusNeedsYouPill } from '@/shell/rightColumn';
 import { useTodayHasEvents } from '@/shell/useToday';
 import { BottomBar } from '@/shell/BottomBar';
-import { CARD_CENTER_ID, DOCK_CENTER_ID, cardStrip, panelCentered } from '@/shell/wideCenter';
-import { useCardCentered, useDockCentered } from '@/hooks/useCenter';
+import { CenterHosts, columnPlace } from '@/shell/CenterHosts';
+import { useCenter } from '@/hooks/useCenter';
 import { PANEL_MOVE_EVENT, PANEL_MOVE_MS } from '@/shell/Dialog';
 import { afterLeave } from '@/store/leaveGuard';
 
@@ -76,7 +78,6 @@ export function App() {
   const rightColumn = useStore(s => s.rightColumn);
   const sidebarWidth = useStore(s => s.sidebarWidth);
   const columnMinimized = useStore(s => s.columnMinimized);
-  const panelWide = useStore(s => s.panelWide);
   const setSidebarWidth = useStore(s => s.setSidebarWidth);
   const floorView = useStore(s => s.floorView);
   const caseStudyOpen = useStore(s => s.caseStudyOpen);
@@ -90,7 +91,7 @@ export function App() {
   // the floor; 'missing' (moved, renamed or deleted) shows OfficeFolderMissing.
   // There is no picker on a normal launch any more: switching folders on
   // purpose lives in Settings → General (owner, 2026-09-24).
-  const [homeState, setHomeState] = useState<'checking' | 'ok' | 'missing'>('checking');
+  const [homeState, setHomeState] = useState<'checking' | 'ok' | 'missing' | 'held'>('checking');
   const hiveOpened = homeState === 'ok';
   const [settingsOpen, setSettingsOpen] = useState(false);
   /** Which tab Settings opens on. Set by a `cth:open-settings` deep link, reset
@@ -163,7 +164,8 @@ export function App() {
   // mounted: the Needs you board also shows its banner, but it unmounts when a
   // person is picked, which used to cancel the pending restore (review,
   // 2026-10-01). The hook's state is shared, so the two never double restore.
-  useRestoreTeam(config);
+  // Not before the office folder check: an office in a place not served starts nobody.
+  useRestoreTeam(hiveOpened ? config : null);
 
   // Quitting with people at work starts closing time straight away (owner,
   // 2026-09-30: no dialog; the floor shows the lights going out). The bar
@@ -265,7 +267,7 @@ export function App() {
     if (!config?.onboardingComplete || homeState !== 'checking') return;
     let alive = true;
     window.cth.homeStatus()
-      .then((st) => { if (alive) setHomeState(st.hasOffice ? 'ok' : 'missing'); })
+      .then((st) => { if (alive) setHomeState(st.held ? 'held' : st.hasOffice ? 'ok' : 'missing'); })
       // A failed check must not lock the owner out of a healthy office.
       .catch(() => { if (alive) setHomeState('ok'); });
     return () => { alive = false; };
@@ -304,7 +306,9 @@ export function App() {
   // all waits may the office take the window (owner, 2026-10-02).
   const feed = useNeedsYou();
   // People who joined see the agents as they look here (main/doorDesk.ts).
-  useEffect(() => { void window.cth.doorLooks?.(agents.map((a) => ({ id: a.id, character: a.character, dept: departmentOf(a) }))).catch(() => { /* they show an initial */ }); }, [agents.map((a) => `${a.id} ${a.character} ${departmentOf(a)}`).join()]);
+  const restorable = useStore((s) => s.restorableAgents);
+  const looks = [...agents, ...restorable].map((a) => ({ id: a.id, character: a.character, dept: departmentOf(a) }));
+  useEffect(() => { void window.cth.doorLooks?.(looks).catch(() => { /* they show an initial */ }); }, [JSON.stringify(looks)]);
   // New default job descriptions are offered on Needs you (workStyleUpdates.ts).
   useEffect(() => { setWorkStyleOffersSource(readWorkStyleOffers); }, []);
   // Michael's new model card: read again when the online list brings a model.
@@ -358,32 +362,26 @@ export function App() {
   const columnRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const lastColumnMode = useRef<'board' | 'person'>('board');
-  // The wide panel (wide panel WD1, WD6): a person's or Michael's panel, when
-  // the owner chose wide, moves to the center of the window, 10% in from each
-  // side. Same element restyled, so a terminal or a half written reply
+  // What is open wide in the center (open-wide-everywhere.md): a person's or
+  // Michael's panel, the conversation with him, or a long Needs you card. A
+  // panel is this column restyled, so a terminal or a half written reply
   // survives; its slot in the row stays, so the office never reflows (eng 2).
-  // The wide 1:1 takes the center from it when the owner opened it last (8A).
-  const dockWide = useDockCentered();
-  const wide = panelCentered({ panelWide, panelOpen: columnShown && rightColumn === 'person' && !!agent, dockCentered: dockWide });
+  const held = useCenter();
+  // A person who is no longer here has no panel to show wide.
+  const center = held === 'panel' && !(columnShown && agent) ? null : held;
+  const wide = center === 'panel';
   // Minimized (docs/designs/needs-you-minimize.md): the column stays mounted but
   // hidden, and a slim rail with the count takes its place, so the office or
   // the tab gets nearly the whole width. Never while a panel is wide (E4).
-  // A long Needs you card open wide (needs-you-card-wide.md): it takes the
-  // center beside the live column; with too little room beside the column it
-  // folds to its strip for the while (6A), never the owner's minimize.
-  const cardWide = useCardCentered();
-  const cardStripOn = cardWide && cardStrip(vpWidth, sidebarWidth);
-  const minimized = columnMinimized && !wide;
-  // The strip shows for the owner's minimize, or while a wide card needs the room (6A).
-  const railed = minimized || cardStripOn;
+  const railed = columnMinimized && !wide;
   const columnFull = columnShown && !railed;
   const columnW = railed ? RAIL_W : sidebarWidth;
-  // While wide the office and the bottom bar are out of reach (WD13). The
-  // wide 1:1 leaves the right column live beside it (owner, 2026-10-17).
-  // A wide Needs you card puts the office out of reach the same way. One effect
-  // for all three: a second one that only switched it on left a file opened
-  // from a wide card taking no clicks (wide-card-office-stuck.md).
-  useEffect(() => { stageRef.current?.toggleAttribute('inert', wide || dockWide || cardWide); }, [wide, dockWide, cardWide]);
+  // While anything is wide, the office, the bottom bar and the column behind it
+  // are out of reach. One effect each: a second one that only switched it on
+  // left a file opened from a wide card taking no clicks (wide-card-office-stuck.md).
+  const stageOff = !!center;
+  const columnOff = stageOff && !wide;
+  useEffect(() => { stageRef.current?.toggleAttribute('inert', stageOff); }, [stageOff]);
   // The floor and the right column wait while the office opens at launch
   // (owner, 2026-10-30). The floor alone, not stageRef: the Clocking in card
   // lives beside it there, and inert would hide it from a screen reader. Top
@@ -391,7 +389,7 @@ export function App() {
   const launchLock = useStore((s) => s.launchLock);
   const floorRef = useRef<HTMLDivElement>(null);
   useEffect(() => { floorRef.current?.toggleAttribute('inert', launchLock); }, [launchLock]);
-  useEffect(() => { columnRef.current?.toggleAttribute('inert', launchLock); }, [launchLock, columnOpen]);
+  useEffect(() => { columnRef.current?.toggleAttribute('inert', launchLock || columnOff); }, [launchLock, columnOff, columnOpen]);
   // The move (WD9): the column takes its new place at once and a transform
   // carries it there from the old one over 320 ms. Boxes are read without
   // transforms (offset*), kept current as the column is dragged or the window
@@ -473,7 +471,7 @@ export function App() {
   // Off the office the column is hidden, so a click on Tasks or the graph is
   // not "outside" it (ship review 2026-10-03).
   // While the Today card shows events a click outside leaves it open (owner, 2026-12-16).
-  const allClear = rightColumn === 'board' && floorView === 'office' && !todayEvents && feed.status === 'ready' && feed.count === 0 && !feed.updateRestarting && !firstLook;
+  const allClear = !center && rightColumn === 'board' && floorView === 'office' && !todayEvents && feed.status === 'ready' && feed.count === 0 && !feed.updateRestarting && !firstLook;
   useEffect(() => {
     if (!allClear) return;
     const onDown = (e: PointerEvent) => {
@@ -482,7 +480,7 @@ export function App() {
       // The minimized rail opens the column again (needs-you-minimize.md).
       // The next event chip opens the column on the Today card: never a close first.
       // A wide card that left the board (2A) is still the owner's: a click in it is not outside.
-      if (target.closest(`#${NEEDS_YOU_PILL_ID}, #${CARD_CENTER_ID}, .cth-splitter, [data-needs-you-rail], [data-today-chip]`)) return;
+      if (target.closest(`#${NEEDS_YOU_PILL_ID}, .cth-splitter, [data-needs-you-rail], [data-today-chip]`)) return;
       useStore.getState().setRightColumn('closed');
     };
     window.addEventListener('pointerdown', onDown, true);
@@ -522,8 +520,34 @@ export function App() {
     // (rosterSource.ts, rosterNeedsReload).
     return <OnboardingWizard onComplete={(next) => {
       if (rosterNeedsReload(ROSTER_BOOT_HOME, next.harnessHome)) { window.location.reload(); return; }
-      setConfig(next); setHomeState('ok');
+      setConfig(next); setHomeState(officeMayOpen(next) ? 'ok' : 'held');
     }} />;
+  }
+
+  const closingBar = (
+    <ClosingTimeBar
+      closing={closing}
+      onCancel={() => {
+        reopenAsked.current = false;
+        // Closing time starts the moment the quit is asked, so Cancel
+        // always stops it, even before its first progress event; main
+        // ignores a cancel when nothing is running.
+        if (closing?.phase !== 'error') cancelClosingTime();
+        window.cth.cancelClose();
+        setClosing(null);
+        setClosingOpen(false);
+      }}
+      // During a switch of business, the same button switches now (D20).
+      onForceQuit={() => { void (closing?.switching ? window.cth.switchNow() : window.cth.confirmClose()); }}
+      onRetry={() => { void startClosingTime(reopenAsked.current ? { relaunch: true } : undefined); }}
+    />
+  );
+
+  // Not offered in places under full US sanctions (servedPlaces.ts): the note
+  // and the address, never the office (owner, 2026-12-30). 'held': nothing of the
+  // office was started, so a corrected address opens it at the next start only.
+  if (homeState === 'held' || !officeMayOpen(config)) {
+    return <NotServedScreen config={config} held={homeState === 'held'} closingBar={closingOpen ? closingBar : null} />;
   }
 
   if (homeState === 'checking') {
@@ -555,7 +579,7 @@ export function App() {
       return;
     }
     // Back to the side first; focus stays where it is (WD13).
-    if (action === 'collapse') { useStore.getState().setPanelWide(false); return; }
+    if (action === 'collapse') { useStore.getState().setSideForNow(); return; }
     useStore.getState().setRightColumn('closed');
     focusNeedsYouPill();
   };
@@ -656,38 +680,17 @@ export function App() {
           <div style={{ display: closingOpen || barHidden ? 'none' : 'contents' }}>
             <BottomBar />
           </div>
-          {closingOpen && (
-            <ClosingTimeBar
-              closing={closing}
-              onCancel={() => {
-                reopenAsked.current = false;
-                // Closing time starts the moment the quit is asked, so Cancel
-                // always stops it, even before its first progress event; main
-                // ignores a cancel when nothing is running.
-                if (closing?.phase !== 'error') cancelClosingTime();
-                window.cth.cancelClose();
-                setClosing(null);
-                setClosingOpen(false);
-              }}
-              // During a switch of business, the same button switches now (D20).
-              onForceQuit={() => { void (closing?.switching ? window.cth.switchNow() : window.cth.confirmClose()); }}
-              onRetry={() => { void startClosingTime(reopenAsked.current ? { relaunch: true } : undefined); }}
-            />
-          )}
-          {addBusiness && (
-            <OnboardingWizard
-              onComplete={() => setAddBusiness(null)}
-              add={{ draft: addBusiness.draft, openBusinessName: config.businessName ?? '', onClose: () => setAddBusiness(null) }}
-            />
-          )}
         </div>
 
         {columnFull && (
-          <SidebarSplitter
-            width={sidebarWidth}
-            onChange={setSidebarWidth}
-            viewportWidth={vpWidth}
-          />
+          // Out of reach while something is wide, but it keeps its 10 px.
+          <div {...({ inert: center ? '' : undefined } as Record<string, unknown>)} style={{ display: 'contents' }}>
+            <SidebarSplitter
+              width={sidebarWidth}
+              onChange={setSidebarWidth}
+              viewportWidth={vpWidth}
+            />
+          </div>
         )}
 
         {/* The right column has no ground of its own (owner, 2026-09-30): its
@@ -703,21 +706,19 @@ export function App() {
             aria-hidden={columnOpen ? undefined : true}
             className={columnOpen ? 'cth-col-in' : 'cth-col-out'}
             style={{
-              width: wide ? 'auto' : sidebarWidth, flexShrink: 0, minHeight: 0, zIndex: wide ? 200 : 60,
+              width: sidebarWidth, flexShrink: 0, minHeight: 0, zIndex: 60,
               display: columnView && !railed ? 'flex' : 'none', flexDirection: 'column', overflow: 'hidden',
-              ...(wide
-                // 10% of the window in from each side, under the top bar (WD2).
-                ? { position: 'absolute', top: 12, bottom: 12, left: '10%', right: '10%', margin: 0 }
-                : columnOpen
-                  ? { position: 'relative', margin: '4px 6px 0 0' }
-                  : { position: 'absolute', top: 4, bottom: 0, insetInlineEnd: 6 })
+              ...(columnOpen
+                ? { position: 'relative', margin: '4px 6px 0 0' }
+                : { position: 'absolute', top: 4, bottom: 0, insetInlineEnd: 6 }),
+              ...columnPlace(center)
             }}
           >
             {columnMode === 'board' || !agent ? (
               <NeedsYouBoard />
             ) : (
-              <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10, padding: '12px 12px 0' }}>
-                <NeedsYouStrip />
+              <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10, padding: wide ? 0 : '12px 12px 0' }}>
+                {!wide && <NeedsYouStrip />}
                 <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
                   <AgentDetailPanel agent={agent} />
                 </div>
@@ -725,35 +726,23 @@ export function App() {
             )}
           </div>
         )}
-        {columnShown && railed && <NeedsYouRail />}
-        {/* While wide: the office dims under the top bar, so the coral pill
-            stays bright, and a click on it does nothing (WD4, WD8); the
-            column's slot stays, so the office keeps its size (eng 2). */}
-        {(wide || dockWide) && <div aria-hidden className="cth-wide-scrim" style={{ position: 'absolute', inset: 0, zIndex: 190, background: 'var(--cth-backdrop)',
-          // The wide 1:1 dims the office only; the column (and its splitter) stay bright.
-          ...(dockWide && columnShown ? { insetInlineEnd: columnW + 16 } : {}) }} />}
-        {/* A wide Needs you card dims the office the same way (needs-you-card-wide.md). */}
-        {cardWide && !wide && !dockWide && <div aria-hidden className="cth-wide-scrim" style={{ position: 'absolute', inset: 0, zIndex: 190, background: 'var(--cth-backdrop)',
-          ...(columnShown ? { insetInlineEnd: columnW + 16 } : {}) }} />}
-        {/* The wide 1:1 is drawn here, outside the stage that goes inert
-            (eng review R1, D14): the wide panel's frame, or with the right
-            column open the office's width beside it, never over Needs you
-            (owner, 2026-10-17). Empty and hidden otherwise; BottomBar portals
-            into it. */}
-        <div id={DOCK_CENTER_ID} style={{
-          position: 'absolute', top: 12, bottom: 12, zIndex: 200,
-          ...(columnShown ? { insetInlineStart: 24, insetInlineEnd: columnW + 28 } : { insetInlineStart: '10%', insetInlineEnd: '10%' }),
-          display: dockWide ? 'flex' : 'none', flexDirection: 'column', pointerEvents: 'none'
-        }} />
-        {/* A long Needs you card open wide is drawn here (needs-you-card-wide.md,
-            E1): the wide 1:1's frame beside the column, or the wide panel's
-            when the column is its strip (6A). Its node moves in and out. */}
-        <div id={CARD_CENTER_ID} style={{
-          position: 'absolute', top: 12, bottom: 12, zIndex: 200,
-          ...(columnShown && !cardStripOn ? { insetInlineStart: 24, insetInlineEnd: columnW + 28 } : { insetInlineStart: '10%', insetInlineEnd: cardStripOn ? `max(10%, ${columnW + 28}px)` : '10%' }),
-          display: cardWide ? 'flex' : 'none', flexDirection: 'column', pointerEvents: 'none'
-        }} />
+        {columnShown && railed && (columnOff ? <div aria-hidden style={{ width: RAIL_W + 6, flexShrink: 0 }} /> : <NeedsYouRail />)}
+        <CenterHosts center={center} />
         <WideCardNote />
+        {/* Outside the stage, which goes out of reach while anything is open
+            wide: inside it, Cancel took no clicks and they landed on the card
+            underneath. It sits over the office, or over the wide card. */}
+        {closingOpen && (
+          <div style={{ position: 'absolute', insetBlock: 0, insetInlineStart: 0, insetInlineEnd: columnShown && !center ? columnW + 10 : 0, pointerEvents: 'none' }}>
+            {closingBar}
+          </div>
+        )}
+        {addBusiness && (
+          <OnboardingWizard
+            onComplete={() => setAddBusiness(null)}
+            add={{ draft: addBusiness.draft, openBusinessName: config.businessName ?? '', onClose: () => setAddBusiness(null) }}
+          />
+        )}
         {wide && <div aria-hidden style={{ width: sidebarWidth + 6, flexShrink: 0 }} />}
       </div>
 
@@ -762,7 +751,7 @@ export function App() {
       {tourIsOn && (
         <FirstDayTour
           hasTeam={(config.businessTeam?.length ?? 0) > 0 || !!config.research?.on}
-          paused={floorView !== 'office' || wide || dockWide || cardWide || settingsOpen || addAgentOpen || !!addBusiness || closingOpen || launchLock}
+          paused={floorView !== 'office' || !!center || settingsOpen || addAgentOpen || !!addBusiness || closingOpen || launchLock}
         />
       )}
       {addAgentOpen && (

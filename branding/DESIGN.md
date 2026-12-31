@@ -644,26 +644,36 @@ team to restore. It never opens the column or counts toward Needs you.
 Closing a person's or Michael's panel returns to the board while anything waits, and
 collapses the column when nothing does.
 
-**Wide panel** (design review 2026-10-16). A button beside close on a person's and
-Michael's panel, and in Edit agent's header (`expand`, then `minimize`; tooltip and label
-"Open wide" / "Back to the side"), moves the panel to the center of the window: 10% in
-from each side, 12 px under the top bar and above the bottom edge, at every window size.
-The choice is remembered on this computer and applies to every panel that can open wide;
-it is never set by the window's size. The Needs you board never goes wide; a long Needs you
-card can, one at a time and never remembered (§7.8, Wide card).
-The column keeps its slot, so the office does not reflow, and dims under the top bar
-(`--cth-backdrop`), so the coral pill stays bright and live; only one thing holds the center,
-whichever the owner opened last, this or the wide 1:1 (§7.19), the other back to the side for now
-(the Needs you board and a panel at the side sit beside the wide 1:1 instead); the office and the bottom bar
-are out of reach (inert) and a click on the dimming does nothing. Inside, text is at most
-720 px across and centered; the Work tab's terminal fills the panel. Edit agent lays over
-the wide panel in two columns: the short fields (300 to 360 px) and the work style (up
-to 720 px), titled "Edit {name}" with a 28 px avatar and the role, long boxes in `t-read`.
-Leaving Edit with unsaved changes, by any way out (close, Cancel, Esc, the pill or strip,
-another person, a menu item), asks "Discard changes to {name}?" with Keep editing as the
-default. Esc: a field with text is left first, then the panel goes back to the side, then
-the column closes. The move takes 320 ms (`dur-slow`, transform only), the dimming fades
-in over 200 ms; reduced motion switches at once. In Arabic it mirrors.
+**Open wide** (owner, 2026-12-30; `docs/designs/open-wide-everywhere.md`). One set of rules for
+everything that opens wide: a person's and Michael's panel, Edit agent, the conversation with
+Michael (§7.19) and a long Needs you card (§7.8).
+- **Place.** The center of the window: 10% in from each side, 12 px under the top bar and above the
+  bottom edge, at every window size, `r-xl`, `shadow-lg`. The whole office dims under the top bar
+  (`--cth-backdrop`), is out of reach (inert), and a click on the dimming does nothing.
+- **Needs you hides** while anything is wide. The column keeps its slot and everything in it, so the
+  office does not move and no words are lost. The coral pill shows with its count, bright and live;
+  clicking it sends what is wide back to the side and shows the board. A new ask changes only the count.
+- **One at a time.** Whatever the owner opened last holds the center. Nothing the app does by itself
+  takes it.
+- **Header.** 28 px photo, name or title 15 px / 600, then the status, then one quiet 12 px line
+  (`ink-3`: role, or person, department and time), Edit if there is one, Back to the side, and close if
+  it can be closed. Its buttons are boxed, 32 px (`expand`, then `minimize`; "Open wide" / "Back to
+  the side"). It stays in view, and so do the buttons or the message box at the bottom.
+- **One or two sides.** Something to read and something to write sit side by side: what to read on
+  the left (37%, 260 to 340 px), what to write on the right, one row of actions under both; each
+  side scrolls on its own. Under 720 px inside they stack. One thing to read is one column, at most
+  720 px across and centered, text at `t-read` 14 / 22; the Work tab's terminal fills the panel.
+- **Memory.** One choice on this computer for people, Edit and Michael, set only by the button. A
+  card is never remembered.
+- **Going back.** The button, or Esc: a field with text is left first, then it goes to the side for
+  now, which changes no memory. A file or another view shows in its place and leaving that brings it back.
+- **Move.** 320 ms (`dur-slow`, transform only), the dimming fades in over 200 ms; reduced motion
+  switches at once.
+
+Edit agent lays over the wide panel in two columns: the short fields (300 to 360 px) and the work
+style (up to 720 px), titled "Edit {name}" with the role, long boxes in `t-read`. Leaving Edit with
+unsaved changes, by any way out (close, Cancel, Esc, the pill or strip, another person, a menu
+item), asks "Discard changes to {name}?" with Keep editing as the default.
 
 ### 7.6a Office stops (OfficeBreakNotice)
 
@@ -747,27 +757,21 @@ person's memory and routed to whoever asked), no underlined titles. The cards si
 on the stage, 12 px apart, each with a `line` ring and a soft two layer shadow so it
 stands on its own.
 
-**Wide card** (owner, 2026-12-20; `docs/designs/needs-you-card-wide.md`). Only the long kinds
-(an email or WhatsApp draft, a Work style update, a Report card) carry Open wide (`expand`)
-beside the chevron, folded or open, drawn as the chevron's twin: a borderless 24 px hit area,
-a 12 px glyph at the chevron's stroke weight, `ink-3` with the chevron's hover (owner,
-2026-12-21; `docs/designs/card-wide-icon.md`). The wide view's Back to the side keeps the panel
-header's boxed button. It moves that one card to the
-center beside the live Needs you column, in the wide 1:1's frame (24 px in, the column's width
-plus 28 px from the other side, 12 px from top and bottom), with the office dimmed. Where the card
-was, the column shows an indigo row (`indigo-soft`, a 1.5 px `indigo` ring): "Open wide:
-{title}" and Back to the side, one button. Wide, the card is one page that scrolls: its header
-(title, person and department, the time) pinned at the top, its own buttons pinned at the
-bottom, the text at `t-read` 14 / 22 in one column at most 720 px across, and no cap on the
-message box; a failed send shows right above the buttons. Back to the side, the row, Esc (a
-field with text first lets go of the field) or the column's strip bring it back open with focus
-on it; deciding it sends it back folded. With under 560 px beside the column, the column folds
-to its strip with the coral count while the card is wide. A card that leaves the board while
-wide (taken back, or answered in the 1:1) keeps the owner's edits on screen with a coral line
-saying why, its buttons off, and Copy text and Close; with nothing typed it closes and a polite
-live line says why. Never remembered: each card opens wide only when the owner asks. One thing
-in the center: a wide card yields to the wide 1:1, a wide panel or another view, and steps aside
-for a file the way the wide 1:1 does.
+**Wide card** (owner, 2026-12-20 and 2026-12-30; `docs/designs/needs-you-card-wide.md`,
+`docs/designs/needs-you-question-wide.md`). It opens by the rules of §7.6, Open wide. Only the long
+kinds carry the button: an email or WhatsApp draft, a Work style update, a job change, a Report card,
+and a question with two or more questions in it or 600 letters of text. It sits beside the chevron,
+folded or open, drawn as the chevron's twin: a borderless 24 px hit area, a 12 px glyph at the
+chevron's stroke weight, `ink-3` with the chevron's hover (`docs/designs/card-wide-icon.md`).
+Two sides: a question has its background, files and links on the left and every question at once on
+the right (three at a time stays in the column), with the "Anything else" box and Send under both; an
+email or WhatsApp draft has who it goes to, what it answers, their asks, files and promises on the
+left and the message on the right, with no cap on the box. A question answered only in the box, a
+report, a Work style update and a job change are one column. A failed send shows right above the
+buttons. Going back opens the card in its place with focus on it; deciding it sends it back folded.
+A card that leaves the board while wide (taken back, or answered in the conversation) keeps the
+owner's words on screen with a coral line saying why, its buttons off, and Copy text and Close;
+with nothing typed it closes and a polite live line says why.
 
 Departments (owner, 2026-11-05; `docs/designs/ask-me-department-colors.md`): cards stay
 plain `card`. Coloring whole cards by department was built, seen in the app and set aside
@@ -1202,18 +1206,12 @@ covered.
   immediate, including under reduced motion. Arrivals never move keyboard focus; the
   button disappears once used, so it returns its focus to the message box. A known slash
   command still types straight into Michael's terminal.
-  **Wide 1:1** (design review 2026-10-17): Open wide beside ✕ (the wide panel's button, §7.6)
-  moves the conversation and the message box to the center, one card with the box at the bottom
-  (its ring only, `indigo` on focus), the office dimmed and out of reach, the box's slot kept in
-  the bar. It never covers the right column (owner, 2026-10-17: a question on Needs you may be what
-  you ask Michael): with the column open it fills the office's width, 24 px from the office's
-  edge and 12 px from the column, and the column stays bright and live; with the column closed it
-  takes the wide panel's frame. Its own choice, remembered on this computer,
-  changed only by that button. Text at most 720 px across, `t-read` 14 / 22, owner bubbles at
-  most 560 px; nothing folds; tables as wide as their columns, 24 px apart, headers 12 px,
-  amounts 13 px mono. Esc goes back to the side for now, a second Esc closes. The move is the
-  wide panel's 320 ms transform; reduced motion switches at once. The box keeps its text, files
-  and reply target and takes focus at the end of the text.
+  **Wide conversation** (design review 2026-10-17; owner, 2026-12-30): Open wide beside ✕ moves the
+  conversation and the message box to the center by the rules of §7.6, Open wide, one card with the
+  box at the bottom (its ring only, `indigo` on focus), the box's slot kept in the bar. Text at most
+  720 px across, `t-read` 14 / 22, owner bubbles at most 560 px; nothing folds; tables as wide as
+  their columns, 24 px apart, headers 12 px, amounts 13 px mono. A second Esc closes. The box keeps
+  its text, files and reply target and takes focus at the end of the text.
 - **Next job chip**: calendar icon, "Next:" `ink-2`, mono time 600, job and person.
   `card`, `line`, `r-lg`, 40 px tall. Click opens Office schedule.
 - **Hire**, pushed right: secondary "Hire" with a plus (opens the hire wizard). No pack

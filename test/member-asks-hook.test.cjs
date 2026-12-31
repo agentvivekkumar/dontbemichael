@@ -142,3 +142,99 @@ test('every member session installs the hook, and old Claude Code skips it', () 
   assert.match(read('src/main/hive.ts'), /PermissionRequest: \[entry\('\*'\)\]/);
   assert.match(read('src/shared/modelCliFloor.ts'), /PermissionRequest: '2\.1\.353'/);
 });
+
+// ─── Issue 895: the owner's yes, and a member that has moved to another folder ───
+
+const cd = (cwd, id) => ({ cwd, ...(id ? { tool_use_id: id } : {}) });
+const yes = (store) => { for (const a of store.waiting()) store.decide(a.id, 'allow'); };
+
+test('a yes counts from any folder when the command names everything it would lose', async (t) => {
+  // Value: protects=issue 895, one yes for one loss; fails_when=a full path, a leading cd or git -C is asked about again because the member moved, or the yes counts twice; why_new=owner 2026-12-30; seam=none; no_claim=none beyond protects
+  for (const command of ['rm -rf /o/site/old', 'cd /o/site && rm -rf old', 'git -C /o/site reset --hard', 'rm -rf /o/a /o/b']) {
+    const { store, told, pre, ask } = await setup(t);
+    assert.match(refused(pre('Bash', { command }, cd('/w/a'))), /^Held/, command);
+    assert.match(refused(pre('Bash', { command }, cd('/w/b'))), /^Held/, command);
+    assert.equal(store.waiting().length, 1, `one card for one loss: ${command}`);
+    yes(store);
+    assert.doesNotMatch(told[0].body, /\/w\/a/, 'no folder to go back to');
+    assert.equal(refused(pre('Bash', { command }, cd('/w/c', 'u1'))), null, command);
+    assert.equal(decision(ask('Bash', { command }, cd('/w/c'))).behavior, 'allow', 'Claude\'s own ask on the same call');
+    assert.match(refused(pre('Bash', { command }, cd('/w/a', 'u2'))), /^Held/, `once only: ${command}`);
+  }
+});
+
+test('a yes for something that depends on the folder stays there, and the member is told where', async (t) => {
+  // Value: protects=a yes never deletes something else, and the owner is not asked again by accident; fails_when=it runs in the other folder, a card is filed at the first try there, the text leaves out the folder, or the yes is used up; why_new=issue 895; seam=none; no_claim=the member following the text
+  for (const command of ['rm -rf old', 'git reset --hard', 'rm -rf /o/a ../b', 'rm -rf "$X"', 'psql -c "drop table x"', 'rm -rf /o/a* ../o/b*', 'cd sub && rm -rf old']) {
+    const { store, told, pre } = await setup(t);
+    pre('Bash', { command }, cd('/w/a'));
+    yes(store);
+    assert.match(told[0].body, /\/w\/a/, 'the yes names its folder');
+    const text = refused(pre('Bash', { command }, cd('/w/b')));
+    assert.match(text, /\/w\/a/, command);
+    assert.doesNotMatch(text, /^Held|[\u2013\u2014]| - /);
+    assert.equal(store.waiting().length, 0, `no new card: ${command}`);
+    assert.equal(refused(pre('Bash', { command }, cd('/w/a', 'u1'))), null, `the yes is still good: ${command}`);
+    assert.match(refused(pre('Bash', { command }, cd('/w/a', 'u2'))), /^Held/);
+  }
+});
+
+test('a member that means the other folder gets its card at the second try', async (t) => {
+  // Value: protects=a yes in one folder never blocks a real ask in another; fails_when=the member is sent back every time; why_new=owner 2026-12-30; seam=none; no_claim=none beyond protects
+  const { store, pre } = await setup(t);
+  const command = 'git reset --hard';
+  pre('Bash', { command }, cd('/w/a'));
+  yes(store);
+  assert.doesNotMatch(refused(pre('Bash', { command }, cd('/w/b'))), /^Held/);
+  assert.match(refused(pre('Bash', { command }, cd('/w/b'))), /^Held/);
+  assert.deepEqual(store.waiting().map((a) => a.cwd), ['/w/b']);
+  yes(store);
+  // Two yeses, one per folder.
+  assert.equal(refused(pre('Bash', { command }, cd('/w/b', 'u1'))), null);
+  assert.equal(refused(pre('Bash', { command }, cd('/w/a', 'u2'))), null);
+  assert.match(refused(pre('Bash', { command }, cd('/w/a', 'u3'))), /^Held/);
+});
+
+test('a yes never reaches another member, another command, outside the walls, or past its day', async (t) => {
+  // Value: protects=what one yes covers stays narrow; fails_when=any of these runs or is told of a yes that is not its own; why_new=issue 895 widens the folder only; seam=none; no_claim=none beyond protects
+  let now = 1_000_000;
+  const { hive, server, store, pre, ask } = await setup(t, { now: () => now });
+  await hive.ensureAgent({ id: 'pam', name: 'Pam', cwd: home });
+  for (const command of ['rm -rf /o/site/old', 'rm -rf old']) {
+    pre('Bash', { command }, cd('/w/a'));
+    yes(store);
+    const pam = server.handle({ hook_event_name: 'PreToolUse', agent_id: 'pam', tool_name: 'Bash', tool_input: { command }, cwd: '/w/b' });
+    assert.match(refused(pam), /^Held/, 'another member');
+    assert.match(refused(pre('Bash', { command: `${command}2` }, cd('/w/b'))), /^Held/, 'another command');
+    assert.match(decision(ask('Bash', { command, dangerouslyDisableSandbox: true }, cd('/w/b'))).message, /^Held/, 'outside the walls');
+    now += 25 * 60 * 60 * 1000;
+    assert.match(refused(pre('Bash', { command }, cd('/w/b'))), /^Held/, 'a day later');
+    for (const a of store.waiting()) store.decide(a.id, 'deny');
+    assert.match(refused(pre('Bash', { command }, cd('/w/c'))), /^Held/, 'a no is no yes');
+    for (const a of store.waiting()) store.decide(a.id, 'deny');
+  }
+});
+
+test('a connector the owner allowed runs from any folder', async (t) => {
+  // Value: protects=the same repeat for connectors, which have no folder; fails_when=a second card because the member moved; why_new=issue 895's cause reaches them too; seam=none; no_claim=none beyond protects
+  const { store, ask } = await setup(t);
+  const tool = 'mcp__claude_ai_Drive__create_file';
+  assert.equal(decision(ask(tool, { name: 'x' }, cd('/w/a'))).behavior, 'deny');
+  yes(store);
+  assert.equal(decision(ask(tool, { name: 'y' }, cd('/w/b'))).behavior, 'deny', 'another input is another ask');
+  assert.equal(decision(ask(tool, { name: 'x' }, cd('/w/b'))).behavior, 'allow');
+});
+
+test('a yes given before the update still counts in its own folder', async (t) => {
+  // Value: protects=an unspent yes across the update; fails_when=the new key no longer finds it; why_new=the key changed; seam=the store file written by hand; no_claim=none beyond protects
+  const file = path.join(home, 'old-asks.json');
+  const { createHash } = require('node:crypto');
+  const { keyText } = loadTs('src/shared/memberAsks.ts');
+  const command = 'rm -rf /o/site/old';
+  const digest = createHash('sha256').update(keyText('nick', '/w/a', 'Bash', { command })).digest('hex');
+  const old = { id: 'ma-old', agentId: 'nick', tool: 'Bash', cwd: '/w/a', command, says: 'x', outside: false, losses: [{ kind: 'folder', where: '/o/site/old' }], state: 'approved', created: Date.now(), decided: Date.now(), key: digest };
+  fs.writeFileSync(file, JSON.stringify({ asks: [old] }));
+  const { pre } = await setup(t, { path: file });
+  assert.equal(refused(pre('Bash', { command }, cd('/w/a', 'u1'))), null);
+  assert.match(refused(pre('Bash', { command }, cd('/w/a', 'u2'))), /^Held/);
+});

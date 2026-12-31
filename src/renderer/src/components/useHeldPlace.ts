@@ -12,10 +12,15 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
  * in view; with the owner scrolled past it, the first card in view. Its place is kept as an offset in the list, not on screen,
  * so the owner's own scrolling never counts as a move. The browser's own
  * scroll anchoring is off on this list, so the two never add up.
+ *
+ * One exception: someone waiting to be let in (JoinCards) is brought into view,
+ * unless the owner is typing in a card (owner, 2026-12-29).
  */
 
 /** Marks the element whose children are the cards. */
 export const CARD_LIST_ATTR = 'data-askme-list';
+/** Marks a card someone waits behind at their own screen. */
+export const WAITING_PERSON_ATTR = 'data-join-card';
 /** How much of a card must show before it counts as seen. */
 const SEEN_PX = 24;
 
@@ -101,7 +106,9 @@ export function useHeldPlace({ root, end, keys, active, stickyTop, drawn }: {
       const now = keys.current ?? [];
       const arrived = now.some((k) => !known.has(k));
       known = new Set(now);
-      hold();
+      const person = changes.some((c) => [...c.addedNodes].some((n) => n instanceof HTMLElement && n.hasAttribute(WAITING_PERSON_ATTR)));
+      if (person && !(box.contains(document.activeElement) && isTextField(document.activeElement))) box.scrollTop = 0;
+      else hold();
       // A card moved between the column and the center is not an arrival.
       if (arrived && activeRef.current) {
         for (const c of changes) for (const n of c.addedNodes) {

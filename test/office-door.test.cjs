@@ -110,6 +110,38 @@ test('files: a link inside the folder leads nowhere', { skip: process.platform =
   }
 });
 
+test('files: a named path elsewhere is never looked up, so it reaches no other computer', async (t) => {
+  const o = office(t, ['dana', 'al']);
+  fs.writeFileSync(path.join(o.folder('mia'), 'post.md'), 'x'); fs.writeFileSync(path.join(o.folder('ty'), 'servers.md'), 'x');
+  const real = fs.realpathSync.native;
+  const seen = [];
+  fs.realpathSync.native = (p, ...r) => { seen.push(String(p)); return real(p, ...r); };
+  t.after(() => { fs.realpathSync.native = real; });
+  const mine = path.join(o.folder('mia'), 'post.md');
+  const away = ['//evil.example/share/a.md', '\\\\evil.example\\share\\a.md', '/net/evil.example/a', '/Volumes/other/a.md', '~/Desktop/pay.xlsx', path.join(o.folder('ty'), 'servers.md'), path.join(o.folder('mia'), '..', 'ty', 'servers.md')];
+  for (const who of ['dana', 'al']) assert.deepEqual((await o.as(who, 'find', { paths: [...away, mine] })).found, [...away.map(() => null), { agent: 'mia', path: 'post.md' }]);
+  const folders = ['mia', 'wes', 'sol', 'ty'].map((id) => o.folder(id));
+  assert.deepEqual(seen.filter((p) => !folders.includes(p) && !['mia', 'sol'].some((id) => p.startsWith(o.folder(id) + path.sep))), []);
+});
+
+test('messages: read once for a moment, and one the app gave Michael instead stays out when its agent is hidden', async (t) => {
+  const o = office(t);
+  const m = (id, more) => ({ id, conversation: id, from: 'mia', to: 'god', act: 'inform', subject: id, body: 'x', created_at: '2026-12-30T10:00:00.000Z', ...more });
+  o.messages = [m('plain', {}), m('for Ty', { first_to: ['ty'] }), m('for Sol', { first_to: ['sol'] }), m('for both', { first_to: ['sol', 'ty'] })];
+  const get = async () => (await o.as('dana', 'messages', { agent: 'mia' })).messages.map((x) => x.subject);
+  assert.deepEqual(await get(), ['plain', 'for Sol']);
+  o.messages = [];
+  assert.deepEqual(await get(), ['plain', 'for Sol'], 'from memory');
+  let n = 0; while ((await o.as('dana', 'find', { paths: Array(20).fill('a') })).ok) n++;
+  assert.ok(n < 9, 'twenty names weigh more than one');
+});
+
+test('a card never says a hidden agent asked', (t) => {
+  const o = office(t);
+  o.tasks = [{ id: 'c', title: 'x', assignee: 'mia', status: 'done', humanQA: [{ q: 'one', a: 'yes', raisedBy: 'ty' }, { q: 'two', a: 'yes', raisedBy: 'sol' }, { q: 'three', a: 'yes', raisedBy: 'god' }] }];
+  assert.deepEqual(o.desk.view('p-dana').cards[0].asks.map((a) => a.raisedBy), [undefined, 'sol', 'god']);
+});
+
 test('a computer nobody knows can hand in an invite and nothing else; a code works once, for a day', async (t) => {
   const o = office(t, []);
   const stranger = 'f'.repeat(64), id = 'ab'.repeat(32);
@@ -194,7 +226,7 @@ test('a GitHub change the app warns about, or too long to show, stays the owner\
   const held = (id, more = {}) => ({ id, agentId: 'mia', tool: 'push_files', repo: 'garden/site', branch: 'main', files: ['index.html'], flags: [], visibility: 'private', says: 'New opening hours', input: { files: [] }, state: 'held', created: 1, ...more });
   o.github = [held('g1'), held('g2', { flags: ['workflow'] }), held('g3', { flags: ['secret'] }), held('g4', { files: Array.from({ length: 41 }, (_, i) => `f${i}`) }), held('g5', { input: { content: 'x'.repeat(70_000) } }), held('g6', { flags: ['public'], visibility: 'public' })];
   assert.deepEqual(o.needs('dana').sort(), ['g1', 'g6']);
-  assert.ok(o.desk.view('p-dana').needs.find((n) => n.id === 'g6').facts.some((f) => /anyone will see this/.test(f)));
+  assert.ok(o.desk.view('p-dana').needs.find((n) => n.id === 'g6').item.visibility === 'public');
 });
 
 test('words the owner wrote before stay the owner\'s, and a line break hides nothing', (t) => {
@@ -259,8 +291,78 @@ test('switched off while new words are being read: nothing goes out', async (t) 
 });
 
 test('a window only takes parts it can draw', () => {
-  assert.deepEqual(D.readParts({ me: 'x', agents: {}, cards: [null], needs: [{ id: 'a' }], turns: 7, other: [] }), { needs: [{ id: 'a' }] });
+  const need = { id: 'a', kind: 'question', agent: 'mia', at: 1, about: 'Newsletter', choices: [] };
+  assert.deepEqual(D.readParts({ me: 'x', agents: {}, cards: [null], needs: [need], turns: 7, other: [] }), { needs: [need] });
+  // One without what is drawn would stop the whole window.
+  for (const bad of [{ needs: [{ id: 'a' }] }, { needs: [{ ...need, kind: 'email', item: { id: 'a' } }] }, { agents: [{ id: 'mia' }] }, { turns: [{ id: 't', at: 1, text: 'x', state: 'sent', replies: [{}] }] }, { cards: [{ id: 'c', title: {}, asks: [] }] }]) assert.deepEqual(D.readParts(bad), {});
   assert.deepEqual(D.readParts(null), {});
+});
+
+test('the real cards get what they draw and nothing of the office computer', (t) => {
+  const o = office(t);
+  const secret = '/Users/boss/Private Clients';
+  o.mail = [mail('m1', 'mia', {
+    thread: 't', replyTo: { messageId: 'mid-1' }, theirLast: { mailbox: 'hello', messageId: 'mid-2', label: 'Sam, Monday', at: 1 }, offerStanding: 'news', standingId: 's1', note: 'old',
+    files: { key: 'k-secret', items: [{ name: 'a.pdf', size: 3, kind: 'pdf', sha256: 'hash-secret', from: `${secret}/Mia` }] }
+  })];
+  o.github = [{ id: 'g1', agentId: 'mia', tool: 'push_files', hash: 'hash-secret', toolUseId: 'use-secret', repo: 'garden/site', branch: 'main', files: ['index.html'], flags: [], visibility: 'private', says: 'New page', input: { files: [] }, state: 'held', created: 1 }];
+  o.commands = [{ id: 'c1', agentId: 'mia', tool: 'Bash', key: 'key-secret', cwd: `${secret}/Mia`, command: 'rm old.txt', says: 'Delete old.txt', plain: 'Delete a file', losses: [{ kind: 'delete', where: `${secret}/Mia` }], outside: false, state: 'held', created: 1 }];
+  const v = o.desk.view('p-dana');
+  const by = Object.fromEntries(v.needs.map((n) => [n.id, n.item]));
+  assert.deepEqual(Object.keys(by).sort(), ['c1', 'g1', 'm1']);
+  assert.deepEqual([by.m1.answers.label, by.m1.files.items[0].from, by.m1.body], ['Sam, Monday', 'Mia', 'The garden opens on Monday.']);
+  assert.deepEqual([by.c1.cwd, by.c1.losses[0].where, by.c1.command], ['Mia', 'Mia', 'rm old.txt']);
+  assert.doesNotMatch(JSON.stringify(v), /Private Clients|secret|mid-\d|"standingId"|"offerStanding"/);
+});
+
+test('a card shows its answered questions, and an open one only to whoever it waits for', (t) => {
+  const o = office(t, ['dana', 'al']);
+  const answered = { q: 'Which photo?', a: 'The red one', askedAt: '2026-01-01T00:00:00Z', raisedBy: 'mia', sources: [{ path: '/x' }] };
+  o.tasks = [
+    { ...ask('t1', 'mia', 'Monday or Tuesday?'), priority: 2, dependsOn: ['t2'], createdAt: '2026-01-01T00:00:00Z' },
+    { ...ask('t2', 'mia', 'How much do we pay Sam?') }
+  ];
+  o.tasks[0].humanQA.unshift(answered);
+  const cards = (who) => Object.fromEntries(o.desk.view(`p-${who}`).cards.map((c) => [c.id, c]));
+  assert.deepEqual(cards('dana').t1.asks.map((a) => [a.q, a.at, a.a]), [['Which photo?', 0, 'The red one'], ['Monday or Tuesday?', 1, undefined]]);
+  assert.deepEqual([cards('dana').t1.priority, cards('dana').t1.dependsOn], [2, ['t2']]);
+  assert.equal(cards('dana').t1.asks[0].sources, undefined);
+  assert.deepEqual(cards('dana').t2.asks, [], 'about money: the owner answers it');
+  assert.deepEqual(cards('al').t1.asks.map((a) => a.at), [0], 'someone who only views has nothing to answer');
+});
+
+test('an agent on the floor shows whether it works, never what it types', (t) => {
+  const o = office(t);
+  const v = o.desk.view('p-dana');
+  assert.deepEqual(v.agents.map((a) => [a.id, a.status]).sort(), [['mia', 'idle'], ['sol', 'idle']]);
+  assert.equal(v.me.michaelStatus, 'idle');
+  assert.ok(!v.agents.some((a) => a.id === 'god' || a.id === 'ty'));
+});
+
+test('a changed subject, files and people taken off: checked like the words', async (t) => {
+  const o = office(t);
+  const people = [{ name: 'Ann', email: 'ann@example.com', line: 'Hi Ann' }, { name: 'Bo', email: 'bo@example.com', line: 'Hi Bo' }];
+  o.mail = [mail('m1', 'mia', { people, files: { key: 'k', items: ['a', 'b'].map((n) => ({ name: `${n}.pdf`, size: 1, kind: 'pdf', sha256: '', from: '' })) } })];
+  const yes = (more) => o.as('dana', 'decide', { kind: 'email', id: 'm1', choice: 'approve', ...more });
+  assert.equal((await yes({ subject: 'Refund of $900' })).why, 'money');
+  for (const bad of [{ files: [2] }, { files: [0, 0] }, { files: 'all' }, { people: [] }, { people: [5] }, { people: [0.5] }, { subject: ' ' }]) assert.equal((await yes(bad)).ok, false, JSON.stringify(bad));
+  assert.equal(o.decided.length, 0);
+  assert.equal((await yes({ subject: 'Spring is here', files: [1], people: [0] })).ok, true);
+  assert.deepEqual(o.decided[0][5], { subject: 'Spring is here', files: [1], people: [0] });
+  assert.deepEqual(o.read, ['Spring is here']);
+});
+
+test('files come with a message only as what they are, and never more than was said', async (t) => {
+  const o = office(t);
+  const pdf = Buffer.from('%PDF-1.4 hello');
+  const words = Buffer.from('Opening hours\n9 to 5');
+  const send = (files, bytes, text = 'Put this on the website') => o.as('dana', 'ask', { text, files }, bytes);
+  assert.equal((await send([{ name: '../../x/plan.pdf', size: pdf.length }, { name: 'hours.txt', size: words.length }], Buffer.concat([pdf, words]))).ok, true);
+  assert.deepEqual(o.asked[0][2].map((f) => [f.name, f.ending, f.bytes.toString()]), [['plan.pdf', 'pdf', pdf.toString()], ['hours.txt', 'txt', words.toString()]]);
+  const run = Buffer.from([0x4d, 0x5a, 0x90, 0, 3, 0, 0, 0, 4, 0, 0, 0, 0xff, 0xff]);
+  assert.equal((await send([{ name: 'photo.png', size: run.length }], run)).why, 'kind', 'a program with a picture\'s name');
+  for (const [files, bytes] of [[[{ name: 'a.pdf', size: 99 }], pdf], [[{ name: 'a.pdf', size: 4 }], pdf], [[], pdf], [undefined, pdf], [[{ name: 'a.pdf', size: pdf.length }], undefined], [[null], pdf], [Array(11).fill({ name: 'a', size: 1 }), Buffer.alloc(11)]]) assert.equal((await send(files, bytes)).ok, false);
+  assert.equal(o.asked.length, 1);
 });
 
 test('someone taken off the People list is out from the next request', async (t) => {
@@ -297,8 +399,8 @@ test('joining over the real connection: code, number, let in, live changes, sign
   const { o, server, person, until, invite } = await line(t);
   assert.equal(await server.open(), true);
   const dana = person();
-  assert.equal(dana.link.join('hello'), 'code');
-  assert.equal(dana.link.join(invite('p-dana')), null);
+  assert.equal(await dana.link.join('hello'), 'code');
+  assert.equal(await dana.link.join(invite('p-dana')), null);
   await until('waiting', () => status(dana) === 'waiting');
   const [w] = o.desk.joining();
   assert.equal(dana.link.now().state.check, w.check, 'the same number on both screens');
@@ -311,6 +413,10 @@ test('joining over the real connection: code, number, let in, live changes, sign
   assert.deepEqual(Object.keys(dana.parts.at(-1)), ['needs'], 'only what changed is sent');
   assert.equal((await dana.link.ask('decide', { kind: 'email', id: 'm1', choice: 'approve' })).head.ok, true);
   assert.equal(o.decided[0][0], 'p-dana');
+  const sent = Buffer.concat([Buffer.from('%PDF-1.4 '), Buffer.alloc(3_000_000, 7)]);
+  assert.equal((await dana.link.ask('ask', { text: 'Use this', files: [{ name: 'plan.pdf', size: sent.length }] }, sent)).head.ok, true);
+  assert.ok(o.asked[0][2][0].bytes.equals(sent), 'a file goes with a message');
+  assert.equal((await dana.link.ask('ask', { text: 'Use this', files: [{ name: 'plan.pdf', size: 26 * 1024 * 1024 }] }, Buffer.alloc(10))).head.why, 'big');
   fs.writeFileSync(path.join(o.folder('mia'), 'big.pdf'), Buffer.alloc(3_000_000, 7));
   assert.equal((await dana.link.ask('download', { agent: 'mia', path: 'big.pdf' })).bytes.length, 3_000_000);
   // As the app does it: with nobody left the office stops listening at once,
@@ -330,9 +436,9 @@ test('the office closes and comes back, and a used code brings nobody in', { tim
   await server.open();
   const dana = person(), other = person();
   const code = invite('p-dana');
-  dana.link.join(code);
+  await dana.link.join(code);
   await until('waiting', () => status(dana) === 'waiting');
-  other.link.join(code);
+  await other.link.join(code);
   await until('refused', () => other.link.now().state.problem === 'used');
   assert.equal(other.saved(), null);
   o.desk.letIn(o.desk.joining()[0].id, true);
@@ -359,7 +465,7 @@ test('only the office itself is spoken to, and callers with nothing to show are 
   const fake = require('node:net').createServer((c) => W.greetCaller(fakeId, c, 4, 2000, (conn) => conn.on('stream', (st) => heard.push(st))));
   await new Promise((r) => fake.listen(0, '127.0.0.1', r));
   const dana = person();
-  dana.link.join(o.desk.invite('p-dana', server.officeId(), [`127.0.0.1:${fake.address().port}`]));
+  await dana.link.join(o.desk.invite('p-dana', server.officeId(), [`127.0.0.1:${fake.address().port}`]));
   await until('found the real one by itself', () => status(dana) === 'waiting', 15_000);
   assert.equal(heard.length, 0);
   fake.close();
@@ -375,7 +481,7 @@ test('only the office itself is spoken to, and callers with nothing to show are 
   // So many calls from one address have to wait ten seconds, then it is served again.
   await W.sleep(10_000);
   const again = person();
-  again.link.join(invite('p-lee'));
+  await again.link.join(invite('p-lee'));
   await until('still open to the next', () => status(again) === 'waiting', 10_000);
 });
 
@@ -398,4 +504,36 @@ test('only an app that knows the office finds it on the network', { timeout: 30_
   await server.open();
   assert.ok((await findOffice(server.officeId())).length > 0);
   assert.deepEqual(await findOffice('ab'.repeat(32), 600), []);
+});
+
+test('a keychain that waits for the person: the window says so first, and what they do meanwhile counts', { timeout: 30_000 }, async (t) => {
+  const { StaffLink } = loadTs('src/main/staffLink.ts');
+  const make = (saved) => {
+    const said = []; let give;
+    const p = { said, saved: () => saved, give: (k) => give(k) };
+    p.link = new StaffLink({ load: () => saved, save: (v) => { saved = v; return true; }, key: () => new Promise((r) => { give = r; }), computer: 'Laptop', relay: null, state: (v) => said.push(v.status), parts: () => undefined, waits: [50, 100, 200] });
+    t.after(() => p.link.stop());
+    return p;
+  };
+  const office = { office: 'a'.repeat(64), addrs: [], business: 'Garden', person: 'Dana' };
+  const joined = make({ ...office, joined: true });
+  joined.link.start();
+  assert.deepEqual(joined.said, ['connecting'], 'said before the key is there');
+  joined.give(null);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(joined.link.now().state.problem, 'notSaved');
+  // Opened again before the owner confirmed: the same number, and it is said.
+  const waiting = make({ ...office, joined: false, salt: 'b'.repeat(64), ours: 'c'.repeat(64) });
+  waiting.link.start();
+  waiting.give(Buffer.alloc(32, 1));
+  await new Promise((r) => setImmediate(r));
+  assert.equal(waiting.said.at(-1), 'waiting');
+  // They left while it waited: the late answer brings nothing back.
+  const gone = make({ ...office, joined: true });
+  gone.link.start();
+  await gone.link.leave();
+  gone.give(Buffer.alloc(32, 1));
+  await new Promise((r) => setImmediate(r));
+  assert.equal(gone.link.now().state.status, 'none');
+  assert.equal(gone.saved(), null);
 });

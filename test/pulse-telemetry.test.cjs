@@ -959,7 +959,7 @@ test('while the rate is learned or the plan has no price, Team at work shows no 
   // An Antigravity member shows its Google plan, never dollars (#782).
   assert.match(view, /const memberMoney = \(usd: number, agentId\?: string\): string => agentId && byId\.get\(agentId\)\?\.provider === 'antigravity' \? t\('pulse\.googlePlan'\) : planMoney\(usd\);/);
   assert.match(view, /\{memberMoney\(m\.usd, m\.agentId\)\}<\/span>/);
-  assert.match(view, /\{work\.costliest && !view\.planLearning && !view\.planUnpriced && <>/);
+  assert.match(view, /\{work\.costliest && !EMPLOYEE && !view\.planLearning && !view\.planUnpriced && <>/);
   assert.match(view, /money=\{view\.planLearning \? \(\): string => t\('pulse\.measuring'\) : view\.planUnpriced \? \(\): string => '…' : money\}/);
   assert.match(view, /m\.costForWork\.perPiece !== null && !data\.planLearning && !data\.planUnpriced \?/);
   // The Spent tile: no figure and no Compare dollars on an unpriced plan.

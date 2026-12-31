@@ -6,7 +6,7 @@ import { useStore } from '@/store/store';
 import { AgentAvatar } from './AgentAvatar';
 import type { MemberLook } from './askMeFilter';
 import { DeptTag } from './MemberDept';
-import { FoldBody, FoldHeader, WideMeta, foldActionsStyle, foldCardClass, foldCardStyle, type FoldControl } from './AskCardFold';
+import { CardPart, CardSide, FoldBody, FoldHeader, foldCardClass, foldCardStyle, wideLine, type FoldControl } from './AskCardFold';
 import { WideGone, WideSlot, useGoneLine } from '@/shell/wideCard';
 import { goneReason } from '@/shell/wideCenter';
 import { useResolvedGodName } from '@/hooks/useResolvedGodName';
@@ -16,6 +16,7 @@ import { InfoTip } from './InfoTip';
 import { ReplyAsks } from './ReplyAsks';
 import { readStoredParts } from '@shared/replyParts';
 import { OpenFailed } from './WhatsAppSetupSteps';
+import { EMPLOYEE, refusalWords } from '@/shell/employee';
 
 const isolate = (s: string): string => `⁨${s}⁩`;
 
@@ -29,6 +30,7 @@ const field: CSSProperties = {
 };
 const label: CSSProperties = { fontSize: 11, fontWeight: 600, color: 'var(--cth-ink-3)' };
 const meta: CSSProperties = { fontSize: 11.5, lineHeight: '16px', color: 'var(--cth-ink-2)', overflowWrap: 'anywhere' };
+const metaWide: CSSProperties = { ...meta, fontSize: 13, lineHeight: '20px' };
 
 /**
  * A WhatsApp reply a member suggested (docs/designs/whatsapp-channel.md), on
@@ -60,7 +62,7 @@ export function WhatsAppSuggestionCard({ p, refresh, look: lk, hide, fold: f, go
   const shown = error ?? p.sendError ?? null;
   // A Send refused for balance: Add funds in Bird leads and Send steps back
   // until the next Send or Copy (docs/designs/whatsapp-setup-review.md, E3, DR-9).
-  const addBalance = showsAddBalance(p);
+  const addBalance = !EMPLOYEE && showsAddBalance(p);
   const [openFailed, setOpenFailed] = useState(false);
   const openBilling = (): void => {
     setOpenFailed(false);
@@ -73,7 +75,7 @@ export function WhatsAppSuggestionCard({ p, refresh, look: lk, hide, fold: f, go
     setError(null);
     try {
       const res = await window.cth.decideWhatsApp(p.id, how, how === 'decline' ? undefined : text, how === 'changes' ? note : how === 'decline' ? whyNot.trim() : undefined);
-      if (!res.ok) setError(res.error && !CODES.has(res.error) ? res.error : t('askMe.mailFailed'));
+      if (!res.ok) setError(res.error && !CODES.has(res.error) ? res.error : refusalWords(p.id, t('askMe.mailFailed'), t));
       else if (useStore.getState().wideCard?.key === `mail:${p.id}`) useStore.getState().setWideCard(null);
     } catch {
       setError(t('askMe.mailFailed'));
@@ -90,20 +92,30 @@ export function WhatsAppSuggestionCard({ p, refresh, look: lk, hide, fold: f, go
       data-askme-hidden={hide || undefined}
       data-whatsapp-card
       className={foldCardClass(f.open, wide)}
-      style={foldCardStyle(f.open, hide, wide)}
+      style={foldCardStyle(f.open, hide, wide, true)}
     >
-      <FoldHeader open={f.open} toggle={f.toggle} wide={f.wide} summary={<>{t('askMe.waTo', { to: isolate(who) })}<br />{text.split('\n')[0]}</>} title={
-        <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap', fontSize: wide ? 14 : 12.5, fontWeight: 600, lineHeight: wide ? '20px' : '17px', color: 'var(--cth-ink)' }}>
-          <AgentAvatar id={p.agentId} name={name} size={wide ? 20 : 17} />
-          <span>{t('askMe.waTitle', { name })}{!wide && <DeptTag dept={lk?.dept} />}</span>
-          {wide && <WideMeta who={name} dept={lk?.dept} at={p.createdAt} />}
+      <FoldHeader open={f.open} toggle={f.toggle} wide={f.wide} sides head={{ photo: <AgentAvatar id={p.agentId} name={name} size={28} />, title: t('askMe.waTitle', { name }), line: wideLine(name, lk?.dept, p.createdAt) }} summary={<>{t('askMe.waTo', { to: isolate(who) })}<br />{text.split('\n')[0]}</>} title={
+        <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap', fontSize: 12.5, fontWeight: 600, lineHeight: '17px', color: 'var(--cth-ink)' }}>
+          <AgentAvatar id={p.agentId} name={name} size={17} />
+          <span>{t('askMe.waTitle', { name })}<DeptTag dept={lk?.dept} /></span>
         </div>
       } />
-      <FoldBody open={f.open} pin={f.pin} wide={wide}>
-        <div style={meta}>
+      <FoldBody open={f.open} pin={f.pin} wide={wide} sides>
+        {/* Two sides when wide, as an email's (open-wide-everywhere.md, D3). */}
+        <CardSide side="read" wide={wide} label={t('askMe.sideAbout')}>
+        <CardPart n={0}>
+        <div style={wide ? metaWide : meta}>
           <div>{t('askMe.waTo', { to: isolate(who) })}</div>
           {p.why && <div dir="auto">{p.why}</div>}
         </div>
+        </CardPart>
+        <CardPart n={2}>
+        {/* The customer's asks, as the app's check found them (D18, D19). */}
+        <ReplyAsks parts={readStoredParts(p.parts)} unchecked={p.partsUnchecked === true} edited={text !== (p.approved?.body ?? p.body)} heading={label} />
+        </CardPart>
+        </CardSide>
+        <CardSide side="write" wide={wide} label={t('askMe.sideMessage')}>
+        <CardPart n={1}>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
           <span style={{ ...label, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
             {t('askMe.waReply')}
@@ -111,9 +123,12 @@ export function WhatsAppSuggestionCard({ p, refresh, look: lk, hide, fold: f, go
           </span>
           <GrowingTextarea className="cth-input" value={text} onChange={(e) => setText(e.target.value)} disabled={busy} maxHeight={wide ? Infinity : 320} dir="auto" style={field} />
         </label>
-        {/* The customer's asks, as the app's check found them (D18, D19). */}
-        <ReplyAsks parts={readStoredParts(p.parts)} unchecked={p.partsUnchecked === true} edited={text !== (p.approved?.body ?? p.body)} heading={label} />
+        </CardPart>
+        <CardPart n={3}>
         {!canSend && <div style={meta}>{t('askMe.waWindowClosed')}</div>}
+        </CardPart>
+        </CardSide>
+        <CardSide side="act" wide={wide}>
         {asking === 'changes' && (
           <GrowingTextarea
             className="cth-input" autoFocus value={note} onChange={(e) => setNote(e.target.value)} disabled={busy} dir="auto"
@@ -126,7 +141,7 @@ export function WhatsAppSuggestionCard({ p, refresh, look: lk, hide, fold: f, go
             placeholder={t('askMe.mailWhyNot')} aria-label={t('askMe.mailWhyNot')} style={field}
           />
         )}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, ...foldActionsStyle(wide) }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {shown && !gone && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <div role="alert" style={{ fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>{shown}</div>
@@ -152,13 +167,14 @@ export function WhatsAppSuggestionCard({ p, refresh, look: lk, hide, fold: f, go
             <>
               <PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => setAsking('decline')}>{t('askMe.mailDecline')}</PixelButton>
               <PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => setAsking('changes')}>{t('askMe.mailChanges')}</PixelButton>
-              <PixelButton variant={canSend ? 'secondary' : 'primary'} size="sm" disabled={busy || !text.trim()} onClick={() => void decide('copy')}>{t('askMe.waCopy')}</PixelButton>
+              {!EMPLOYEE && <PixelButton variant={canSend ? 'secondary' : 'primary'} size="sm" disabled={busy || !text.trim()} onClick={() => void decide('copy')}>{t('askMe.waCopy')}</PixelButton>}
               {canSend && <PixelButton variant={addBalance ? 'secondary' : 'primary'} size="sm" disabled={busy || !text.trim()} onClick={() => void decide('send')}>{t('askMe.waSend')}</PixelButton>}
             </>
           )}
         </div>
         </fieldset>
         </div>
+        </CardSide>
       </FoldBody>
     </section>
     </WideSlot>

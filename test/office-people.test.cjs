@@ -27,8 +27,8 @@ const allowed = (person, member) => ALL.filter((a) => P.personMay(org(), person,
 
 test('a person does everything in the area they run, and only reads cards and files in one they view', () => {
   assert.deepEqual(allowed('priya', 'ryan'), ALL);
-  assert.deepEqual(allowed('priya', 'oscar'), ['seeCards', 'readFiles']);
-  assert.deepEqual(allowed('alex', 'ryan'), ['seeCards', 'readFiles']);
+  assert.deepEqual(allowed('priya', 'oscar'), ['seeCards', 'readFiles', 'seeAgent']);
+  assert.deepEqual(allowed('alex', 'ryan'), ['seeCards', 'readFiles', 'seeAgent']);
 });
 
 test('anything not given is a no', () => {

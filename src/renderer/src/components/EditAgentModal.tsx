@@ -7,6 +7,7 @@ import { Disclosure } from './triggers/ui';
 import { Dialog } from '@/shell/Dialog';
 import { useResolvedGodName } from '@/hooks/useResolvedGodName';
 import { useStore, type Agent } from '@/store/store';
+import { useCenter } from '@/hooks/useCenter';
 import {
   type AgentProvider,
   type HarnessConfig,
@@ -70,8 +71,8 @@ export function EditAgentModal({ agent, onClose, engineOpen: openEngine = false,
   const [config, setConfig] = useState<HarnessConfig | null>(null);
   // Opened over a panel in the right column it can go wide.
   const [inColumn] = useState(() => !!panelBehind());
-  const panelWide = useStore((s) => s.panelWide);
-  const wide = inColumn && panelWide;
+  const center = useCenter();
+  const wide = inColumn && center === 'panel';
   // "Discard changes?": 'close' from this dialog's own ways out, 'leave' when
   // a change of panel waits on the answer (leaveGuard.ts).
   const [asking, setAsking] = useState<'close' | 'leave' | null>(null);
@@ -536,7 +537,7 @@ export function EditAgentModal({ agent, onClose, engineOpen: openEngine = false,
       // the margins does nothing (WD4, WD8).
       below={wide}
       dim={!wide}
-      actions={inColumn ? <WideButton disabled={busy} size={30} /> : undefined}
+      actions={inColumn ? <WideButton disabled={busy} /> : undefined}
       footer={edited ? (
         <>
           <PixelButton variant="ghost" size="md" onClick={requestClose}>{t('editAgent.cancel')}</PixelButton>

@@ -452,7 +452,7 @@ test('a stop only the owner can fix shows alone on Needs you, with the rest behi
 
   const ask = read('src/renderer/src/components/AskMeTab.tsx');
   assert.match(ask, /const restFolded = blockers > 0 && !showRest;/);
-  assert.match(ask, /const restCount = Math\.max\(0, needsCount - blockers\) \+ noticeCount;/, 'the line counts the cards behind the blocker, notices included, so a notice alone still has a Show link');
+  assert.match(ask, /const restCount = Math\.max\(0, needsCount - blockers - door\.joining\.length\) \+ noticeCount;/, 'the line counts the cards behind the blocker, notices included, so a notice alone still has a Show link');
   assert.match(ask, /count: needsCount, reports: noticeCount \} = useNeedsYou\(\);/);
   assert.match(ask, /\{!restFolded && showDepartmentRow\(cards, picked\) && \(/, 'no department row over a lone blocker');
   // The blockers come first, then either the one line or everything else.

@@ -8,7 +8,7 @@ import { randomBytes } from 'node:crypto';
 import { createSocket } from 'node:dgram';
 import { DOOR_VERSION, type JoinProblem, type OfficePart, type OfficeView, type StaffState, readParts } from '../shared/officeDoor';
 import { FIND_PORT, findHash } from './doorServer';
-import { TELL_MAX, checkNumber, identity, isLocal, isSalt, localNets, newSalt, openStream, promiseOf, reachOffice, readBytes, readHead, readInvite, sleep, within, writeHead, type Conn, type Identity } from './doorWire';
+import { TELL_MAX, checkNumber, identity, isLocal, isSalt, localNets, newSalt, openStream, promiseOf, reachOffice, readBytes, readHead, readInvite, sleep, within, writeBytes, writeHead, type Conn, type Identity } from './doorWire';
 import { callOffice } from './relayWire';
 
 export interface StaffOffice { office: string; addrs: string[]; joined: boolean; code?: string; business?: string; person?: string;
@@ -21,7 +21,7 @@ export interface StaffLinkDeps {
   /** False when it could not be kept. */
   save: (o: StaffOffice | null) => boolean;
   /** This computer's key for the office; made once for each office. */
-  key: (fresh: boolean) => Buffer | null;
+  key: (fresh: boolean) => Promise<Buffer | null>;
   computer: string;
   /** The relay's address, in the app itself; null while there is none. */
   relay?: string | null;
@@ -61,10 +61,14 @@ export class StaffLink {
     if (o) void this.run(o);
   }
   /** Use an invite: true when it is one, and the way there has begun. */
-  join(text: string): JoinProblem | null {
+  async join(text: string): Promise<JoinProblem | null> {
     const i = readInvite(text);
     if (!i) return 'code';
-    if (!this.deps.key(true)) return 'notSaved';
+    this.stop();
+    const round = this.round;
+    const key = await this.deps.key(true);
+    if (round !== this.round) return null;
+    if (!key) return 'notSaved';
     const o: StaffOffice = { office: i.office, addrs: i.addrs, joined: false, code: i.code, salt: newSalt(), ...(i.room ? { room: i.room } : {}) };
     if (!this.deps.save(o)) return 'notSaved';
     this.view = {};
@@ -93,14 +97,17 @@ export class StaffLink {
     const live = (): boolean => round === this.round;
     let o = first;
     const keep = (patch: Partial<StaffOffice>): void => { o = { ...o, ...patch }; this.deps.save(o); };
-    const secret = this.deps.key(false);
+    // Said first: unlocking the key can wait for the person (macOS keychain).
+    this.say({ status: o.joined ? 'connecting' : 'joining', ...this.named(o) });
+    const secret = await this.deps.key(false);
+    if (!live()) return;
     if (!secret) { this.say({ status: 'ended', problem: 'notSaved', ...this.named(o) }); return; }
     const me = identity(secret);
     const waits = this.deps.waits ?? WAITS;
     let tries = 0;
     const number = (): StaffState => ({ status: 'waiting', check: checkNumber(o.office, me.id, o.salt ?? '', o.ours ?? ''), ...this.named(o) });
     // Started again while the owner had yet to confirm: the same number.
-    if (!o.joined && o.ours) this.state = number();
+    if (!o.joined && o.ours) this.say(number());
     while (live()) {
       this.say(o.joined ? { status: this.view.me ? 'away' : 'connecting', ...this.named(o) } : this.state.status === 'waiting' ? this.state : { status: 'joining', ...this.named(o) });
       const conn = await this.reach(me, o);
@@ -188,16 +195,18 @@ export class StaffLink {
   }
 
   /** One request. Throws when the office can't be reached. */
-  async ask(act: string, args: Record<string, unknown>): Promise<{ head: Record<string, unknown>; bytes?: Buffer }> {
+  async ask(act: string, args: Record<string, unknown>, bytes?: Buffer): Promise<{ head: Record<string, unknown>; bytes?: Buffer }> {
     const conn = this.conn;
     if (!conn) throw new Error('not connected');
     return within((async () => {
       const st = openStream(conn);
       await writeHead(st, { ...args, v: DOOR_VERSION, do: act });
+      // Refused before it has them all: its answer is there to read.
+      if (bytes) await writeBytes(st, bytes).catch((e) => { if (st.readableEnded || st.destroyed) throw e; });
       st.end();
       const head = await readHead(st, TELL_MAX);
       return typeof head.size === 'number' ? { head, bytes: await readBytes(st, head.size) } : { head };
-    })(), act === 'download' || act === 'attachment' ? 5 * 60_000 : ASK_MS);
+    })(), bytes || act === 'download' || act === 'attachment' ? 10 * 60_000 : ASK_MS);
   }
 }
 

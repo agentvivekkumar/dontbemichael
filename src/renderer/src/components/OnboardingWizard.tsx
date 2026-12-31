@@ -1,6 +1,8 @@
 import { useResearchName } from '@/shell/research';
 import { DEFAULT_HOME, businessHomeCandidates, numberedHomes } from '@shared/officeHome';
 import { CompanyProfileFields, localCurrency, localTimeZone } from './CompanyProfileFields';
+import { NotServedNote } from './NotServed';
+import { placeVerdict, typedVerdict } from '@shared/servedPlaces';
 import { CareQuestion } from './CareQuestion';
 import { cleanPrivacyChoices, type CareGroup, type PrivacyChoices } from '@shared/privacyRule';
 import { asksToShare, finishAnswer } from '@shared/shareInfo';
@@ -34,7 +36,7 @@ import {
   type FolderSuggestions
 } from '@shared/teamPlan';
 import { missingBusinessFields, type BusinessField } from '@shared/businessProfile';
-import { draftStep, setupSteps, stepAfter, stepBefore, type SetupStep } from '@shared/setupSteps';
+import { draftStep, firstScreen, setupSteps, stepAfter, stepBefore, type SetupStep } from '@shared/setupSteps';
 import { useResolvedGodName } from '@/hooks/useResolvedGodName';
 import { teamPlanFromRecord, type OfficeRecord } from '@shared/officeRecord';
 import { Field, fieldLabel, groupName, requiredMark } from './fieldText';
@@ -61,7 +63,7 @@ export interface OnboardingWizardProps {
   preview?: { step: 'business' | 'team' | 'ready'; businessType: string; businessName: string };
 }
 
-type Step = SetupStep | 'resume' | 'home';
+type Step = SetupStep | 'start' | 'resume' | 'home';
 
 /** The "no pack fits" tile. Not an error path: Michael asks a few questions and
  *  builds from the core pack, so the grid always resolves to something. */
@@ -99,7 +101,8 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
   // A draft left by Back to office goes on where it stopped (D19).
   const draft = add?.draft ?? null;
   const draftSettings = (draft?.settings ?? {}) as { businessType?: string; businessName?: string; companyProfile?: CompanyProfile; privacy?: PrivacyChoices };
-  const [step, setStep] = useState<Step>(preview?.step ?? (draft ? draftStep(draft.step, missingDetailFields(cleanCompanyProfile(draftSettings.companyProfile)).length === 0) : 'business'));
+  const first = firstScreen({ adding: !!add || !!preview, people: SHOW_PEOPLE || !!import.meta.hot });
+  const [step, setStep] = useState<Step>(preview?.step ?? (draft ? draftStep(draft.step, missingDetailFields(cleanCompanyProfile(draftSettings.companyProfile)).length === 0) : first));
   // Add a business: this business's own Claude login, or the open one's (D4, E6).
   const [claudeLogin, setClaudeLogin] = useState<'shared' | 'own'>('shared');
   const [draftId, setDraftId] = useState<string | undefined>(draft?.id);
@@ -154,6 +157,12 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
     ...profileGaps
   ];
   const gapShown = (field: BusinessField) => triedBusiness && businessGaps.includes(field);
+  // Not offered in places under full US sanctions (servedPlaces.ts): setup
+  // stops on the Business step with the note, whatever else is filled in.
+  const place = cleanCompanyProfile(profile);
+  const notServed = placeVerdict(place.address, place.heldArea) === 'not-served';
+  const [typingCountry, setTypingCountry] = useState(false);
+  const noteShown = typedVerdict(place.address, place.heldArea, typingCountry) === 'not-served';
   // The same on step 2, for the public email.
   const [triedDetails, setTriedDetails] = useState(false);
   const detailGaps = missingDetailFields(cleanCompanyProfile(profile));
@@ -164,7 +173,9 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
     ceo: t('companyProfile.missing.ceo'),
     street: t('companyProfile.missing.street'),
     city: t('companyProfile.missing.city'),
+    region: t('companyProfile.missing.region'),
     country: t('companyProfile.missing.country'),
+    heldArea: t('companyProfile.missing.heldArea'),
     industryGroup: t('companyProfile.missing.industryGroup'),
     industry: t('companyProfile.missing.industry'),
     email: t('companyProfile.missing.email')
@@ -637,7 +648,7 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
   // studio on the right filling with the team as it is picked.
   // The folder step shows only when the suggested folder can't be used: it
   // belongs to the team step, so the header stays where the owner was.
-  const stepIndex = step === 'resume' ? -1 : steps.indexOf(step === 'home' ? 'team' : step);
+  const stepIndex = step === 'resume' || step === 'start' ? -1 : steps.indexOf(step === 'home' ? 'team' : step);
   const stepTitle = t(`onboarding.stepTitle.${step}`, { godName });
   const studioPicked = step === 'team' ? teamAgents.filter((a) => teamPicked[a.id]) : teamAgents.filter((a) => teamPicked[a.id] ?? true);
   const studioUnpicked = step === 'team' ? teamAgents.filter((a) => !teamPicked[a.id]) : [];
@@ -709,23 +720,22 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
 
             {/* A new computer: bring the office over from a backup instead of
                 setting it up (docs/designs/backup-restore.md). */}
-            {!add && !preview && step === 'business' && (
+            {/* Whose computer this is comes before anything about a business:
+                someone who works in an office on another computer is asked
+                nothing but their code. */}
+            {step === 'start' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <StartChoice icon="briefcase" title={t('onboarding.start.own')} line={t('onboarding.start.ownLine')} onClick={() => setStep(found ? 'resume' : 'business')} />
+                <StartChoice icon="people" title={t('onboarding.start.join')} line={t('onboarding.start.joinLine')} onClick={() => { void window.cth.joinAnOffice(); }} />
+              </div>
+            )}
+            {!add && !preview && step === first && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 <span style={{ fontSize: 13, color: 'var(--cth-ink-2)' }}>{t('backup.moving')}</span>
                 <BackupRestore restoreOnly hasOffice={false} />
               </div>
             )}
-            {/* Someone who works in an office that runs on another computer. */}
-            {!add && !preview && step === 'business' && (SHOW_PEOPLE || import.meta.hot) && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <span style={{ fontSize: 13, color: 'var(--cth-ink-2)' }}>{t('onboarding.join.line')}</span>
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                  <PixelButton variant="secondary" size="sm" onClick={() => { void window.cth.joinAnOffice(); }}>{t('onboarding.join.button')}</PixelButton>
-                  <InfoTip text={t('onboarding.join.tip')} label={t('onboarding.join.button')} />
-                </div>
-              </div>
-            )}
-            {!add && damagedCopy && (step === 'business' || step === 'resume') && (
+            {!add && damagedCopy && (step === 'start' || step === 'business' || step === 'resume') && (
               <div role="status" data-damaged-config style={{
                 borderRadius: 'var(--cth-r-md)', padding: '8px 10px',
                 background: 'var(--cth-amber-soft)', color: 'var(--cth-amber-text)',
@@ -861,6 +871,7 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
                 <CompanyProfileFields
                   value={profile}
                   onChange={setProfile}
+                  onTypingCountry={setTypingCountry}
                   parts={['essentials']}
                   asks={industryAsks}
                   contact
@@ -871,6 +882,7 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
                 />
 
                 {triedBusiness && gapNote(businessGaps)}
+                {noteShown && <NotServedNote setup />}
               </>
             )}
 
@@ -1326,18 +1338,18 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
             {/* Footer / nav. It sticks to the window's bottom edge, so Back and
                 Next stay in reach on a long step (the Team list runs past a
                 900 px window). */}
-            <div style={{
+            {step !== 'start' && <div style={{
               display: 'flex', justifyContent: 'space-between', alignItems: 'center',
               position: 'sticky', bottom: 0, zIndex: 2, margin: '4px -22px -22px', padding: '12px 22px 16px',
               background: 'var(--cth-card)', borderTop: '1px solid var(--cth-line)'
             }}>
               {step === 'resume' ? <span /> : <Dots step={step} steps={steps} />}
               <div style={{ display: 'flex', gap: 8 }}>
-                {step !== 'business' && step !== 'resume' && (
+                {(first === 'start' || (step !== 'business' && step !== 'resume')) && (
                   <PixelButton
                     variant="ghost"
                     size="md"
-                    onClick={() => setStep(resuming && step === stepAfter(steps, 'team') ? 'resume' : stepBefore(steps, step))}
+                    onClick={() => setStep(step === 'business' || step === 'resume' ? 'start' : resuming && step === stepAfter(steps, 'team') ? 'resume' : stepBefore(steps, step))}
                     disabled={busy}
                   >
                     {t('common.back')}
@@ -1351,6 +1363,7 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
                       // Step 1 needs a name, a location and a business type before
                       // anything else. The button stays clickable so the owner is
                       // TOLD what's missing, rather than facing a grey button.
+                      if (step === 'business' && notServed) { document.querySelector('[data-not-served]')?.scrollIntoView({ block: 'center' }); return; }
                       if (step === 'business' && businessGaps.length > 0) {
                         setTriedBusiness(true);
                         return;
@@ -1433,7 +1446,7 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
                   </PixelButton>
                 )}
               </div>
-            </div>
+            </div>}
           </div>
           </div>
         </div>
@@ -1449,6 +1462,20 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
 
 /** The labelled steps (six with Claude, whose Ready step sets it up; five
  *  otherwise): done ones checked, the current one in ink. */
+/** One of the two ways to start: the whole card is the button. */
+function StartChoice({ icon, title, line, onClick }: { icon: IconName; title: string; line: string; onClick: () => void }) {
+  return (
+    <button type="button" className="cth-start-choice" onClick={onClick}>
+      <span aria-hidden="true" style={{ width: 40, height: 40, flexShrink: 0, display: 'grid', placeItems: 'center', borderRadius: 'var(--cth-r-lg)', background: 'var(--cth-indigo-soft)', color: 'var(--cth-indigo-text)' }}><Icon name={icon} size={1.25} /></span>
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ display: 'block', fontSize: 15, lineHeight: '21px', fontWeight: 600, color: 'var(--cth-ink)' }}>{title}</span>
+        <span style={{ display: 'block', fontSize: 13.5, lineHeight: '19px', color: 'var(--cth-ink-2)' }}>{line}</span>
+      </span>
+      <Icon name="arrow-right" style={{ color: 'var(--cth-ink-3)' }} />
+    </button>
+  );
+}
+
 function StepIndicator({ steps, current }: { steps: readonly Step[]; current: number }) {
   const { t } = useTranslation();
   return (

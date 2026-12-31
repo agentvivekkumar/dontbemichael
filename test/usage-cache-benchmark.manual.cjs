@@ -16,7 +16,6 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const ts = require('typescript');
 
 const [, , transcriptTsPath, label] = process.argv;
 if (!transcriptTsPath || !label) {
@@ -46,16 +45,7 @@ const FAKE_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'bench-home-'));
 process.env.HOME = FAKE_HOME;
 process.env.USERPROFILE = FAKE_HOME;
 
-const srcDir = path.dirname(transcriptTsPath);
-const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bench-out-'));
-for (const name of ['pricing', path.basename(transcriptTsPath, '.ts')]) {
-  const srcFile = path.join(srcDir, `${name}.ts`);
-  const js = ts.transpileModule(fs.readFileSync(srcFile, 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true }
-  }).outputText;
-  fs.writeFileSync(path.join(outDir, `${name}.js`), js, 'utf8');
-}
-const { readAgentUsage, projectDir } = require(path.join(outDir, path.basename(transcriptTsPath, '.ts') + '.js'));
+const { readAgentUsage, projectDir } = require('./load-ts.cjs')(path.relative(path.join(__dirname, '..'), transcriptTsPath));
 
 const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'bench-proj-'));
 const dir = projectDir(cwd);

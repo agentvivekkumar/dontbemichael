@@ -22,7 +22,7 @@ const ask = read('src/renderer/src/components/AskMeTab.tsx');
 test('the lock follows the office opening and closing', () => {
   assert.match(ask, /const officeClosing = useStore\(\(s\) => s\.officeClosing\);/);
   assert.match(ask, /const officeOpening = useStore\(\(s\) => s\.opening\.kind === 'opening'\);/);
-  assert.match(ask, /const askLock: 'closing' \| 'opening' \| null = officeClosing \? 'closing' : officeOpening \? 'opening' : null;/);
+  assert.match(ask, /const askLock: 'closing' \| 'opening' \| 'away' \| null = officeAway \? 'away' : officeClosing \? 'closing' : officeOpening \? 'opening' : null;/);
   // officeClosing is the closing bar being up (App.tsx), set however closing time starts.
   assert.match(read('src/renderer/src/App.tsx'), /useStore\.setState\(\{ officeClosing: closingOpen \}\)/);
 });

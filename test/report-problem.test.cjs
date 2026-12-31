@@ -190,3 +190,15 @@ test('the report link adds only this office\'s recent automatic report fingerpri
   assert.equal(new URL(reportProblemUrl({ ...base, fingerprints: many })).searchParams.get('logs').split(', ').length, 5);
   assert.match(read('.github/ISSUE_TEMPLATE/problem_report.yml'), /id: logs\b/);
 });
+
+test("an employee's report opens from their own computer and says only that it is theirs", () => {
+  // Value: protects=someone working in another computer's office can report, and nothing of that office goes along; fails_when=their window can't ask for the report, or the link carries more than fixed words
+  const own = new URL(reportProblemUrl({ appVersion: '0.7.6', platform: 'win32', arch: 'x64', employee: true }));
+  assert.equal(own.searchParams.get('logs'), "From an employee's window");
+  assert.deepEqual([...own.searchParams.keys()].sort(), ['app-version', 'logs', 'os', 'template']);
+  assert.equal(new URL(reportProblemUrl({ appVersion: '0.7.6', platform: 'win32', arch: 'x64' })).searchParams.has('logs'), false);
+  assert.match(read('src/preload/staff.ts'), /report: .*ipcRenderer\.invoke\('app:reportProblem'\)/);
+  const app = read('src/renderer/src/staff/StaffApp.tsx');
+  assert.equal(app.split('<ReportProblemButton />').length - 1, 2, 'also before they are in, and after a crash');
+  assert.match(read('src/renderer/src/shell/TopBar.tsx'), /\{EMPLOYEE && <ReportProblemButton \/>\}/);
+});

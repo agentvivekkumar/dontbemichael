@@ -21,9 +21,10 @@ const defineMain = {
   // local and forked builds get '' and never send.
   __REPORT_KEY__: JSON.stringify(process.env.FAILURE_REPORT_KEY ?? ''),
   // Which businesses run the office (docs/designs/which-businesses-run-the-office.md):
-  // the PostHog project key, write only. The build refuses any other kind of
-  // key, and a tagged release (REQUIRE_OFFICE_COUNT_KEY=1) refuses to build
-  // without one. Local and forked builds get '' and never send.
+  // the PostHog project key, write only. Only a tagged release
+  // (REQUIRE_OFFICE_COUNT_KEY=1) carries it, and refuses to build without one or
+  // with any other kind of key. Every other build gets '' and never sends, even
+  // with the key in the developer's shell.
   __OFFICE_COUNT_KEY__: JSON.stringify(countKeyForBuild(process.env.OFFICE_COUNT_KEY, process.env.REQUIRE_OFFICE_COUNT_KEY === '1')),
   // Google sign-in (docs/designs/google-workspace.md): the project's desktop
   // Google key. Release CI injects it from repository secrets; a developer may

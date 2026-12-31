@@ -24,5 +24,5 @@ test('Close office sits beside the opening status and quits like Cmd-Q', () => {
 });
 
 test('the Office schedule stays one click away, from the bottom bar Next chip', () => {
-  assert.match(read('src/renderer/src/shell/BottomBar.tsx'), /const open = \(\) => \{[^}]*requestCommandCenterTab\('triggers'\);/);
+  assert.match(read('src/renderer/src/shell/BottomBar.tsx'), /const open = \(\) => \{\s*(?:\/\/[^\n]*\s*)?if \(EMPLOYEE\) \{[^}]*\}[^}]*requestCommandCenterTab\('triggers'\);/);
 });

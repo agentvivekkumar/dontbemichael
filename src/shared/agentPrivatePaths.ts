@@ -64,3 +64,7 @@ export function pluginsDisabledForSession(enabledPlugins: unknown): Record<strin
   }
   return out;
 }
+
+/** An agent's mail from before its area changed hands: closed to every agent,
+ *  still in the owner's Messages, and gone after a memory reset. */
+export function areaMailDir(harnessHome: string): string { return join(privateRoot(harnessHome), 'area-mail'); }

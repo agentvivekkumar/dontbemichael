@@ -1,5 +1,8 @@
 # A file opened from the wide 1:1 shows
 
+Changed 2026-12-30 by [open-wide-everywhere.md](open-wide-everywhere.md): the wide conversation is centered with Needs you hidden, and
+shares one remembered choice with people. A file still shows in its place and brings it back.
+
 Design review of the owner's report, 2026-10-26. Status: built (design and eng reviewed).
 
 ## Original report (owner, verbatim)

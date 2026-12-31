@@ -61,18 +61,18 @@ test('before onboarding there is nothing to lose, so launch proceeds', () => {
 
 test('a missing office is never rebuilt empty at launch, and nothing that feeds it starts', () => {
   const main = read('src/main/index.ts');
-  assert.match(main, /const firstOpen = neverOpenedBusiness\(readStoredConfig\(\)\);\s*const homeReady = homeReadyAtLaunch\(readConfig\(\), firstOpen\);\s*if \(homeReady\) \{?\s*(?:\/\/[^\n]*\n\s*)*try \{ bootstrapHiveServices\(\); \} catch \(e\) \{[^\n]*\}\s*if \(firstOpen\) \{ try \{ adoptOpenOffice\(\); \}/);
+  assert.match(main, /const firstOpen = neverOpenedBusiness\(readStoredConfig\(\)\);\s*const homeReady = homeReadyAtLaunch\(readConfig\(\), firstOpen\);\s*officeHeld = !officeMayOpen\(readConfig\(\)\);\s*if \(homeReady\) \{?\s*(?:\/\/[^\n]*\n\s*)*try \{ bootstrapHiveServices\(\); \} catch \(e\) \{[^\n]*\}\s*if \(firstOpen\) \{ try \{ adoptOpenOffice\(\); \}/);
 });
 
 test('a normal launch shows no picker; only a missing office shows the new screen', () => {
   const app = read('src/renderer/src/App.tsx');
   assert.doesNotMatch(app, /HivePicker/);
   assert.ok(!fs.existsSync(path.resolve(__dirname, '../src/renderer/src/components/HivePicker.tsx')));
-  assert.match(app, /setHomeState\(st\.hasOffice \? 'ok' : 'missing'\)/);
+  assert.match(app, /setHomeState\(st\.held \? 'held' : st\.hasOffice \? 'ok' : 'missing'\)/);
   assert.match(app, /if \(homeState === 'missing'\) \{\s*return <OfficeFolderMissing config=\{config\} \/>;/);
   // Onboarding lands straight in the office it just made (after reloading, when
   // that office is not the one the roster was loaded for: roster-source.test.cjs).
-  assert.match(app, /onComplete=\{\(next\) => \{[\s\S]{0,200}?setConfig\(next\); setHomeState\('ok'\);\s*\}\}/);
+  assert.match(app, /onComplete=\{\(next\) => \{[\s\S]{0,200}?setConfig\(next\); setHomeState\(officeMayOpen\(next\) \? 'ok' : 'held'\);\s*\}\}/);
 });
 
 test('the missing screen only opens a folder that really holds an office', () => {

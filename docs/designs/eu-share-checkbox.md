@@ -1,7 +1,7 @@
 # A box in setup for the information we receive
 
 Status: built 2026-12-26 (T1 to T5), ships in 0.7.5. Still open: the website's privacy page, live before the release
-(docs/website-changes.md, 15 to 17), and T6, the privacy lawyer.
+(docs/website-changes.md, 15 to 17), and T6, the privacy lawyer, was dropped (owner, 2026-12-31).
 
 ## The ask (owner, 2026-12-26)
 
@@ -662,7 +662,7 @@ NOT in scope, added: an exact install day or a last active date per office (need
 - [x] **T5 (P1, human: ~20min / CC: ~3min)** `docs/website-changes.md`: the privacy page says who sees the box, what a yes covers, how to stop, the US storage, the anonymous count, and that EU businesses are listed only after a yes by email
   - Surfaced by: Section 9; live before the release
   - Verify: rows added; the edit itself is a website session
-- [ ] **T6 (P2, owner)** Soon, since the anonymous count is on from the first release (D10): a privacy lawyer reads the box, the info text and the privacy page
+- [x] **T6 (P2, owner)** Dropped. Owner, 2026-12-31: no lawyer, it goes as it is. Was: Soon, since the anonymous count is on from the first release (D10): a privacy lawyer reads the box, the info text and the privacy page
   - Ask first: may offices that did not tick be counted anonymously (rule 9), in the EU and in the UK
   - Surfaced by: 0A, Section 3; also D4, the offices never asked, and the PostHog US transfer
   - Verify: the owner's word

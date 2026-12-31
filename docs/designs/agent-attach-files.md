@@ -80,7 +80,9 @@ Every rule is in main or the reader process, not in the agent's prompt.
    system enforces those walls on the real file. A link partway down the path, or a folder swapped
    at the right moment, cannot reach the app's private folder or another member's folder.
    `appPrivate` and `engineRecords` are added to the reader's walls even for Michael. On macOS the
-   walls are a sandbox profile; on Linux they use bubblewrap, and without it the field is refused.
+   walls are a sandbox profile, which also lets the reader look up (never list or open) the folders
+   above an open one: Electron does that as it starts, and died when the closed home folder
+   refused it (27 to 30 Dec 2026, every app kept in the home folder); on Linux they use bubblewrap, and without it the field is refused.
    On Windows, Claude Code has no sandbox, so a member's shell can already read what main can.
    There the reader uses path checks only (real path, no link at the end, same file after the
    read), and this gives the member no reach it lacks today. The doc says so plainly.

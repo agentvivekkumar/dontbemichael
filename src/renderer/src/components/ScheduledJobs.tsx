@@ -9,6 +9,7 @@ import { InfoTip } from './InfoTip';
 import { PixelButton } from './PixelButton';
 import { useResolvedGodName } from '@/hooks/useResolvedGodName';
 import { fieldLabel, groupName } from './fieldText';
+import { EMPLOYEE } from '@/shell/employee';
 import { useGodId, useMissions, whenText } from './triggers/ScheduleList';
 
 /**
@@ -61,9 +62,9 @@ export function ScheduledJobsList({ agentId, name, heading = 'label', onChange, 
             ? <h3 style={{ ...sectionStyle, margin: 0 }}>{title}</h3>
             : <span style={fieldLabel}>{title}</span>}
           {jobs.length > 0 && <span style={{ fontSize: 12, color: 'var(--cth-ink-3)' }}>{jobs.length}</span>}
-          <InfoTip text={t(office ? 'scheduledJobs.infoOffice' : 'scheduledJobs.info', { name })} label={title} />
+          <InfoTip text={t(EMPLOYEE ? 'staff.jobsInfo' : office ? 'scheduledJobs.infoOffice' : 'scheduledJobs.info', { name })} label={title} />
         </div>
-        {status !== 'loading' && (
+        {status !== 'loading' && !EMPLOYEE && (
           <button type="button" onClick={change} style={linkStyle}>
             {office ? t('scheduledJobs.changeOnOffice') : status === 'ready' && jobs.length === 0 ? t('scheduledJobs.addOnAccess') : t('scheduledJobs.changeOnAccess')}
           </button>

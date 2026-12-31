@@ -11,6 +11,7 @@ import { GrowingTextarea } from './GrowingTextarea';
 import { HoldsLine } from './HoldsLine';
 import { blankHeld } from '@shared/outgoingSecrets';
 import { PixelButton } from './PixelButton';
+import { EMPLOYEE, refusalWords } from '@/shell/employee';
 
 /**
  * A calendar change held for the owner (owner, 2026-12-11): a member whose
@@ -124,7 +125,7 @@ function HeldCard({ h, refresh, look: lk, hide, fold: f }: { h: HeldCalendarChan
     setFailed(null);
     try {
       const res = await window.cth.decideCalendarHeld(h.id, decision, decision === 'changes' ? note : undefined);
-      if (!res.ok) setFailed(res.reason ? t('calendarHeld.failed', { reason: res.reason }) : t('calendarHeld.failedPlain'));
+      if (!res.ok) setFailed(res.reason ? t('calendarHeld.failed', { reason: res.reason }) : refusalWords(h.id, t('calendarHeld.failedPlain'), t));
     } catch {
       setFailed(t('calendarHeld.failedPlain'));
     } finally {
@@ -206,10 +207,10 @@ function HeldCard({ h, refresh, look: lk, hide, fold: f }: { h: HeldCalendarChan
             placeholder={t('calendarHeld.note')} aria-label={t('calendarHeld.note')} style={field} />
         )}
         {failed && <div role="alert" style={{ fontSize: 11.5, lineHeight: '16px', color: 'var(--cth-coral-text)', overflowWrap: 'anywhere' }}>{failed}</div>}
-        {(h.link || asksNewTime(h)) && (
+        {(h.link || (asksNewTime(h) && !EMPLOYEE)) && (
           <div style={{ display: 'flex', gap: '4px 16px', flexWrap: 'wrap' }}>
             {h.link && <button type="button" onClick={() => { void window.cth.openExternal(h.link!); }} style={textButton}>{t('calendarHeld.open')}</button>}
-            {asksNewTime(h) && !asking && <button type="button" disabled={busy} onClick={() => void decide('retime')} style={textButton}>{t('calendarHeld.retime')}</button>}
+            {!EMPLOYEE && asksNewTime(h) && !asking && <button type="button" disabled={busy} onClick={() => void decide('retime')} style={textButton}>{t('calendarHeld.retime')}</button>}
           </div>
         )}
         <div style={{ display: 'flex', gap: 7, justifyContent: 'flex-end', flexWrap: 'wrap' }}>

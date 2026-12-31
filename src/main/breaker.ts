@@ -71,6 +71,10 @@ const actionFor = (l: BreakerLevel): BreakerAction =>
 
 /** Consecutive identical tool calls (same name+input) before tripping. */
 const REPEATED_TOOL_LIMIT = 8;
+/** How close together those calls must be. The same call every few minutes is a
+ *  member waiting for something, not a loop (issue 897: 8 calls over at least
+ *  15 minutes held one back). */
+const REPEATED_TOOL_WINDOW_MS = 10 * 60_000;
 /** Consecutive api_errors before tripping. */
 const ERROR_STORM_LIMIT = 5;
 /** Output tokens a minute before tripping: a coarse backstop, deliberately high. */
@@ -104,9 +108,16 @@ interface AgentBreakerState {
   level: BreakerLevel;
   reason: string;
   lastSample: AgentUsageSample | null;
-  /** Consecutive identical tool calls (same name+input). */
+  /** Consecutive identical tool calls (same name+input): when the last few ran,
+   *  those in the window only, and how many the run has had in all. */
   repeatKey: string | null;
+  repeatAt: number[];
   repeatCount: number;
+  /** `repeatCount` when the run last tripped, 0 before that. The next level
+   *  needs another of the same call: a member who stopped at the warning is not
+   *  held back. A run that tripped lasts until a different call or a window
+   *  with no call, so one at the window's edge is not warned over and over. */
+  repeatTrippedAt: number;
   /** Consecutive api_error events with no intervening progress. */
   errorCount: number;
   /** The query_source of the last counted api_error (main loop, compaction, a
@@ -149,7 +160,7 @@ export class CircuitBreaker {
     let s = this.agents.get(agentId);
     if (!s) {
       s = {
-        level: 'healthy', reason: '', lastSample: null, repeatKey: null, repeatCount: 0,
+        level: 'healthy', reason: '', lastSample: null, repeatKey: null, repeatAt: [], repeatCount: 0, repeatTrippedAt: 0,
         errorCount: 0, compactingUntil: 0, lastDistinctToolAt: 0, lastUserPromptAt: 0,
         noProgressBeats: 0, errorRunStartedAt: 0, lastErrorAt: 0, errorCodes: [], lastApiSuccessAt: 0,
         lastVelocity: 0, lastBeatAt: 0
@@ -195,9 +206,12 @@ export class CircuitBreaker {
     const key = this.toolKey(toolName, toolInput);
     if (key === s.repeatKey) {
       s.repeatCount += 1;
+      s.repeatAt = [...s.repeatAt, now].slice(-REPEATED_TOOL_LIMIT);
     } else {
       s.repeatKey = key;
       s.repeatCount = 1;
+      s.repeatAt = [now];
+      s.repeatTrippedAt = 0;
       s.errorCount = 0; // a distinct tool call = progress; clear the error storm
       s.errorRunStartedAt = 0;
       s.errorCodes = [];
@@ -306,6 +320,8 @@ export class CircuitBreaker {
       let target = s.level;
       if (trip.tripping) {
         target = LEVELS[Math.min(rank(s.level) + 1, LEVELS.length - 1)];
+      } else if (trip.holding) {
+        target = s.level; // the loop has paused, not ended: no level up or down
       } else {
         target = LEVELS[Math.max(rank(s.level) - 1, 0)]; // recover one level
       }
@@ -328,9 +344,14 @@ export class CircuitBreaker {
     input: BreakerInput,
     s: AgentBreakerState,
     nowMs: number
-  ): { tripping: boolean; reason: string } {
-    // (b) repeated identical tool calls
-    if (s.repeatCount >= REPEATED_TOOL_LIMIT) {
+  ): { tripping: boolean; reason: string; holding?: boolean } {
+    // (b) repeated identical tool calls, close together. Each level needs a new
+    // one, so the other checks still run while a loop has paused.
+    s.repeatAt = s.repeatAt.filter((t) => nowMs - t < REPEATED_TOOL_WINDOW_MS);
+    if (s.repeatAt.length === 0) s.repeatTrippedAt = 0;
+    const looping = s.repeatTrippedAt > 0 || s.repeatAt.length >= REPEATED_TOOL_LIMIT;
+    if (looping && s.repeatCount > s.repeatTrippedAt) {
+      s.repeatTrippedAt = s.repeatCount;
       return { tripping: true, reason: `looping: ${s.repeatCount}× identical tool call (${s.repeatKey?.split(':')[0] ?? '?'})` };
     }
     // (b) api_error storm
@@ -392,7 +413,7 @@ export class CircuitBreaker {
         s.noProgressBeats = 0;
       }
     }
-    return { tripping: false, reason: '' };
+    return { tripping: false, reason: '', holding: looping };
   }
 }
 

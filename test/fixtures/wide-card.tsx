@@ -75,10 +75,10 @@ const key = (el: Element | null, k: string, meta = false): void => { el?.dispatc
   openFile: () => useStore.getState().openFileTab({ id: '/notes/plan.md', title: 'plan', kind: 'text', who: {} } as never),
   closeFile: () => useStore.getState().closeFileTab('/notes/plan.md'),
   column: (c: string) => useStore.getState().setRightColumn(c as never),
-  wideDock: () => { useStore.setState({ dockWide: true } as never); useStore.getState().setDock(true); },
-  resetDock: () => useStore.setState({ dockWide: false, dockOpen: false } as never),
+  wideDock: () => { useStore.setState({ openWide: true } as never); useStore.getState().setDock(true); },
+  resetDock: () => useStore.setState({ openWide: false, dockOpen: false } as never),
   back: () => wideCardBack(),
-  clickRow: () => document.querySelector<HTMLButtonElement>('[data-column] [data-wide-row]')?.click(),
+  pill: () => useStore.getState().openNeedsYou(),
   read: () => {
     const t = body();
     const approve = button('Approve');
@@ -94,7 +94,6 @@ const key = (el: Element | null, k: string, meta = false): void => { el?.dispatc
       note: useStore.getState().wideCardNote?.text ?? null,
       aside: useStore.getState().wideCard?.asideForFile ?? null,
       view: useStore.getState().floorView,
-      row: document.querySelector('[data-column] [data-wide-row]')?.textContent ?? null,
       focusOnHead: !!document.activeElement?.classList.contains('cth-askme-head') && !!document.querySelector('[data-column]')?.contains(document.activeElement),
       // The card header's Open wide, as drawn (card-wide-icon.md, W1).
       icon: (() => {

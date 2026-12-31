@@ -504,7 +504,7 @@ test('with no office the reset stops nothing, and Settings says it failed and fr
 test('after a reset, reply tracking counts zero and the owner\'s dock keeps only the owner\'s own lines (R6, R8)', async (t) => {
   // Value: protects=the after reset behavior the owner chose for handled messages (D10 B, D15 B); fails_when=a reader still finds an old reply or open question, or the reset touches the owner's own sent mail or a waiting message; why_new=plan item listed every reader of inbox/.done and outbox/.sent but no test pinned them; seam=none
   const { HiveManager } = loadTs('src/main/hive.ts');
-  const { privateOwnerSentDir } = loadTs('src/shared/agentPrivatePaths.ts');
+  const { areaMailDir, privateOwnerSentDir } = loadTs('src/shared/agentPrivatePaths.ts');
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'md-memreset-readers-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const hive = new HiveManager(() => home, () => true);
@@ -531,11 +531,18 @@ test('after a reset, reply tracking counts zero and the owner\'s dock keeps only
   assert.equal(hive.godSentSince('god', 0), true);
   assert.deepEqual(hive.messageHistory('oscar').map((m) => m.id).sort(), ['d1', 'w1']);
 
+  // Mail from before an area changed hands is still in the owner's Messages.
+  const areaMail = areaMailDir(home);
+  write(path.join(areaMail, 'oscar', 'inbox', 'x1.json'), JSON.stringify({ ...asked, id: 'x1', from: 'pam', to: 'oscar' }));
+  assert.ok(hive.messageHistory('oscar').some((m) => m.id === 'x1'));
+
   const targets = memoryResetTargets({
-    hiveRoot, memberIds: memberIdsIn(hiveRoot), folders: new Map(), sessions: new Map(),
+    hiveRoot, memberIds: memberIdsIn(hiveRoot), folders: new Map(), sessions: new Map(), areaMail,
     projectDirsOf: () => [], gitTop: () => null, research: { id: 'research', desk: path.join(home, 'desk') }
   });
-  assert.equal(eraseMemoryTargets(targets, [hiveRoot]).failed.length, 0);
+  const erased = eraseMemoryTargets(targets, [hiveRoot, areaMail]);
+  assert.deepEqual([erased.failed, erased.refused], [[], []]);
+  assert.equal(fs.existsSync(areaMail), false);
 
   // After: every reader of handled messages starts over.
   hive.refreshOwnerRequests();
@@ -576,6 +583,7 @@ test('every reader of handled messages has its after reset behavior stated here'
       awaitingReplies: 'zero (pinned above)',
       messageHistory: 'only waiting messages show (pinned above)',
       michaelsMail: 'finds nothing; the check between areas still has its own record of who wrote in a conversation',
+      setMailAside: 'moves handled mail out when an area changes hands; none after a reset, and what it moved is erased too (pinned above)',
       watchQuietMembers: 'counts Michael\'s messages to a quiet member from outbox/.sent; none after a reset, so his second note waits for two new ones'
     },
     'src/main/index.ts': {
@@ -722,5 +730,5 @@ test("Antigravity history: a member's own conversations go, the owner's, other i
   // The app names agy's own folder, and allows the erase only there.
   const src = read('src/main/index.ts');
   assert.match(src, /agyHome: join\(homedir\(\), '\.gemini', 'antigravity-cli'\)/);
-  assert.match(src, /eraseMemoryTargets\(targets, \[hiveRoot, claudeProjectsRoot\(\), join\(homedir\(\), '\.gemini', 'antigravity-cli'\)\]\)/);
+  assert.match(src, /eraseMemoryTargets\(targets, \[hiveRoot, areaMail, claudeProjectsRoot\(\), join\(homedir\(\), '\.gemini', 'antigravity-cli'\)\]\)/);
 });

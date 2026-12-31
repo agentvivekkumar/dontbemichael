@@ -140,6 +140,7 @@ test('the breaker beat reports a loop on constrain, as a valid report, and never
     const b = new CircuitBreaker();
     trip(b, T0);
     for (let i = 0; i < 3; i++) {
+      if (id === 'loopy' && i) b.recordToolUse('loopy', 'Bash', { command: 'ls' }, T0 + i * 30_000); // it goes on
       const [d] = b.tick([{ agentId: id, sample: null, progressing: true }], T0 + i * 30_000);
       actions.push(`${id}:${d.action}`);
       feed(d);

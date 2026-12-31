@@ -144,13 +144,12 @@ test('the event carries the fields, $set, no IP and no GeoIP', () => {
   assert.equal(COUNT_URL, 'https://us.i.posthog.com/i/v0/e/');
 });
 
-test('the build takes only a PostHog project key, and a release needs one', () => {
-  // Value: protects=a read key never ships, a release never ships silent; fails_when=phx_ or a bare prefix builds, or a tag build passes with no key; why_new=spec round 2, outside voice 13; seam=none; no_claim=the real CI run
-  assert.equal(countKeyForBuild(undefined, false), '');
-  assert.equal(countKeyForBuild('  ', false), '');
-  assert.equal(countKeyForBuild(' phc_AbC123-_.xyzWVU0987 ', false), 'phc_AbC123-_.xyzWVU0987');
-  assert.throws(() => countKeyForBuild('', true), /missing/);
-  for (const bad of ['phx_secret', 'phc_', 'phc_x', 'phc_AbC123', 'phc_a b c d e f g h i j', 'ghp_x']) assert.throws(() => countKeyForBuild(bad, false), /not a PostHog project key/, bad);
+test('only a release carries the key, and it needs a PostHog project key', () => {
+  // Value: protects=a read key never ships, a release never ships silent, test copies and dev runs never count made up offices; fails_when=phx_ or a bare prefix builds, a tag build passes with no key, or a build that is not a release takes a key from the shell; why_new=spec round 2, outside voice 13, owner 2026-12-29 (test offices showed up as businesses); seam=none; no_claim=the real CI run
+  for (const raw of [undefined, '  ', ' phc_AbC123-_.xyzWVU0987 ', 'phx_secret']) assert.equal(countKeyForBuild(raw, false), '', 'a build that is not a release never carries a key');
+  assert.equal(countKeyForBuild(' phc_AbC123-_.xyzWVU0987 ', true), 'phc_AbC123-_.xyzWVU0987');
+  for (const none of [undefined, '', '  ']) assert.throws(() => countKeyForBuild(none, true), /missing/);
+  for (const bad of ['phx_secret', 'phc_', 'phc_x', 'phc_AbC123', 'phc_a b c d e f g h i j', 'ghp_x']) assert.throws(() => countKeyForBuild(bad, true), /not a PostHog project key/, bad);
   assert.ok(COUNT_KEY_PATTERN.test('phc_' + 'A1b2C3d4E5f6G7h8'));
   assert.ok(!COUNT_KEY_PATTERN.test('phc_x'), 'a cut key fails the build');
   const vite = read('electron.vite.config.ts');

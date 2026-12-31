@@ -41,10 +41,17 @@ test('with nothing waiting, the pill shows on the office only', () => {
   for (const view of ['tasks', 'pulse', 'office']) assert.equal(pillHidden('closed', view, false), false, `something waits on ${view}`);
 });
 
+test('while something is open wide the pill shows: the column behind it is hidden', () => {
+  // Value: protects=what waits stays in sight and one click away while Needs you is hidden (owner, 2026-12-30); fails_when=the pill stays hidden because the column is open underneath, or the quiet pill comes back on Tasks; why_new=open-wide-everywhere.md, D1; seam=pure
+  for (const column of ['board', 'person', 'closed']) for (const view of ['office', 'file']) assert.equal(pillHidden(column, view, false, true), false, `${column} on ${view}`);
+  assert.equal(pillHidden('board', 'office', false, false), true, 'as before once it is back at the side');
+  assert.equal(pillHidden('closed', 'tasks', true, true), true, 'quiet stays off Tasks');
+});
+
 test('the pill eases out of the layout and back, its screen reader line stays, and focus waits for it', () => {
   // Value: protects=D2 (the gap closes), smooth hiding (owner, 2026-11-05: "it should smooth animate"), E1 (a new ask is still announced) and E2 (focus lands on the pill once back); fails_when=the hidden pill keeps its space, jumps instead of easing, stays reachable while hidden, loses the live region, or focus is asked before the pill exists; why_new=owner 2026-11-05; seam=source pins (the easing was measured in Electron)
   const bar = read('src/renderer/src/shell/TopBar.tsx');
-  assert.match(bar, /const nothingWaits = state === 'quiet' && reports === 0;\s*const hidden = useStore\(\(s\) => pillHidden\(s\.rightColumn, s\.floorView, nothingWaits\)\);/);
+  assert.match(bar, /const nothingWaits = state === 'quiet' && reports === 0;\s*const hidden = useStore\(\(s\) => pillHidden\(s\.rightColumn, s\.floorView, nothingWaits, !!centerOf\(s\)\)\);/);
   assert.match(bar, /const slot = \(body: ReactNode\) => \(<>\{live\}/, 'every state keeps the live region beside the pill');
   assert.match(bar, /className="cth-pill-slot"\s*data-hidden=\{hidden \|\| undefined\}/);
   assert.match(bar, /<span className="cth-pill-face" style=\{\{ display: 'inline-flex' \}\}>\{body\}<\/span>/, 'the fade is its own layer');

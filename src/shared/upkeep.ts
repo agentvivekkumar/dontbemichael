@@ -14,9 +14,10 @@
  *
  * No electron / node imports: main calls it, tests load it directly.
  */
+import { isRulesNote } from './houseRulesNotice';
 import { OFFICE_OPEN_SUBJECT, officeOpenBody } from './officeOpen';
 
-export type UpkeepKind = 'office-open' | 'restarted' | 'carry-on' | 'schedule-decision';
+export type UpkeepKind = 'office-open' | 'restarted' | 'carry-on' | 'schedule-decision' | 'rules';
 
 interface Words { subject: string; body: string }
 
@@ -50,11 +51,13 @@ const FIXED: Partial<Record<UpkeepKind, readonly Words[]>> = {
 /** True when a note is word for word one of the app's fixed notes, of any
  *  kind: Research's inbox keeps no kind, so this is how a delivered one is known. */
 export function isAnyFixedUpkeep(subject: unknown, body: unknown): boolean {
-  return Object.values(FIXED).some((list) => list.some((w) => w.subject === subject && w.body === body));
+  return isRulesNote(subject, body) || Object.values(FIXED).some((list) => list.some((w) => w.subject === subject && w.body === body));
 }
 
 /** True when an upkeep note is exactly one of the app's fixed notes of its
- *  kind: the free check that lets it skip the paid one. */
+ *  kind: the free check that lets it skip the paid one. Changed rules are the
+ *  app's own text too: what Research is started with anyway. */
 export function isFixedUpkeep(kind: UpkeepKind, subject: unknown, body: unknown): boolean {
+  if (kind === 'rules') return isRulesNote(subject, body);
   return (FIXED[kind] ?? []).some((w) => w.subject === subject && w.body === body);
 }

@@ -95,7 +95,7 @@ export function ClosingTimeBar({ closing, onCancel, onForceQuit, onRetry }: Clos
     <div ref={regionRef} data-closing-bar="" tabIndex={-1} role="region" aria-label={t('closingBar.title')} style={{
       // Above every dialog and the release notes, which stay open behind it
       // (their keyboard traps pause while closing time runs).
-      position: 'absolute', left: '50%', bottom: 24, transform: 'translateX(-50%)', zIndex: 650,
+      position: 'absolute', left: '50%', bottom: 24, transform: 'translateX(-50%)', zIndex: 650, pointerEvents: 'auto',
       width: 'min(720px, calc(100% - 48px))', display: 'flex', flexDirection: 'column',
       // Clips the progress line on the top edge and the Tomorrow footer to the corners.
       overflow: 'hidden',

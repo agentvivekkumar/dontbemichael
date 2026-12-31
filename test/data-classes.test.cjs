@@ -92,9 +92,9 @@ test('the patterns stay quick on the longest text the check reads', () => {
   const n = 60_000; // TRUST_MAX_CHARS, the most the trust layer reads
   const runs = { digits: '1'.repeat(n), letters: 'ab'.repeat(n / 2), dots: '1.'.repeat(n / 2), hyphens: '1-'.repeat(n / 2), at: 'a@'.repeat(n / 2), domain: `x@${'a.'.repeat(n / 2 - 1)}` };
   for (const [name, text] of Object.entries(runs)) {
-    const start = process.hrtime.bigint();
+    const start = process.cpuUsage();
     dc.patternHits(text);
-    const ms = Number(process.hrtime.bigint() - start) / 1e6;
+    const ms = process.cpuUsage(start).user / 1000; // its own work, not the time a busy machine gave to others
     // gstack-timing-ok: the unbounded pattern took 1.5 s here and the bounded one a few ms, so 300 ms is far from both.
     assert.ok(ms < 300, `${name}: ${Math.round(ms)} ms`);
   }

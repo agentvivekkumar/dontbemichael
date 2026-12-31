@@ -15,7 +15,7 @@ const path = require('node:path');
 const loadTs = require('./load-ts.cjs');
 const { posixOnly } = require('./platform.cjs');
 
-const { projectDir } = loadTs('src/main/transcript.ts');
+const { ownProjectDirs, projectDir, projectDirs, projectKey, claudeProjectsRoot, seedSessionTranscript } = loadTs('src/main/transcript.ts');
 
 /** projectDir() resolves against os.homedir(), which POSIX reads from $HOME and
  *  Windows from %USERPROFILE%, so each case gets a throwaway home and never
@@ -134,5 +134,111 @@ test('a root cwd never resolves to the projects directory itself', () => {
     const resolved = projectDir('/');
     assert.notEqual(resolved, path.join(home, '.claude/projects'));
     assert.equal(path.basename(resolved), '-');
+  });
+});
+
+/** An office on another disk, reached through a link in the home folder. */
+function linked(home) {
+  const real = path.join(fs.realpathSync.native(home), 'disk', 'office');
+  fs.mkdirSync(real, { recursive: true });
+  const link = path.join(home, 'office');
+  fs.symlinkSync(real, link, 'junction');
+  return { real, link };
+}
+
+test('a folder reached through a link is named by the folder it really is, as Claude Code names it', () => {
+  // Value: protects=resets, backups, resumes and Research's wall in an office behind a link; fails_when=only the link's name is looked at; why_new=found while fixing issue 896; seam=HOME pointed at a temp folder; no_claim=how Claude Code names a Windows junction
+  withHome((home, mkProject) => {
+    const { real, link } = linked(home);
+    const key = projectKey(path.join(real, 'desk'));
+    // The desk is not there yet: the folders above it still say where it will be.
+    assert.equal(path.basename(projectDir(path.join(link, 'desk'))), key);
+    assert.equal(path.basename(projectDirs(path.join(link, 'desk'))[0]), key, 'where a restore puts it');
+    assert.ok(projectDirs(path.join(link, 'desk')).includes(path.join(claudeProjectsRoot(), projectKey(path.join(link, 'desk')))), 'and the link\'s name, which older versions copied into');
+    // A copy an older version left under the link's name never wins.
+    mkProject(projectKey(path.join(link, 'desk')));
+    const own = mkProject(key);
+    assert.equal(projectDir(path.join(link, 'desk')), own);
+    // A folder with no link in it is named once, as before.
+    assert.equal(new Set(projectDirs(path.join(real, 'desk'))).size, projectDirs(path.join(real, 'desk')).length);
+  });
+});
+
+test('a conversation left out of the copies stays out when its folder is behind a link', () => {
+  // Value: protects=Research's conversation, raw web text, is never copied to a teammate who resumes its session; fails_when=the skip names only the link's folder; why_new=found while fixing issue 896; seam=HOME pointed at a temp folder; no_claim=none
+  withHome((home, mkProject) => {
+    const { real, link } = linked(home);
+    const file = path.join(mkProject(projectKey(path.join(real, 'desk'))), 'sess-r.jsonl');
+    fs.writeFileSync(file, '{}');
+    assert.equal(seedSessionTranscript(path.join(home, 'pam'), 'sess-r', projectDirs(path.join(link, 'desk'))), false);
+    assert.equal(seedSessionTranscript(path.join(home, 'pam'), 'sess-r'), true, 'the copy itself still works for other projects');
+  });
+});
+
+test('a reset never follows a link left in place of one of the app\'s own folders', () => {
+  // Value: protects=another project's conversations when a check folder or the desk was swapped for a link; fails_when=the delete list follows it; why_new=outside review of the linked office fix; seam=HOME pointed at a temp folder; no_claim=who could plant one
+  withHome((home) => {
+    const { real, link } = linked(home);
+    const victim = path.join(fs.realpathSync.native(home), 'victim');
+    fs.mkdirSync(victim);
+    fs.symlinkSync(victim, path.join(real, 'trust-check'), 'junction');
+    const victimKey = path.join(claudeProjectsRoot(), projectKey(victim));
+    const listed = ownProjectDirs(path.join(link, 'trust-check'));
+    assert.ok(!listed.includes(victimKey));
+    for (const d of projectDirs(victim)) assert.ok(!listed.includes(d), 'nor its older spelling');
+    // One that is a plain folder is found behind the office's link.
+    fs.mkdirSync(path.join(real, 'desk'));
+    assert.ok(ownProjectDirs(path.join(link, 'desk')).includes(path.join(claudeProjectsRoot(), projectKey(path.join(real, 'desk')))));
+  });
+});
+
+test('a resumed conversation is put where Claude Code looks, not beside an old copy', () => {
+  // Value: protects=a resume in an office behind a link that an older version copied into; fails_when=the old folder counts as there; why_new=outside review; seam=HOME pointed at a temp folder; no_claim=none
+  withHome((home, mkProject) => {
+    const { real, link } = linked(home);
+    fs.writeFileSync(path.join(mkProject(projectKey(path.join(link, 'pam'))), 'sess-1.jsonl'), '{}');
+    assert.equal(seedSessionTranscript(path.join(link, 'pam'), 'sess-1'), true);
+    assert.ok(fs.existsSync(path.join(claudeProjectsRoot(), projectKey(path.join(real, 'pam')), 'sess-1.jsonl')));
+  });
+});
+
+test('the folder left out of the copies is known by any spelling of it', posixOnly('links in the projects folder'), () => {
+  // Value: protects=Research's conversation; fails_when=a link or another letter case names it past the skip; why_new=outside review; seam=HOME pointed at a temp folder; no_claim=none
+  withHome((home, mkProject) => {
+    const own = mkProject('-Office-Desk');
+    fs.writeFileSync(path.join(own, 'sess-r.jsonl'), '{}');
+    fs.symlinkSync(own, path.join(claudeProjectsRoot(), '-a-link'));
+    assert.equal(seedSessionTranscript(path.join(home, 'pam'), 'sess-r', [own]), false);
+    if (process.platform === 'darwin') assert.equal(seedSessionTranscript(path.join(home, 'pam'), 'sess-r', [path.join(claudeProjectsRoot(), '-office-desk')]), false);
+  });
+});
+
+test('no spelling of a folder names another project or the projects folder itself', () => {
+  // Value: protects=a delete list from ever holding every project; fails_when=a trailing slash or dots reach the key; why_new=outside review; seam=none; no_claim=none
+  withHome(() => {
+    assert.equal(path.basename(projectDir('/Users/me/app/')), '-Users-me-app');
+    assert.equal(path.basename(projectDir('/Users/me//x/../app')), '-Users-me-app');
+    for (const odd of ['/', '/..', '/.', '', '.', '..']) {
+      for (const d of projectDirs(odd)) assert.equal(path.dirname(d), claudeProjectsRoot(), JSON.stringify(odd));
+    }
+  });
+});
+
+test('a removal is stopped at a link in the projects folder, and by a name that differs only in letter case', () => {
+  // Value: protects=another project's conversations; fails_when=a linked project folder, or a case twin on Mac and Windows, stays on the delete list; why_new=outside review, second pass; seam=HOME pointed at a temp folder; no_claim=who could plant one
+  withHome((home, mkProject) => {
+    const base = fs.realpathSync.native(home);
+    const desk = path.join(base, 'research-desk');
+    const victim = path.join(base, 'Research.Desk');
+    fs.mkdirSync(victim);
+    fs.symlinkSync(victim, desk, 'junction');
+    const taken = projectKey(victim).toLowerCase();
+    const low = ownProjectDirs(desk).map((d) => path.basename(d).toLowerCase());
+    if (process.platform !== 'linux') assert.ok(!low.includes(taken), 'the same folder on a disk that ignores case');
+    fs.rmSync(desk, { recursive: false, force: true });
+    fs.mkdirSync(desk);
+    const other = mkProject('-another-project');
+    fs.symlinkSync(other, path.join(claudeProjectsRoot(), projectKey(desk)), 'junction');
+    assert.ok(!ownProjectDirs(desk).includes(path.join(claudeProjectsRoot(), projectKey(desk))));
   });
 });
