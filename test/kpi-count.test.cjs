@@ -273,3 +273,11 @@ test('a kind nobody listed says how it ended and how long it took; a level needs
   const l = page([], { readings: [{ ...r('cash in the bank', '2026-12-30', '2026-12-30', { value: 12000, unit: 'money', work: 'finance' }), system: '' }] });
   assert.equal(card(l, 'level').value, 12000); assert.deepEqual([l.sources.work, l.sources.systems], [true, []]);
 });
+
+test('bills all past their date are said once; one still to come keeps its place in time', () => {
+  const bill = (who, due) => f('bill', '2026-09-01', { who, amount: 50, state: 'open', due });
+  const late = page([bill('Power Co', '2026-09-15'), bill('Water Co', '2026-12-15')]);
+  assert.equal(card(late, 'dates'), undefined); assert.deepEqual([card(late, 'open').n, card(late, 'open').late], [2, 2]);
+  const next = page([bill('Power Co', '2026-09-15'), bill('Water Co', P.addDays(TODAY, 9))]);
+  assert.equal(card(next, 'dates').rows.length, 2); assert.equal(card(next, 'open').n, 2);
+});

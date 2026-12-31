@@ -3197,8 +3197,6 @@
     "emptyPeriod": "Nothing recorded in this period. Pick a longer one above.",
     "failed": "The numbers couldn't be read.",
     "retry": "Try again",
-    "more": "Show {{count}} more",
-    "fewer": "Show fewer",
     "hide": "Hide",
     "hideAria": "Hide {{name}}",
     "show": "Show again",
@@ -3400,8 +3398,8 @@
       "topWho": {
         "sale_one": "{{count}} customer brings in {{share}} of your sales",
         "sale_other": "{{count}} customers bring in {{share}} of your sales",
-        "money in_one": "{{count}} customer pays {{share}} of your money in",
-        "money in_other": "{{count}} customers pay {{share}} of your money in",
+        "money in_one": "{{count}} source brings {{share}} of your money in",
+        "money in_other": "{{count}} sources bring {{share}} of your money in",
         "any": "{{kind}}: {{count}} names make up {{share}}"
       },
       "topWhat": {

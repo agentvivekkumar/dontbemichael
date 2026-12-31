@@ -19,12 +19,11 @@ import { AgentAvatar } from '../AgentAvatar';
 import { InfoTip } from '../InfoTip';
 import { PixelButton } from '../PixelButton';
 import { KpiTile } from './KpiCards';
+import { isTall, tileSpans } from './kpiTiles';
 import { kpiWords, needLine, shortName, sourceLine, type Words } from './kpiWords';
 
 const LS_WHO = 'cth.kpiWho';
 const LS_PERIOD = 'cth.kpiPeriod';
-/** Beside the big number, before "Show more". */
-const SHOWN = 3;
 const saved = (k: string): string | null => { try { return window.localStorage.getItem(k); } catch { return null; } };
 const save = (k: string, v: string): void => { try { window.localStorage.setItem(k, v); } catch { /* per computer nicety */ } };
 
@@ -44,30 +43,23 @@ function Tip({ note, w }: { note: StoredNote; w: Words }) {
 
 function Section({ s, page, w, dark, onHide }: { s: KpiSection; page: KpiPage; w: Words; dark: boolean; onHide: (id: string) => void }) {
   const { t } = useTranslation();
-  const [all, setAll] = useState(false);
   const f = family(s.work, dark);
   const leads = s.cards[0]?.shape === 'total' || s.cards[0]?.shape === 'running';
-  const rest = leads ? s.cards.slice(1) : s.cards;
-  // One card more costs no more room than the button that hides it.
-  const folds = rest.length > SHOWN + 1;
-  const shown = all || !folds ? rest : rest.slice(0, SHOWN);
+  // Every card is on the page: a button that holds some back is easy to miss (owner, 2026-12-31).
+  const shown = leads ? s.cards.slice(1) : s.cards;
   const learned = s.learned.length > 0;
-  // A big number with no picture shares its row. Two in a row, and the last one
-  // alone takes the whole row.
-  const wideLead = leads && 'columns' in s.cards[0] && !!s.cards[0].columns;
-  const first = leads && !wideLead ? 1 : 0;
-  const tiles = first + shown.length + (learned ? 1 : 0);
-  const span = (i: number): number => (i === tiles - 1 && tiles % 2 ? 12 : (i % 4 === 1 || i % 4 === 2) === !!first ? 7 : 5);
+  const spans = tileSpans([...s.cards.map(isTall), ...(learned ? [false] : [])], leads);
+  const first = leads ? 1 : 0;
   return (
     <section style={{ '--k': f.acc, '--km': f.m, '--kw': f.wash } as CSSProperties}>
       <h2 style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '0 0 12px', fontSize: 15, lineHeight: '20px', fontWeight: 600 }}>
         <i aria-hidden style={{ width: 12, height: 12, borderRadius: 4, background: 'var(--k)' }} />{t(`foundations.job.${s.work}`)}
       </h2>
       <div className="cth-kpi-grid">
-        {leads && <KpiTile card={s.cards[0]} period={page.period} w={w} lead span={wideLead ? 12 : span(0)} onHide={onHide} />}
-        {shown.map((c, i) => <KpiTile key={c.id} card={c} period={page.period} w={w} span={span(first + i)} onHide={onHide} />)}
+        {leads && <KpiTile card={s.cards[0]} period={page.period} w={w} lead span={spans[0]} onHide={onHide} />}
+        {shown.map((c, i) => <KpiTile key={c.id} card={c} period={page.period} w={w} span={spans[first + i]} onHide={onHide} />)}
         {learned && (
-          <article className="cth-kpi-card" style={{ '--span': span(first + shown.length) } as CSSProperties}>
+          <article className="cth-kpi-card" style={{ '--span': spans[first + shown.length] } as CSSProperties}>
             <h3 style={{ margin: 0, fontSize: 15, lineHeight: '21px', fontWeight: 600 }}>{t('kpis.learned')}</h3>
             {s.learned.map((n) => (
               <div key={n.id} dir="auto">
@@ -80,7 +72,6 @@ function Section({ s, page, w, dark, onHide }: { s: KpiSection; page: KpiPage; w
         )}
         {s.tips.map((n) => <Tip key={n.id} note={n} w={w} />)}
       </div>
-      {folds && <PixelButton variant="ghost" size="sm" style={{ marginTop: 10 }} ariaExpanded={all} onClick={() => setAll(!all)}>{all ? t('kpis.fewer') : t('kpis.more', { count: rest.length - SHOWN })}</PixelButton>}
     </section>
   );
 }

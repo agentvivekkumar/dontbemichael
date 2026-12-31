@@ -273,6 +273,12 @@ const dates = (field: 'due' | 'on'): Maker => (k) => {
   const all = near.map((f): Row => ({ name: f.what ?? f.who!, ...(f.what && f.who ? { more: f.who } : {}), day: day(f)!, days: daysBetween(k.today, day(f)!), late: day(f)! < k.today, ...(f.amount !== undefined ? { money: { amount: f.amount, currency: k.cur(f) } } : {}) }));
   return { ...base(k, 'dates', near.length), shape: 'dates', days: AHEAD_DAYS, past: all.filter((r) => r.late).length, rows: all.slice(0, 8), more: Math.max(0, all.length - 8) };
 };
+/** The same, beside a card of what is open: once every date has passed, that
+ *  card already names them all as late. */
+const ahead: Maker = (k) => {
+  const c = dates('due')(k);
+  return c?.shape === 'dates' && c.past < c.rows.length + c.more ? c : null;
+};
 
 /** What they were about, or why. The ones with nothing noted are counted and
  *  said: "21 of 34" beside a total of 53 would hide 19. */
@@ -366,7 +372,7 @@ const LIST: Record<string, Maker[]> = {
   'money out': [total, top('what')],
   invoice: [open, time],
   'job to invoice': [open],
-  bill: [dates('due'), open],
+  bill: [ahead, open],
   request: [open, by('what'), time, total],
   complaint: [], praise: [],
   customer: [running, by('why', 3, (f) => !!f.end)],
@@ -400,7 +406,7 @@ const LIST: Record<string, Maker[]> = {
  *  email list is "open" for good, and waits for nothing. */
 const waiting: Maker = (k) => (k.facts.some((f) => f.due || f.end || (f.state && f.state !== 'open')) ? open(k) : null);
 /** A kind nobody listed, such as cakes ordered: whatever its facts can say (R7). */
-const ANY: Maker[] = [total, waiting, outcome('won', 'lost'), time, dates('due'), top('what'), top('who')];
+const ANY: Maker[] = [total, waiting, outcome('won', 'lost'), time, ahead, top('what'), top('who')];
 
 /** Which card leads: money and counts that a period adds up. */
 /** For the whole company: the big number and one more, with one set of columns

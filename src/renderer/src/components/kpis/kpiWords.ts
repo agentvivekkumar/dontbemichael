@@ -64,7 +64,7 @@ export function headline(c: KpiCard, t: TFunction, w: Words, period: KpiPeriod):
     case 'outcome': return head(t, 'outcome', c.kind, { count: c.yes, total: c.yes + c.no, kind });
     case 'top': {
       const part = c.parts.reduce((a, p) => a + p.value, 0);
-      return head(t, c.id.endsWith('top-what') ? 'topWhat' : 'topWho', c.kind, { count: c.parts.length, kind, share: c.unit === 'money' ? w.percent(part, c.total) : t('kpis.ofTotal', { part: w.number(part), total: w.number(c.total) }) });
+      return head(t, c.id.endsWith('top-what') ? 'topWhat' : 'topWho', c.kind, { count: c.parts.length, kind, share: c.unit === 'money' ? w.percent(c.others.value > 0 ? Math.min(part, c.total * 0.99) : part, c.total) : t('kpis.ofTotal', { part: w.number(part), total: w.number(c.total) }) });
     }
     case 'rhythm': return head(t, 'rhythm', c.kind, { count: c.late, kind });
     case 'dates': {

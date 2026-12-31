@@ -11,7 +11,7 @@ const i18next = require('i18next');
 const root = path.resolve(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 const load = async () => {
-  const out = await build({ stdin: { contents: "export * from './src/renderer/src/components/kpis/kpiWords'; export * from './src/shared/kpiFacts'; export * from './src/shared/kpiCount'; export * from './src/shared/kpiPeriods';", resolveDir: root, loader: 'ts' }, bundle: true, write: false, format: 'cjs', platform: 'node', alias: { '@shared': path.join(root, 'src/shared') } });
+  const out = await build({ stdin: { contents: "export * from './src/renderer/src/components/kpis/kpiWords'; export * from './src/renderer/src/components/kpis/kpiTiles'; export * from './src/shared/kpiFacts'; export * from './src/shared/kpiCount'; export * from './src/shared/kpiPeriods';", resolveDir: root, loader: 'ts' }, bundle: true, write: false, format: 'cjs', platform: 'node', alias: { '@shared': path.join(root, 'src/shared') } });
   const m = { exports: {} };
   new Function('module', 'exports', 'require', out.outputFiles[0].text)(m, m.exports, require);
   const i18n = i18next.createInstance();
@@ -73,4 +73,27 @@ test('the tab only looks: it raises no card, shows no Research and uses no coral
   assert.match(view, /a\.id !== 'research'/);
   assert.doesNotMatch(view + cards, /coral-|humanQA|addTask/);
   assert.match(read('src/renderer/src/shell/TopBar.tsx'), /tab\('kpis', t\('floorView\.kpis'\)\)/);
+});
+
+test('every card is on the page: no button holds any back, and a chart has its own row', async () => {
+  const m = await load(), F = false, T = true;
+  assert.doesNotMatch(read('src/renderer/src/components/kpis/KpisView.tsx'), /kpis\.(more|fewer)'|\.slice\(0/);
+  const en = JSON.parse(read('src/renderer/src/i18n/locales/en.json')).kpis;
+  assert.ok(!('more' in en) && !('fewer' in en));
+  assert.deepEqual(m.tileSpans([F, F, F, F, F], true), [5, 7, 7, 5, 12]);
+  assert.deepEqual(m.tileSpans([T, F, F, F, F], true), [12, 7, 5, 5, 7]);
+  assert.deepEqual(m.tileSpans([T, F, F, T, F, F, F], true), [12, 7, 5, 12, 5, 7, 12], 'a chart lower down');
+  assert.deepEqual(m.tileSpans([F, F], false), [7, 5]);
+  for (let n = 0; n < 256; n++) {
+    const tall = Array.from({ length: 8 }, (_, i) => !!(n & (1 << i)));
+    let at = 0;
+    for (const s of m.tileSpans(tall, true)) { at += s; assert.ok(at <= 12, 'no gap in a row'); at %= 12; }
+    assert.equal(at, 0);
+  }
+});
+
+test('three of five never make 100 percent', async () => {
+  const m = await load(), w = m.kpiWords(m.t, 'en');
+  const say = (value) => m.headline({ id: 'x:top-who', from: 5, kind: 'money in', shape: 'top', unit: 'money', currency: 'USD', total: 1000, parts: [{ name: 'A', value: 1000 - value }], others: { n: value ? 2 : 0, value } }, m.t, w, 'quarter');
+  assert.match(say(3), /99%/); assert.match(say(0), /100%/); assert.match(say(200), /80%/);
 });

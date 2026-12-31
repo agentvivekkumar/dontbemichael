@@ -1954,7 +1954,7 @@ owner 2026-12-31). A view of its own beside Pulse: Pulse is about the team, this
 - The first card is the big number (52/680) on the wash, with columns by month when there are three
   months or more: the picked period strong, the rest light, one value written, a table under "See the
   numbers". With fewer months, weeks take their place under a small "Week by week"; customers and
-  plans say "New each week" or "New each month". The company page draws columns once per section. Without columns it takes 5 of 12 and shares its row. Then up to three cards and "Show N more", which is never "Show 1 more": a fourth card is simply shown.
+  plans say "New each week" or "New each month". The company page draws columns once per section. Without columns it takes 5 of 12 and shares its row. Then every other card: nothing is held back behind a "Show more", which an owner can miss (owner, 2026-12-31). A card with a chart has its own row; the others stand two in a row, and one left alone takes the whole row.
 - Every card's title is a fixed sentence with the number in it ("3 customers are past the time they
   usually order"), an (i) that says how it is counted, and Hide on hover or focus.
 - Pictures: bars with a tick for the usual time; one split bar (blue, amber, violet, others neutral) when
