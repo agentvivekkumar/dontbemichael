@@ -33,23 +33,25 @@ function Details({ head, rows }: { head: string[]; rows: string[][] }) {
 }
 
 /** Amounts over time: the picked period in the strong color, the rest beside it. */
-function Columns({ cols, fmt, w, week }: { cols: NonNullable<Extract<KpiCard, { shape: 'total' }>['columns']>; fmt: (v: number) => string; w: Words; week: boolean }) {
+function Columns({ cols, fmt, w, week, title }: { cols: NonNullable<Extract<KpiCard, { shape: 'total' }>['columns']>; fmt: (v: number) => string; w: Words; week: boolean; title?: string }) {
   const { t } = useTranslation();
   const max = Math.max(...cols.map((c) => c.value ?? 0), 0);
   const name = (c: { from: string }): string => (week ? w.day(c.from) : w.month(c.from));
+  const full = (c: { from: string }): string => (week ? t('kpis.weekOf', { day: name(c) }) : name(c));
   const best = cols.reduce((a, c, i) => (c.hot && c.value !== null && (a < 0 || c.value > (cols[a].value ?? 0)) ? i : a), -1);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
-      <div role="img" aria-label={cols.map((c) => `${name(c)}: ${c.value === null ? '-' : fmt(c.value)}`).join(', ')} style={{ display: 'flex', alignItems: 'flex-end', height: 150, borderBottom: '1px solid var(--cth-line-2)' }}>
+      {title && <span style={sub}>{title}</span>}
+      <div role="img" aria-label={cols.map((c) => `${full(c)}: ${c.value === null ? '-' : fmt(c.value)}`).join(', ')} style={{ display: 'flex', alignItems: 'flex-end', height: 150, borderBottom: '1px solid var(--cth-line-2)' }}>
         {cols.map((c, i) => (
-          <div key={c.from} {...(c.value === null ? {} : { 'data-kpi-tip': `${name(c)}: ${fmt(c.value)}` })} style={{ flex: 1, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', alignItems: 'center', minWidth: 0 }}>
+          <div key={c.from} {...(c.value === null ? {} : { 'data-kpi-tip': `${full(c)}: ${fmt(c.value)}` })} style={{ flex: 1, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', alignItems: 'center', minWidth: 0 }}>
             {i === best && <span style={{ ...nums, fontSize: 12, fontWeight: 600, marginBottom: 4, whiteSpace: 'nowrap' }}>{fmt(c.value!)}</span>}
             {c.value !== null && <span className="cth-kpi-col" style={{ width: 'min(26px, 64%)', height: `${max ? Math.max(1, (c.value / max) * 84) : 1}%`, borderRadius: '5px 5px 0 0', background: c.hot ? 'var(--k)' : 'var(--km)' }} />}
           </div>
         ))}
       </div>
       <div aria-hidden style={{ display: 'flex' }}>{cols.map((c, i) => <span key={c.from} style={{ ...sub, fontSize: 11, color: 'var(--cth-ink-2)', flex: 1, textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden' }}>{week && cols.length > 6 && i % 2 ? '' : name(c)}</span>)}</div>
-      <Details head={[t('kpis.when'), t('kpis.howMuch')]} rows={cols.filter((c) => c.value !== null).map((c) => [name(c), fmt(c.value!)])} />
+      <Details head={[t('kpis.when'), t('kpis.howMuch')]} rows={cols.filter((c) => c.value !== null).map((c) => [full(c), fmt(c.value!)])} />
     </div>
   );
 }
@@ -185,7 +187,7 @@ function Body({ card: c, period, w, lead }: CardProps) {
             </div>
             <Apart list={c.apart} w={w} />
           </div>
-          {c.columns && <Columns cols={c.columns} fmt={fmt} w={w} week={period === 'week'} />}
+          {c.columns && <Columns cols={c.columns} fmt={fmt} w={w} week={period === 'week' || !!c.weekly} title={c.weekly ? t('kpis.byWeek') : undefined} />}
         </div>
       );
     }
@@ -260,15 +262,21 @@ function Body({ card: c, period, w, lead }: CardProps) {
       const fmt = (v: number): string => (c.unit === 'money' ? w.money({ amount: v, currency: c.currency ?? '' }) : c.unit === 'percent' ? w.percent(v, 100) : w.number(v));
       return <><span style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}><span className="cth-kpi-mid" style={nums}>{fmt(c.value)}</span><span style={sub}>{w.day(c.day)}</span></span>{c.points.length > 0 && <Line c={c} fmt={fmt} w={w} />}</>;
     }
-    case 'running': return (
-      <>
+    case 'running': {
+      const week = period === 'week' || !!c.weekly;
+      return (
+      <div className="cth-kpi-lead">
+        <div>
         {!c.money && <span className={lead ? 'cth-kpi-big' : 'cth-kpi-mid'} style={nums}>{w.number(c.n)}</span>}
         {c.money && <span style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}><span className={lead ? 'cth-kpi-big' : 'cth-kpi-mid'} style={nums}>{w.money(c.money)}</span><span style={{ color: 'var(--cth-ink-2)' }}>{t('kpis.perMonth')}</span></span>}
         <div style={beside}>{c.started > 0 && <Fact v={w.number(c.started)}>{t('kpis.started').toLocaleLowerCase()}</Fact>}{c.ended > 0 && <Fact v={w.number(c.ended)}>{t('kpis.ended').toLocaleLowerCase()}</Fact>}</div>
         {c.endedNames.length > 0 && <span dir="auto" style={{ color: 'var(--cth-ink-2)' }}>{t('kpis.left', { names: w.list(c.endedNames) })}</span>}
         <Apart list={c.apart} w={w} />
-      </>
-    );
+        </div>
+        {c.columns && <Columns cols={c.columns} fmt={w.number} w={w} week={week} title={t(week ? 'kpis.newByWeek' : 'kpis.newByMonth')} />}
+      </div>
+      );
+    }
     case 'mood': return (
       <>
         <Bars rows={[{ name: t('kpis.happy'), value: c.happy, text: w.number(c.happy), strong: false }, { name: t('kpis.unhappy'), value: c.unhappy, text: w.number(c.unhappy) }].filter((r) => r.value > 0)} />

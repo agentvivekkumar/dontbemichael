@@ -52,7 +52,7 @@ function Section({ s, page, w, dark, onHide }: { s: KpiSection; page: KpiPage; w
   const learned = s.learned.length > 0;
   // A big number with no picture shares its row. Two in a row, and the last one
   // alone takes the whole row.
-  const wideLead = leads && s.cards[0].shape === 'total' && !!s.cards[0].columns;
+  const wideLead = leads && 'columns' in s.cards[0] && !!s.cards[0].columns;
   const first = leads && !wideLead ? 1 : 0;
   const tiles = first + shown.length + (learned ? 1 : 0);
   const span = (i: number): number => (i === tiles - 1 && tiles % 2 ? 12 : (i % 4 === 1 || i % 4 === 2) === !!first ? 7 : 5);

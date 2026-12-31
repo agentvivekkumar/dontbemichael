@@ -32,9 +32,11 @@ export function kpiSpan(period: KpiPeriod, today: string, yearStarts = 1, back =
   return { from: ymd(y, first, 1), to: ymd(y, first + size, 0) };
 }
 
+/** The last `n` weeks, this one last. */
+export const lastWeeks = (today: string, n: number): Span[] => Array.from({ length: n }, (_, i) => weekSpan(addDays(today, -7 * (n - 1 - i))));
 /** The spans its columns show: the last 8 weeks, or the last 12 months. */
 export function kpiColumns(period: KpiPeriod, today: string): Span[] {
-  if (period === 'week') return Array.from({ length: 8 }, (_, i) => weekSpan(addDays(today, -7 * (7 - i))));
+  if (period === 'week') return lastWeeks(today, 8);
   const d = utc(today);
   return Array.from({ length: 12 }, (_, i) => monthSpan(ymd(d.getUTCFullYear(), d.getUTCMonth() - 11 + i, 1)));
 }

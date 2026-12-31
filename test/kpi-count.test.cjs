@@ -200,3 +200,35 @@ test('a kind nobody listed is only waiting when it can end or fall due', () => {
   assert.ok(card(page([...people, f('subscriber', '2026-12-09', { state: 'done', who: 'Q' })]), 'open'), 'one has ended');
   assert.ok(card(page([f('site visit', '2026-12-09', { state: 'open', who: 'Lee', due: '2027-01-05' })]), 'open'), 'one has a date');
 });
+
+test('too few months for a picture: the weeks are drawn instead, for totals and for new customers', () => {
+  const day = (kind, n, on, x = {}) => times(n, (i) => f(kind, on, { who: `${on} ${i}`, ...x }));
+  const facts = [['2026-11-28', 2], ['2026-12-08', 1], ['2026-12-15', 27], ['2026-12-22', 45], ['2026-12-29', 17]];
+  const p = page([...facts.flatMap(([on, n]) => day('customer', n, on, { state: 'open' })), ...facts.flatMap(([on, n]) => day('lead', n, on))], { period: 'year' });
+  for (const shape of ['running', 'total']) {
+    const c = card(p, shape);
+    assert.equal(c.weekly, true); assert.deepEqual(c.columns.map((x) => x.value), [2, null, 1, 27, 45, 17], 'a week with nothing is a gap, never a zero');
+    assert.deepEqual([c.columns[0].from, c.columns[5].from, c.columns.every((x) => x.hot)], ['2026-11-23', '2026-12-28', true]);
+  }
+  // Three months are enough, and are drawn as months.
+  const q = card(page([...day('customer', 2, '2026-10-05', { state: 'open' }), ...day('customer', 1, '2026-11-05', { state: 'open' }), ...day('customer', 3, '2026-12-05', { state: 'open' })], { period: 'year' }), 'running');
+  assert.equal(q.weekly, undefined); assert.deepEqual(q.columns.map((x) => x.value), [2, 1, 3]);
+});
+
+test('weeks are not drawn when they would mislead or say nothing', () => {
+  const at = (...rows) => rows.flatMap(([on, n]) => times(n, () => f('sale', on, { amount: 10 })));
+  const none = (facts, x) => assert.equal(card(page(facts, { period: 'year', ...x }), 'total').columns, undefined);
+  none(at(['2026-12-08', 1], ['2026-12-29', 4]));
+  none(at(['2026-12-08', 1], ['2026-12-15', 1], ['2026-12-22', 1]));
+  none(at(['2026-02-08', 9], ['2026-12-08', 1], ['2026-12-15', 2], ['2026-12-22', 3]));
+  const some = at(['2026-12-08', 1], ['2026-12-15', 2], ['2026-12-22', 3]);
+  none(some, { readings: [r('sale', '2026-11-01', '2026-11-30', { amount: 100 })] });
+  assert.deepEqual(card(page(some, { period: 'year' }), 'total').columns.map((c) => c.value), [10, 20, 30, null]);
+});
+
+test('the company page draws columns once for each kind of work', () => {
+  const week = (kind, ...ns) => ns.flatMap((n, i) => times(n, () => f(kind, P.addDays('2026-12-08', i * 7), { work: 'marketing' })));
+  const facts = [...week('lead', 1, 2, 3), ...week('subscriber', 4, 2, 1)];
+  assert.deepEqual(cards(page(facts, { period: 'year' })).filter((c) => c.shape === 'total').map((c) => !!c.columns), [true, true]);
+  assert.deepEqual(cards(page(facts, { period: 'year', brief: true })).map((c) => [c.kind, !!c.columns, c.value]), [['lead', true, 6], ['subscriber', false, 7]]);
+});

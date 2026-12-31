@@ -12,7 +12,7 @@
  */
 import { isKnownKind, nameKey, type Fact, type LevelUnit, type Reading, type Work } from './kpiFacts';
 import { FOUNDATION_JOBS } from './foundations';
-import { addDays, daysBetween, inSpan, kpiColumns, kpiSpan, type KpiPeriod, type Span } from './kpiPeriods';
+import { addDays, daysBetween, inSpan, kpiColumns, lastWeeks, kpiSpan, type KpiPeriod, type Span } from './kpiPeriods';
 
 export interface StoredFact extends Fact { keeper: string; at: number }
 export interface StoredReading extends Reading { keeper: string; at: number }
@@ -30,8 +30,10 @@ interface Base {
   /** A currency other than the one drawn was left out of the picture. */
   apart?: Money[];
 }
+/** `weekly` beside them: weeks, because there are too few months yet. */
+export type Columns = Array<Span & { value: number | null; hot: boolean }>;
 export type KpiCard = Base & (
-  | { shape: 'total'; unit: 'money' | 'count'; value: number; currency?: string; also?: number; before?: number; span?: Span; columns?: Array<Span & { value: number | null; hot: boolean }>; second?: { kind: string; value: number; currency: string } }
+  | { shape: 'total'; unit: 'money' | 'count'; value: number; currency?: string; also?: number; before?: number; span?: Span; columns?: Columns; weekly?: boolean; second?: { kind: string; value: number; currency: string } }
   | { shape: 'open'; n: number; money?: Money; late: number; rows: Row[] }
   | { shape: 'outcome'; yes: number; no: number; yesMoney?: Money; noMoney?: Money; yesNames: string[]; noNames: string[] }
   | { shape: 'top'; parts: Array<{ name: string; value: number }>; others: { n: number; value: number }; unit: 'money' | 'count'; currency?: string; total: number }
@@ -42,7 +44,7 @@ export type KpiCard = Base & (
   | { shape: 'share'; done: number; total: number; missing: string[] }
   | { shape: 'latest'; day: string; days: number; what?: string }
   | { shape: 'level'; unit: LevelUnit; currency?: string; day: string; value: number; points: Array<{ day: string; value: number }>; event?: { day: string; text: string } }
-  | { shape: 'running'; n: number; money?: Money; started: number; ended: number; endedNames: string[] }
+  | { shape: 'running'; n: number; money?: Money; started: number; ended: number; endedNames: string[]; /** How many were new. */ columns?: Columns; weekly?: boolean }
   | { shape: 'mood'; happy: number; unhappy: number; rows: Row[] }
   | { shape: 'since'; rows: Array<{ name: string; days: number }> }
   | { shape: 'away'; rows: Row[] }
@@ -138,6 +140,28 @@ type Made = KpiCard | null;
 type Maker = (k: Kind) => Made;
 const base = (k: Kind, q: string, from: number, apart: Money[] = []): Base => ({ id: `${k.work}:${k.kind}:${q}`, kind: k.kind, from, ...(apart.length ? { apart } : {}) });
 
+/** Two months and the days around them: longer than that has three months. */
+const WEEKS = 10;
+/** The columns of a period, from the first one with something in it. An office
+ *  with too few months for a picture gets its weeks instead, when all it has
+ *  fits in them. */
+const columns = (k: Kind, pick: (s: Span) => number | null): { columns?: Columns; weekly?: boolean } => {
+  const now = k.span();
+  const make = (spans: Span[]): Columns | null => {
+    const cols = spans.map((s) => ({ ...s, value: pick(s), hot: s.to >= now.from && s.from <= now.to }));
+    const shown = cols.slice(Math.max(0, cols.findIndex((c) => c.value !== null)));
+    return shown.filter((c) => c.value !== null).length >= 3 && shown.every((c) => (c.value ?? 0) >= 0) ? shown : null;
+  };
+  const usual = make(kpiColumns(k.period, k.today));
+  if (usual || k.period === 'week') return usual ? { columns: usual } : {};
+  const weeks = lastWeeks(k.today, WEEKS), first = k.first();
+  // A total read for a month can't be cut into weeks.
+  const cut = k.readings.some((r) => r.value === undefined && !weeks.some((s) => r.from >= s.from && r.to <= s.to));
+  const cols = first && first >= weeks[0].from && !cut ? make(weeks) : null;
+  // The same every week is no picture.
+  return cols && new Set(cols.map((c) => c.value).filter((v) => v !== null)).size > 1 ? { columns: cols, weekly: true } : {};
+};
+
 /** How much, or how many, and whether it changes. */
 const total = (k: Kind): Made => {
   const now = k.total(k.span()), n = now.facts.length + now.readings.length;
@@ -163,14 +187,10 @@ const total = (k: Kind): Made => {
   const before = k.span(1);
   // Only when the records go back to its start: half a quarter would look like a jump.
   const was = !span && daysBetween(before.from, first) <= 7 ? pick(before) : null;
-  const cols = kpiColumns(k.period, k.today).map((s) => ({ ...s, value: pick(s), hot: s.to >= k.span().from && s.from <= k.span().to }));
-  const from = cols.findIndex((c) => c.value !== null);
-  const shown = from < 0 ? [] : cols.slice(from);
-  const drawn = !span && shown.filter((c) => c.value !== null).length >= 3 && shown.every((c) => (c.value ?? 0) >= 0);
   return {
     ...base(k, 'total', used.facts.length + used.readings.length, used.money.slice(1)), shape: 'total', unit, value,
     ...(currency !== undefined ? { currency } : {}), ...(unit === 'money' && used.count !== null && used.count > 1 ? { also: used.count } : {}),
-    ...(was !== null ? { before: was } : {}), ...(span ? { span } : {}), ...(drawn ? { columns: shown } : {})
+    ...(was !== null ? { before: was } : {}), ...(span ? { span } : columns(k, pick))
   };
 };
 
@@ -297,7 +317,8 @@ const running: Maker = (k) => {
   const ended = k.facts.filter((f) => f.end && f.end <= k.today && inSpan(f.end, s));
   if (!here.length && !ended.length) return null;
   const money = k.money(here);
-  return { ...base(k, 'running', here.length, money.slice(1)), shape: 'running', n: here.length, ...(money[0] ? { money: money[0] } : {}), started: k.facts.filter((f) => inSpan(f.on, s) && f.on <= k.today).length, ended: ended.length, endedNames: names(ended) };
+  const news = (c: Span): StoredFact[] => k.facts.filter((f) => inSpan(f.on, c) && f.on <= k.today);
+  return { ...base(k, 'running', here.length, money.slice(1)), shape: 'running', n: here.length, ...(money[0] ? { money: money[0] } : {}), started: news(s).length, ended: ended.length, endedNames: names(ended), ...columns(k, (c) => news(c).length || null) };
 };
 
 /** Those not heard from for longest. */
@@ -361,6 +382,14 @@ const waiting: Maker = (k) => (k.facts.some((f) => f.due || f.end || (f.state &&
 const ANY: Maker[] = [total, waiting, dates('due'), top('what'), top('who')];
 
 /** Which card leads: money and counts that a period adds up. */
+/** For the whole company: the big number and one more, with one set of columns
+ *  between them. The rest is on the page of whoever does the work. */
+const brief = ([a, b]: KpiCard[]): KpiCard[] => {
+  if (!b) return a ? [a] : [];
+  if (!('columns' in a && a.columns && 'columns' in b && b.columns)) return [a, b];
+  const { columns: _c, weekly: _w, ...plain } = b;
+  return [a, plain as KpiCard];
+};
 const LEADS = new Set<KpiShape>(['total', 'running']);
 
 function level(k: Kind, events: StoredFact[]): Made {
@@ -432,7 +461,7 @@ export function countPage(i: CountInput): KpiPage {
     if (lead) shown = [lead, ...shown.filter((c) => c !== lead)];
     const notes = (i.notes ?? []).filter((n) => n.work === work).sort((a, b) => b.at - a.at);
     const now = Date.parse(`${addDays(i.today, 1)}T00:00:00Z`), fresh = (n: StoredNote, days: number): boolean => now - n.at <= (days + 1) * DAY_MS;
-    const section: KpiSection = { work, cards: i.brief ? shown.slice(0, 2) : shown, tips: notes.filter((n) => n.type === 'tip' && fresh(n, TIP_DAYS)).slice(0, 2), learned: notes.filter((n) => n.type === 'learned' && fresh(n, LEARNED_DAYS)).slice(0, 3) };
+    const section: KpiSection = { work, cards: i.brief ? brief(shown) : shown, tips: notes.filter((n) => n.type === 'tip' && fresh(n, TIP_DAYS)).slice(0, 2), learned: notes.filter((n) => n.type === 'learned' && fresh(n, LEARNED_DAYS)).slice(0, 3) };
     if (section.cards.length || section.learned.length || section.tips.length) out.sections.push(section);
   }
   // At most two tips on a page, the newest.

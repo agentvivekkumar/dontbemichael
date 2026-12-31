@@ -90,6 +90,7 @@ colors on the floor keep the single department.
 
 **Michael's page** shows the big number and at most one chart from each kind of work, then the 2 newest tips.
 **A page with nothing yet** has one quiet line and no empty charts.
+**Too few months for columns:** when a month, quarter or year has under three months to draw, and everything recorded fits in the last 10 weeks, the weeks are drawn instead, marked "Week by week". Not when every week is the same, or when a connected system was read only by the month. Customers and plans show how many were new. A week with nothing recorded is a gap, never a zero.
 **Pictures:** columns, one bar per customer against their usual time, one bar split into parts, a line with an event on it, dates along a line, or the number alone.
 Color says which work it is and where to look first, never good or bad. Coral stays with Needs you.
 Different currencies are shown apart, never added.

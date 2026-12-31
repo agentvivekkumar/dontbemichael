@@ -493,7 +493,8 @@ moving, and brings you only the decisions that need you.
     never copied, only what they add up to. The last line says where the numbers came from.
   - Big numbers and charts in each kind of work's own color, a tip when your own facts point to
     something you can do, and what the team learned. A chart that adds nothing is left out. Hide any
-    KPI. It only shows: no cards, no alerts, and nobody asks you for a missing number.
+    KPI. An office with less than three months to show gets its growth week by week, new customers
+    included. It only shows: no cards, no alerts, and nobody asks you for a missing number.
   - The app keeps it up to date once a week ("Update the KPIs" in Schedules, on by default), and
     each member sends what it already had once, so it doesn't start empty.
 - Pulse says how long the office ran in the period and how much of that you were away. Time the
