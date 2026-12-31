@@ -1,6 +1,6 @@
 # Don't Be Michael: features and changes
 
-Everything the app does today, and every release that got it here (0.0.1 to 0.7.7). Part 1 is
+Everything the app does today, and every release that got it here (0.0.1 to 0.7.8). Part 1 is
 written to be lifted onto the GitHub page and the website as it is; Part 2 is the full list, release
 by release.
 
@@ -484,8 +484,7 @@ moving, and brings you only the decisions that need you.
   ([plan](designs/role-kpis.md)). Pick a member and see the work they handle: sales this quarter by
   month, who is late to reorder, quotes waiting, who owes you, bills and renewals by their date, open
   requests, unhappy customers, emails that wait for an answer, meetings ahead, stock, problems and
-    more. Michael's page is the whole company. Pick
-  this week, month, quarter or year.
+  more. Michael's page is the whole company. Pick this week, month, quarter or year.
   - What shows depends on the work a member really does (Sales and Marketing in one member shows
     both), your business and the facts your office has. No CRM, email or target is needed: tell
     Michael "Lee paid 1,200" and it counts. A number your office thinks of itself, such as cakes
@@ -605,6 +604,18 @@ moving, and brings you only the decisions that need you.
   as a picture, and a part you select pastes as clean as the whole, in light or dark mode.
 
 ## Part 2: Every change, release by release
+
+### 0.7.8 (2026-12-31)
+
+- KPIs, a new tab beside Pulse: how the business is doing, by team member, with nothing to set up. Members
+  send the app small dated facts, the app does every sum, and "Update the KPIs" in Schedules checks them
+  once a week.
+- An email or invite to someone outside the business that holds a password or key, a card number, a
+  government ID number or an access code waits on Needs you, whatever Sending says.
+- More kinds of secrets are recognized by their shape: login tokens, passwords inside links and commands,
+  and keys saved under a settings name.
+- A member with several jobs is asked the company foundations questions of each.
+- Background checks give a slow Claude about 50 seconds to start.
 
 ### 0.7.7 (2026-12-31)
 

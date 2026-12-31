@@ -1,6 +1,6 @@
 # KPIs: how the business is doing, by team member
 
-Status: built 2026-12-31 on the running branch, not released (owner: "Yes, build it").
+Status: built 2026-12-31 (owner: "Yes, build it"), ships in 0.7.8.
 Look: [role-kpis-mockup.html](role-kpis-mockup.html), approved by the owner 2026-12-31 ("Yes, plan it").
 
 ## What the owner gets

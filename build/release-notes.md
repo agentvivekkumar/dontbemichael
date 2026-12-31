@@ -1,5 +1,5 @@
-- **Long questions open wide, with your answers beside them.**
-- Research can hand a public file to a teammate.
-- An HTML file opens as a page.
-- Waiting is not a loop, and one yes is enough.
-- Files reach teammates if the app is in your home folder.
+- **KPIs: see how your business is doing, by team member.**
+- No setup, CRM or targets needed.
+- A password, card, ID or access code never leaves by email without your yes.
+- Several jobs in one team member count as several.
+- Checks no longer fail on a busy computer.
