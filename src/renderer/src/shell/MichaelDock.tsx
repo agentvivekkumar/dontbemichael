@@ -11,7 +11,7 @@ import { Icon } from '@/components/Icon';
 import { foldedItems, nextFold, type DockFold } from './dockFold';
 import { dockKeys } from './dockKeys';
 import { firstSentence, replyTargets, waitingQuestion } from './replyTargets';
-import { WideButton } from './PanelChrome';
+import { HeaderClose, WideButton, WideHeader } from './PanelChrome';
 import { dockEscAction } from './wideCenter';
 import { isComposingKey } from '@shared/imeGuard';
 import { EMPLOYEE, useEmployeeOffice, useOfficeAway } from './employee';
@@ -110,7 +110,6 @@ export function MichaelDock({ dock, refresh, godId, onFillComposer, onReply, com
   const focus = useStore((s) => s.dockFocus);
   const navigation = useStore((s) => s.dockNavigation);
   const setDock = useStore((s) => s.setDock);
-  const setDockWide = useStore((s) => s.setDockWide);
   const queue = useStore((s) => s.messageQueues[godId]);
   const draft = useStore((s) => s.drafts[godId] ?? '');
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -231,24 +230,29 @@ export function MichaelDock({ dock, refresh, godId, onFillComposer, onReply, com
         const action = dockEscAction({ wide, inDock: true, composing: isComposingKey(e) });
         if (action === 'none') return;
         e.stopPropagation();
-        if (action === 'side') useStore.getState().setDockSideForNow(true);
+        if (action === 'side') useStore.getState().setSideForNow();
         else close();
       }}
       className={wide ? 'cth-dock-wide' : 'cth-dock'}
       style={wide ? dockWideStyle : dockStyle}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '11px 13px', boxShadow: '0 1px 0 var(--cth-line)' }}>
-        <AgentAvatar id={godId} name={godName} size={26} />
-        <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--cth-ink)' }}>{godName}</span>
-        {dock.open > 0 && <span style={{ fontSize: 12, color: 'var(--cth-ink-3)' }}>{t('dock.open', { count: dock.open })}</span>}
-        {!EMPLOYEE && <InfoTip text={t('dock.openInfo', { godName })} />}
-        {/* Open wide / Back to the side, the panels' button (3A); only it
-            changes the remembered choice (7A). */}
-        <span style={{ marginInlineStart: 'auto', display: 'inline-flex' }}>
-          <WideButton on={wide} onToggle={() => setDockWide(!wide)} />
-        </span>
-        <button onClick={close} aria-label={t('dock.close')} title={t('dock.close')} style={{ ...quietBtn, fontSize: 14, width: 32, height: 32, display: 'grid', placeItems: 'center', padding: 0 }}>✕</button>
-      </div>
+      {wide ? (
+        <WideHeader
+          photo={<AgentAvatar id={godId} name={godName} size={28} />} title={godName}
+          line={dock.open > 0 ? t('dock.open', { count: dock.open }) : undefined}
+          badge={EMPLOYEE ? undefined : <InfoTip text={t('dock.openInfo', { godName })} />}
+          back={<WideButton who="dock" />} onClose={close} closeLabel={t('dock.close')}
+        />
+      ) : (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '11px 13px', boxShadow: '0 1px 0 var(--cth-line)' }}>
+          <AgentAvatar id={godId} name={godName} size={26} />
+          <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--cth-ink)' }}>{godName}</span>
+          {dock.open > 0 && <span style={{ fontSize: 12, color: 'var(--cth-ink-3)' }}>{t('dock.open', { count: dock.open })}</span>}
+          {!EMPLOYEE && <InfoTip text={t('dock.openInfo', { godName })} />}
+          <span style={{ marginInlineStart: 'auto', display: 'inline-flex' }}><WideButton who="dock" /></span>
+          <HeaderClose onClose={close} label={t('dock.close')} />
+        </div>
+      )}
       {EMPLOYEE && <div style={{ padding: '8px 13px 0', fontSize: 11.5, lineHeight: '16px', color: 'var(--cth-ink-3)' }}>{t('staff.ownerReads')}</div>}
       <div ref={listRef} onScroll={scroll.onScroll} style={{
         flex: 1, minHeight: 0, overflowY: 'auto', overflowAnchor: 'none', scrollBehavior: 'auto',

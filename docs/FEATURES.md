@@ -74,10 +74,12 @@ moving, and brings you only the decisions that need you.
 - The Needs you card you are working on stays open and in place when a new one arrives. The new card
   waits folded, and "1 new above" takes you to it. If a question is taken back while you are
   answering it, the card stays, says why, and lets you copy what you wrote.
-- A long email draft, WhatsApp reply, Work style update or Report card on Needs you opens wide in
-  the middle of the window, beside the rest of Needs you, so you can read and edit it at full size.
-  Back to the side, Esc or the row where it was brings it back; if it is taken back meanwhile, your
-  edits stay on screen to copy.
+- A long card on Needs you opens wide in the middle of the window, so you can read and answer it at
+  full size: a question with several parts or a lot of text, an email or WhatsApp reply, a job
+  change, a Work style update or a report. A question shows its background on the left and all its
+  answers on the right; an email shows who it goes to and what they asked beside the message. Needs
+  you waits behind it, one click away. If the card is taken back meanwhile, your words stay on
+  screen to copy.
 - Speak instead of typing: the mic button in Talk to Michael opens your Mac's own Dictation in the
   box (Windows shows the Win+H shortcut for its voice typing). The app never uses the microphone
   itself.
@@ -441,8 +443,9 @@ moving, and brings you only the decisions that need you.
   office with no team shows a card with Hire on the floor until someone joins.
 - Every team member has a Profile, Access, Messages, Memory and Work tab written for owners, not
   developers. The task board has a view of its own.
-- A person's panel and Edit agent open wide in the center of the window for long reading and
-  writing, and leaving Edit with unsaved changes asks first.
+- A person's panel, Edit agent, Michael's conversation and long cards all open wide in the same
+  place, with the same way back. People and Michael open the way you last left them, and leaving
+  Edit with unsaved changes asks first.
 - When a team member's AI engine stops reporting to the app, Needs you says so with Restart.
   Michael restarts one that never checked in once on his own, its mail goes to him until it
   reports again, and where nothing else guards its files its terminal is stopped until you

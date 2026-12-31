@@ -120,7 +120,7 @@ test('Esc: a field with text is left first, then a wide panel goes back to the s
   assert.equal(columnEscAction({ ...base, inColumn: false }), 'none');
   assert.equal(columnEscAction({ ...base, defaultPrevented: true }), 'none', 'the terminal keeps its Esc');
   const app = read('src/renderer/src/App.tsx');
-  assert.match(app, /if \(action === 'collapse'\) \{ useStore\.getState\(\)\.setPanelWide\(false\); return; \}/);
+  assert.match(app, /if \(action === 'collapse'\) \{ useStore\.getState\(\)\.setSideForNow\(\); return; \}/);
 });
 
 test('Esc in the note box closes the note only, never the panel behind it', () => {
@@ -136,13 +136,12 @@ test('Esc in the note box closes the note only, never the panel behind it', () =
 test('the wide choice is remembered on this computer, never set by the window, and the board never goes wide', () => {
   // Value: protects=WD6 and WD1; fails_when=the flag is lost on restart, throws without storage, follows the window size, or widens Needs you; why_new=new flag; seam=source pin
   const store = read('src/renderer/src/store/store.ts');
-  assert.match(store, /const LS_PANEL_WIDE = 'cth\.panelWide';/);
-  assert.match(store, /try \{ return window\.localStorage\.getItem\(LS_PANEL_WIDE\) === '1'; \} catch \{ return false; \}/);
-  assert.match(store, /try \{ window\.localStorage\.setItem\(LS_PANEL_WIDE, on \? '1' : '0'\); \} catch \{ \/\* noop \*\/ \}/);
+  assert.match(store, /const LS_OPEN_WIDE = 'cth\.openWide';/);
+  assert.match(store, /try \{ return storedWide\(\(key\) => window\.localStorage\.getItem\(key\)\); \} catch \{ return false; \}/);
+  assert.match(store, /try \{ window\.localStorage\.setItem\(LS_OPEN_WIDE, on \? '1' : '0'\); \} catch \{ \/\* noop \*\/ \}/);
   const app = read('src/renderer/src/App.tsx');
-  // The wide 1:1 takes the center from a panel when opened last (8A, wide-dock.test.cjs).
-  assert.match(app, /const wide = panelCentered\(\{ panelWide, panelOpen: columnShown && rightColumn === 'person' && !!agent, dockCentered: dockWide \}\);/);
-  assert.doesNotMatch(app, /innerWidth[^\n]*setPanelWide|setPanelWide\(window/);
+  assert.match(app, /const center = held === 'panel' && !\(columnShown && agent\) \? null : held;\s*const wide = center === 'panel';/);
+  assert.doesNotMatch(app, /setOpenWide/, 'the window never sets it');
 });
 
 test('wide, the column keeps its slot so the office never reflows, and the office dims under the top bar', () => {
@@ -150,9 +149,8 @@ test('wide, the column keeps its slot so the office never reflows, and the offic
   const app = read('src/renderer/src/App.tsx');
   assert.match(app, /<StudioStage config=\{config\} bleed=\{columnShown \? columnW \+ 10 : 0\} \/>/, 'bleed unchanged');
   assert.match(app, /\{wide && <div aria-hidden style=\{\{ width: sidebarWidth \+ 6, flexShrink: 0 \}\} \/>\}/, 'the slot');
-  assert.match(app, /\? \{ position: 'absolute', top: 12, bottom: 12, left: '10%', right: '10%', margin: 0 \}/, '10% in from each side');
-  assert.match(app, /\{\(wide \|\| dockWide\) && <div aria-hidden className="cth-wide-scrim" style=\{\{ position: 'absolute', inset: 0, zIndex: 190/, 'inside the row under the top bar');
-  assert.match(app, /stageRef\.current\?\.toggleAttribute\('inert', wide \|\| dockWide \|\| cardWide\)/);
+  assert.match(app, /\.\.\.columnPlace\(center\)/, 'in the frame everything wide has');
+  assert.match(app, /stageRef\.current\?\.toggleAttribute\('inert', stageOff\)/);
   assert.match(app, /data-wide-panel=\{wide \|\| undefined\}/);
   const css = read('src/renderer/src/design/global.css');
   assert.match(css, /\[data-wide-panel\] \[data-panel-body\]:not\(\[data-tab="terminal"\]\) > \* \{ padding-inline: max\(16px, calc\(\(100% - 720px\) \/ 2\)\) !important; \}/, 'text at most 720 px, the terminal full width (WD2, WD5)');
@@ -186,7 +184,7 @@ test('Edit agent: wide in two columns with who it is in the title, and the quest
   assert.match(src, /onClose=\{requestClose\}/, '✕ and Esc ask');
   assert.match(src, /<PixelButton variant="ghost" size="md" onClick=\{requestClose\}>\{t\('editAgent\.cancel'\)\}/, 'Cancel asks');
   assert.match(src, /below=\{wide\}\s*dim=\{!wide\}/, 'wide: under the top bar, margins never close');
-  assert.match(src, /actions=\{inColumn \? <WideButton disabled=\{busy\} size=\{30\} \/> : undefined\}/, 'busy disables the switch too');
+  assert.match(src, /actions=\{inColumn \? <WideButton disabled=\{busy\} \/> : undefined\}/, 'busy disables the switch too');
   assert.match(src, /t\('editAgent\.titleWide', \{ name: agent\.name \}\)/);
   assert.match(src, /<PersonAvatar who=\{agent\} size=\{28\} \/>/);
   assert.match(src, /<PixelButton variant="primary" size="md" onClick=\{keepEditing\} autoFocus>\{t\('editAgent\.keepEditing'\)\}/, 'Keep editing is the default');
@@ -194,7 +192,7 @@ test('Edit agent: wide in two columns with who it is in the title, and the quest
   assert.match(src, /style=\{readBody\(wide\)\}/, 't-read in wide panels (WD11), from the shared ramp');
   assert.match(read('src/renderer/src/components/fieldText.tsx'), /\? \{ fontSize: 14, lineHeight: '22px', fontWeight: 400, color: 'var\(--cth-ink-2\)' \}/);
   assert.equal((src.match(/dir="auto"/g) ?? []).length, 3, 'every text box (WD13); How X works sets its own below');
-  assert.match(read('src/renderer/src/shell/PanelChrome.tsx'), /<WideButton \/>\s*<button onClick=\{\(\) => \{ const f = getNeedsYouFeed\(\);/, 'beside close on every panel header');
+  assert.match(read('src/renderer/src/shell/PanelChrome.tsx'), /<WideButton who="column" \/>\s*<HeaderClose onClose=\{close\}/, 'beside close on every panel header');
 });
 
 test('the wide panel strings exist in every language, with no dashes', () => {

@@ -35,12 +35,13 @@ test('a wide card holds the center only on the board, and never while it steps a
   assert.equal(rule.wideCardStays({ rightColumn: 'board', floorView: 'whoTalks' }), false);
 });
 
-test('one thing in the center: the wide 1:1 yields to a wide card (E2)', () => {
-  // Value: protects=one center; fails_when=opening Needs you from the pill brings a wide 1:1 back beside a wide card; why_new=new field on the old rule; seam=pure dockCentered()
-  const base = { dockOpen: true, dockWide: true, dockSideForNow: false, panelWideOpen: false, claim: 'column' };
-  assert.equal(rule.dockCentered(base), true, 'without a card the 1:1 keeps the center');
-  assert.equal(rule.dockCentered({ ...base, cardCentered: true }), false, 'a wide card holds it');
-  assert.equal(rule.dockCentered({ ...base, claim: 'dock', cardCentered: true }), false, 'whatever opened last');
+test('one thing in the center: a wide card holds it before the conversation or a panel (E2)', () => {
+  // Value: protects=one center; fails_when=a wide 1:1 or panel is drawn over a wide card; seam=pure centerOf()
+  const base = { openWide: true, sideForNow: false, dockOpen: true, selectedId: 'a', rightColumn: 'board', floorView: 'office', centerClaim: 'dock', wideCard: null };
+  assert.equal(rule.centerOf(base), 'dock', 'without a card the 1:1 has the center');
+  assert.equal(rule.centerOf({ ...base, wideCard: card() }), 'card', 'a wide card holds it');
+  assert.equal(rule.centerOf({ ...base, openWide: false, wideCard: card() }), 'card', 'whatever is remembered for the others');
+  assert.equal(rule.centerOf({ ...base, openWide: false, sideForNow: true, wideCard: card({ asideForFile: true }) }), null, 'aside for a file, nothing is wide');
 });
 
 test('a file opened over a wide card puts it aside, and closing the file brings it back', () => {
@@ -53,18 +54,22 @@ test('a file opened over a wide card puts it aside, and closing the file brings 
   assert.equal(rule.cardFileClosedPatch(card(), 'office'), null, 'never aside');
 });
 
-test('the column folds to its strip below 560 px beside it (6A)', () => {
-  // Value: protects=6A; fails_when=the cut moves, or a narrow window squeezes the card beside a full column; why_new=new rule; seam=pure cardStrip()
-  // 52 px of frame: 24 in from the start, 28 beside the column.
-  assert.equal(rule.cardStrip(420 + 52 + 559, 420), true, '559 px is too narrow');
-  assert.equal(rule.cardStrip(420 + 52 + 560, 420), false, '560 px is enough');
-  assert.equal(rule.cardStrip(1440, 420), false, 'an ordinary window');
-});
-
 test('why a wide card left: answered in the chat, or taken back (2A, E3)', () => {
   // Value: protects=2A the coral line tells the truth; fails_when=an email answered in the 1:1 reads as taken back, or a cancelled one as answered; why_new=new mapping; seam=pure goneReason()
   for (const s of ['approved', 'sending', 'sent', 'declined', 'changes']) assert.equal(rule.goneReason(s), 'answered', s);
   for (const s of ['cancelled', 'handed', 'split', 'waiting', null, undefined]) assert.equal(rule.goneReason(s), 'took', String(s));
+});
+
+test('which questions are long: two or more, or 600 letters, never by the options (needs-you-question-wide.md, D2, M6)', () => {
+  // Value: protects=the owner's "only long ones"; fails_when=the cut moves, spaces count, or a card an agent wrote badly throws; seam=pure longQuestion()
+  const q = (n) => 'a'.repeat(n);
+  assert.equal(rule.longQuestion({ q: q(20), parts: 0 }), false, 'one short question');
+  assert.equal(rule.longQuestion({ q: q(20), parts: 1 }), false);
+  assert.equal(rule.longQuestion({ q: q(20), parts: 2 }), true, 'two questions');
+  assert.equal(rule.longQuestion({ q: q(599), parts: 0 }), false);
+  assert.equal(rule.longQuestion({ q: q(600), parts: 0 }), true);
+  assert.equal(rule.longQuestion({ q: q(599) + '     ', parts: 0 }), false, 'blank ends do not count');
+  for (const bad of [undefined, null, 7, {}]) assert.equal(rule.longQuestion({ q: bad, parts: 0 }), false);
 });
 
 test('only the long kinds carry Open wide (1A)', () => {
@@ -75,11 +80,12 @@ test('only the long kinds carry Open wide (1A)', () => {
   for (const p of ['schedule:', 'kept:', 'github:', 'calendar:', '']) assert.equal(rule.longCard(p), false, p || 'a plain question');
   const board = read('src/renderer/src/components/AskMeTab.tsx');
   assert.match(board, /longCard\(prefix\) \? \{ wide: wideFor\(key\) \}/, 'foldFor gives the button only to long kinds');
-  assert.match(board, /isReport\(open\) && longCard\('', true\) \? wideFor\(row\.key\)/, 'a question row never gets it');
-  for (const f of ['MailProposalCards', 'WhatsAppSuggestionCard', 'WorkStyleUpdateCards']) {
+  assert.match(board, /const long = !report && longQuestion\(\{ q: open\.q, parts: shape\.kind === 'parts' \? shape\.parts\.length : 0 \}\);\s*const rowWide = \(report \? longCard\('', true\) : long\) \? wideFor\(row\.key\) : undefined;/, 'a question row only when it is long');
+  assert.match(board, /<JobChangeAskCard[^]*?fold=\{\{ \.\.\.foldFor\(''\)\(row\.key\), wide: wideFor\(row\.key\) \}\}/, 'and a job change, a long list like a Work style update (open-wide-everywhere.md, M8)');
+  for (const f of ['MailProposalCards', 'WhatsAppSuggestionCard', 'WorkStyleUpdateCards', 'JobChangeAskCard']) {
     assert.match(read(`src/renderer/src/components/${f}.tsx`), /<WideSlot /, `${f} moves wide`);
   }
-  for (const f of ['ScheduleRequestCards', 'ResearchKeptCards', 'GitHubHeldCards', 'CalendarHeldCards']) {
+  for (const f of ['ScheduleRequestCards', 'ResearchKeptCards', 'GitHubHeldCards', 'CalendarHeldCards', 'FoundationCard', 'OntologyCard']) {
     assert.doesNotMatch(read(`src/renderer/src/components/${f}.tsx`), /WideSlot|wide=\{/, `${f} stays short`);
   }
 });
@@ -93,7 +99,8 @@ test('Open wide on a card is the chevron\'s twin; the wide view keeps the boxed 
   assert.match(fold, /\{wide && <CardWideButton onToggle=\{wide\.toggle\}/, 'in the fold header');
   assert.match(board, /\{rowWide && <CardWideButton onToggle=\{rowWide\.toggle\} \/>\}/, 'and on a Report card row');
   assert.doesNotMatch(fold + board, /WideButton size=\{24\}/, 'the boxed button is gone from card headers');
-  assert.match(fold, /<WideButton size=\{28\} on onToggle=\{wide\.toggle\}/, 'the wide view keeps it');
+  assert.match(fold, /<WideHeader photo=\{head\.photo\}[^\n]*back=\{<WideButton on onToggle=\{wide\.toggle\} \/>\}/, 'the wide view keeps it, in the header everything wide has');
+  assert.match(board, /<CardWideHeader wide=\{rowWide\}/, 'a question and a report too');
   assert.match(read('src/renderer/src/design/global.css'), /\.cth-askme-wideicon:hover \{ background: var\(--cth-neutral-soft\)/, 'the chevron\'s hover');
 });
 
@@ -119,23 +126,21 @@ test('Esc in a wide card lets go of a field with text first, then sends it back 
   assert.match(src, /e\.stopPropagation\(\);/, 'the column does not also act');
 });
 
-test('App: the center host, the dimmed office and the outside click', () => {
-  // Value: protects=D1 frame and 6A strip; fails_when=a click in the wide card closes the column, the office stays live under it, or the strip never shows; seam=source pin
+test('the card opens in the shared center and leaves the column behind it as it was', () => {
+  // Value: protects=D1 frame of open-wide-everywhere.md; fails_when=the card gets its own place again, the strip comes back, or a click in the card closes the column; seam=source pin
   const app = read('src/renderer/src/App.tsx');
-  assert.match(app, /<div id=\{CARD_CENTER_ID\}/, 'the host');
-  assert.match(app, /#\$\{CARD_CENTER_ID\}, \.cth-splitter/, 'a click in the card is not outside the column');
-  assert.match(app, /\{cardWide && !wide && !dockWide && <div aria-hidden className="cth-wide-scrim"/, 'and dimmed');
-  assert.match(app, /const railed = minimized \|\| cardStripOn;/, 'the strip in a small window');
-  assert.match(app, /\{columnShown && railed && <NeedsYouRail \/>\}/, 'drawn for it');
+  assert.match(app, /<CenterHosts center=\{center\} \/>/);
+  assert.doesNotMatch(app, /cardStrip/, 'no strip in a small window any more');
+  assert.match(app, /const allClear = !center && /, 'nothing outside closes the column meanwhile');
   assert.match(app, /role="status" aria-live="polite"/, 'the closed card\'s line is read out');
-  const rail = read('src/renderer/src/shell/NeedsYouRail.tsx');
-  assert.match(rail, /setWideCard\(null, \{ back: true \}\)/, 'the strip sends the card back');
+  assert.doesNotMatch(read('src/renderer/src/shell/wideCard.tsx'), /data-wide-row/, 'and no row stands in for the card in a hidden column');
 });
 
 test('the office is out of reach only while something is wide, and comes back every time', () => {
   // Value: protects=the office, Tasks and file tabs take clicks again once a wide card leaves; fails_when=a second effect sets the stage inert, or the one effect misses a value it reads (a file opened from a wide card left the tab taking no click, owner 2026-12-26); why_new=the old pin asked for the faulty line; seam=source pin, no DOM harness; no_claim=when the launch lock lets go
   const app = read('src/renderer/src/App.tsx');
-  assert.ok(app.includes("useEffect(() => { stageRef.current?.toggleAttribute('inert', wide || dockWide || cardWide); }, [wide, dockWide, cardWide]);"), 'one effect, from all three');
+  assert.match(app, /const stageOff = !!center;\s*const columnOff = stageOff && !wide;/, 'anything in the center');
+  assert.ok(app.includes("useEffect(() => { stageRef.current?.toggleAttribute('inert', stageOff); }, [stageOff]);"), 'one effect');
   assert.equal((app.match(/stageRef\.current\?\.(toggleAttribute|setAttribute|removeAttribute)\(/g) ?? []).length, 1, 'nothing else sets it');
   // Every inert effect in App: always on or off from what it reads, and run again when any of it changes.
   const effects = [...app.matchAll(/useEffect\(\(\) => \{([^\n]*?)toggleAttribute\('inert', ([^)]*)\);? \}, \[([^\]]*)\]\);/g)];
@@ -153,8 +158,8 @@ test('wide is never remembered and is cleared by the other wide views (3A, E2)',
   const store = read('src/renderer/src/store/store.ts');
   assert.doesNotMatch(store, /localStorage[^\n]*wideCard/, 'not saved');
   assert.match(store, /wideCard: null,/, 'starts with none');
-  assert.match(store, /setPanelWide[^]{0,400}wideCard: null/, 'a wide panel clears it');
-  assert.match(store, /setDockWide[^]{0,400}wideCard: null/, 'the wide 1:1 clears it');
+  assert.match(store, /setOpenWide: \(on, who\)[^]{0,400}wideCard: null/, 'opening a panel or the 1:1 wide clears it');
+  assert.match(store, /openNeedsYou: [^]{0,700}wideCard: null, wideCardBack: s\.wideCard \?/, 'the Needs you button sends it back to its place');
 });
 
 test('the email state lookup only reads (E3)', () => {
@@ -170,7 +175,7 @@ test('the email state lookup only reads (E3)', () => {
 test('the wide card words: no dashes, the manager by name from settings', () => {
   // Value: protects=house copy rules; fails_when=a dash or a hard coded name slips into the new lines; seam=en.json
   const en = JSON.parse(read('src/renderer/src/i18n/locales/en.json'));
-  const keys = ['wideRow', 'wideRegion', 'wideGoneAnswered', 'wideGoneTook', 'wideEditsNotSent', 'wideCopy', 'wideCopied', 'wideClose'];
+  const keys = ['sideQuestion', 'sideAnswers', 'sideAbout', 'sideMessage', 'wideRegion', 'wideGoneAnswered', 'wideGoneTook', 'wideEditsNotSent', 'wideCopy', 'wideCopied', 'wideClose'];
   for (const k of keys) {
     const v = en.askMe[k];
     assert.equal(typeof v, 'string', k);
@@ -178,5 +183,31 @@ test('the wide card words: no dashes, the manager by name from settings', () => 
     assert.doesNotMatch(v, /Michael/, `${k} names nobody`);
   }
   assert.match(en.askMe.wideGoneAnswered, /\{\{godName\}\}/);
-  assert.match(en.askMe.wideRow, /\{\{title\}\}/);
+  assert.equal(en.askMe.wideRow, undefined, 'the row is gone');
+});
+
+test('two sides: one list in the column, read and write beside each other when wide, and nothing is rebuilt (D3)', () => {
+  // Value: protects=typed words survive the move and the column's order is what it was; fails_when=a side is drawn only when wide, a card goes back to its own wide layout, or a part loses its place; seam=source pin (the look and the order are checked in wide-card.electron.test)
+  const fold = read('src/renderer/src/components/AskCardFold.tsx');
+  assert.match(fold, /className=\{wide \? 'cth-sides' : 'cth-sides-list'\}/, 'the same children under one of two classes');
+  const css = read('src/renderer/src/design/global.css');
+  assert.match(css, /\.cth-sides-list > \[data-side\], \.cth-sides-list \[data-part\], \.cth-sides \[data-part\] \{ display: contents; \}/);
+  assert.match(css, /\.cth-sides-list > \[data-side="act"\] > \* \{ order: 5; \}/);
+  assert.match(css, /\.cth-sides-list \{[^}]*reading-flow: flex-visual;/, 'Tab follows the list as it is seen');
+  assert.match(css, /@container \(max-width: 720px\) \{\s*\.cth-sides \{/, 'one column when too narrow');
+  for (const f of ['MailProposalCards', 'WhatsAppSuggestionCard', 'AskMeTab']) {
+    const src = read(`src/renderer/src/components/${f}.tsx`);
+    for (const side of ['read', 'write', 'act']) assert.equal((src.match(new RegExp(`<CardSide side="${side}"`, 'g')) ?? []).length, 1, `${f}: ${side}`);
+    const parts = [...src.matchAll(/<CardPart n=\{(\d)\}>/g)].map((m) => m[1]);
+    assert.equal(new Set(parts).size, parts.length, `${f}: each part has its own place`);
+  }
+  const board = read('src/renderer/src/components/AskMeTab.tsx');
+  assert.match(board, /const sides = long && shape\.kind !== 'plain';/, 'a question answered only in the box reads as one page');
+});
+
+test('a long question that leaves while wide: an answer started stays, else it closes and says why (T3)', () => {
+  // Value: protects=2A for questions; fails_when=a withdrawn question takes a started answer with it, or a silent close; seam=source pin
+  const board = read('src/renderer/src/components/AskMeTab.tsx');
+  assert.match(board, /if \(leftRow\?\.key === wideKey\) \{ if \(!tookBack\) \{ st\.setWideCard\(null\); st\.setWideCardNote\(tookBackWords\); \} return; \}/);
+  assert.match(board, /setOpenId\(undefined\); if \(wideOn\) useStore\.getState\(\)\.setWideCard\(null\); \}\} \/>/, 'Close lets it go');
 });

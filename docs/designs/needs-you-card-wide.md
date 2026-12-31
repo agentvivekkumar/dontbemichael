@@ -1,5 +1,8 @@
 # A long Needs you card opens wide
 
+Changed 2026-12-30 by [open-wide-everywhere.md](open-wide-everywhere.md): a wide card is centered with Needs you hidden, so the
+indigo row and the folding column are gone, and emails and WhatsApp replies show two sides.
+
 Owner, 2026-12-20, with a screenshot of Kelly's email draft on the Needs you board: "there are
 situations where responses can be really long and the app can make use of ability to expand these
 cards taking more app space like in other cases such as talk to michael area expand".

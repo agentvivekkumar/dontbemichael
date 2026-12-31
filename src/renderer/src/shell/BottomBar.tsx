@@ -15,7 +15,7 @@ import { firstSentence, waitingQuestion } from './replyTargets';
 import { NO_FOLD, type DockFold } from './dockFold';
 import { DOCK_CENTER_ID, dockEscAction } from './wideCenter';
 import { PANEL_MOVE_MS } from './Dialog';
-import { useDockCentered } from '@/hooks/useCenter';
+import { useCenter } from '@/hooks/useCenter';
 import { NextEventChip } from '@/components/TodayCard';
 import { DictateButton } from '@/components/DictateButton';
 import { EMPLOYEE, useEmployeeOffice, useOfficeAway } from './employee';
@@ -74,7 +74,7 @@ function TalkToMichael() {
   // center, the dock and this box are drawn into App's center host, outside
   // the office that goes inert. This component stays mounted, so the draft
   // (store), files, reply target and what the dock had open are all kept.
-  const wide = useDockCentered();
+  const wide = useCenter() === 'dock';
   const [host, setHost] = useState<HTMLElement | null>(null);
   useEffect(() => { setHost(document.getElementById(DOCK_CENTER_ID)); }, []);
   const centered = wide && !!host;
@@ -135,7 +135,7 @@ function TalkToMichael() {
     if (e.key !== 'Escape' || e.defaultPrevented) return;
     if (dockEscAction({ wide: true, inDock: false, composing: isComposingKey(e) }) !== 'side') return;
     e.preventDefault();
-    useStore.getState().setDockSideForNow(true);
+    useStore.getState().setSideForNow();
   };
 
   const add = (incoming: Attachment[]) => setAttachments((prev) => {

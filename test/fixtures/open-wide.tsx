@@ -1,0 +1,97 @@
+import React, { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { App } from '../../src/renderer/src/App';
+import { refreshNeedsYou } from '../../src/renderer/src/shell/useNeedsYou';
+import { useStore } from '../../src/renderer/src/store/store';
+import type { MailProposal } from '../../src/shared/mailProposals';
+import '../../src/renderer/src/i18n';
+import '../../src/renderer/src/design/global.css';
+
+// The whole app with only the main process replaced, for
+// open-wide.electron.test.cjs (docs/designs/open-wide-everywhere.md). Every
+// name, address and word is made up.
+const at = (minutes: number): string => new Date(Date.now() - minutes * 60_000).toISOString();
+const opts = (...labels: string[]) => labels.map((label, i) => ({ label, ...(i === 0 ? { recommended: true } : {}) }));
+interface Card { id: string; title: string; status: string; assignee: string; description?: string; humanQA: Record<string, unknown>[] }
+const long = 'The bakery on Mill Street moves to weekly deliveries from January. Two of their three standing orders overlap, and the driver who knows the back entrance is away until the 12th.\n\n- The Tuesday order is paid until March\n- The Friday order is billed at the end of each month\n- The third one is a trial that ends on the 9th\n\nMoving all three to one day saves two trips a week, but the Friday order needs the cold van. I have not told them anything yet, and nothing changes until you decide. The new price list would start with the first weekly delivery, and the contract asks for two weeks of notice for either side.';
+let cards: Card[] = [
+  { id: 'many', title: 'Set up weekly deliveries for the bakery', status: 'waiting', assignee: 'nick', description: 'Background for the card.',
+    humanQA: [{ q: `**Four things to settle before I write to them.**\n\n${long}`, askedAt: at(59), raisedBy: 'nick', parts: [
+      { q: 'Which day should the weekly delivery be?', options: opts('Tuesday', 'Friday', 'Not yet') },
+      { q: 'Should the Friday order keep the cold van?', options: opts('Yes, keep it', 'No') },
+      { q: 'Who tells the bakery?', options: opts('Kelly', 'I will do it') },
+      { q: 'What should the note about the new prices say?' }
+    ] }] },
+  { id: 'choice', title: 'Pick how the trial order ends', status: 'waiting', assignee: 'kelly', humanQA: [{ q: long, askedAt: at(80), raisedBy: 'kelly', options: opts('End it on the 9th', 'Turn it into a standing order', 'Ask them first') }] },
+  { id: 'plain', title: 'What to tell the driver', status: 'waiting', assignee: 'kelly', humanQA: [{ q: long, askedAt: at(90), raisedBy: 'kelly' }] },
+  { id: 'short', title: 'Order more boxes?', status: 'waiting', assignee: 'kelly', humanQA: [{ q: 'We are down to 40 boxes. Order 200 more?', askedAt: at(95), raisedBy: 'kelly', options: opts('Yes', 'No') }] }
+];
+let mail: MailProposal[] = [{
+  id: 'm1', agentId: 'kelly', mailbox: 'mb', to: 'dana@bakery.example', cc: 'orders@bakery.example', subject: 'Your weekly delivery from January',
+  body: 'Hi Dana,\n\nThanks for your note. We can bring all three orders on Tuesdays from the 13th of January, between 6 and 7 in the morning.\n\nThe Friday order would then come in the cold van together with the other two, so nothing changes for the cakes.\n\nI will send the new price list by Thursday. If Tuesday does not suit you, tell me which day does and I will check with the driver.\n\nBest,\nKelly',
+  createdAt: Date.now() - 600_000, state: 'waiting', offersTimes: true, promises: ['Send the new price list by Thursday'],
+  parts: [{ label: 'Can all three orders come on one day?', wants: true, state: 'answered' }, { label: 'Does the cold van still come?', wants: true, state: 'answered' }, { label: 'Send the new price list', wants: true, state: 'acknowledged' }]
+} as unknown as MailProposal];
+const agent = (id: string, name: string, description: string, extra: Record<string, unknown> = {}) => ({
+  id, name, character: 'michael', accent: 'blue', description, project: '', tmuxTarget: '', cwd: '/office', status: 'idle', action: '', progress: 0, provider: 'claude', goal: `Look after ${description.toLowerCase()} for the shop.`, ...extra
+});
+const agents = [agent('god', 'Morgan', 'Office manager', { isGod: true, character: 'michael' }), agent('nick', 'Nick', 'Deliveries', { department: 'operations' }), agent('kelly', 'Kelly', 'Customer support')];
+const quiet = (v: unknown = null) => { const r = Promise.resolve(v); return Object.assign(() => {}, { then: r.then.bind(r), catch: r.catch.bind(r), finally: r.finally.bind(r) }); };
+const config = {
+  onboardingComplete: true, harnessHome: '/office', businessName: 'Mill Street Goods', firstDay: null, businessTeam: ['nick', 'kelly'], agents: [], projects: [],
+  mailboxes: [{ id: 'mb', address: 'hello@goods.example' }], theme: document.location.hash.includes('dark') ? 'dark' : 'light', caseStudyOffered: true
+};
+// What the preload answers with a list, so an empty office answers with none.
+const lists = new Set(['agentsStopped', 'areaHeld', 'areasFreshDue', 'askFiles', 'connectorsPendingRestarts', 'degradedNotices', 'doorConversation', 'drainPendingHires', 'hiveHistory', 'hiveInbox', 'hiveLog', 'hiveOwnerRequests', 'integrationsList', 'integrationsTemplates', 'kgList', 'listCalendarHeld', 'listGitHubHeld', 'listMailProposals', 'listMailStanding', 'listMemberAsks', 'listMissions', 'listScheduleRequests', 'mailRecentSends', 'memoryResetFolders', 'personAllowed', 'personAsksHeld', 'personAsksPending', 'pulseHeld', 'pulseLearned', 'quickbooksRoleDefaults', 'recentDecisions', 'researchKept', 'runCompareLastRuns', 'runCompareSuggestions', 'silentList', 'toolsStatus']);
+const base: Record<string, unknown> = {
+  platform: 'darwin', rosterReadSync: () => ({ agents, archived: [], restorable: [], queues: {}, selectedId: 'god' }), harnessHomeSync: () => '/office',
+  getConfig: () => quiet(config), updateConfig: () => quiet(config), hiveRegistry: () => quiet({ agents: { god: { name: 'Morgan', isGod: true } } }),
+  hiveTasks: () => quiet({ tasks: JSON.parse(JSON.stringify(cards)) }), mailProposals: () => quiet([...mail]), listMailProposals: () => quiet([...mail]),
+  mailProposalState: () => quiet(null), askFileNames: () => quiet({}), doorState: () => quiet({ doors: [], joining: [], others: [], elsewhere: [] }),
+  pathForFile: () => ''
+};
+(window as unknown as { cth: unknown }).cth = new Proxy(base, { get: (t, k: string) => { return k in t ? t[k] : () => quiet(lists.has(k) ? [] : null); } });
+
+const wait = (ms: number): Promise<void> => new Promise((r) => { setTimeout(r, ms); });
+const until = async (ok: () => boolean, what: string): Promise<void> => { const end = Date.now() + 8000; while (!ok()) { if (Date.now() > end) throw new Error(`never happened: ${what}`); await wait(20); } };
+const st = () => useStore.getState();
+const q = <T extends HTMLElement>(sel: string): T | null => document.querySelector<T>(sel);
+const seen = (el: Element | null): boolean => { if (!el) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden' && !el.closest('[inert]'); };
+const wideButton = (): HTMLButtonElement | undefined => [...document.querySelectorAll<HTMLButtonElement>('button[data-wide-button]')].find((b) => seen(b) && b.getAttribute('aria-pressed') === 'true');
+const card = (id: string): HTMLElement | null => q(`[data-askme-id="${id}"]`);
+const box = (el: Element | null | undefined) => { if (!el) return null; const r = el.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; };
+(window as unknown as { wide: unknown }).wide = {
+  ready: async () => { useStore.setState({ launchLock: false, opening: { kind: 'open' }, godStatus: 'ready', agents, selectedId: 'god' } as never); st().openNeedsYou(); refreshNeedsYou(); await until(() => !!card('many'), 'the board'); await wait(1500); },
+  openCard: async (id: string) => { const c = id === 'mail' ? q('[data-mail-card]')! : card(id)!; c.querySelector<HTMLElement>('.cth-askme-wideicon')!.click(); await until(() => !!wideButton(), `${id} wide`); await wait(420); },
+  back: async () => { wideButton()!.click(); await wait(420); },
+  pill: async () => { q('#cth-needs-you-pill, [id*="needs-you"]')!.click(); await wait(700); },
+  person: async (id: string) => { st().select(id); await wait(500); },
+  sideButton: async () => { const b = [...document.querySelectorAll<HTMLButtonElement>('button[data-wide-button]')].find((x) => seen(x) && x.getAttribute('aria-pressed') !== 'true' && !x.classList.contains('cth-askme-wideicon'))!; b.focus(); b.click(); await wait(450); },
+  edit: async () => { [...document.querySelectorAll<HTMLButtonElement>('button')].find((b) => seen(b) && b.textContent?.trim() === 'Edit')!.click(); await wait(450); },
+  dock: async (open: boolean) => { st().setDock(open); await wait(450); },
+  esc: async () => { (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); await wait(450); },
+  type: async (sel: string, words: string) => { const f = q<HTMLTextAreaElement>(sel)!; f.focus(); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(f, words); f.dispatchEvent(new Event('input', { bubbles: true })); await wait(80); },
+  pick: async (sel: string) => { q(sel)!.click(); await wait(80); },
+  press: async (words: string) => { const b = [...document.querySelectorAll<HTMLButtonElement>('button')].find((x) => seen(x) && x.textContent?.trim() === words); if (!b) throw new Error(`no button ${words}`); b.click(); await wait(700); },
+  view: async (v: string) => { st().setFloorView(v as never); await wait(300); },
+  gone: async (id: string) => { cards = cards.filter((c) => c.id !== id); refreshNeedsYou(); await wait(700); },
+  arrive: async () => { cards = [{ id: 'new', title: 'A new question', status: 'waiting', assignee: 'kelly', humanQA: [{ q: 'Can I take Friday off?', askedAt: at(0), raisedBy: 'kelly' }] }, ...cards]; refreshNeedsYou(); await wait(700); },
+  close: async () => { [...document.querySelectorAll<HTMLButtonElement>('[data-wide-gone] button')].find((b) => b.textContent === 'Close')?.click(); await wait(400); },
+  theme: async (t: string) => { document.documentElement.setAttribute('data-cth-theme', t); await wait(300); },
+  read: () => {
+    const column = q('[data-needs-you-column]') ?? q('#cth-needs-you-column');
+    const header = [...document.querySelectorAll('[data-wide-header]')].find((h) => seen(h));
+    const btn = wideButton();
+    const pill = q('#cth-needs-you-pill');
+    const sides = [...document.querySelectorAll('.cth-sides > [data-side]')].map((s) => [s.getAttribute('data-side'), ...(box(s) ?? [])]);
+    return {
+      openWide: st().openWide, side: st().sideForNow, view: st().floorView,
+      header: box(header), text: document.body.innerText, button: box(btn), focusOnButton: document.activeElement?.hasAttribute('data-wide-button') ?? false,
+      column: box(column), sides, boardSeen: seen(card('short')), pill: pill ? { waiting: Number(/\d+/.exec(pill.textContent ?? '')?.[0] ?? 0), off: !!pill.closest('[inert]') } : null,
+      typed: [...document.querySelectorAll('textarea')].map((x) => x.value).filter(Boolean), picked: document.querySelectorAll('.cth-askme-chip.is-on, .cth-askme-opt.is-on').length,
+      questions: document.querySelectorAll('.cth-askme-card.is-open .cth-askme-chip').length, gone: q('[data-wide-gone] [role="alert"]')?.textContent ?? null, note: st().wideCardNote?.text ?? null,
+      saved: localStorage.getItem('cth.openWide'), asked: /Discard changes to/.test(document.body.innerText)
+    };
+  }
+};
+createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);

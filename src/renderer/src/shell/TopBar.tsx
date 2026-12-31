@@ -11,6 +11,7 @@ import { UpdateBadge } from '@/components/UpdateBadge';
 import { OfficeBreakChip } from '@/components/OfficeBreakNotice';
 import { pillState, useNeedsYou, useNeedsYouCount } from './useNeedsYou';
 import { NEEDS_YOU_PILL_ID, pillHidden } from './rightColumn';
+import { centerOf } from './wideCenter';
 import { useTodayCardShows } from './useToday';
 import { useResolvedGodName } from '@/hooks/useResolvedGodName';
 import lockupLight from '@brandkit/logo/lockup/dbm-lockup-horizontal-light.svg?url';
@@ -361,7 +362,7 @@ export function NeedsYouButton() {
   // the buttons beside it close the gap (needs-you-pill-hides.md, D1 and D2).
   // The screen reader line stays (E1).
   const nothingWaits = state === 'quiet' && reports === 0;
-  const hidden = useStore((s) => pillHidden(s.rightColumn, s.floorView, nothingWaits));
+  const hidden = useStore((s) => pillHidden(s.rightColumn, s.floorView, nothingWaits, !!centerOf(s)));
   // Hiding and coming back ease (global.css, .cth-pill-slot): the pill's width
   // (a grid column from 0fr to 1fr, so its real width, whatever its text) and
   // the row's 8 px gap move together, so the buttons beside it glide. Going

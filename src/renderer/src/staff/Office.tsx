@@ -9,7 +9,7 @@ import { SidebarSplitter } from '@/components/SidebarSplitter';
 import { TaskDetailOverlay } from '@/components/TaskDetailOverlay';
 import { TasksKanban } from '@/components/TasksKanban';
 import { WordPop } from '@/components/WordPop';
-import { useCardCentered, useDockCentered } from '@/hooks/useCenter';
+import { useCenter } from '@/hooks/useCenter';
 import { useFindKeys } from '@/components/FindBox';
 import { useHarnessConfig } from '@/hooks/useHarnessConfig';
 import { StudioStage } from '@/scene/studio/StudioStage';
@@ -19,7 +19,7 @@ import { NeedsYouRail, RAIL_W } from '@/shell/NeedsYouRail';
 import { NEEDS_YOU_PILL_ID, columnEscAction, columnLocked, focusNeedsYouPill } from '@/shell/rightColumn';
 import { NeedsYouStrip, TopBar } from '@/shell/TopBar';
 import { useNeedsYou } from '@/shell/useNeedsYou';
-import { CARD_CENTER_ID, DOCK_CENTER_ID, cardStrip, panelCentered } from '@/shell/wideCenter';
+import { CenterHosts, columnPlace } from '@/shell/CenterHosts';
 import { useStore } from '@/store/store';
 import { StaffSettings } from './StaffSettings';
 
@@ -30,7 +30,6 @@ export function Office({ view, state }: { view: OfficeView; state: StaffState })
   const config = useHarnessConfig();
   const floorView = useStore((s) => s.floorView);
   const rightColumn = useStore((s) => s.rightColumn);
-  const panelWide = useStore((s) => s.panelWide);
   // Never Michael: his panel is the whole office's. Clicking him opens their conversation.
   const agent = useStore((s) => [...s.agents, ...s.restorableAgents].find((a) => a.id === s.selectedId && !a.isGod));
   const [settings, setSettings] = useState(false);
@@ -53,12 +52,13 @@ export function Office({ view, state }: { view: OfficeView; state: StaffState })
   const locked = runs && columnLocked(feed.status, feed.count);
   useEffect(() => { if (locked && rightColumn === 'closed') useStore.getState().setRightColumn('board', { claim: false }); }, [locked, rightColumn]);
   const columnRef = useRef<HTMLDivElement>(null);
-  const allClear = rightColumn === 'board' && floorView === 'office' && feed.status === 'ready' && feed.count === 0;
+  const held = useCenter();
+  const allClear = !held && rightColumn === 'board' && floorView === 'office' && feed.status === 'ready' && feed.count === 0;
   useEffect(() => {
     if (!allClear) return;
     const onDown = (e: PointerEvent): void => {
       const target = e.target as Element | null;
-      if (!target || columnRef.current?.contains(target) || target.closest(`#${NEEDS_YOU_PILL_ID}, #${CARD_CENTER_ID}, .cth-splitter, [data-needs-you-rail]`)) return;
+      if (!target || columnRef.current?.contains(target) || target.closest(`#${NEEDS_YOU_PILL_ID}, .cth-splitter, [data-needs-you-rail]`)) return;
       useStore.getState().setRightColumn('closed');
     };
     window.addEventListener('pointerdown', onDown, true);
@@ -72,16 +72,16 @@ export function Office({ view, state }: { view: OfficeView; state: StaffState })
   const columnShown = columnOpen && columnView;
   const barHidden = floorView === 'pulse' || floorView === 'file';
   useFindKeys();
-  const dockWide = useDockCentered();
-  const wide = panelCentered({ panelWide, panelOpen: columnShown && person, dockCentered: dockWide });
-  const cardWide = useCardCentered();
-  const cardStripOn = cardWide && cardStrip(vpWidth, sidebarWidth);
-  const railed = !wide && ((columnMinimized && runs) || cardStripOn);
+  const center = held === 'panel' && !(columnShown && person) ? null : held;
+  const wide = center === 'panel';
+  const railed = !wide && columnMinimized && runs;
   const columnW = railed ? RAIL_W : sidebarWidth;
   const stageRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { stageRef.current?.toggleAttribute('inert', wide || dockWide || cardWide); }, [wide, dockWide, cardWide]);
+  const stageOff = !!center;
+  const columnOff = stageOff && !wide;
+  useEffect(() => { stageRef.current?.toggleAttribute('inert', stageOff); }, [stageOff]);
+  useEffect(() => { columnRef.current?.toggleAttribute('inert', columnOff); }, [columnOff, columnOpen]);
   if (!config) return null;
-  const scrim = <div aria-hidden className="cth-wide-scrim" style={{ position: 'absolute', inset: 0, zIndex: 190, background: 'var(--cth-backdrop)', ...(columnShown && !wide ? { insetInlineEnd: columnW + 16 } : {}) }} />;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', width: '100vw', height: '100vh', overflow: 'clip', background: 'var(--cth-bg)' }}>
@@ -104,7 +104,11 @@ export function Office({ view, state }: { view: OfficeView; state: StaffState })
           )}
           <div style={{ display: barHidden ? 'none' : 'contents' }}><BottomBar /></div>
         </div>
-        {columnShown && !railed && !wide && <SidebarSplitter width={sidebarWidth} onChange={setSidebarWidth} viewportWidth={vpWidth} />}
+        {columnShown && !railed && (
+          <div {...({ inert: center ? '' : undefined } as Record<string, unknown>)} style={{ display: 'contents' }}>
+            <SidebarSplitter width={sidebarWidth} onChange={setSidebarWidth} viewportWidth={vpWidth} />
+          </div>
+        )}
         {columnOpen && (
           <div
             ref={columnRef}
@@ -118,36 +122,25 @@ export function Office({ view, state }: { view: OfficeView; state: StaffState })
               if (action === 'none') return;
               e.preventDefault();
               if (action === 'blur') { field?.blur(); e.currentTarget.querySelector<HTMLElement>('[data-needs-you-heading]')?.focus(); return; }
-              if (action === 'collapse') { useStore.getState().setPanelWide(false); return; }
+              if (action === 'collapse') { useStore.getState().setSideForNow(); return; }
               useStore.getState().setRightColumn('closed');
               focusNeedsYouPill();
             }}
             style={{
               flexShrink: 0, minHeight: 0, display: columnShown && !railed ? 'flex' : 'none', flexDirection: 'column', overflow: 'hidden',
-              ...(wide ? { position: 'absolute', top: 12, bottom: 12, left: '10%', right: '10%', zIndex: 200, margin: 0 } : { position: 'relative', width: sidebarWidth, zIndex: 60, margin: '4px 6px 0 0' })
+              position: 'relative', width: sidebarWidth, zIndex: 60, margin: '4px 6px 0 0', ...columnPlace(center)
             }}
           >
             {!person ? <NeedsYouBoard /> : (
-              <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10, padding: '12px 12px 0' }}>
-                {runs && <NeedsYouStrip />}
+              <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10, padding: wide ? 0 : '12px 12px 0' }}>
+                {runs && !wide && <NeedsYouStrip />}
                 <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}><AgentDetailPanel agent={agent!} /></div>
               </div>
             )}
           </div>
         )}
-        {columnShown && railed && <NeedsYouRail />}
-        {(wide || dockWide || cardWide) && scrim}
-        {/* Michael's conversation and a long card are drawn here while wide (App.tsx). */}
-        <div id={DOCK_CENTER_ID} style={{
-          position: 'absolute', top: 12, bottom: 12, zIndex: 200,
-          ...(columnShown ? { insetInlineStart: 24, insetInlineEnd: columnW + 28 } : { insetInlineStart: '10%', insetInlineEnd: '10%' }),
-          display: dockWide ? 'flex' : 'none', flexDirection: 'column', pointerEvents: 'none'
-        }} />
-        <div id={CARD_CENTER_ID} style={{
-          position: 'absolute', top: 12, bottom: 12, zIndex: 200,
-          ...(columnShown && !cardStripOn ? { insetInlineStart: 24, insetInlineEnd: columnW + 28 } : { insetInlineStart: '10%', insetInlineEnd: cardStripOn ? `max(10%, ${columnW + 28}px)` : '10%' }),
-          display: cardWide ? 'flex' : 'none', flexDirection: 'column', pointerEvents: 'none'
-        }} />
+        {columnShown && railed && (columnOff ? <div aria-hidden style={{ width: RAIL_W + 6, flexShrink: 0 }} /> : <NeedsYouRail />)}
+        <CenterHosts center={center} />
         <div role="status" aria-live="polite" className="cth-sr-only">{note?.text ?? ''}</div>
         {/* The panel's place stays while it is wide, so the office keeps its size. */}
         {wide && <div aria-hidden style={{ width: sidebarWidth + 6, flexShrink: 0 }} />}

@@ -556,6 +556,35 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
 /* The wide 1:1 (design review 2026-10-17): text at t-read 14 / 22 (5A);
    tables as wide as their columns need, up to the bubble, 24 px apart (4A). */
 .cth-dock-wide .cth-dock-reply { font-size: 14px; line-height: 22px; }
+/* A card with two sides (open-wide-everywhere.md, D3). In the column it is one
+   list: the sides and parts draw no box, and each part keeps its place. */
+.cth-sides-list { display: flex; flex-direction: column; gap: 8px; reading-flow: flex-visual; }
+.cth-sides-list > [data-side], .cth-sides-list [data-part], .cth-sides [data-part] { display: contents; }
+.cth-sides-list [data-part="1"] > * { order: 1; }
+.cth-sides-list [data-part="2"] > * { order: 2; }
+.cth-sides-list [data-part="3"] > * { order: 3; }
+.cth-sides-list [data-part="4"] > * { order: 4; }
+.cth-sides-list > [data-side="act"] > * { order: 5; }
+.cth-sides-list [data-part="6"] > * { order: 6; }
+/* Wide: read on the left, write on the right, each scrolling by itself, and
+   the row with what the owner does under both. */
+.cth-sides { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) auto / clamp(260px, 37%, 340px) minmax(0, 1fr); }
+.cth-sides > [data-side] { min-width: 0; display: flex; flex-direction: column; gap: 12px; outline: none; }
+.cth-sides > [data-side]:not([data-side="act"]) > * { flex-shrink: 0; }
+.cth-sides > [data-side="read"] { overflow-y: auto; padding-block: 18px; padding-inline: 24px 16px; }
+.cth-sides > [data-side="write"] { overflow-y: auto; padding-block: 18px; padding-inline: 32px 24px; border-inline-start: 1px solid var(--cth-line); }
+.cth-sides > [data-side="read"] li { font-size: 13px !important; line-height: 20px !important; }
+[data-side="act"] > :empty { display: none; }
+.cth-sides > [data-side="act"] { grid-column: 1 / -1; gap: 8px; padding: 12px 24px 14px; border-top: 1px solid var(--cth-line); }
+/* The app's smallest window leaves 976 px, so this is a safety net only. */
+.cth-askme-wide { container-type: inline-size; }
+@container (max-width: 720px) {
+  .cth-sides { grid-template: auto auto auto / minmax(0, 1fr); overflow-y: auto; }
+  .cth-sides > [data-side="read"], .cth-sides > [data-side="write"] { overflow: visible; padding-inline: 24px; border: none; }
+  .cth-sides > [data-side="act"] { position: sticky; bottom: 0; background: var(--cth-card); }
+}
+/* A wide panel's tabs line up with its header. */
+[data-wide-panel] .cth-tabbar { padding-inline: 24px !important; }
 /* A long Needs you card open wide reads at t-read too (needs-you-card-wide.md, M2). */
 .cth-askme-wide input.cth-input, .cth-askme-wide textarea.cth-input { font-size: 14px !important; line-height: 22px !important; }
 .cth-dock-wide .cth-dock-reply .cth-md-card table { width: auto; }
@@ -753,6 +782,8 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
   background: var(--cth-card); box-shadow: inset 0 0 0 1px var(--cth-line-2); cursor: pointer;
   font-family: var(--cth-font-ui); font-size: 11.5px; color: var(--cth-ink);
 }
+.cth-askme-wide .cth-askme-chip { min-height: 32px; padding: 6px 12px; border-radius: 16px; font-size: 13px; line-height: 20px; }
+.cth-askme-wide .cth-askme-opt { min-height: 32px; box-sizing: border-box; font-size: 13px; line-height: 20px; }
 .cth-askme-chip:hover { background: var(--cth-card-2); box-shadow: inset 0 0 0 1px var(--cth-line-input); }
 .cth-askme-chip.is-on { background: var(--cth-indigo-soft); box-shadow: inset 0 0 0 1.5px var(--cth-indigo); }
 .cth-askme-chip:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--cth-indigo); }

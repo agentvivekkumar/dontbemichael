@@ -67,14 +67,12 @@ test('the strip pulses only when the count rises', () => {
 test('the column stays mounted and hidden while minimized, and the strip takes its place', () => {
   // Value: protects=E1 (a terminal or a half written reply survives) and D1 (the count stays in sight); fails_when=minimizing unmounts the column, the strip is missing, the splitter or office keeps the full width, or a click on the strip at zero closes the column; why_new=owner 2026-11-05; seam=source pins
   const app = read('src/renderer/src/App.tsx');
-  assert.match(app, /const minimized = columnMinimized && !wide;/, 'never while a panel is wide (E4)');
-  // railed: the owner's minimize, or a wide Needs you card needing the room (needs-you-card-wide.md, 6A).
-  assert.match(app, /const railed = minimized \|\| cardStripOn;/);
+  assert.match(app, /const railed = columnMinimized && !wide;/, 'never while a panel is wide (E4)');
   assert.match(app, /display: columnView && !railed \? 'flex' : 'none'/, 'hidden, not unmounted');
-  assert.match(app, /\{columnShown && railed && <NeedsYouRail \/>\}/);
-  assert.match(app, /\{columnFull && \(\s*<SidebarSplitter/);
+  assert.match(app, /\{columnShown && railed && \(columnOff \? <div aria-hidden style=\{\{ width: RAIL_W \+ 6, flexShrink: 0 \}\} \/> : <NeedsYouRail \/>\)\}/, 'its place is kept while something is wide');
+  assert.match(app, /\{columnFull && \(\n[^<]*<div [^\n]*display: 'contents' \}\}>\s*<SidebarSplitter/);
   assert.match(app, /bleed=\{columnShown \? columnW \+ 10 : 0\}/);
-  assert.match(app, /target\.closest\(`#\$\{NEEDS_YOU_PILL_ID\}, #\$\{CARD_CENTER_ID\}, \.cth-splitter, \[data-needs-you-rail\], \[data-today-chip\]`\)/);
+  assert.match(app, /target\.closest\(`#\$\{NEEDS_YOU_PILL_ID\}, \.cth-splitter, \[data-needs-you-rail\], \[data-today-chip\]`\)/);
   // D12 itself is unchanged: the column is still locked open while asks wait.
   assert.match(read('src/renderer/src/shell/rightColumn.ts'), /return status === 'ready' && count > 0;/);
 });
@@ -82,9 +80,9 @@ test('the column stays mounted and hidden while minimized, and the strip takes i
 test('the minimize button sits on the board and a person\'s panel, never on a wide panel', () => {
   // Value: protects=D2 (one button wherever the column shows) and E4; fails_when=a header loses it or a wide panel shows it; why_new=owner 2026-11-05; seam=source pins
   assert.match(read('src/renderer/src/shell/NeedsYouBoard.tsx'), /<MinimizeColumnButton size=\{26\} \/>/);
-  assert.match(read('src/renderer/src/shell/PanelChrome.tsx'), /<MinimizeColumnButton \/>\s*<WideButton \/>/);
+  assert.match(read('src/renderer/src/shell/PanelChrome.tsx'), /<MinimizeColumnButton \/>\s*<WideButton who="column" \/>/);
   const rail = read('src/renderer/src/shell/NeedsYouRail.tsx');
-  assert.match(rail, /if \(panelWide\) return null;/);
+  assert.match(rail, /const center = useCenter\(\);\s*if \(center\) return null;/);
   for (const loc of ['en']) {
     const shell = JSON.parse(read(`src/renderer/src/i18n/locales/${loc}.json`)).shell;
     for (const k of ['minimizeColumn', 'railOpen', 'railOpenCount']) {

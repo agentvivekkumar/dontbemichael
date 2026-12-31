@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type 
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '@/store/store';
-import { Icon } from '@/components/Icon';
 import type { FoldWide } from '@/components/AskCardFold';
 import { isComposingKey } from '@shared/imeGuard';
 import { CARD_CENTER_ID } from './wideCenter';
@@ -12,8 +11,8 @@ const MOVE_MS = 320;
 const EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
 const still = (): boolean => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-/** Send the wide card back to the side by the owner's hand (Back to the side,
- *  the indigo row, Esc, the strip): it opens in the column with focus (M7). */
+/** Send the wide card back to the side by the owner's hand (Back to the side
+ *  or Esc): it opens in the column with focus (M7). */
 export function wideCardBack(): void {
   useStore.getState().setWideCard(null, { back: true });
 }
@@ -23,9 +22,8 @@ export function wideCardBack(): void {
  * eng review E1). The card always renders into one DOM node of its own; the
  * node sits in the card's place in the column, and moves to the center host
  * while the card is wide. The card is never rebuilt, so what the owner typed
- * in it survives the move both ways. Where the card was, the column shows the
- * indigo row, one button that brings it back (D1, M7). Esc inside the wide
- * card leaves a field with text first, then sends the card back (E6): the
+ * in it survives the move both ways. The column is hidden meanwhile
+ * (open-wide-everywhere.md, D1). Esc inside the wide card leaves a field with text first, then sends the card back (E6): the
  * column's own Esc never sees it, as the node is outside the column.
  *
  * Without `wide` (a short kind, or no board) the card is drawn in place.
@@ -43,7 +41,6 @@ function WideSlotOn({ wide, title, pin, children }: { wide: FoldWide; title: str
     return d;
   });
   const holderRef = useRef<HTMLDivElement>(null);
-  const rowRef = useRef<HTMLButtonElement>(null);
   const wasOn = useRef(false);
   const pinRef = useRef(pin);
   pinRef.current = pin;
@@ -101,10 +98,6 @@ function WideSlotOn({ wide, title, pin, children }: { wide: FoldWide; title: str
       { transformOrigin: '0 0', transform: 'none' }
     ], { duration: MOVE_MS, easing: EASE });
     move.finished.then(settle, settle);
-    // The row it leaves keeps the card's height, then eases to its own, so
-    // the cards below do not jump.
-    const row = rowRef.current;
-    if (wide.on && row) row.animate([{ height: `${first.height}px` }, { height: `${row.offsetHeight}px` }], { duration: MOVE_MS, easing: EASE });
   }, [wide.on, wide.key, node, t, title]);
 
 
@@ -126,18 +119,6 @@ function WideSlotOn({ wide, title, pin, children }: { wide: FoldWide; title: str
   return (
     <>
       <div ref={holderRef} style={{ display: 'contents' }} />
-      {wide.on && (
-        <button ref={rowRef} type="button" data-wide-row onClick={wideCardBack} style={{
-          flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8, width: '100%', overflow: 'hidden', boxSizing: 'border-box',
-          padding: '10px 12px', border: 'none', borderRadius: 'var(--cth-r-xl)', cursor: 'pointer', textAlign: 'start',
-          background: 'var(--cth-indigo-soft)', boxShadow: 'inset 0 0 0 1.5px var(--cth-indigo)',
-          fontFamily: 'var(--cth-font-ui)', fontSize: 12, fontWeight: 600, color: 'var(--cth-indigo-text)'
-        }}>
-          <span aria-hidden style={{ display: 'grid', flexShrink: 0 }}><Icon name="expand" size={0.875} /></span>
-          <span dir="auto" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t('askMe.wideRow', { title })}</span>
-          <span style={{ marginInlineStart: 'auto', flexShrink: 0, fontSize: 11.5, fontWeight: 500, color: 'var(--cth-ink-2)' }}>{t('panel.backToSide')}</span>
-        </button>
-      )}
       {createPortal(<div onKeyDown={onKey} style={{ display: 'contents' }}>{children}</div>, node)}
     </>
   );

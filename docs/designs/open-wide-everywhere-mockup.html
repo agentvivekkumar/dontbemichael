@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Open Wide, the Same Everywhere</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* Light theme values copied from src/renderer/src/design/tokens.css */
+:root{
+  --bg:#F7F7FB;--card:#FFF;--card-2:#FAFAFD;--ink:#1E1B2E;--ink-2:#4A4660;--ink-3:#6C6884;--ink-4:#B4B1C6;
+  --line:#E8E6F2;--line-2:#DAD7EA;--line-input:#8E8AA6;--neutral:#F0EFF5;--green-soft:#E3F7EC;--green-text:#157D4D;
+  --indigo:#6C5CE7;--indigo-soft:#EEEBFD;--indigo-text:#4338CA;--coral:#D4363D;
+  --sh-sm:0 1px 2px rgba(30,27,46,.05);--sh-md:0 1px 2px rgba(30,27,46,.05),0 6px 18px rgba(62,52,140,.08);--sh-lg:0 1px 2px rgba(30,27,46,.05),0 10px 30px rgba(62,52,140,.10);
+}
+*{box-sizing:border-box}
+body{margin:0;background:#E9E8F1;color:var(--ink);font-family:"Sora",-apple-system,system-ui,sans-serif;padding:28px 20px 60px}
+.page{width:1440px;margin:0 auto}
+h1{font-size:20px;margin:0 0 6px}h2{font-size:16px;margin:40px 0 4px}
+.why{font-size:13px;line-height:20px;color:var(--ink-3);margin:0 0 12px;max-width:100ch}
+.win{position:relative;width:1440px;height:860px;border-radius:14px;overflow:hidden;background:linear-gradient(160deg,#ECEAF6,#D5D1E8);box-shadow:0 0 0 1px var(--line-2),0 4px 18px rgba(30,27,46,.07)}
+.top{height:44px;display:flex;align-items:center;gap:4px;padding:0 14px;background:var(--card);box-shadow:inset 0 -1px 0 var(--line)}
+.top i{width:10px;height:10px;border-radius:50%;background:var(--line-2);margin-right:4px}
+.top b{font-size:12px;font-weight:500;color:var(--ink-3);padding:5px 10px}.top b.on{background:var(--ink);color:#fff;border-radius:6px;font-weight:600}
+.pill{margin-left:auto;height:26px;padding:0 11px;border-radius:99px;background:var(--coral);color:#fff;font-size:11.5px;font-weight:600;display:inline-flex;align-items:center}
+.iso{position:absolute;left:150px;top:190px;width:640px;height:420px;background:rgba(255,255,255,.35);transform:skewY(-8deg);border-radius:18px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.6)}
+.scrim{position:absolute;top:44px;left:0;right:420px;bottom:0;background:color-mix(in srgb,#F7F7FB 60%,transparent)}
+.col{position:absolute;top:44px;right:0;bottom:0;width:420px;padding:14px 14px 0;overflow:hidden;display:flex;flex-direction:column;gap:12px}
+.hd{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600}
+.n{min-width:20px;height:20px;border-radius:99px;background:var(--coral);color:#fff;font:600 11px "IBM Plex Mono",monospace;display:grid;place-items:center}
+.card{flex-shrink:0;background:var(--card);border-radius:14px;padding:13px 14px;box-shadow:inset 0 0 0 1px var(--line-2),var(--sh-md)}
+.ti{font-size:13px;font-weight:600;line-height:18px;flex:1}
+.row{display:flex;align-items:flex-start;gap:4px}
+.ic{width:24px;height:24px;display:grid;place-items:center;color:var(--ink-3);border-radius:6px;margin-top:-3px}
+.ic svg,.box svg{fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
+.ic.new{background:var(--indigo-soft);color:var(--indigo-text);box-shadow:0 0 0 2px var(--indigo)}
+.meta{display:flex;align-items:center;gap:7px;margin-top:6px;font-size:11px;color:var(--ink-3)}
+.who{height:22px;padding:0 9px 0 3px;border-radius:99px;background:#E8F1FF;box-shadow:inset 0 0 0 1px #C9DCFB;display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;color:var(--ink-2)}
+.who:before{content:"";width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 1px #9DBDF3}.who span{font-weight:400}
+.q{font-size:12.5px;line-height:18px;margin:10px 0 12px}.q p{margin:0 0 9px}.q b{font-weight:600}
+.file{display:flex;align-items:center;height:26px;border-radius:7px;background:var(--neutral);padding:0 10px;font-size:12px;font-weight:500}.file a{margin-left:auto;color:var(--indigo-text);font-weight:600}
+.parts{display:flex;flex-direction:column;gap:10px;margin-bottom:10px}
+.part{display:grid;grid-template-columns:20px 1fr;gap:4px 6px;font-size:12.5px;line-height:18px}
+.num{font-size:11px;font-weight:600;color:var(--ink-3);text-align:end;padding-top:1px}
+.chips{grid-column:2;display:flex;flex-wrap:wrap;gap:5px}
+.chip{border:0;font:400 11.5px/18px "Sora",sans-serif;color:var(--ink);background:var(--card);min-height:26px;padding:4px 9px;border-radius:13px;box-shadow:inset 0 0 0 1px var(--line-2);cursor:pointer;text-align:start;display:inline-flex;align-items:flex-start}
+.chip:hover{background:var(--card-2);box-shadow:inset 0 0 0 1px var(--line-input)}
+.chip.on{background:var(--indigo-soft);box-shadow:inset 0 0 0 1.5px var(--indigo)}
+.rec{height:16px;line-height:16px;font-size:10px;font-weight:600;padding:0 6px;margin:1px 0 0 5px;border-radius:99px;background:var(--green-soft);color:var(--green-text);white-space:nowrap}
+.in{grid-column:2;width:100%;border:0;outline:0;resize:none;background:var(--card);border-radius:9px;box-shadow:inset 0 0 0 1px var(--line-input);font:400 12px/18px "Sora",sans-serif;padding:5px 9px;height:30px;color:var(--ink);display:block}
+.in::placeholder{color:var(--ink-3)}
+.pg{display:flex;align-items:center;font-size:12px;color:var(--ink-3);padding-left:26px}.pg span{margin-left:auto;height:26px;padding:0 10px;border-radius:99px;background:var(--neutral);color:var(--ink);font-weight:600;display:inline-flex;align-items:center}
+.act{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:8px}
+.go{height:34px;padding:0 14px;border:0;border-radius:9px;background:var(--ink);color:#fff;font:600 12.5px "Sora",sans-serif}.go.off{opacity:.45}
+.fold{font-size:12.5px;line-height:18px;color:var(--ink-2);margin-top:7px}
+.here{flex-shrink:0;border-radius:14px;background:var(--indigo-soft);box-shadow:inset 0 0 0 1.5px var(--indigo);padding:10px 12px;font-size:12px;font-weight:600;color:var(--indigo-text);display:flex;gap:8px}.here span{margin-left:auto;font-weight:500;font-size:11.5px;color:var(--ink-2);white-space:nowrap}.here em{font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* wide */
+.wide{position:absolute;top:56px;bottom:12px;left:24px;right:448px;background:var(--card);border-radius:14px;box-shadow:inset 0 0 0 1px var(--line-2),var(--sh-lg);display:flex;flex-direction:column;padding:0 24px}
+.wh{display:flex;align-items:center;gap:8px;padding:14px 0 12px;box-shadow:0 1px 0 var(--line)}.wh .ti{font-size:14px;line-height:20px}
+.box{width:28px;height:28px;border-radius:9px;box-shadow:inset 0 0 0 1px var(--line-2);display:grid;place-items:center;color:var(--ink-2)}
+.ws{flex:1;min-height:0;overflow:auto}
+.one{max-width:720px;margin:0 auto;padding:6px 2px 18px}
+.two{display:grid;grid-template-columns:clamp(260px,37%,340px) minmax(0,1fr);gap:0 32px;height:100%}
+.two .l{overflow:auto;padding:6px 0 18px}.two .r{overflow:auto;padding:16px 2px 18px 32px;box-shadow:-1px 0 0 var(--line)}
+.wide .q{font-size:14px;line-height:22px;margin:10px 0 18px}.wide .q p{margin-bottom:12px}
+.wide .file{height:32px;font-size:13px}
+.wide .parts{gap:20px}.wide .part{font-size:14px;line-height:22px;gap:7px 8px}.wide .part>div:nth-child(2){font-weight:600}
+.wide .num{font-size:12px;padding-top:0}
+.wide .chips{gap:7px}.wide .chip{font-size:13px;line-height:20px;min-height:32px;padding:6px 12px;border-radius:16px}.wide .rec{height:18px;line-height:18px;font-size:10.5px;margin-left:7px}
+.wide .in{font-size:14px;line-height:22px;height:36px;padding:7px 11px}
+.wf{padding:10px 0 14px;box-shadow:0 -1px 0 var(--line);display:flex;align-items:center;gap:10px}
+.ok{display:inline-block;font-size:11px;font-weight:600;padding:3px 9px;border-radius:99px;background:var(--green-soft);color:var(--green-text);vertical-align:2px;margin-left:6px}
+.clip{width:34px;height:34px;display:grid;place-items:center;color:var(--ink-3)}.clip svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.opts{display:flex;flex-direction:column;gap:8px}.opt{display:flex;gap:10px;padding:10px 12px;border-radius:9px;box-shadow:inset 0 0 0 1px var(--line-2);font-size:14px;line-height:22px;cursor:pointer}
+.opt:before{content:"";flex-shrink:0;width:16px;height:16px;margin-top:3px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--line-input)}.opt em{font-style:normal;font-size:12px;font-weight:600;color:var(--ink-3)}.opt .rec{margin:2px 0 0 auto;padding:0 8px}
+.opt.on{background:var(--indigo-soft);box-shadow:inset 0 0 0 1.5px var(--indigo)}.opt.on:before{box-shadow:inset 0 0 0 1.5px var(--indigo),inset 0 0 0 4px var(--indigo-soft),inset 0 0 0 8px var(--indigo)}
+.win.nar{width:1120px}
+.wf .in{flex:1}.wf .go{white-space:nowrap}
+
+.page{width:1440px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:22px 24px}
+.cell h3{font-size:13px;margin:0 0 2px}.cell>p{font-size:12px;line-height:17px;color:var(--ink-3);margin:0 0 8px;min-height:34px}.cell>p:empty{display:none}.cell h3{margin-bottom:6px}
+.shot{width:708px;height:423px;overflow:hidden;border-radius:9px;box-shadow:0 0 0 1px var(--line-2)}.shot .win{zoom:.4917;border-radius:0;box-shadow:none}
+.bar{position:absolute;left:24px;bottom:14px;height:52px;right:444px;display:flex;gap:10px}.bar .slot{flex:0 0 520px;border-radius:12px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line-2);display:flex;align-items:center;padding:0 14px;font-size:13px;color:var(--ink-3)}
+.bar .slot.mk{background:var(--indigo-soft);box-shadow:inset 0 0 0 1.5px var(--indigo);color:var(--indigo-text);font-weight:600;font-size:12px;gap:8px}.mk em{margin-left:auto;font-style:normal;font-weight:500;color:var(--ink-2)}
+.slot.empty{opacity:.35}
+.scrim.all{right:0}
+.wide.ten{left:144px;right:144px}
+.box{width:32px;height:32px;flex-shrink:0;background:var(--card)}.box.s28{width:28px;height:28px}.box.s30{width:30px;height:30px}.box.plain{box-shadow:none;color:var(--ink-3)}
+.wh{gap:10px}.wh .nm{font-size:15px;font-weight:600;letter-spacing:-.02em}.wh .rl{font-size:12px;color:var(--ink-3)}.wh .sp{flex:1}
+.av{border-radius:50%;background:#E8F1FF;box-shadow:inset 0 0 0 1.5px #9DBDF3;display:grid;place-items:center;font-weight:600;font-size:12px;color:#2B5EA8;flex-shrink:0;width:28px;height:28px}.av.big{width:44px;height:44px;font-size:16px}.av.m{background:#FFF1DC;box-shadow:inset 0 0 0 1.5px #E9B25C;color:#8A5A0B}
+.btn{height:32px;padding:0 11px;border-radius:9px;box-shadow:inset 0 0 0 1px var(--line-2);font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;white-space:nowrap;background:var(--card)}
+.tabs{display:flex;gap:18px;font-size:13px;font-weight:500;color:var(--ink-3);box-shadow:0 1px 0 var(--line);padding-top:10px}.tabs b{padding:8px 0;font-weight:500}.tabs b.on{color:var(--ink);font-weight:600;box-shadow:inset 0 -2px 0 var(--ink)}
+.body{flex:1;overflow:auto;font-size:14px;line-height:22px}.lab{font-size:12px;font-weight:600;color:var(--ink-3);line-height:16px;margin:16px 0 5px}.lab:first-child{margin-top:4px}
+.soft{background:var(--card-2);border-radius:12px;box-shadow:inset 0 0 0 1px var(--line);padding:12px 14px}
+.bub{max-width:560px;padding:10px 14px;border-radius:14px;box-shadow:inset 0 0 0 1px var(--line-2);margin-bottom:14px}.bub.me{margin-left:auto;background:var(--indigo-soft);box-shadow:none;width:max-content}
+.big{border-radius:9px;box-shadow:inset 0 0 0 1px var(--line-input);padding:10px 12px}
+.ask{display:flex;gap:8px;font-size:13px;line-height:19px;margin-bottom:7px}.ask i{font-style:normal;color:var(--green-text);font-weight:600}
+.two .r{font-size:14px;line-height:22px}
+.tag{position:absolute;z-index:3;background:var(--coral);color:#fff;font-size:20px;font-weight:600;border-radius:99px;padding:5px 14px;pointer-events:none}
+.pick{display:flex;gap:6px;margin:0 0 12px;flex-wrap:wrap}.pick button{border:0;font:600 12.5px "Sora",sans-serif;height:34px;padding:0 13px;border-radius:9px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line-2);color:var(--ink);cursor:pointer}.pick button.on{background:var(--ink);color:#fff}
+table{border-collapse:collapse;font-size:13px;line-height:18px;background:var(--card);border-radius:12px;overflow:hidden;box-shadow:0 0 0 1px var(--line-2)}td,th{text-align:start;padding:9px 14px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:12px;color:var(--ink-3);font-weight:600}td:first-child{font-weight:600;white-space:nowrap}
+</style></head><body><div class="page">
+<h1>Open wide, the same everywhere</h1>
+<p class="why">Drawn with the app's own colors, type and sizes in a 1440 by 860 window. The example business is made up.</p>
+<h2>Today: four versions of one idea</h2><p class="why">Each was designed on its own day, so each one looks and behaves a little differently.</p><div class="grid" id="today"></div>
+<h2>Proposed: one version <span class="ok">Approved 30 December</span></h2><p class="why">Everything opens in the center: same place, same header, same button, actions always at the bottom. Needs you steps away until you go back, and the red button at the top still shows how many are waiting. Click through them: only the content changes.</p>
+<div class="pick" id="pick"></div><div id="big"></div>
+<h2>Side by side</h2><div class="grid" id="all"></div>
+<h2>An email: one column or two sides</h2><p class="why">You chose two sides on 30 December.</p><div class="grid" id="mails"></div>
+</div><script>
+const S={wide:'M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7',side:'M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7',x:'M6 6l12 12M18 6L6 18',down:'M6 9l6 6 6-6'};
+const ic=(n,s=16,w=2)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="${w}"><path d="${S[n]}"/></svg>`;
+const top_='<div class="top"><i></i><i></i><i></i><b class="on">Office</b><b>Tasks</b><b>Pulse</b><span class="pill">3 need you</span></div><div class="iso"></div>';
+const cards=[['Taking birthday cake orders online','Should customers be able to order birthday cakes on the website?'],['Holiday hours','Which days are we closed in January?'],['Kelly wants to send an email','To the Miller family: Your order for Saturday']];
+const card=c=>`<div class="card"><div class="row"><div class="ti">${c[0]}</div>${c[0]=='Holiday hours'?'':`<span class="ic">${ic('wide',12,2.55)}</span>`}<span class="ic">${ic('down',14,2.2)}</span></div><div class="fold">${c[1]}</div></div>`;
+const here=t=>`<div class="here">${ic('wide',14)} Open wide: ${t}<span>Back to the side</span></div>`;
+const col=(mark,skip=-1)=>`<div class="col"><div class="hd">Needs you <span class="n">3</span></div>${mark?here(mark):''}${cards.filter((_,i)=>i!==skip).map(card).join('')}</div>`;
+const bar=(cls='',txt='Ask Michael anything')=>`<div class="bar"><div class="slot ${cls}">${txt}</div></div>`;
+const back=(s='')=>`<span class="box ${s}">${ic('side')}</span>`,close=(s='')=>`<span class="box ${s}">${ic('x')}</span>`;
+const P=[["What should we do?",["*Add the form and take a deposit","Add the form, pay at pickup","Keep taking orders by phone","Not yet"]],["If we add the form, how much notice should a customer give?",["*Two full days","One day for small cakes, three for large ones","Not yet"]],["If someone writes about an allergy, what should happen?",["*Hold the order and call them the same day","Take the order and add a note for the kitchen","Not yet"]],["How many cake orders can we take for one day?",["*Eight","Twelve","Not yet"]]];
+const qa=P.map((p,i)=>`<div class="part"><span class="num">${i+1}</span><div>${p[0]}</div><div class="chips">${p[1].map(o=>`<span class="chip">${o.replace('*','')}${o[0]=='*'?'<span class="rec">Recommended</span>':''}</span>`).join('')}</div></div>`).join('');
+const mail='<p style="margin:0 0 12px">Hi Dana,</p><p style="margin:0 0 12px">Thank you for writing. The cake for Saturday is on our list, two layers of vanilla with strawberries, for 24 people.</p><p style="margin:0 0 12px">You can pick it up from 9 in the morning. If you would like it delivered instead, we can be with you between 10 and 11 for $15.</p><p style="margin:0 0 12px">About the nuts: our kitchen uses almonds, so we cannot promise a cake with no trace of them. We can bake yours first that day, before anything with almonds, and keep it apart.</p><p style="margin:0">Would you like the delivery, and shall we bake it first?</p><p style="margin:12px 0 0">Kelly</p>';
+const asks='<div class="lab">What Dana asked</div><div class="ask"><i>✓</i>Is Saturday still fine? Answered</div><div class="ask"><i>✓</i>Can you deliver it? Answered</div><div class="ask"><i>✓</i>Is it free of nuts? Answered</div>';
+const about='<div class="lab">To</div><div>Dana Miller</div><div class="lab">Replying to</div><div class="file">Cake for Saturday<a>Open</a></div>';
+const promise='<div class="lab">What this promises</div><div style="font-size:13px;line-height:19px">Bake this cake first on Saturday</div>';
+const two=(l,r)=>`<div class="ws"><div class="two"><div class="l" style="padding-top:16px;font-size:14px;line-height:22px">${l}</div><div class="r">${r}</div></div></div>`;
+const one=b=>`<div class="ws"><div class="one" style="padding-top:16px;font-size:14px;line-height:22px">${b}</div></div>`;
+const mailBtns='<div class="wf" style="justify-content:flex-end"><span class="btn">Don\'t send</span><span class="btn">Ask for changes</span><button class="go">Approve and send</button></div>';
+const personBody='<div class="lab">What Nick handles</div>Keeps the website, the computers and the office accounts working. Looks into problems the team reports and fixes what can be fixed without the owner.<div class="lab">Working on now</div><div class="soft">Compare three ways to take cake orders on the website</div><div class="lab">Later today</div><div class="soft">Check that last night\'s backup finished</div>';
+const chat='<div class="bub me">Which of these should I answer first?</div><div class="bub">Start with the cake orders. Nick can\'t begin until you decide on the deposit, and Kelly has two customers waiting for the answer.<br><br>The January hours can wait until Friday.</div><div class="bub me">What would a deposit change for us?</div><div class="bub">Four of the last twenty cake orders were never picked up. A deposit would cover the ingredients for those.</div>';
+const edL='<div class="soft"><div class="lab" style="margin-top:0">Name</div><div class="big" style="padding:6px 10px">Nick</div><div class="lab">Role</div><div class="big" style="padding:6px 10px">IT</div></div><div class="lab">Scheduled jobs</div><div class="soft" style="font-size:13px">Check the backup, every day at 7:00</div>';
+const edR='<div class="lab" style="margin-top:0">What Nick handles</div>Keeps the website, the computers and the office accounts working.<div class="lab">Work style</div>1. When someone reports a problem, answer first, then look into it.<br>2. Check the website and the backup each morning.<br>3. Ask before anything that costs money.<br>4. Write down what was changed and why.<div class="lab">What should change?</div><div class="big" style="color:var(--ink-3)">For example: also check the card reader each morning</div>';
+const rep='<b>Cake orders in December</b><br><br>We made 61 cakes, 9 more than in November. Most were ordered on a Monday or Tuesday for the weekend.<br><br>Four orders were never picked up. Together they cost about $140 in ingredients.<br><br><b>What stood out</b><br>Vanilla with strawberries was half of all orders. Nobody ordered the carrot cake.';
+/* One shared version: same header, same frame, same bottom row. */
+const head=(av,name,sub,extra='',x='')=>`<div class="wh">${av}<span class="nm">${name}</span><span class="rl">${sub}</span><span class="sp"></span>${extra}${back()}${x}</div>`;
+const N='<span class="av">N</span>',K='<span class="av">K</span>',M='<span class="av m">M</span>';
+const V={
+ person:()=>pw(''+wide(head(N,'Nick','IT, working','<span class="btn">Edit</span>',close())+'<div class="tabs"><b class="on">About</b><b>Work</b><b>History</b></div>'+one(personBody))),
+ edit:()=>pw(''+wide(head(N,'Edit Nick','IT','',close())+two(edL,edR)+'<div class="wf" style="justify-content:flex-end"><span class="btn">Close</span></div>')),
+ michael:()=>pw(''+wide(head(M,'Michael','Manager','',close())+one(chat)+'<div class="wf"><div class="in" style="color:var(--ink-3)">Ask Michael anything</div><button class="go off">Send</button></div>')),
+ question:()=>pw(''+wide(head(N,'Taking birthday cake orders online','Nick, IT, 59m ago')+two('<b>Should customers be able to order birthday cakes on the website?</b><br><br>Today every cake order comes by phone. Nick suggests a short form with the size, the flavor and the pickup day, with a deposit paid when they order.<br><br>It saves about an hour of calls a day.<div class="lab">File</div><div class="file">Cake order form, first idea<a>Open</a></div>',`<div class="parts">${qa}</div>`)+'<div class="wf"><div class="in" style="color:var(--ink-3)">Anything else, or a question (optional)</div><button class="go off">Send to Nick</button></div>')),
+ email:()=>pw(''+wide(head(K,'Kelly wants to send an email','Kelly, Customer care, 12m ago')+two(about+asks+promise,`<div class="lab" style="margin-top:0">Subject</div><div class="big" style="padding:6px 10px">Your cake for Saturday</div><div class="lab">Message</div><div class="big">${mail}</div>`)+mailBtns)),
+ emailOne:()=>pw(''+wide(head(K,'Kelly wants to send an email','Kelly, Customer care, 12m ago')+one(about+`<div class="lab">Subject</div><div class="big" style="padding:6px 10px">Your cake for Saturday</div><div class="lab">Message</div><div class="big">${mail}</div>`+asks+promise)+mailBtns)),
+ report:()=>pw(''+wide(head(K,'Cake orders in December','Kelly, Customer care, 2h ago')+one(rep)+'<div class="wf"><div class="in" style="color:var(--ink-3)">Reply to Kelly (optional)</div><button class="go">Got it</button></div>'))
+};
+const wide=(b,c='')=>`<div class="wide ${c}">${b}</div>`;
+const pw=b=>win('<div class="scrim all"></div>'+b.replace('class="wide "','class="wide ten"'));
+const win=b=>`<div class="win">${top_}${b.includes('class="bar"')?'':bar()}${b}</div>`;
+const T={
+ person:win('<div class="scrim all"></div>'+wide('<div class="wh" style="align-items:flex-start"><span class="av big">N</span><div><div class="nm">Nick</div><div class="rl">IT</div></div><span class="sp"></span><span class="btn">Edit</span>'+back()+close()+'</div><div class="tabs"><b class="on">About</b><b>Work</b><b>History</b></div>'+one(personBody),'ten')),
+ edit:win('<div class="scrim all"></div>'+wide('<div class="wh">'+N+'<span class="nm">Edit Nick</span><span class="rl">IT</span><span class="sp"></span>'+back('s30')+close('s30')+'</div>'+two(edL,edR)+'<div class="wf" style="justify-content:flex-end"><span class="btn">Close</span></div>','ten')),
+ michael:win('<div class="scrim"></div>'+wide('<div class="wh"><span class="av m" style="width:26px;height:26px">M</span><span style="font-size:13px;font-weight:600">Michael</span><span class="sp"></span>'+back()+close('plain')+'</div>'+one(chat)+'<div class="wf"><div class="in" style="color:var(--ink-3)">Ask Michael anything</div><button class="go off">Send</button></div>')+col('')),
+ email:win('<div class="scrim"></div>'+wide('<div class="wh"><span class="av" style="width:20px;height:20px;font-size:10px">K</span><span style="font-size:14px;font-weight:600">Kelly wants to send an email</span><span class="rl">Kelly, Customer care, 12m ago</span><span class="sp"></span>'+back('s28')+'</div>'+one(about+`<div class="lab">Subject</div><div class="big" style="padding:6px 10px">Your cake for Saturday</div><div class="lab">Message</div><div class="big">${mail}</div>`+asks+promise)+mailBtns)+col('Kelly wants to send an email',2))
+};
+const cell=(h,p,w)=>`<div class="cell"><h3>${h}</h3><p>${p}</p><div class="shot">${w}</div></div>`;
+today.innerHTML=cell('A person','Covers Needs you. Big photo, button 32 px. Nothing marks where it was. Next time it opens wide by itself.',T.person)+cell('Edit a person','Covers Needs you. Button 30 px. Two sides.',T.edit)+cell('Michael','Sits beside Needs you. Name 13 px, close has no box. Nothing marks that it is open wide. Has its own memory.',T.michael)+cell('An email','Sits beside Needs you. Title 14 px, button 28 px. A purple row marks its place. Never opens wide by itself.',T.email);
+const names={person:'A person',edit:'Edit a person',michael:'Michael',question:'A long question',email:'An email',report:'A report'};
+const show=k=>{big.innerHTML=V[k]();pick.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));};
+pick.innerHTML=Object.keys(names).map(k=>`<button data-k="${k}">${names[k]}</button>`).join('');
+pick.onclick=e=>e.target.dataset.k&&show(e.target.dataset.k);show(new URLSearchParams(location.search).get('k')||'person');
+mails.innerHTML=cell('One column, as today','You scroll past the details to reach the message, and what Dana asked is below it.',V.emailOne())+cell('Two sides, like the question you approved','What Dana asked stays next to the reply while you edit it.',V.email());
+all.innerHTML=['person','edit','michael','question'].map(k=>cell(names[k],'',V[k]())).join('');
+</script></body></html>

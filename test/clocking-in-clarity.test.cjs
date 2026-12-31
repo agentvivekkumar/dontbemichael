@@ -48,7 +48,7 @@ test('the lock covers the floor and right column only, and the card stays outsid
   // Value: protects=offices and Ask me wait, Settings stays reachable, a screen reader still hears the card; fails_when=the lock sits on stageRef (hiding the card's live region), reaches the top bar, or the end is not logged; why_new=owner 2026-10-30, D3; seam=source pins; no_claim=how it looks
   const app = read('src/renderer/src/App.tsx');
   assert.match(app, /floorRef\.current\?\.toggleAttribute\('inert', launchLock\)/);
-  assert.match(app, /columnRef\.current\?\.toggleAttribute\('inert', launchLock\)/);
+  assert.match(app, /columnRef\.current\?\.toggleAttribute\('inert', launchLock \|\| columnOff\)/);
   assert.match(app, /<div ref=\{floorRef\} style=\{\{ display: 'contents' \}\}>\s*<StudioStage /);
   assert.doesNotMatch(app, /stageRef\.current\?\.toggleAttribute\('inert', [^)]*launchLock/);
   const clock = read('src/renderer/src/components/TeamClockingIn.tsx');

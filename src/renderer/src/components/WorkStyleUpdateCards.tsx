@@ -7,7 +7,7 @@ import { useStore, type Agent } from '@/store/store';
 import { AgentAvatar } from './AgentAvatar';
 import type { MemberLook } from './askMeFilter';
 import { DeptTag } from './MemberDept';
-import { ALWAYS_OPEN, FoldBody, FoldHeader, WideMeta, foldCardClass, foldCardStyle, type FoldControl } from './AskCardFold';
+import { ALWAYS_OPEN, FoldBody, FoldHeader, foldCardClass, foldCardStyle, wideLine, type FoldControl } from './AskCardFold';
 import { WideSlot } from '@/shell/wideCard';
 import { splitAgentRole } from '@shared/agentRole';
 import { jobBase } from '@shared/jobChange';
@@ -111,11 +111,10 @@ export function WorkStyleUpdateCards({ offers, look, hiddenIds, fold }: {
           <section data-work-style-offer data-askme-hidden={hide || undefined}
             aria-label={lk ? `${t('jobChange.packTitle', { name })}, ${lk.dept}` : t('jobChange.packTitle', { name })}
             className={foldCardClass(f.open, wide)} style={foldCardStyle(f.open, hide, wide)}>
-            <FoldHeader open={f.open} toggle={f.toggle} wide={f.wide} summary={headline} title={
-              <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap', fontSize: wide ? 14 : 12.5, fontWeight: 600, lineHeight: wide ? '20px' : '17px', color: 'var(--cth-ink)' }}>
-                <AgentAvatar id={offer.agentId} name={name} size={wide ? 20 : 17} />
-                <span>{t('jobChange.packTitle', { name })}{!wide && <DeptTag dept={lk?.dept} />}</span>
-                {wide && <WideMeta who={name} dept={lk?.dept} />}
+            <FoldHeader open={f.open} toggle={f.toggle} wide={f.wide} head={{ photo: <AgentAvatar id={offer.agentId} name={name} size={28} />, title: t('jobChange.packTitle', { name }), line: wideLine(name, lk?.dept) }} summary={headline} title={
+              <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap', fontSize: 12.5, fontWeight: 600, lineHeight: '17px', color: 'var(--cth-ink)' }}>
+                <AgentAvatar id={offer.agentId} name={name} size={17} />
+                <span>{t('jobChange.packTitle', { name })}<DeptTag dept={lk?.dept} /></span>
               </div>
             } />
             <FoldBody open={f.open} pin={f.pin} wide={wide}>

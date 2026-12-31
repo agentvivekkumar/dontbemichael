@@ -1,67 +1,92 @@
 /**
- * Who has the center of the window (the wide 1:1, design review 2026-10-17,
- * 8A): the conversation with Michael or a wide person's or Michael's panel,
- * never both. Whatever the owner opened last takes it; the other goes back to
- * the side for now, and neither remembered wide choice changes (7A). The
- * Needs you board and a panel at the side sit beside the wide 1:1, never under
- * it: a question there may be what the owner asks Michael (owner, 2026-10-17).
+ * Who has the center of the window (docs/designs/open-wide-everywhere.md).
+ * Everything that opens wide opens in the same place, one at a time: a
+ * person's or Michael's panel (with Edit over it), the conversation with
+ * Michael, or a long Needs you card. The Needs you column is hidden meanwhile
+ * (owner, 2026-12-30). Panels and the conversation share one remembered
+ * choice; a card is never remembered. Whatever the owner opened last takes the
+ * center, and the other waits at the side.
  *
  * Pure, with no imports, so the tests load it as it runs.
  */
 
-/** The last owner action that opened something: the 1:1, or the right column
- *  (a person, Michael's panel, or the Needs you board). */
+/** The last owner action that opened something: the conversation, or the
+ *  right column (a person, Michael's panel, or the Needs you board). */
 export type CenterClaim = 'dock' | 'column' | null;
 
-export interface DockCenterState {
+export type Center = 'dock' | 'panel' | 'card' | null;
+
+/** Why something wide stepped aside by itself, so it can come back by itself:
+ *  a file was shown, or another view was picked. */
+export type Aside = 'file' | 'view' | null;
+
+export interface CenterState {
+  /** The owner's one remembered choice, set only by the Open wide button. */
+  openWide: boolean;
+  /** Esc, the Needs you button or a file sent it to the side for now. */
+  sideForNow: boolean;
   dockOpen: boolean;
-  /** The owner's remembered choice for the 1:1 (1A), set only by its button. */
-  dockWide: boolean;
-  /** Esc sent it back to the side for now (6B, 7A); cleared when it closes. */
-  dockSideForNow: boolean;
-  /** A person's or Michael's panel is open and the owner chose wide for panels. */
-  panelWideOpen: boolean;
-  claim: CenterClaim;
-  /** A long Needs you card holds the center (cardCentered): the 1:1 waits at
-   *  the side until it goes back (needs-you-card-wide.md, E2). */
-  cardCentered?: boolean;
+  selectedId: string | null;
+  rightColumn: string;
+  floorView: string;
+  centerClaim: CenterClaim;
+  wideCard: WideCard | null;
 }
 
-/** The 1:1 is wide in the center. */
-export function dockCentered(s: DockCenterState): boolean {
-  if (!s.dockOpen || !s.dockWide || s.dockSideForNow || s.cardCentered) return false;
-  return !(s.claim === 'column' && s.panelWideOpen);
+/** The right column shows on the office and beside a file only. */
+const columnView = (view: string): boolean => view === 'office' || view === 'file';
+
+export function centerOf(s: CenterState): Center {
+  if (cardCentered(s)) return 'card';
+  if (!s.openWide || s.sideForNow) return null;
+  if (s.dockOpen && s.centerClaim !== 'column') return 'dock';
+  return s.rightColumn === 'person' && !!s.selectedId && columnView(s.floorView) && s.centerClaim !== 'dock' ? 'panel' : null;
 }
 
-/** A person's or Michael's panel is wide in the center: the owner chose wide
- *  for panels, one is open, and the 1:1 does not hold the center. */
-export function panelCentered(s: { panelWide: boolean; panelOpen: boolean; dockCentered: boolean }): boolean {
-  return s.panelWide && s.panelOpen && !s.dockCentered;
+/** The one stored choice, from what storage holds: before it was one choice,
+ *  panels and the conversation each had their own, and either one being wide
+ *  counts. */
+export function storedWide(get: (key: string) => string | null): boolean {
+  const own = get('cth.openWide');
+  if (own !== null) return own === '1';
+  return get('cth.panelWide') === '1' || get('cth.dockWide') === '1';
 }
 
-/** Esc in the 1:1 (6B): wide, it goes back to the side for now, from the
- *  message box too; at the side, Esc inside the conversation closes it, and
- *  Esc in the message box does nothing, as before. */
+/** Esc in the conversation (6B): wide, it goes back to the side for now, from
+ *  the message box too; at the side, Esc inside the conversation closes it,
+ *  and Esc in the message box does nothing, as before. */
 export function dockEscAction(e: { wide: boolean; inDock: boolean; composing: boolean }): 'side' | 'close' | 'none' {
   if (e.composing) return 'none';
   if (e.wide) return 'side';
   return e.inDock ? 'close' : 'none';
 }
 
-/** A file shown while the 1:1 is wide takes the center (open-file-from-wide-dock.md,
- *  decisions 1 and 4, rule 8A for files): the 1:1 goes to the side for now, and
- *  the note says the file moved it, so closing the file can bring it back. Esc's
- *  own side, a closed 1:1 or one chosen narrow are left as they are. */
-export function fileShownPatch(s: { dockOpen: boolean; dockWide: boolean; dockSideForNow: boolean }): { dockSideForNow: true; dockAsideForFile: true } | null {
-  return s.dockOpen && s.dockWide && !s.dockSideForNow ? { dockSideForNow: true, dockAsideForFile: true } : null;
+/** A file shown while a panel or the conversation is wide takes the center
+ *  (open-file-from-wide-dock.md): it goes to the side for now, and comes back
+ *  when the file closes. A side the owner chose is left as it is. */
+export function fileShownPatch(s: CenterState): { sideForNow: true; aside: 'file' } | null {
+  const c = centerOf(s);
+  return c === 'dock' || c === 'panel' ? { sideForNow: true, aside: 'file' } : null;
 }
 
-/** After a file tab closes (decision 2): when no file is shown any more and a
- *  file moved the 1:1, it comes back wide. Another file still shown, or a side
- *  the owner chose with Esc, keeps it at the side. */
-export function fileClosedPatch(s: { dockAsideForFile: boolean }, viewAfter: string): { dockSideForNow: false; dockAsideForFile: false } | null {
-  return s.dockAsideForFile && viewAfter !== 'file' ? { dockSideForNow: false, dockAsideForFile: false } : null;
+/** After a file tab closes: when no file is shown any more and a file moved
+ *  it, it comes back wide. Another file still shown, or a side the owner chose,
+ *  keeps it at the side. */
+export function fileClosedPatch(s: { aside: Aside }, viewAfter: string): { sideForNow: false; aside: null } | null {
+  return s.aside === 'file' && viewAfter !== 'file' ? { sideForNow: false, aside: null } : null;
 }
+
+/** Another view picked while the conversation is wide shows that view: the
+ *  conversation steps aside, and the office brings it back. */
+export function viewChangedPatch(before: CenterState, after: CenterState & { aside: Aside }): { sideForNow: boolean; aside: Aside } | null {
+  if (before.floorView === after.floorView) return null;
+  if (after.floorView === 'office') return after.aside === 'view' ? { sideForNow: false, aside: null } : null;
+  if (after.floorView === 'file') return fileShownPatch(after);
+  return centerOf(before) === 'dock' && centerOf(after) === 'dock' ? { sideForNow: true, aside: 'view' } : null;
+}
+
+/** Where everything wide sits, under the top bar (wide panel WD2). */
+export const WIDE_FRAME = { position: 'absolute', top: 12, bottom: 12, insetInlineStart: '10%', insetInlineEnd: '10%', zIndex: 200 } as const;
 
 /** The element id of the center host the wide 1:1 is drawn into (App.tsx). */
 export const DOCK_CENTER_ID = 'cth-dock-center';
@@ -69,10 +94,9 @@ export const DOCK_CENTER_ID = 'cth-dock-center';
 /**
  * A long Needs you card open wide (docs/designs/needs-you-card-wide.md): an
  * email draft, a WhatsApp reply, a Work style update or a Report card moves
- * to the center beside the column, which stays live (D1). Only the owner's
- * click sets it and it is never remembered (3A); the wide 1:1 and a wide panel
- * yield while it holds the center, and anything else the owner opens there
- * clears it (E2). A file tab sends it to the side for now (M6).
+ * to the center. Only the owner's click sets it and it is never remembered
+ * (3A); anything else the owner opens there clears it (E2). A file tab sends
+ * it to the side for now (M6).
  */
 export interface WideCard { key: string; asideForFile: boolean }
 
@@ -98,13 +122,6 @@ export function cardFileClosedPatch(c: WideCard | null, viewAfter: string): { wi
   return c?.asideForFile && viewAfter !== 'file' ? { wideCard: { ...c, asideForFile: false } } : null;
 }
 
-/** The room beside the column is under 560 px (6A): the column folds to its
- *  strip while the card is wide, and the card takes the wide panel's frame.
- *  52 px is the frame's start inset (24) plus its gap before the column (28). */
-export function cardStrip(windowWidth: number, columnWidth: number): boolean {
-  return windowWidth - columnWidth - 52 < 560;
-}
-
 /** Which line a card that left the board while wide shows (2A), from its
  *  final state: answered somewhere else, or taken back (withdrawn, replaced,
  *  handed on, its member gone, or no state found). */
@@ -120,4 +137,15 @@ export const CARD_CENTER_ID = 'cth-card-center';
  *  (offer:) and Report cards. Short kinds never carry the button. */
 export function longCard(prefix: string, report = false): boolean {
   return report || prefix === 'mail:' || prefix === 'offer:';
+}
+
+/** Letters of question text from which one question is a long read (M6). */
+export const LONG_QUESTION = 600;
+
+/** Whether a question card opens wide (needs-you-question-wide.md, D2, M6): it
+ *  asks two or more questions, or its text is long. Read from the content,
+ *  never from its height, so the button does not come and go with the column's
+ *  width; option text does not count. */
+export function longQuestion({ q, parts }: { q: unknown; parts: number }): boolean {
+  return parts >= 2 || (typeof q === 'string' && q.trim().length >= LONG_QUESTION);
 }

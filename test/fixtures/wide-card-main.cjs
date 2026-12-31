@@ -50,12 +50,11 @@ app.whenReady().then(async () => {
     await run("wideTest.open('p3')"); await wait(450);
     await run('wideTest.setState(null)'); await run('wideTest.list([])'); await wait(400);
     steps.quiet = await read();
-    // The indigo row stands where the card was, and brings it back.
+    // The Needs you button at the top sends the card back to its place.
     await run("wideTest.list(['p4'])"); await wait(200);
     await run("wideTest.open('p4')"); await wait(450);
-    steps.row = await read();
-    await run('wideTest.clickRow()'); await wait(600);
-    steps.rowBack = await read();
+    await run('wideTest.pill()'); await wait(600);
+    steps.pillBack = await read();
     // A file opened while the card is wide puts it aside; closing the file brings it back.
     await run("wideTest.open('p4')"); await wait(450);
     await run('wideTest.openFile()'); await wait(450);
