@@ -92,9 +92,9 @@ test('the patterns stay quick on the longest text the check reads', () => {
   const n = 60_000; // TRUST_MAX_CHARS, the most the trust layer reads
   const runs = { digits: '1'.repeat(n), letters: 'ab'.repeat(n / 2), dots: '1.'.repeat(n / 2), hyphens: '1-'.repeat(n / 2), at: 'a@'.repeat(n / 2), domain: `x@${'a.'.repeat(n / 2 - 1)}` };
   for (const [name, text] of Object.entries(runs)) {
-    const start = process.hrtime.bigint();
+    const start = process.cpuUsage();
     dc.patternHits(text);
-    const ms = Number(process.hrtime.bigint() - start) / 1e6;
+    const ms = process.cpuUsage(start).user / 1000; // its own work, not the time a busy machine gave to others
     // gstack-timing-ok: the unbounded pattern took 1.5 s here and the bounded one a few ms, so 300 ms is far from both.
     assert.ok(ms < 300, `${name}: ${Math.round(ms)} ms`);
   }
@@ -161,9 +161,9 @@ test('the never sent shapes stay quick on the longest text the check reads', () 
   // Value: protects=the main process never stalls; fails_when=a shape backtracks; why_new=new patterns; seam=none
   const n = 60_000;
   for (const [name, text] of Object.entries({ digits: '1'.repeat(n), letters: 'aB1'.repeat(n / 3), url: `https://a.example/${'a1/'.repeat(n / 3)}`, params: `https://a.example/?${'token=a&'.repeat(n / 8)}`, words: 'account to '.repeat(n / 11), dots: `https://a.example/${'.'.repeat(1900)}a `.repeat(30), signin: 'sign in and '.repeat(n / 12), groups: '1234 '.repeat(n / 5) })) {
-    const start = process.hrtime.bigint();
+    const start = process.cpuUsage();
     dc.blankFixed(text);
-    const ms = Number(process.hrtime.bigint() - start) / 1e6;
+    const ms = process.cpuUsage(start).user / 1000; // its own work, not the time a busy machine gave to others
     // gstack-timing-ok: far above the few ms these take, far below a backtracking pattern.
     assert.ok(ms < 400, `${name}: ${Math.round(ms)} ms`);
   }
