@@ -1,5 +1,5 @@
-- **Hire Contracts & Compliance.**
-- A new dictionary rule replaces the old one in one press.
-- More of your computer is closed to the team.
-- Word files show tracked changes and comments.
-- A Claude error is never saved as a job description.
+- **Long questions open wide, with your answers beside them.**
+- Research can hand a public file to a teammate.
+- An HTML file opens as a page.
+- Waiting is not a loop, and one yes is enough.
+- Files reach teammates if the app is in your home folder.

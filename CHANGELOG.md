@@ -8,6 +8,26 @@ Don't Be Michael keeps its own version line, starting at 0.0.1.
 
 ## [Unreleased]
 
+## [0.7.7] (2026-12-31)
+
+### Added
+- **Research hands over public files.** A team member can ask the Research agent for a public document, picture, test data or code project, and gets a copy in its own folder. The app checks each file first and leaves out programs, archives, web pages and anything that could give an AI agent orders. Code goes only to team members whose commands can't reach the internet. When a file is left out, Research hears which one and why.
+- **Long questions open wide.** A question with several parts or a lot of text can fill the middle of the window: the background on the left, all your answers on the right. Emails and WhatsApp replies show what they asked beside the message you are approving.
+- **An HTML file opens as the page it is.** A dashboard or report a team member made shows as a page, with search and Copy, not as code. Nothing in it runs, loads from the web or sends anything. Show code has its text.
+
+### Changed
+- **Everything opens wide in one place.** A person's panel, Edit agent, Michael's conversation and long cards share the same spot, the same header and the same way back. Needs you waits behind it, one click away. People and Michael open the way you last left them.
+- **Fewer cards for cleaning up.** A team member can delete files it made itself in the last two hours without asking. A file you or a teammate added or changed, an older one, or a whole folder still asks.
+- **A limit on one task stays with that task.** "Only do this" used to stop a team member's regular checks for later tasks too. Now a regular step is dropped only when the task names it, and the next task gets every step again.
+- **Where the app is offered.** US sanctions don't allow it for a business in Cuba, Iran, North Korea, Crimea, or the parts of Ukraine run by the so called Donetsk and Luhansk People's Republics. Setup says so there. An office already set up there shows a note, and its team doesn't start until the address is corrected. A business in Ukraine is asked for its region.
+
+### Fixed
+- **Files reach teammates and emails again.** On a Mac with the app inside the home folder, 0.7.6 could not pass a file between team members or attach one to an email.
+- **One yes is enough.** A command you allowed could come back as a new card when the team member had moved to another folder (#895).
+- **Waiting is not a loop.** A team member checking on something every few minutes was warned and held back as if it were stuck. Now only the same step 8 times in ten minutes counts, and it is held back only if it carries on (#897).
+- **An office opened through a linked folder works fully.** The app's own background checks failed there, a memory reset left a conversation behind, and a teammate could end up with a copy of Research's conversation (#896).
+- **The team hears about new instructions after an update.** A team member that carried on its conversation could keep working by the old ones.
+
 ## [0.7.6] (2026-12-29)
 
 ### Added

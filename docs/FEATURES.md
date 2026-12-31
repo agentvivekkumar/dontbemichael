@@ -1,6 +1,6 @@
 # Don't Be Michael: features and changes
 
-Everything the app does today, and every release that got it here (0.0.1 to 0.7.6). Part 1 is
+Everything the app does today, and every release that got it here (0.0.1 to 0.7.7). Part 1 is
 written to be lifted onto the GitHub page and the website as it is; Part 2 is the full list, release
 by release.
 
@@ -579,6 +579,24 @@ moving, and brings you only the decisions that need you.
   as a picture, and a part you select pastes as clean as the whole, in light or dark mode.
 
 ## Part 2: Every change, release by release
+
+### 0.7.7 (2026-12-31)
+
+- The Research agent hands a public file to the teammate who asked: a document, a picture, test data or a
+  code project. The app checks each one, leaves out what isn't safe, and says which and why.
+- Long questions and job changes open wide in two sides. A person's panel, Edit agent, Michael's
+  conversation and long cards all open in the same place, with the same way back.
+- An HTML file opens as the page it is. Nothing in it runs, loads or sends.
+- A member clears out files it made itself in the last two hours without a card.
+- A limit on one task no longer stops a member's regular steps for later tasks.
+- Files reach teammates and emails again when the app sits in the home folder. 0.7.6 broke it.
+- One yes is enough when a member has moved to another folder (#895).
+- Checking on something every few minutes is not a loop, and a member that stops at the warning is not
+  held back (#897).
+- An office behind a linked folder runs its background checks, and resets and guards its conversations
+  (#896). A check that runs out of time says how far the answer got, in fixed words only.
+- A member that carries on its conversation after an update hears that its instructions changed.
+- The app is not offered in places under full US sanctions.
 
 ### 0.7.6 (2026-12-29)
 

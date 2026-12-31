@@ -30,7 +30,7 @@ publish:
 # Keep this file short and free of HTML. It is sized for a 340px toast (5
 # bullets, 280 chars total), NOT for the release page, which stays RELEASE.md.
 # Rewrite it for every release, then set the version here (a test checks it):
-# notes for 0.7.6
+# notes for 0.7.7
 releaseInfo:
   releaseNotesFile: build/release-notes.md
 
