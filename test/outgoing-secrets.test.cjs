@@ -251,6 +251,30 @@ test('Can send: an invite that holds a code makes the event, and outside guests 
   assert.ok(!JSON.stringify(o.told).includes('4471'));
 });
 
+test('an invite card shows the place once, and a code in the place still waits', async (t) => {
+  // Value: protects=the owner reads each fact once and still sees all that is held; fails_when=the place stands under Event text too, or a code in it is refused at Approve as not shown; why_new=seen on screen 2026-12-31; seam=fake Google
+  const o = calendar(t);
+  await o.call('calendar_create_event', { ...when, location: 'Mill Street 4', description: 'The gate code is 4471', attendees: ['rob@client.example'] });
+  const [notes] = o.store.waiting();
+  assert.deepEqual([notes.event.location, notes.says], ['Mill Street 4', 'The gate code is 4471']);
+  await o.call('calendar_create_event', { ...when, location: 'Side door, the gate code is 4471', description: 'Ring twice', attendees: ['rob@client.example'] });
+  const [place] = o.store.waiting();
+  assert.deepEqual([place.holds, place.event.location, place.says], [['code'], 'Side door, the gate code is 4471', undefined]);
+  assert.equal((await o.store.decide(place.id, 'approve')).ok, true);
+});
+
+test('the same invite asked again shows what the event holds now, so the owner can approve it', async (t) => {
+  // Value: protects=no card the owner can never approve; fails_when=the waiting card keeps the old words, which Approve refuses; why_new=seen 2026-12-31; seam=fake Google
+  const o = calendar(t);
+  const ask = (description) => o.call('calendar_create_event', { ...when, description, attendees: ['rob@client.example'] });
+  await ask('The gate code is 4471');
+  await ask(`The wifi password is ${PASSWORD}`);
+  const [h, ...more] = o.store.waiting();
+  assert.equal(more.length, 0, 'still one card');
+  assert.deepEqual([h.holds, h.says], [['secrets'], `The wifi password is ${PASSWORD}`]);
+  assert.equal((await o.store.decide(h.id, 'approve')).ok, true);
+});
+
 test('Can send: words changed after the card came up are never sent unseen', async (t) => {
   // Value: protects=the owner's yes covers only what the card showed; fails_when=Approve invites to an event that now holds something else; why_new=the event can be edited while it waits; seam=fake Google
   const o = calendar(t);
