@@ -1,7 +1,7 @@
 # An office for several people
 
-Status: built, and hidden in releases (2026-12-30). Employees now get the owner's own office: the floor, Needs you, Tasks and Talk
-to Michael. Next: an agent's panel, the schedule, Pulse and Settings (see [The same office for everyone](#the-same-office-for-everyone)). People join on the office's own network, or from outside through our
+Status: built, tried, and hidden in releases (2026-12-31). Employees get the owner's own office, limited to what they may see (see
+[The same office for everyone](#the-same-office-for-everyone)). Next: getting it ready for a release. People join on the office's own network, or from outside through our
 relay, which is online (see [From outside the office](#from-outside-the-office)). The packaged app was tried between two real
 Macs and on Windows (see [Two real computers](#two-real-computers)). The owner's direction so far is below; the open
 decisions are near the end.
@@ -706,8 +706,8 @@ behavior.
    [From outside the office](#from-outside-the-office).
 4. **Two real computers, Windows and the packaged app. Done 2026-12-29.** See
    [Two real computers](#two-real-computers).
-5. **The same office for everyone** (owner, 2026-12-29). **Built and attacked 2026-12-30.** The owner's two Macs are
-   still to try. See
+5. **The same office for everyone** (owner, 2026-12-29). **Built and attacked 2026-12-30,
+   tried on the owner's two Macs 2026-12-31.** See
    [The same office for everyone](#the-same-office-for-everyone).
 
 This is the largest piece of the work. About 280 calls link the app's screens to its engine, and part of the engine is in
@@ -1007,7 +1007,7 @@ Michael's desk shows counts for the whole office on its wall. An employee's floo
 1. The floor, the top bar, Needs you, Tasks and Talk to Michael. **Built 2026-12-30.**
 2. An agent's panel, files, the schedule, Pulse and Settings. **Built 2026-12-30.** All four plain screens are gone.
 3. Try to break it, then try two computers, Windows and the packaged app again. **Attacked, and tried on
-   GitHub's Mac and Windows computers, 2026-12-30.** The owner's two Macs are next.
+   GitHub's Mac and Windows computers, 2026-12-30, and on the owner's two Macs, 2026-12-31.**
 
 Changing an agent's Access, schedules and job from an employee's app comes after that, if the owner agrees (decision 2).
 
@@ -1075,12 +1075,25 @@ employee, through the online relay. A stand in played Claude, so nobody got a re
 | The office computer stopped without warning | The employee is told after 22 seconds, and is back by itself once it runs again |
 | Signed out by the owner | Told within 3 seconds |
 
-The same run passed on one Mac, with the packaged app as both the office and the employee. **Still to do:** the owner's two Macs.
+The same run passed on one Mac, with the packaged app as both the office and the employee.
 
 **The first try on the second Mac, 2026-12-30.** The app bounced in the Dock and never opened. A waiting keychain question does
 exactly that, seen here with a throwaway keychain: the app unlocked its key before showing a window. A replaced test copy
-brings that question up, since macOS takes it for another app. Now the window opens first. With that copy the second Mac
-joined at 12:17 AM on 2026-12-31. The rest of the trial goes on.
+brings that question up, since macOS takes it for another app. Now the window opens first. With that copy it opened.
+
+**The owner's two Macs, 2026-12-31.** One was the made up office, the other was Dana, who runs marketing:
+
+| What | Result | Known from |
+|---|---|---|
+| Joining with the code and the number | In | The office's record |
+| Answering an agent's question | Arrived, with Dana's name on the decision | The office's record |
+| Writing to Michael | Arrived. No reply, since a stand in played Claude | The office's record |
+| Dropping off and coming back | Twice, after 10 seconds and after under 2 minutes, with no new code | The office's record |
+| The agent's files and messages, Tasks and Pulse | Opened and looked right, and nothing hidden showed | The owner |
+| Signed out by the owner | Gone from the office within 2 seconds, and the second Mac said so | The office's record and the owner |
+
+The keychain fix was not seen working on the second Mac itself: that copy had a new name, so macOS had nothing to ask. Report a
+problem came later and was not in that copy.
 
 ### Why the bar is high
 
