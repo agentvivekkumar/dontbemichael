@@ -111,7 +111,7 @@ test('files: a link inside the folder leads nowhere', { skip: process.platform =
 });
 
 // Value: protects=another area's files; fails_when=a folder swapped for a link after the check is followed at the open, for a view, a document or a copy
-test('files: a folder swapped for a link right after the check leads nowhere', { skip: process.platform === 'win32' }, async (t) => {
+test('files: a folder swapped for a link right after the check leads nowhere', async (t) => {
   const o = office(t);
   const dir = path.join(o.folder('mia'), 'dir');
   const put = () => { fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir); for (const n of ['a.md', 'a.pdf']) { fs.writeFileSync(path.join(dir, n), 'mine'); fs.writeFileSync(path.join(o.folder('ty'), n), 'SECRET'); } };
@@ -122,7 +122,7 @@ test('files: a folder swapped for a link right after the check leads nowhere', {
   assert.deepEqual(fs.readdirSync(path.join(privateRoot(o.home), 'reading')), [], 'no copy stays');
   const isWork = o.desk.deps.isWork;
   // The last look at the place, and then the swap.
-  o.desk.deps.isWork = (p) => { const ok = isWork(p); if (p.startsWith(dir + path.sep) && !fs.lstatSync(dir).isSymbolicLink()) { fs.rmSync(dir, { recursive: true }); fs.symlinkSync(o.folder('ty'), dir); } return ok; };
+  o.desk.deps.isWork = (p) => { const ok = isWork(p); if (p.startsWith(dir + path.sep) && !fs.lstatSync(dir).isSymbolicLink()) { fs.rmSync(dir, { recursive: true }); fs.symlinkSync(o.folder('ty'), dir, 'junction'); } return ok; };
   for (const [act, p] of [['file', 'dir/a.md'], ['file', 'dir/a.pdf'], ['download', 'dir/a.md']]) {
     put();
     const got = await o.as('dana', act, { agent: 'mia', path: p });
