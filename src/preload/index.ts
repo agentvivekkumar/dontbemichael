@@ -1473,10 +1473,10 @@ const api = {
 
   // ─── KPIs (docs/designs/role-kpis.md) ──────────────────────────────────────
   /** One member's page; null is the whole company. */
-  kpiPage: (member: string | null, period: KpiPeriod): Promise<KpiPage> => ipcRenderer.invoke('kpis:page', member, period),
+  kpiPage: (who: string[] | null, period: KpiPeriod): Promise<KpiPage> => ipcRenderer.invoke('kpis:page', who, period),
   kpiHide: (id: string, hidden: boolean): Promise<void> => ipcRenderer.invoke('kpis:hide', id, hidden),
   /** Asks the members that keep these numbers to look again; how many were asked. */
-  kpiUpdate: (member: string | null): Promise<number> => ipcRenderer.invoke('kpis:update', member),
+  kpiUpdate: (who: string[] | null): Promise<number> => ipcRenderer.invoke('kpis:update', who),
   onKpisUpdated: (cb: () => void): (() => void) => {
     const listener = (): void => cb();
     ipcRenderer.on('kpis:updated', listener);

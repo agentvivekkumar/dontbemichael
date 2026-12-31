@@ -68,6 +68,8 @@ const DETAIL_MAX = 60_000;
 /** What a person's app may ask for in ten seconds: opening a file weighs more. */
 const ASKED_MS = 10_000;
 const ASKED_COST = 200;
+/** The agents a KPIs page is about; null is all this person may see. */
+const kpiWho = (v: unknown): string[] | null => (Array.isArray(v) ? v.slice(0, 100).map((x) => str(x, 80)).filter(Boolean) : null);
 const COST: Partial<Record<string, number>> = { files: 4, file: 10, find: 4, download: 10, attachment: 10, agent: 4, messages: 6, pulse: 10, kpis: 10, kpiHide: 4, kpiUpdate: 20 };
 /** Each file a `find` names is looked for on the disk. */
 const findCost = (paths: unknown): number => COST.find! + (Array.isArray(paths) ? Math.min(paths.length, FIND_MAX) : 0);
@@ -524,9 +526,9 @@ export class DoorDesk {
   private viewer(org: OfficePeople, personId: string): Viewer {
     return { id: personId, keeper: (id) => personMay(org, personId, 'seeKpis', id), area: (id) => [...areasRunBy(org, personId), ...areasViewedBy(org, personId)].some((a) => a.id === id) };
   }
-  private kpis(org: OfficePeople, personId: string, member: string | null, period: unknown): KpiPage {
-    const page = this.deps.kpis.page(member, isKpiPeriod(period) ? period : 'quarter', this.viewer(org, personId));
-    const runs = areasRunBy(org, personId).some((a) => (member ? a.members.includes(member) : true));
+  private kpis(org: OfficePeople, personId: string, who: string[] | null, period: unknown): KpiPage {
+    const page = this.deps.kpis.page(who, isKpiPeriod(period) ? period : 'quarter', this.viewer(org, personId));
+    const runs = areasRunBy(org, personId).some((a) => (who ? who.some((id) => a.members.includes(id)) : true));
     return runs ? page : { ...page, readOnly: true };
   }
 
@@ -716,11 +718,12 @@ export class DoorDesk {
         return yes(m.mark === mark ? { mark } : { mark, messages });
       }
       case 'pulse': return yes({ pulse: this.pulse(org, me.id, isPeriod(m.period) ? m.period : 'this-week', m.compare === true) });
-      case 'kpis': return yes({ kpis: this.kpis(org, me.id, typeof m.member === 'string' ? str(m.member, 80) : null, m.period) });
+      case 'kpis': return yes({ kpis: this.kpis(org, me.id, kpiWho(m.who), m.period) });
       case 'kpiHide': { this.deps.kpis.hide(str(m.id, 90), m.hidden === true, this.viewer(org, me.id)); return yes({}); }
       case 'kpiUpdate': {
         // It is work for the agent: only for someone who may give it some.
-        const which = this.deps.kpis.keepers().map((k) => k.id).filter((id) => (typeof m.member !== 'string' || id === m.member) && personMay(org, me.id, 'giveWork', id));
+        const who = kpiWho(m.who);
+        const which = this.deps.kpis.keepers().map((k) => k.id).filter((id) => (!who || who.includes(id)) && personMay(org, me.id, 'giveWork', id));
         return yes({ asked: which.length ? this.deps.kpis.update(which) : 0 });
       }
       case 'download': {

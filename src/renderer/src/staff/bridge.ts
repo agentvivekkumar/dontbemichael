@@ -106,9 +106,9 @@ async function pulse(period: string, compare: boolean): Promise<PulseView> {
   return shown;
 }
 const kpiPages = new Map<string, KpiPage>();
-async function kpiPage(member: string | null, period: string): Promise<KpiPage> {
-  const key = `${member ?? ''} ${period}`;
-  const r = await window.staff.ask('kpis', { ...(member ? { member } : {}), period });
+async function kpiPage(who: string[] | null, period: string): Promise<KpiPage> {
+  const key = `${who?.join() ?? ''} ${period}`;
+  const r = await window.staff.ask('kpis', { ...(who ? { who } : {}), period });
   if (r.ok && r.kpis) kpiPages.set(key, r.kpis);
   // Kept only for while the office can't be reached: a no means no.
   else if (employeeOffice().state?.status === 'in') kpiPages.delete(key);
@@ -193,7 +193,7 @@ const known = {
   onPulseUpdated: everyMinute,
   kpiPage,
   kpiHide: async (id: string, hidden: boolean) => { await kpiAsk('kpiHide', { id, hidden }); },
-  kpiUpdate: (member: string | null) => kpiAsk('kpiUpdate', member ? { member } : {}),
+  kpiUpdate: (who: string[] | null) => kpiAsk('kpiUpdate', who ? { who } : {}),
   onKpisUpdated: everyMinute,
   askFiles: findFiles,
   // A file named without its ending stays the words it is.

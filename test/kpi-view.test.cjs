@@ -97,3 +97,14 @@ test('three of five never make 100 percent', async () => {
   const say = (value) => m.headline({ id: 'x:top-who', from: 5, kind: 'money in', shape: 'top', unit: 'money', currency: 'USD', total: 1000, parts: [{ name: 'A', value: 1000 - value }], others: { n: value ? 2 : 0, value } }, m.t, w, 'quarter');
   assert.match(say(3), /99%/); assert.match(say(0), /100%/); assert.match(say(200), /80%/);
 });
+
+test('everyone is in one department, and its own work comes first', async () => {
+  const m = await load();
+  const team = [{ id: 'x1', description: 'Finance' }, { id: 'x2', description: 'Sales and Marketing' }, { id: 'x3', description: 'Sales' }, { id: 'x4', description: 'Baker' }];
+  assert.deepEqual(m.byDepartment(team).map((d) => [d.dept, d.members.map((a) => a.id)]), [['sales', ['x2', 'x3']], ['finance', ['x1']], ['team', ['x4']]]);
+  const sections = [{ work: 'sales' }, { work: 'marketing' }, { work: 'finance' }];
+  assert.deepEqual(m.ownFirst(sections, 'marketing').map((s) => s.work), ['marketing', 'sales', 'finance']);
+  assert.deepEqual(m.ownFirst(sections, null), sections);
+  const view = read('src/renderer/src/components/kpis/KpisView.tsx');
+  assert.match(view, /dept && dept\.members\.length > 1 && \(/, 'the agent filter only where there is a choice');
+});

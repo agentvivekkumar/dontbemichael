@@ -8227,9 +8227,11 @@ function pulseNow(period: Period, compare: boolean): PulseView {
 }
 ipcMain.handle('pulse:snapshot', (_evt, period: unknown, compare: unknown) => pulseNow(isPeriod(period) ? period : 'this-week', compare === true));
 // ─── IPC: KPIs (docs/designs/role-kpis.md) ───────────────────────────────────
-ipcMain.handle('kpis:page', (_evt, member: unknown, period: unknown) => kpis.page(typeof member === 'string' ? member : null, isKpiPeriod(period) ? period : 'quarter'));
+/** The members a KPIs page is about; null is the whole company. */
+const kpiWho = (v: unknown): string[] | null => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : null);
+ipcMain.handle('kpis:page', (_evt, who: unknown, period: unknown) => kpis.page(kpiWho(who), isKpiPeriod(period) ? period : 'quarter'));
 ipcMain.handle('kpis:hide', (evt, id: unknown, hidden: unknown) => { if (fromAppPage(evt) && typeof id === 'string') kpis.hide(id, hidden === true); });
-ipcMain.handle('kpis:update', (evt, member: unknown) => (fromAppPage(evt) ? kpis.update(typeof member === 'string' && member !== hiveGodId() ? [member] : kpis.keepers().map((k) => k.id)) : 0));
+ipcMain.handle('kpis:update', (evt, who: unknown) => (fromAppPage(evt) ? kpis.update(kpiWho(who) ?? kpis.keepers().map((k) => k.id)) : 0));
 ipcMain.handle('pulse:apply', (_evt, id: unknown, expected: unknown) => (typeof id === 'string' ? pulse.apply(id, expected) : { ok: false, error: 'stale' }));
 ipcMain.handle('pulse:modelApplied', (_evt, id: unknown, agentId: unknown, from: unknown, to: unknown) =>
   typeof id === 'string' && typeof agentId === 'string' && typeof to === 'string' ? pulse.modelApplied(id, agentId, typeof from === 'string' ? from : null, to) : 0);

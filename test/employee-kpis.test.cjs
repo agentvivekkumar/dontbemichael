@@ -13,15 +13,17 @@ const P = loadTs('src/shared/officePeople.ts');
 test('the job decides whose numbers someone sees: areas they run or can view', async (t) => {
   const o = office(t, ['dana', 'al', 'lee']);
   // Dana runs Marketing (mia) and can view Sales (sol); Lee runs Website (wes).
-  assert.equal((await o.as('dana', 'kpis', { member: 'sol', period: 'month' })).kpis.readOnly, true, 'only looks at Sales');
-  assert.equal(o.kpiAsked.member, 'sol'); assert.equal(o.kpiAsked.period, 'month');
+  assert.equal((await o.as('dana', 'kpis', { who: ['sol'], period: 'month' })).kpis.readOnly, true, 'only looks at Sales');
+  assert.deepEqual(o.kpiAsked.who, ['sol']); assert.equal(o.kpiAsked.period, 'month');
   const { viewer } = o.kpiAsked;
   assert.equal(viewer.id, 'p-dana');
   assert.deepEqual(['mia', 'sol', 'wes', 'ty', 'god', 'nobody'].filter(viewer.keeper), ['mia', 'sol']);
   assert.deepEqual(['a-mkt', 'a-sales', 'a-web', 'a-tech'].filter(viewer.area), ['a-mkt', 'a-sales']);
   assert.equal((await o.as('dana', 'kpis', { period: 'nonsense' })).kpis.readOnly, undefined, 'runs one of them');
-  assert.equal(o.kpiAsked.member, null); assert.equal(o.kpiAsked.period, 'quarter');
+  assert.equal(o.kpiAsked.who, null); assert.equal(o.kpiAsked.period, 'quarter');
   assert.equal((await o.as('al', 'kpis', {})).kpis.readOnly, true, 'Al runs nothing');
+  assert.equal((await o.as('dana', 'kpis', { who: ['sol', 'mia'] })).kpis.readOnly, undefined, 'a department with one agent they run');
+  assert.equal(o.kpiAsked.viewer.keeper('wes'), false, 'asking for more names opens nothing');
 });
 
 test('an area handed over takes its numbers along, and leaves the one before with nothing', async (t) => {
@@ -37,7 +39,7 @@ test('looking again is work, so only for agents someone runs; hiding is their ow
   assert.deepEqual(o.kpiUpdated, ['mia'], 'not Sales, which they only view, and never Michael');
   o.kpiUpdated = null;
   o.now += 20_000;
-  assert.equal((await o.as('dana', 'kpiUpdate', { member: 'sol' })).asked, 0);
+  assert.equal((await o.as('dana', 'kpiUpdate', { who: ['sol'] })).asked, 0);
   assert.equal((await o.as('al', 'kpiUpdate')).asked, 0);
   assert.equal(o.kpiUpdated, null);
   await o.as('al', 'kpiHide', { id: 'sales:sale:total', hidden: true });

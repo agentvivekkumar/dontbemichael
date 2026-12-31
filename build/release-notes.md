@@ -1,4 +1,4 @@
-- **KPIs: see how your business is doing, by team member.**
+- **KPIs: see how your business is doing, by department.**
 - No setup, CRM or targets needed.
 - A password, card, ID or access code never leaves by email without your yes.
 - Several jobs in one team member count as several.

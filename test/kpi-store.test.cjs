@@ -315,3 +315,19 @@ test('a fact sent through the hive reaches the writer, never the mail, and only 
   assert.equal(hive.inbox('god').filter((m) => m.from === 'ada').length, 0, 'never mail');
   assert.equal(total(kpis.page(null, 'quarter')).value, 100, 'Research sends none');
 });
+
+test('a department page is its members together, their other work included, and never more than the viewer may see', (t) => {
+  const { kpis, s } = setup(t);
+  s.team = { ada: ['sales', 'marketing'], ben: ['finance'], cat: ['sales'], god: [] };
+  kpis.handle('ada', { facts: [sale('a1', { amount: 100, who: 'Lee' }), { id: 'l1', kind: 'lead', on: '2026-12-10', who: 'Kim', source: 'work' }], watch: ['sale', 'quote'] });
+  kpis.handle('cat', { facts: [sale('c1', { amount: 40, who: 'Bo' })], watch: ['deal'] });
+  kpis.handle('ben', { facts: [{ id: 'm1', kind: 'money in', on: '2026-12-10', amount: 70, source: 'work' }] });
+  const page = kpis.page(['ada', 'cat'], 'quarter');
+  assert.deepEqual(page.sections.map((x) => x.work), ['sales', 'marketing'], 'finance is another department');
+  assert.equal(total(page).value, 140); assert.deepEqual([...page.watching].sort(), ['deal', 'quote']);
+  assert.equal(total(kpis.page(['ada'], 'quarter')).value, 100); assert.equal(total(kpis.page(['cat'], 'quarter')).value, 40);
+  const me = { id: 'p1', keeper: (id) => id === 'cat', area: () => false };
+  assert.equal(total(kpis.page(['ada', 'cat'], 'quarter', me)).value, 40);
+  assert.equal(kpis.page(['ada'], 'quarter', me).sections.length, 0);
+  assert.equal(kpis.page([], 'quarter').sections.length, 0, 'nobody is not everybody');
+});

@@ -1942,12 +1942,13 @@ untouched form lets go.
 
 ### 7.27d KPIs (KpisView)
 
-How the business is doing, by team member (docs/designs/role-kpis.md; mockup role-kpis-mockup.html,
+How the business is doing, by department (docs/designs/role-kpis.md; mockup role-kpis-mockup.html,
 owner 2026-12-31). A view of its own beside Pulse: Pulse is about the team, this is about the business.
 
-- Header: "KPIs" 20/600, a period select (week, month, quarter, year; quarter by default), the picked
-  member's role in `ink-3`. Under it a row of 40 px pills with each face, Michael first as "Whole
-  company" ("Your areas" for an employee, with no face). The picked one has a 2 px `indigo` ring.
+- Header: "KPIs" 20/600, a period select (week, month, quarter, year; quarter by default), then a
+  row of 40 px pills: "Whole company" with Michael's face ("Your areas" for an employee, with no face)
+  and each department with a 12 px key in its `acc`. A department with several agents gets a second row,
+  "Everyone" and each face; with one, its face, name and role stand there. The picked one has a 2 px `indigo` ring.
   With Michael alone there is no row. Content is at most 1160 px wide.
 - One section for each kind of work, its color from `family()`: `acc` strong, `m` light, `wash` behind
   the big number. **Strong means look here first, never good or bad.** Coral stays with Needs you.
@@ -3451,7 +3452,7 @@ Needs you rework on `design/studio-v2`, through 2026-10-01). Each row is **Fix**
 | 2026-12-28 | Michael's walls: counts take the room they need and never touch, the clock moves to the right wall and the board is wider (§8.4). |
 
 ---
-| 2026-12-31 | KPIs: a new view beside Pulse, how the business is doing by team member, in each kind of work's color (§7.27d). |
+| 2026-12-31 | KPIs: a new view beside Pulse, how the business is doing by department, in each kind of work's color (§7.27d). |
 
 ## 19. Open decisions
 

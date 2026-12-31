@@ -43,7 +43,7 @@ runs on your computer.
 > brings you only the calls that need you.
 
 > [!TIP]
-> **New in 0.7.8: KPIs.** See how your business is doing, by team member, with nothing to set up.
+> **New in 0.7.8: KPIs.** See how your business is doing, by department, with nothing to set up.
 > And an email that holds a password, card number, ID or access code never leaves without your yes.
 
 ## Contents

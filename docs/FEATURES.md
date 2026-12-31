@@ -480,11 +480,11 @@ moving, and brings you only the decisions that need you.
   and turn on Compare to see each figure next to the same days of the day, week or month
   before. It fills in the weeks before it started from what the office already keeps, so it
   never starts at zero.
-- KPIs shows how the business is doing, by team member, on its own tab beside Pulse
-  ([plan](designs/role-kpis.md)). Pick a member and see the work they handle: sales this quarter by
+- KPIs shows how the business is doing, by department, on its own tab beside Pulse
+  ([plan](designs/role-kpis.md)). Pick a department, then one agent when it has several, and see the work they handle: sales this quarter by
   month, who is late to reorder, quotes waiting, who owes you, bills and renewals by their date, open
   requests, unhappy customers, emails that wait for an answer, meetings ahead, stock, problems and
-  more. Michael's page is the whole company. Pick this week, month, quarter or year.
+  more. Every KPI is on the page. The first page is the whole company. Pick this week, month, quarter or year.
   - What shows depends on the work a member really does (Sales and Marketing in one member shows
     both), your business and the facts your office has. No CRM, email or target is needed: tell
     Michael "Lee paid 1,200" and it counts. A number your office thinks of itself, such as cakes
@@ -608,7 +608,7 @@ moving, and brings you only the decisions that need you.
 
 ### 0.7.8 (2026-12-31)
 
-- KPIs, a new tab beside Pulse: how the business is doing, by team member, with nothing to set up. Members
+- KPIs, a new tab beside Pulse: how the business is doing, by department and agent, with nothing to set up. Members
   send the app small dated facts, the app does every sum, and "Update the KPIs" in Schedules checks them
   once a week.
 - An email or invite to someone outside the business that holds a password or key, a card number, a

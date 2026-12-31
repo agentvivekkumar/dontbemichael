@@ -1,4 +1,4 @@
-# KPIs: how the business is doing, by team member
+# KPIs: how the business is doing, by department
 
 Status: built 2026-12-31 (owner: "Yes, build it"), ships in 0.7.8.
 Look: [role-kpis-mockup.html](role-kpis-mockup.html), approved by the owner 2026-12-31 ("Yes, plan it").
@@ -79,9 +79,10 @@ colors on the floor keep the single department.
 
 | Part | What it does |
 |---|---|
-| Faces at the top | Michael first ("Whole company"), then each member. Research is not there |
+| Departments at the top | "Whole company" first, then each department with someone in it. A member is in one department, the one the app already seats it in, whatever else it handles (owner, 2026-12-31). Its page counts all its members together: the department's own work first, then the other work they handle |
+| Agents under it | Only when the department has more than one: "Everyone", then each agent, for that agent's KPIs alone. With one agent, its name and role stand there. Research is not there |
 | Period | This week, month, quarter, year. Quarter and year follow the financial year in the company profile, or the calendar year |
-| One section for each kind of work | Its own color. One big number, then up to 3 charts or lists |
+| One section for each kind of work | Its own color. One big number, then every other chart and list: nothing sits behind a "Show more" (owner, 2026-12-31). The whole company page shows the first two of each |
 | Tip | At most 2 on a page, naming the facts behind it. It goes away after 14 days, or when a fact behind it changes |
 | Learned | Up to 3 lines, each with the names or records behind it |
 | Last line | Where the numbers came from and when. "Needs data" sits here only when part of the facts for a KPI exist, and names the missing one |
@@ -106,7 +107,7 @@ that, and what a KPI is about never matters (R10). There is no new setting.
 | Can view | The same pages, to look at only. The line the owner reads when ticking Can view says so |
 | Neither | Nothing, and nothing says it exists |
 
-- **It is the same tab.** The faces are their own agents. In place of "Whole company", the first page is "Your areas", counted only from those agents.
+- **It is the same tab.** The departments and agents are those of their own areas. In place of "Whole company", the first page is "Your areas", counted only from those agents.
 - **An agent with several jobs** is in one area, so whoever runs that area sees all of its work.
 - **When an area gets a new person,** they see its history, and the one before no longer does.
 - **When work moves between areas,** earlier facts stay with the area that kept them, and with the owner. The list of work comes from job text, which an employee can edit, so it never opens another area's facts.

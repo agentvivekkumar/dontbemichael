@@ -308,26 +308,29 @@ export class Kpis {
 
   // ─── The page ────────────────────────────────────────────────────────────
 
-  /** One member's page, or everything this viewer may see (`member` null). */
-  page(member: string | null, period: KpiPeriod, viewer: Viewer | null = null): KpiPage {
+  /** The page of these members together (one, or all of a department), or
+   *  everything this viewer may see (`who` null). */
+  page(who: string | readonly string[] | null, period: KpiPeriod, viewer: Viewer | null = null): KpiPage {
     const o = this.at(), today = this.today(), god = this.d.godId();
     const settings = this.d.settings();
-    const whole = member === null || member === god;
+    const named = who === null ? [] : [...new Set(typeof who === 'string' ? [who] : who)];
+    const whole = who === null || named.includes(god);
+    // Someone this viewer may not see adds nothing, and does not close the page.
+    const group = named.filter((id) => !viewer || viewer.keeper(id));
     const mayKeep = (keeper: string, area: string | null): boolean => !viewer || (isGone(keeper) ? !!area && viewer.area(area) : viewer.keeper(keeper));
     const works = new Map<string, readonly Work[]>(this.d.members().map((id) => [id, this.d.sender(id)?.work ?? []]));
-    const mine = member ? works.get(member) ?? [] : [];
     /** On whose page: the member that keeps it, while it does that work; then
      *  whoever does it now; the keeper's own when nobody does. */
-    const onPage = (keeper: string, work: Work): boolean => {
-      if (whole) return true;
+    const onPageOf = (member: string, keeper: string, work: Work): boolean => {
       const own = works.get(keeper);
       if (keeper === member) return !own?.length || own.includes(work) || ![...works].some(([id, w]) => id !== keeper && w.includes(work));
       // Michael's own facts stay on his page; another's move only with the work.
       if (keeper === god || (own && (!own.length || own.includes(work)))) return false;
-      return mine.includes(work);
+      return !!works.get(member)?.includes(work);
     };
+    const onPage = (keeper: string, work: Work): boolean => whole || group.some((id) => onPageOf(id, keeper, work));
     const may = (r: { keeper: string; area: string | null; work: string }): boolean => mayKeep(r.keeper, r.area) && onPage(r.keeper, r.work as Work);
-    if (!o || (viewer && member && !viewer.keeper(member) && member !== god)) return countPage({ facts: [], readings: [], period, today });
+    if (!o || (!whole && !group.length)) return countPage({ facts: [], readings: [], period, today });
     const since = addDays(today, -YEARS_DAYS);
     const facts = (o.db.prepare(`SELECT * FROM kpi_facts WHERE office = ? AND (day >= ? OR state = 'open' OR ended >= ? OR kind IN ('plan', 'customer', 'two step login', 'computer up to date', 'backup test', 'contact')) AND (held IS NULL OR at < ?)`)
       .all(o.office, since, since, this.now() - HELD_MS) as FactRow[]).filter(may);
@@ -349,9 +352,10 @@ export class Kpis {
     if (page.updatedAt) page.updatedAt = Math.max(page.updatedAt, ...[...keepers].map((k) => heard[k] ?? 0));
     // On its own page, what it follows and has nothing for: a gap the owner sees
     // without having to look for it.
-    if (!whole && member) {
+    if (!whole) {
       const has = new Set([...facts, ...readings].map((x) => kindStem(x.kind)));
-      const none = (this.watched()[member] ?? []).filter((k) => !has.has(kindStem(k)));
+      const watch = this.watched();
+      const none = [...new Set(group.flatMap((id) => watch[id] ?? []))].filter((k) => !has.has(kindStem(k)));
       if (none.length) page.watching = none;
     }
     return page;

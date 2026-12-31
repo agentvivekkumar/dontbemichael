@@ -42,7 +42,7 @@ function office(t, joined = ['dana']) {
     desk: { ask: (id, text, files) => { o.asked.push([id, text, files]); return { ok: true }; }, askOwner: () => true, conversation: () => [] },
     jobs: () => o.jobs, profile: (id) => ({ title: id, summary: '', does: [], asksFirst: [], workStyle: '', model: '', access: [], connections: [] }),
     messages: (id) => o.messages.filter((m) => m.from === id || m.to === id), worksSince: () => o.since, pulse: () => o.pulse,
-    kpis: { page: (member, period, viewer) => { o.kpiAsked = { member, period, viewer }; return { period, sections: [] }; }, hide: (id, hidden, viewer) => { o.kpiHid = [id, hidden, viewer.id]; }, keepers: () => ['mia', 'wes', 'sol', 'god'].map((id) => ({ id })), update: (ids) => { o.kpiUpdated = ids; return ids.length; } },
+    kpis: { page: (who, period, viewer) => { o.kpiAsked = { who, period, viewer }; return { period, sections: [] }; }, hide: (id, hidden, viewer) => { o.kpiHid = [id, hidden, viewer.id]; }, keepers: () => ['mia', 'wes', 'sol', 'god'].map((id) => ({ id })), update: (ids) => { o.kpiUpdated = ids; return ids.length; } },
     record: (by, did, about) => o.records.push([by?.id ?? 'owner', did, about]), changed: () => o.changed?.()
   });
   o.desk.save({ joined: joined.map(joinedAs) });

@@ -1,10 +1,10 @@
 /**
- * KPIs: how the business is doing, by team member (docs/designs/role-kpis.md,
+ * KPIs: how the business is doing, by department (docs/designs/role-kpis.md,
  * mockup role-kpis-mockup.html). Beside Pulse, which is about the team. Only to
  * look at: it raises nothing and asks nothing. The app counted every number
  * (shared/kpiCount.ts); this draws them.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { KpiPage, KpiSection, StoredNote } from '@shared/kpiCount';
 import { KPI_PERIODS, isKpiPeriod, type KpiPeriod } from '@shared/kpiPeriods';
@@ -19,9 +19,10 @@ import { AgentAvatar } from '../AgentAvatar';
 import { InfoTip } from '../InfoTip';
 import { PixelButton } from '../PixelButton';
 import { KpiTile } from './KpiCards';
-import { isTall, tileSpans } from './kpiTiles';
+import { byDepartment, isTall, ownFirst, tileSpans } from './kpiTiles';
 import { kpiWords, needLine, shortName, sourceLine, type Words } from './kpiWords';
 
+const LS_DEPT = 'cth.kpiDept';
 const LS_WHO = 'cth.kpiWho';
 const LS_PERIOD = 'cth.kpiPeriod';
 const saved = (k: string): string | null => { try { return window.localStorage.getItem(k); } catch { return null; } };
@@ -53,7 +54,7 @@ function Section({ s, page, w, dark, onHide }: { s: KpiSection; page: KpiPage; w
   return (
     <section style={{ '--k': f.acc, '--km': f.m, '--kw': f.wash } as CSSProperties}>
       <h2 style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '0 0 12px', fontSize: 15, lineHeight: '20px', fontWeight: 600 }}>
-        <i aria-hidden style={{ width: 12, height: 12, borderRadius: 4, background: 'var(--k)' }} />{t(`foundations.job.${s.work}`)}
+        <i aria-hidden style={{ width: 12, height: 12, borderRadius: 4, background: 'var(--k)' }} />{t(`studio.dept.${s.work}`)}
       </h2>
       <div className="cth-kpi-grid">
         {leads && <KpiTile card={s.cards[0]} period={page.period} w={w} lead span={spans[0]} onHide={onHide} />}
@@ -84,9 +85,15 @@ export function KpisView() {
   const w = useMemo(() => kpiWords(t, i18n.language), [t, i18n.language]);
   const team = agents.filter((a) => !a.isGod && !a.isAssistant && a.id !== 'research');
   const lead = agents.find((a) => a.isGod);
+  const depts = byDepartment(team);
+  const [pickedDept, setPickedDept] = useState<string | null>(() => saved(LS_DEPT));
   const [picked, setPicked] = useState<string | null>(() => saved(LS_WHO));
-  // Someone who left, or was never seen from here: the whole page.
-  const who = team.some((a) => a.id === picked) ? picked : null;
+  // A department nobody is in any more: the whole page. An agent who left it: all of it.
+  const dept = depts.find((d) => d.dept === pickedDept) ?? null;
+  const one = dept && dept.members.length > 1 ? dept.members.find((a) => a.id === picked) ?? null : null;
+  const who = one ? one.id : dept ? dept.members.map((a) => a.id).join() : null;
+  const pickDept = (d: string | null): void => { setPickedDept(d); save(LS_DEPT, d ?? ''); setPicked(null); save(LS_WHO, ''); };
+  const pickOne = (id: string | null): void => { setPicked(id); save(LS_WHO, id ?? ''); };
   const [period, setPeriod] = useState<KpiPeriod>(() => { const v = saved(LS_PERIOD); return isKpiPeriod(v) ? v : 'quarter'; });
   const [got, setGot] = useState<{ key: string; page: KpiPage } | null>(null);
   const [failed, setFailed] = useState(false);
@@ -100,7 +107,7 @@ export function KpisView() {
   const load = useCallback(async () => {
     const mine = `${who ?? ''} ${period}`;
     try {
-      const page = await window.cth.kpiPage(who, period);
+      const page = await window.cth.kpiPage(who?.split(',') ?? null, period);
       // An answer for a page no longer picked is not shown.
       if (wanted.current === mine) { setGot({ key: mine, page }); setFailed(false); }
     } catch { if (wanted.current === mine) setFailed(true); }
@@ -119,16 +126,18 @@ export function KpisView() {
   const hide = (id: string, hidden: boolean): void => { void window.cth.kpiHide(id, hidden).then(load, () => setFailed(true)); };
   const update = async (): Promise<void> => {
     setBusy(true);
-    try { const n = await window.cth.kpiUpdate(who); setNotice(n ? t('kpis.updating', { count: n }) : t('kpis.updateNone')); } catch { setFailed(true); }
+    try { const n = await window.cth.kpiUpdate(who?.split(',') ?? null); setNotice(n ? t('kpis.updating', { count: n }) : t('kpis.updateNone')); } catch { setFailed(true); }
     setBusy(false);
   };
-  const face = (id: string | null, name: string, role: string, avatar: string | undefined) => (
-    <button key={id ?? ''} type="button" className="cth-kpi-face" aria-pressed={who === id} title={role || undefined} onClick={() => { setPicked(id); save(LS_WHO, id ?? ''); }}>
-      {avatar && <AgentAvatar id={avatar} name={name} size={30} />}
+  const face = (id: string, name: string, on: boolean, pick: () => void, mark?: ReactNode, role?: string) => (
+    <button key={id} type="button" className="cth-kpi-face" aria-pressed={on} title={role || undefined} onClick={pick}>
+      {mark}
       <span dir="auto" style={{ maxWidth: 150, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>
     </button>
   );
-  const shownWho = who ? team.find((a) => a.id === who) : undefined;
+  // One agent: picked, or the only one in the department.
+  const shownWho = one ?? (dept?.members.length === 1 ? dept.members[0] : undefined);
+  const avatar = (a: { id: string; name: string }) => <AgentAvatar id={a.id} name={a.name} size={30} />;
   const nothing = !!page && page.sections.length === 0;
   const from = page && sourceLine(page.sources, t, w, god, !EMPLOYEE);
   const updated = page?.updatedAt ? (dayKey(page.updatedAt) === dayKey(Date.now()) ? t('kpis.updatedToday') : t('kpis.updated', { day: w.day(dayKey(page.updatedAt)) })) : null;
@@ -142,21 +151,30 @@ export function KpisView() {
           onChange={(e) => { if (isKpiPeriod(e.target.value)) { setPeriod(e.target.value); save(LS_PERIOD, e.target.value); } }}>
           {KPI_PERIODS.map((p) => <option key={p} value={p}>{t(`kpis.periods.${p}`)}</option>)}
         </select>
-        {shownWho && <span dir="auto" style={{ fontSize: 13, color: 'var(--cth-ink-3)' }}>{roleOf(shownWho)}</span>}
       </div>
       {team.length > 0 && (
-        <div role="group" aria-label={t('kpis.people')} style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          {face(null, t(EMPLOYEE ? 'kpis.areas' : 'kpis.whole'), '', EMPLOYEE ? undefined : lead?.id)}
-          {team.map((a) => face(a.id, a.name, roleOf(a), a.id))}
+        <div role="group" aria-label={t('kpis.depts')} style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          {face('', t(EMPLOYEE ? 'kpis.areas' : 'kpis.whole'), !dept, () => pickDept(null), !EMPLOYEE && lead ? avatar(lead) : undefined)}
+          {depts.map((d) => face(d.dept, t(`studio.dept.${d.dept}`), dept?.dept === d.dept, () => pickDept(d.dept),
+            <i aria-hidden style={{ width: 12, height: 12, margin: '0 2px 0 8px', borderRadius: 4, background: family(d.dept, dark).acc }} />))}
         </div>
+      )}
+      {dept && dept.members.length > 1 && (
+        <div role="group" aria-label={t('kpis.people')} style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          {face('', t('kpis.everyone'), !one, () => pickOne(null))}
+          {dept.members.map((a) => face(a.id, a.name, one?.id === a.id, () => pickOne(a.id), avatar(a), roleOf(a)))}
+        </div>
+      )}
+      {dept?.members.length === 1 && shownWho && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--cth-ink-2)' }}>{avatar(shownWho)}<span dir="auto"><b style={{ fontWeight: 600, color: 'var(--cth-ink)' }}>{shownWho.name}</b>, {roleOf(shownWho)}</span></div>
       )}
       {failed && <div role="alert" style={{ color: 'var(--cth-ink-2)' }}>{t('kpis.failed')} <PixelButton variant="secondary" size="sm" onClick={() => void load()}>{t('kpis.retry')}</PixelButton></div>}
       {nothing && !page.hidden.length && (
         <p dir="auto" style={{ marginBlock: 24, fontSize: 14, lineHeight: '22px', color: 'var(--cth-ink-2)' }}>
-          {page.elsewhere ? t('kpis.emptyPeriod') : shownWho ? t('kpis.emptyMember', { name: shownWho.name }) : page.readOnly ? t('kpis.emptyView') : t('kpis.empty', { god })}
+          {page.elsewhere ? t('kpis.emptyPeriod') : dept ? t('kpis.emptyMember', { name: shownWho?.name ?? t(`studio.dept.${dept.dept}`) }) : page.readOnly ? t('kpis.emptyView') : t('kpis.empty', { god })}
         </p>
       )}
-      {page?.sections.map((s) => <Section key={`${key}${s.work}`} s={s} page={page} w={w} dark={dark} onHide={(id) => hide(id, true)} />)}
+      {page && ownFirst(page.sections, dept?.dept ?? null).map((s) => <Section key={`${key}${s.work}`} s={s} page={page} w={w} dark={dark} onHide={(id) => hide(id, true)} />)}
       {page && (from || page.hidden.length > 0 || !!page.watching?.length) && (
         <footer style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 18px', fontSize: 12, lineHeight: '18px', color: 'var(--cth-ink-3)' }}>
           {from && <span dir="auto">{from}</span>}
