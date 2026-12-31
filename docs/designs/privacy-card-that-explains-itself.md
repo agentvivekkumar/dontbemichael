@@ -180,7 +180,7 @@ Share once -> the app sends the stored text itself: fixed shapes and locks check
   wording runs it again: one added sentence let 3 of 40 private questions out.
 - Focused tests for settings carried over, the locks, Share once, and the card. Full suite, typecheck, build.
 - See both cards and both settings pages in the running app.
-- A lawyer reads the locks before the app is sold to clinics, law, tax or lending offices.
+- ~~A lawyer reads the locks before the app is sold to clinics, law, tax or lending offices.~~ Owner, 2026-12-31: no lawyer, it goes as it is.
 
 ## Engineering review (2026-12-22)
 
@@ -271,7 +271,7 @@ After that, 142 questions in two rounds: secrets stopped 38 of 38, private held 
 142, two reworded, none stopped. The one that went out was a supplier's quoted price. The same review found that an IBAN
 followed by "BIC" was missed by the fixed shapes; it no longer is.
 
-Not done: a lawyer has not read the locks.
+A lawyer has not read the locks, and none will (owner, 2026-12-31).
 
 ## NOT in scope
 
