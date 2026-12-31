@@ -132,11 +132,11 @@ test('every file the app keeps in an office\'s private folder is erased by a res
     for (const m of fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/privateRoot\((?:[^()]|\([^()]*\))*\),\s*'([^']+)'/g)) names.add(m[1]);
   }
   // Named by a constant, which the scan above can't see.
-  for (const f of ['officePeople.ts', 'areaDesk.ts', 'personDesk.ts']) {
-    for (const m of fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/_FILE = '([^']+)'/g)) names.add(m[1]);
+  for (const f of ['officePeople.ts', 'areaDesk.ts', 'personDesk.ts', 'doorDesk.ts']) {
+    for (const m of fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/(?:_FILE|FILES_DIR) = '([^']+)'/g)) names.add(m[1]);
   }
   names.add('decisions');
-  assert.ok(names.has('people.json') && names.has('person-allowed.json'));
+  for (const n of ['people.json', 'person-allowed.json', 'door.json', 'person-files']) assert.ok(names.has(n), n);
   assert.ok(names.size >= 8, `the scan finds the private files (${[...names].join(', ')})`);
   assert.ok(names.has('research-mined'), 'the old copy of Research\'s notes, which the palace clears, is erased too');
   for (const n of names) assert.ok(PRIVATE_ENTRIES.includes(n), `${n} is not erased`);

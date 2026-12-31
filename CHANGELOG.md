@@ -22,6 +22,7 @@ Don't Be Michael keeps its own version line, starting at 0.0.1.
 ### Fixed
 - **A busy computer's checks get time to start.** When Claude needed half a minute to start, the app gave up on its short background checks just before it was ready. A reply then showed "parts not checked" or was held for Michael, and a card that asks to run a command had no plain words. Every check now waits about 50 seconds for Claude to start.
 - **A held invite shows its place once.** A calendar invite waiting for your yes could list its place twice, and asking again now shows what the event holds today.
+- **People move with the office, and go with a reset.** Moving the office folder now brings people, their areas, who joined and who decided what along. A reset erases them all, with the files people sent.
 
 ### Good to know
 - The office itself needs a Mac, or a Linux computer with bubblewrap and socat. People can join from Windows, Mac or Linux.
