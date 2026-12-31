@@ -3231,8 +3231,8 @@
     "apart": "Also {{list}}",
     "late_one": "{{count}} past its date",
     "late_other": "{{count}} past their date",
-    "daysAgo_one": "{{count}} day",
-    "daysAgo_other": "{{count}} days",
+    "daysAgo_one": "{{count, number}} day",
+    "daysAgo_other": "{{count, number}} days",
     "today": "Today",
     "usual": "Usual time",
     "since": "Since the last order",
@@ -3266,7 +3266,8 @@
       "any": "Not yet: {{names}}",
       "delivery": "Late: {{names}}",
       "booking": "Missed: {{names}}",
-      "safety check": "Missed: {{names}}"
+      "safety check": "Missed: {{names}}",
+      "quality check": "Missed: {{names}}"
     },
     "happy": "Happy",
     "unhappy": "Unhappy",
@@ -3498,8 +3499,8 @@
         "job opening_other": "A job is usually filled in {{count}} days",
         "problem_one": "Problems are usually fixed in {{count}} day",
         "problem_other": "Problems are usually fixed in {{count}} days",
-        "any_one": "{{kind}} usually take {{count}} day",
-        "any_other": "{{kind}} usually take {{count}} days",
+        "any_one": "{{kind}}: usually {{count}} day",
+        "any_other": "{{kind}}: usually {{count}} days",
         "draft_one": "Drafts usually go out in {{count}} day",
         "draft_other": "Drafts usually go out in {{count}} days",
         "job application_one": "Applicants usually get an answer in {{count}} day",
@@ -3517,7 +3518,7 @@
         "request": "Requests are usually solved the same day",
         "job opening": "Jobs are usually filled the same day",
         "problem": "Problems are usually fixed the same day",
-        "any": "{{kind}} usually take less than a day",
+        "any": "{{kind}}: usually the same day",
         "draft": "Drafts usually go out the same day",
         "job application": "Applicants usually get an answer the same day",
         "security risk": "Security risks are usually dealt with the same day",
@@ -3571,7 +3572,9 @@
         "redo_one": "{{count}} thing came back more than once in 90 days",
         "redo_other": "{{count}} things came back more than once in 90 days",
         "any": "{{kind}}: {{count}} came back in 90 days"
-      }
+      },
+      "byTie": "{{kind}}: {{names}} most, {{n}} each",
+      "byTieMany": "{{kind}}: {{count}} come up most, {{n}} each"
     },
     "howOf": {
       "share": {
@@ -3582,7 +3585,7 @@
       "from_one": "Counted from {{count}} record.",
       "from_other": "Counted from {{count}} records.",
       "total": "Everything recorded in this period, added up.",
-      "open": "Everything recorded as open now, longest first.",
+      "open": "Everything recorded as open now: past its date first, then the most or the longest.",
       "outcome": "The ones that ended in this period.",
       "top": "The three biggest, against everything in this period.",
       "rhythm": "Each customer against their own usual time between orders, once there are four orders to tell.",
@@ -3615,10 +3618,28 @@
       "system": "{{name}}, read {{day}}"
     },
     "sinceDay": "since {{day}}",
-    "collecting": "Earlier work from {{names}} is still being collected, so these numbers are not complete yet.",
-    "collectingMany_one": "Earlier work from {{count}} member is still being collected, so these numbers are not complete yet.",
-    "collectingMany_other": "Earlier work from {{count}} members is still being collected, so these numbers are not complete yet.",
-    "collectingNone": "Earlier work from {{names}} is still being collected. It shows here as it comes in."
+    "collectingNone": "Earlier work from {{names}} is still being collected. It shows here as it comes in.",
+    "collectingFrom": "Still collecting from {{names}}",
+    "collectingCount_one": "Still collecting from {{count}} member",
+    "collectingCount_other": "Still collecting from {{count}} members",
+    "members_one": "{{count}} member",
+    "members_other": "{{count}} members",
+    "collectingTip": "Their earlier work is not all in yet, so these numbers are not complete.",
+    "goodToKnow": "Good to know",
+    "openNow": "Open now",
+    "board": "Every department",
+    "missedLast": "Last missed {{day}}",
+    "row": {
+      "oldest_one": "Oldest: {{name}}, {{count, number}} day",
+      "oldest_other": "Oldest: {{name}}, {{count, number}} days",
+      "one_one": "{{name}}, {{count, number}} day",
+      "one_other": "{{name}}, {{count, number}} days",
+      "late_one": "{{name}}, {{count, number}} day past its date",
+      "late_other": "{{name}}, {{count, number}} days past its date",
+      "most": "Most: {{name}}, {{n}}",
+      "today": "{{name}}, today",
+      "open": "Open {{name}}"
+    }
   },
   "foundations": {
     "q": {

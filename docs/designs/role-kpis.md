@@ -125,6 +125,7 @@ that, and what a KPI is about never matters (R10). There is no new setting.
 | B4 | Every member that keeps such facts | Nothing | Once a week: checks its facts against its record, reads its connected systems again, and writes learned lines and a tip if there is one |
 | B5 | Every member except Research, once, a new hire from its second day, and again when the work it handles changes | Nothing | Decides from its own job description and what it really does which things the owner would ask about, and tells the app. Then sends what already exists: from its record, and from the mailbox, calendar or connected system it works in every day. After its first answer the app shows it what arrived, by month, and asks once whether that is everything. It opens the months it left out, sends what is missing, and then says it is whole. Until then the page says the numbers are not complete |
 | B8 | Members that work in a mailbox or a calendar | Tell the app nothing about them | Send one small fact for an email that waits for an answer, a meeting ahead and an invitation with no answer: who, a few words, the day, never the text. What is past goes as counts |
+| B9 | Every member that keeps such facts, once, when it confirms its earlier work is in | Looks for a lesson or a tip only in the weekly check | Looks once over all of it: one lesson and one tip at most, resting on its facts, or none (owner, 2026-12-31) |
 | B6 | Members with several jobs | Asked the foundations questions of one job | Asked those of every job they do |
 | B7 | Everyone | | Nobody ever asks the owner or an employee for a KPI fact. A gap shows only on the tab |
 
@@ -207,6 +208,10 @@ The tries also found: the same email counted twice under two ids, answered email
 came and the day they went, and a longer everyday rule that made a member miss a row now and then. All three
 are fixed. With the final everyday rule a bakery member still missed one cake order in 14 tries (none in 13
 with the rule before); the weekly update asks for what was left out.
+
+**A lesson and a tip once history is in, tried the same day** with two made up members: one whose best customer stopped ordering in
+September sent that as a lesson and "get in touch with them" as a tip (2 of 2 tries, after the note got an example; before
+it, the lesson came without the tip). One with two small payments sent neither (4 of 4). 4 to 8 cents for the whole second round.
 
 **Cost, at pay per use prices:** deciding what to follow and the first facts 9 to 13 cents for each member, once. The weekly update 4
 to 6 cents for each member that keeps facts, about 20 to 25 cents a month. These were fresh, short
@@ -308,11 +313,15 @@ KPIs [This year v]   (Still collecting..) Updated [Update now]
 
 - **Row on Whole company:** 80 px, one `card` surface with `line` between rows, no card for each. Number 26/660 with its
   title under it in `ink-3` 12. The best month in `acc`, the others in `m`. One set of month names on top, so months line up
-  across departments: the last 12 months, or the last 10 weeks when the period is a week. A month with nothing recorded is empty.
+  across departments: the last 12 months, 8 weeks when the period is a week, or 10 weeks while the office has nothing older. A month with nothing recorded is empty.
   "Open now" is what is past its date first, then what has been open longest. Nothing open: empty, never "0 open".
   No total: the first other card's sentence stands in the number's place.
+  A row is for each kind of work, so one member doing sales and marketing gives two, both opening its department.
+  Work that no department keeps (Michael's own, a removed member's) has no page: it stands in full under the rows.
 - **Department page:** the main number takes 7 of 12, what is open 5. The other charts are 6 and 6, columns 128 px high.
-  A chart left without a pair stands beside a list; only when there is none does it take the row.
+  A chart left without a pair stands beside a list; only when there is none does it take the row. Short cards stand
+  under each other beside a tall one, so none is stretched far past what it holds.
+  Rows have the name and figure on one line and the bar under them: beside the bar, names broke over four lines.
 - **Good to know:** a KPI that is only a sentence ("Drafts usually go out in 1 day") has no card of its own. They stand
   together in one card at the end, all visible, each still with its (i) and Hide.
 
@@ -334,7 +343,7 @@ KPIs [This year v]   (Still collecting..) Updated [Update now]
 
 | Part | Loading | Empty | Error | Partly there |
 |---|---|---|---|---|
-| Whole company | Header and pills at once. The page before stays until the new one is counted; first time, rows in `line` after 300 ms | "Nothing here yet" line as today | "Couldn't load", Try again, with the last page kept | Pill in the header; a department with nothing has no row |
+| Whole company | Header and pills at once. For another period, the page before stays until the new one is counted; first time, rows in `line` after 300 ms | "Nothing here yet" line as today | "Couldn't load", Try again, with the last page kept | Pill in the header; a department with nothing has no row |
 | Department | The same | Names who it waits for | The same | Pill names the member |
 | Update now | Button off, "Asking 3 members" beside it | "Nobody to ask" | Try again | Pill until they answered |
 
@@ -362,17 +371,17 @@ KPIs [This year v]   (Still collecting..) Updated [Update now]
 
 ### Already there to build on
 
-`countPage` and its cards, `family()` colors, `Columns`, `Bars`, `tileSpans`, `lookAgainNote`, `InfoTip`, `PixelButton`.
+`countPage` and its cards, `family()` colors, `Columns`, `Bars`, `lookAgainNote`, `InfoTip`, `PixelButton`.
 
 ## Implementation Tasks
 
-- [ ] **T1 (P1, human: ~1 day / CC: ~20min)**: Whole company as rows. Files: `KpisView.tsx`, new `KpiBoard.tsx`, `kpiCount.ts`, `kpiWords.ts`, `global.css`. Verify: unit tests for number and open now; pictures with 1, 4 and 9 departments, light, dark, narrow
-- [ ] **T2 (P1, human: ~4h / CC: ~10min)**: Department page: main number beside what is open, charts half width, Good to know. Files: `kpiTiles.ts`, `KpisView.tsx`, `KpiCards.tsx`. Verify: `kpi-view` tests, no empty card in any picture
-- [ ] **T3 (P1, human: ~2h / CC: ~5min)**: Header line: pill, updated, Update now, period select, department named once. Files: `KpisView.tsx`, `global.css`, `en.json`
-- [ ] **T4 (P1, human: ~4h / CC: ~10min)**: Wrong or odd sentences (fixes 4 to 10). Files: `kpiCount.ts`, `kpiWords.ts`, `kpiFacts.ts`. Verify: one test each
-- [ ] **T5 (P2, human: ~2h / CC: ~5min)**: One lesson and one tip once history is in. Files: `kpiRules.ts`. Verify: two tries with real agents, one of them with nothing to say
-- [ ] **T6 (P2, human: ~2h / CC: ~5min)**: States and reading aloud. Files: `KpisView.tsx`
-- [ ] **T7 (P2, human: ~1h / CC: ~5min)**: `branding/DESIGN.md` 7.27d, `docs/FEATURES.md`, `CHANGELOG.md`
+- [x] **T1 (P1, human: ~1 day / CC: ~20min)**: Whole company as rows. Files: `KpisView.tsx`, new `KpiBoard.tsx`, `kpiCount.ts`, `kpiWords.ts`, `global.css`. Verify: unit tests for number and open now; pictures with 1, 4 and 9 departments, light, dark, narrow
+- [x] **T2 (P1, human: ~4h / CC: ~10min)**: Department page: main number beside what is open, charts half width, Good to know. Files: `kpiTiles.ts`, `KpisView.tsx`, `KpiCards.tsx`. Verify: `kpi-view` tests, no empty card in any picture
+- [x] **T3 (P1, human: ~2h / CC: ~5min)**: Header line: pill, updated, Update now, period select, department named once. Files: `KpisView.tsx`, `global.css`, `en.json`
+- [x] **T4 (P1, human: ~4h / CC: ~10min)**: Wrong or odd sentences (fixes 4 to 10). Files: `kpiCount.ts`, `kpiWords.ts`, `kpiFacts.ts`. Verify: one test each
+- [x] **T5 (P2, human: ~2h / CC: ~5min)**: One lesson and one tip once history is in. Files: `kpiRules.ts`. Verify: two tries with real agents, one of them with nothing to say
+- [x] **T6 (P2, human: ~2h / CC: ~5min)**: States and reading aloud. Files: `KpisView.tsx`
+- [x] **T7 (P2, human: ~1h / CC: ~5min)**: `branding/DESIGN.md` 7.27d, `docs/FEATURES.md`, `CHANGELOG.md`
 
 ## Design Review Completion Summary
 

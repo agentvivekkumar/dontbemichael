@@ -72,3 +72,13 @@ test('near names meet, and a name under the word a record uses is kept', () => {
   assert.equal(K.readFact({ ...f, customer: 'Harbor Print' }, by, '2026-12-31').value.who, 'Harbor Print');
   assert.equal(K.readFact({ ...f, customer: 'A', who: 'B' }, by, '2026-12-31').value.who, 'B');
 });
+
+test('a name cut to fit ends at a whole word, also one an earlier version cut in the middle', () => {
+  assert.equal(F.wholeWords('Terms link', 60), 'Terms link');
+  const long = 'Till app: older receipts may still be waiting, not counted (first seen in May)';
+  const cut = F.wholeWords(long, 60);
+  assert.equal(cut, 'Till app: older receipts may still be waiting, not counted…'); assert.ok([...cut].length <= 60);
+  assert.doesNotMatch(F.wholeWords([...long].slice(0, 60).join(''), 60), /\(|\bco…$/);
+  assert.equal(F.wholeWords(cut, 60), cut, 'cut once, never again');
+  assert.equal(fact({ what: long }).value.what, cut);
+});

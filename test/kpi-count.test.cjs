@@ -177,7 +177,8 @@ test('hidden KPIs leave the page and are listed, and the whole company is brief'
   assert.deepEqual(p.hidden, [{ id: 'sales:sale:total', kind: 'sale', shape: 'total' }]);
   assert.equal(card(p, 'total'), undefined);
   const b = page(facts, { brief: true });
-  assert.deepEqual(b.sections.map((s) => [s.work, s.cards.length]), [['sales', 2], ['finance', 1]]);
+  assert.deepEqual(b.sections.map((s) => [s.work, s.row.main?.kind, s.row.open?.kind, s.cards.length]), [['sales', 'sale', 'quote', 3], ['finance', undefined, 'invoice', 1]]);
+  assert.equal(p.sections[0].row, undefined, 'only the company page has rows');
 });
 
 test('at most two tips, none older than two weeks', () => {
@@ -226,11 +227,34 @@ test('weeks are not drawn when they would mislead or say nothing', () => {
   assert.deepEqual(card(page(some, { period: 'year' }), 'total').columns.map((c) => c.value), [10, 20, 30, null]);
 });
 
-test('the company page draws columns once for each kind of work', () => {
+test('the company page: one row for each kind of work, on months they all share', () => {
+  const facts = [f('sale', '2026-02-03', { amount: 10, keeper: 'a' }), f('sale', '2026-12-03', { amount: 30, keeper: 'a' }), f('sale', '2026-12-04', { amount: 5, keeper: 'b' }), f('problem', '2026-12-05', { what: 'Till', state: 'done', end: '2026-12-06' }),
+    f('deal', '2026-11-01', { who: 'Lee', state: 'open' }), f('quote', '2026-12-20', { who: 'Patel', state: 'open', due: '2026-12-28' })];
+  const p = page(facts, { brief: true, period: 'year' });
+  assert.equal(p.axis.weeks, false); assert.equal(p.axis.spans.length, 12);
+  const [sales, it] = p.sections.map((s) => s.row);
+  assert.deepEqual([sales.cols[1], sales.cols[11], sales.cols[5]], [10, 35, null], 'a month with nothing is empty, never a zero');
+  assert.deepEqual(sales.keepers, ['a', 'm', 'b'].sort((x, y) => facts.filter((z) => z.keeper === y && z.work === 'sales').length - facts.filter((z) => z.keeper === x && z.work === 'sales').length || x.localeCompare(y)));
+  assert.equal(sales.open.kind, 'quote', 'past its date comes before open for longer');
+  assert.deepEqual([it.main.value, it.cols[11]], [1, 1]);
+  const young = page([f('sale', '2026-12-03', { amount: 30 }), f('sale', '2026-12-29', { amount: 5 })], { brief: true, period: 'year' });
+  assert.equal(young.axis.weeks, true); assert.deepEqual(young.sections[0].row.cols.filter((v) => v !== null), [30, 5]);
+  assert.equal(page(facts, { period: 'year' }).axis, undefined);
+});
+
+test('rows that stand for many: the most first, and the same check missed again gives its day', () => {
+  const o = card(page([f('mistake', '2026-10-05', { what: 'Old', state: 'open', count: 2 }), f('mistake', '2026-12-05', { what: 'Missing name', state: 'open', count: 40 })]), 'open');
+  assert.equal(o.many, true); assert.deepEqual(o.rows.map((x) => x.n), [40, 2]);
+  const check = (on, state) => f('quality check', on, { what: 'Stock check', state });
+  const s = card(page([...times(4, (i) => check(`2026-12-0${i + 1}`, 'done')), check('2026-12-06', 'lost'), check('2026-12-09', 'lost')]), 'share');
+  assert.deepEqual([s.done, s.total, s.missing, s.missed], [4, 6, [], '2026-12-09']);
+});
+
+test('every kind of work has its own row and columns', () => {
   const week = (kind, ...ns) => ns.flatMap((n, i) => times(n, () => f(kind, P.addDays('2026-12-08', i * 7), { work: 'marketing' })));
   const facts = [...week('lead', 1, 2, 3), ...week('subscriber', 4, 2, 1)];
   assert.deepEqual(cards(page(facts, { period: 'year' })).filter((c) => c.shape === 'total').map((c) => !!c.columns), [true, true]);
-  assert.deepEqual(cards(page(facts, { period: 'year', brief: true })).map((c) => [c.kind, !!c.columns, c.value]), [['lead', true, 6], ['subscriber', false, 7]]);
+  assert.deepEqual(page(facts, { period: 'year', brief: true }).sections.map((s) => [s.row.main.kind, s.row.main.value, s.row.cols.filter((v) => v !== null)]), [['lead', 6, [1, 2, 3]]]);
 });
 
 test('every kind the instructions name can show something', () => {

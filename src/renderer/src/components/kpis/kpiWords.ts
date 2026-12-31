@@ -57,8 +57,29 @@ export function manyOf(kind: string): string {
 const head = (t: TFunction, shape: string, kind: string, values: Record<string, unknown>): string =>
   t([...(isKnownKind(kind) ? [`kpis.head.${shape}.${kind}`] : []), `kpis.head.${shape}.any`], values as never) as unknown as string;
 
-export function headline(c: KpiCard, t: TFunction, w: Words, period: KpiPeriod): string {
-  const many = !isKnownKind(c.kind) && ((c.shape === 'total' && c.unit === 'count' && c.value !== 1) || (c.shape === 'open' && c.n !== 1));
+/** Several of a kind the office named itself, as its card counts them. */
+const several = (c: KpiCard): boolean => {
+  switch (c.shape) {
+    case 'total': return c.unit === 'count' && c.value !== 1;
+    case 'open': return c.n !== 1;
+    case 'level': return c.unit === 'number' && c.value !== 1;
+    case 'dates': return c.rows.length + c.more !== 1;
+    case 'by': case 'top': case 'outcome': case 'share': return true;
+    default: return false;
+  }
+};
+
+/** A member's own words at the start of a line: "contact without name" gets a
+ *  capital; "digitalPress" and "example.com" are written the way they are. */
+export const capital = (s: string, lang = 'en'): string => (/^\p{Ll}[^\s\p{Lu}.@]*(?:[\s:,]|$)/u.test(s) ? s.charAt(0).toLocaleUpperCase(lang) + s.slice(1) : s);
+
+/** A card's title: it starts with a capital, also with a member's word first. */
+export function headline(c: KpiCard, t: TFunction, w: Words, period: KpiPeriod, lang = 'en'): string {
+  return capital(sentence(c, t, w, period), lang);
+}
+
+function sentence(c: KpiCard, t: TFunction, w: Words, period: KpiPeriod): string {
+  const many = !isKnownKind(c.kind) && several(c);
   const kind = w.kind(many ? manyOf(c.kind) : c.kind);
   switch (c.shape) {
     case 'total': return c.span ? t('kpis.head.span', { kind, from: w.day(c.span.from), to: w.day(c.span.to) }) : t(`kpis.head.total.${period}`, { kind });
@@ -73,7 +94,12 @@ export function headline(c: KpiCard, t: TFunction, w: Words, period: KpiPeriod):
       const ahead = c.rows.length + c.more - c.past;
       return ahead ? head(t, 'dates', c.kind, { count: ahead, days: c.days, kind }) : t('kpis.head.datesPast', { count: c.past, kind });
     }
-    case 'by': return head(t, c.field === 'why' ? 'byWhy' : 'byWhat', c.kind, { name: c.rows[0].name, n: w.number(c.rows[0].n), total: w.number(c.total), kind });
+    case 'by': {
+      // Two that are equal are both the most.
+      const tied = c.rows.filter((x) => x.n === c.rows[0].n);
+      if (tied.length > 1) return t(tied.length > 2 ? 'kpis.head.byTieMany' : 'kpis.head.byTie', { kind, names: w.list(tied.map((x) => x.name)), count: tied.length, n: w.number(c.rows[0].n) });
+      return head(t, c.field === 'why' ? 'byWhy' : 'byWhat', c.kind, { name: c.rows[0].name, n: w.number(c.rows[0].n), total: w.number(c.total), kind });
+    }
     case 'time': return c.days < 1 ? head(t, 'timeSame', c.kind, { kind }) : head(t, 'time', c.kind, { count: Math.round(c.days), kind });
     case 'share': return head(t, 'share', c.kind, { count: c.done, total: c.total, kind });
     case 'latest': return head(t, 'latest', c.kind, { count: c.days, kind });
@@ -84,6 +110,16 @@ export function headline(c: KpiCard, t: TFunction, w: Words, period: KpiPeriod):
     case 'away': { const now = c.rows.filter((r) => r.late).length; return now ? t('kpis.head.away', { count: now }) : t('kpis.head.awaySoon', { count: c.rows.length }); }
     case 'again': return head(t, 'again', c.kind, { count: c.rows.length, kind });
   }
+}
+
+/** Beside what is open on the company page: the one to look at first. */
+export function firstOpen(c: KpiCard, t: TFunction, w: Words): string {
+  if (c.shape === 'dates') return t('kpis.late', { count: c.past });
+  const x = c.shape === 'open' ? c.rows[0] : undefined;
+  if (c.shape !== 'open' || !x) return '';
+  if (c.many) return c.n > (x.n ?? 1) ? t('kpis.row.most', { name: x.name, n: w.number(x.n ?? 1) }) : x.name;
+  if (!x.days) return t('kpis.row.today', { name: x.name });
+  return t(x.late ? 'kpis.row.late' : c.n > 1 ? 'kpis.row.oldest' : 'kpis.row.one', { name: x.name, count: x.days });
 }
 
 /** A hidden one's short name. */

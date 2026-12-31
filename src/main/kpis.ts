@@ -12,7 +12,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import type Database from 'better-sqlite3';
-import { FACTS_MAX, isKnownKind, KNOWN_KINDS, NO_ROW_KINDS, kindName, kindStem, nameKey, readFact, readNote, readReading, readWatch, type Fact, type Part, type Reading, type Sender, type Work } from '../shared/kpiFacts';
+import { FACTS_MAX, isKnownKind, KNOWN_KINDS, NO_ROW_KINDS, kindName, kindStem, nameKey, readFact, readNote, readReading, readWatch, wholeWords, type Fact, type Part, type Reading, type Sender, type Work } from '../shared/kpiFacts';
 import { countPage, LEARNED_DAYS, type KpiPage, type StoredFact, type StoredNote, type StoredReading } from '../shared/kpiCount';
 import { addDays, type KpiPeriod } from '../shared/kpiPeriods';
 import { dayKey } from '../shared/teamPerformance';
@@ -76,7 +76,7 @@ interface ReadingRow { keeper: string; rid: string; kind: string; work: string; 
 interface NoteRow { id: number; keeper: string; type: string; work: string; title: string; text: string; rests: string; area: string | null; at: number }
 
 const some = <T extends object>(o: T): T => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined)) as T;
-const factOf = (r: FactRow): StoredFact => some({ id: r.rid, keeper: r.keeper, kind: r.kind, work: r.work as Work, on: r.day, state: r.state as Fact['state'], amount: r.amount as number, currency: r.currency as string, count: r.qty as number, who: r.who as string, what: r.what as string, why: r.why as string, due: r.due as string, end: r.ended as string, source: r.source as Fact['source'], from: r.origin as string, at: r.at });
+const factOf = (r: FactRow): StoredFact => some({ id: r.rid, keeper: r.keeper, kind: r.kind, work: r.work as Work, on: r.day, state: r.state as Fact['state'], amount: r.amount as number, currency: r.currency as string, count: r.qty as number, who: (r.who && wholeWords(r.who, 60)) as string, what: (r.what && wholeWords(r.what, 60)) as string, why: (r.why && wholeWords(r.why, 80)) as string, due: r.due as string, end: r.ended as string, source: r.source as Fact['source'], from: r.origin as string, at: r.at });
 const readingOf = (r: ReadingRow): StoredReading => some({ id: r.rid, keeper: r.keeper, kind: r.kind, work: r.work as Work, from: r.from_day, to: r.to_day, read: r.read_day, amount: r.amount as number, currency: r.currency as string, count: r.qty as number, value: r.value as number, unit: r.unit as Reading['unit'], parts: JSON.parse(r.parts) as Part[], system: r.system, at: r.at });
 const sameFact = (a: Fact, b: Fact): boolean => (['kind', 'work', 'on', 'state', 'amount', 'currency', 'count', 'who', 'what', 'why', 'due', 'end', 'source', 'from'] as const).every((k) => a[k] === b[k]);
 /** A member that was removed: its facts stay, its id is free for a new hire. */

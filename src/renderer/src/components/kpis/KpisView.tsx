@@ -18,8 +18,9 @@ import { EMPLOYEE } from '@/shell/employee';
 import { AgentAvatar } from '../AgentAvatar';
 import { InfoTip } from '../InfoTip';
 import { PixelButton } from '../PixelButton';
-import { KpiTile } from './KpiCards';
-import { byDepartment, isTall, ownFirst, tileSpans } from './kpiTiles';
+import { KpiBoard } from './KpiBoard';
+import { KnowTile, KpiTile } from './KpiCards';
+import { byDepartment, homeOf, isSentence, ownFirst, tilesOf } from './kpiTiles';
 import { kpiWords, needLine, shortName, sourceLine, type Words } from './kpiWords';
 
 const LS_DEPT = 'cth.kpiDept';
@@ -42,36 +43,29 @@ function Tip({ note, w }: { note: StoredNote; w: Words }) {
   );
 }
 
-function Section({ s, page, w, dark, onHide }: { s: KpiSection; page: KpiPage; w: Words; dark: boolean; onHide: (id: string) => void }) {
+function Section({ s, page, w, dark, name, onHide }: { s: KpiSection; page: KpiPage; w: Words; dark: boolean; /** Its heading; none where the picked department already says it. */ name?: ReactNode; onHide: (id: string) => void }) {
   const { t } = useTranslation();
   const f = family(s.work, dark);
-  const leads = s.cards[0]?.shape === 'total' || s.cards[0]?.shape === 'running';
-  // Every card is on the page: a button that holds some back is easy to miss (owner, 2026-12-31).
-  const shown = leads ? s.cards.slice(1) : s.cards;
-  const learned = s.learned.length > 0;
-  const spans = tileSpans([...s.cards.map(isTall), ...(learned ? [false] : [])], leads);
-  const first = leads ? 1 : 0;
   return (
-    <section style={{ '--k': f.acc, '--km': f.m, '--kw': f.wash } as CSSProperties}>
-      <h2 style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '0 0 12px', fontSize: 15, lineHeight: '20px', fontWeight: 600 }}>
-        <i aria-hidden style={{ width: 12, height: 12, borderRadius: 4, background: 'var(--k)' }} />{t(`studio.dept.${s.work}`)}
-      </h2>
+    <section aria-label={t(`studio.dept.${s.work}`)} style={{ '--k': f.acc, '--km': f.m, '--kw': f.wash } as CSSProperties}>
+      {name}
       <div className="cth-kpi-grid">
-        {leads && <KpiTile card={s.cards[0]} period={page.period} w={w} lead span={spans[0]} onHide={onHide} />}
-        {shown.map((c, i) => <KpiTile key={c.id} card={c} period={page.period} w={w} span={spans[first + i]} onHide={onHide} />)}
-        {learned && (
-          <article className="cth-kpi-card" style={{ '--span': spans[first + shown.length] } as CSSProperties}>
-            <h3 style={{ margin: 0, fontSize: 15, lineHeight: '21px', fontWeight: 600 }}>{t('kpis.learned')}</h3>
-            {s.learned.map((n) => (
-              <div key={n.id} dir="auto">
-                <b style={{ fontWeight: 600 }}>{n.title}</b>
-                <span style={{ display: 'block', color: 'var(--cth-ink-2)' }}>{n.text}</span>
-                {n.behind.length > 0 && <span style={{ fontSize: 12, color: 'var(--cth-ink-3)' }}>{t('kpis.behind', { names: w.list(n.behind) })}</span>}
-              </div>
-            ))}
-          </article>
-        )}
-        {s.tips.map((n) => <Tip key={n.id} note={n} w={w} />)}
+        {tilesOf(s.cards, s.learned.length).map((x, i) => x.is === 'tips' ? s.tips.map((n) => <Tip key={n.id} note={n} w={w} />) : <div key={i} className={`cth-kpi-cell${x.span === 12 ? ' cth-kpi-cell-wide' : ''}`} style={{ '--span': x.span } as CSSProperties}>{x.items.map((y) => {
+          if (y.is === 'card') return <KpiTile key={y.card.id} card={y.card} period={page.period} w={w} lead={y.lead} onHide={onHide} />;
+          if (y.is === 'know') return <KnowTile key="know" cards={s.cards.filter(isSentence)} period={page.period} w={w} onHide={onHide} />;
+          return (
+            <article key="learned" className="cth-kpi-card">
+              <h3>{t('kpis.learned')}</h3>
+              {s.learned.map((n) => (
+                <div key={n.id} dir="auto">
+                  <b style={{ fontWeight: 600 }}>{n.title}</b>
+                  <span style={{ display: 'block', color: 'var(--cth-ink-2)' }}>{n.text}</span>
+                  {n.behind.length > 0 && <span style={{ fontSize: 12, color: 'var(--cth-ink-3)' }}>{t('kpis.behind', { names: w.list(n.behind) })}</span>}
+                </div>
+              ))}
+            </article>
+          );
+        })}</div>)}
       </div>
     </section>
   );
@@ -122,7 +116,8 @@ export function KpisView() {
     return () => clearInterval(timer);
   }, [load]);
 
-  const page = got?.key === key ? got.page : null;
+  // Another period of the same page: what stands there stays until the new one is counted.
+  const page = got && got.key.split(' ')[0] === (who ?? '') ? got.page : null;
   const hide = (id: string, hidden: boolean): void => { void window.cth.kpiHide(id, hidden).then(load, () => setFailed(true)); };
   const update = async (): Promise<void> => {
     setBusy(true);
@@ -142,15 +137,39 @@ export function KpisView() {
   const from = page && sourceLine(page.sources, t, w, god, !EMPLOYEE);
   const updated = page?.updatedAt ? (dayKey(page.updatedAt) === dayKey(Date.now()) ? t('kpis.updatedToday') : t('kpis.updated', { day: w.day(dayKey(page.updatedAt)) })) : null;
 
+  const late = page?.collecting ?? [];
+  const canAsk = !!page && !page.readOnly && (!!from || !!page.watching?.length || late.length > 0);
+  // The company page has a row for each kind of work a department handles. What
+  // nobody in one keeps, such as Michael's own, has no page to open: it is whole here.
+  const board = page && !dept ? page.sections.filter((s) => s.row && homeOf(s, depts)) : [];
+  const shown = page ? ownFirst(page.sections.filter((s) => !board.includes(s)), dept?.dept ?? null) : [];
+  const heading = (work: string, a?: (typeof team)[number]): ReactNode => {
+    const role = a && roleOf(a), name = t(`studio.dept.${work}`);
+    return (
+      <h2 className="cth-kpi-name">
+        <i aria-hidden style={{ background: family(work as KpiSection['work'], dark).acc }} />{name}
+        {a && <span dir="auto">{avatar(a)}{role && role !== name ? `${a.name}, ${role}` : a.name}</span>}
+      </h2>
+    );
+  };
+
   return (
     <div role="region" aria-label={t('floorView.kpis')} className="cth-kpis">
       <Hover />
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
-        <h1 style={{ margin: 0, fontSize: 20, fontWeight: 600, letterSpacing: '-0.03em' }}>{t('floorView.kpis')}</h1>
-        <select aria-label={t('kpis.period')} value={period} className="cth-input" style={{ height: 30, fontSize: 12, borderRadius: 'var(--cth-r-md)' }}
-          onChange={(e) => { if (isKpiPeriod(e.target.value)) { setPeriod(e.target.value); save(LS_PERIOD, e.target.value); } }}>
-          {KPI_PERIODS.map((p) => <option key={p} value={p}>{t(`kpis.periods.${p}`)}</option>)}
-        </select>
+      <div className="cth-kpi-head">
+        <h1>{t('floorView.kpis')}</h1>
+        <span className="cth-kpi-period">
+          <select aria-label={t('kpis.period')} value={period} onChange={(e) => { if (isKpiPeriod(e.target.value)) { setPeriod(e.target.value); save(LS_PERIOD, e.target.value); } }}>
+            {KPI_PERIODS.map((p) => <option key={p} value={p}>{t(`kpis.periods.${p}`)}</option>)}
+          </select>
+          <svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M2.5 4.5 6 8l3.5-3.5" /></svg>
+        </span>
+        {page && <div className="cth-kpi-state">
+          <span role="status">{notice}</span>
+          {late.length > 0 && !nothing && <span dir="auto" className="cth-kpi-wait">{late.length > 2 ? t('kpis.collectingCount', { count: late.length }) : t('kpis.collectingFrom', { names: w.list(late) })}<InfoTip text={t('kpis.collectingTip')} align="end" /></span>}
+          {updated && !notice && <span>{updated}</span>}
+          {canAsk && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => void update()}>{t('kpis.update')}</PixelButton><InfoTip text={t('kpis.updateTip')} align="end" /></span>}
+        </div>}
       </div>
       {team.length > 0 && (
         <div role="group" aria-label={t('kpis.depts')} style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -165,28 +184,24 @@ export function KpisView() {
           {dept.members.map((a) => face(a.id, a.name, one?.id === a.id, () => pickOne(a.id), avatar(a), roleOf(a)))}
         </div>
       )}
-      {dept?.members.length === 1 && shownWho && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--cth-ink-2)' }}>{avatar(shownWho)}<span dir="auto"><b style={{ fontWeight: 600, color: 'var(--cth-ink)' }}>{shownWho.name}</b>, {roleOf(shownWho)}</span></div>
-      )}
+      {dept?.members.length === 1 && page && shown[0]?.work !== dept.dept && heading(dept.dept, shownWho)}
       {failed && <div role="alert" style={{ color: 'var(--cth-ink-2)' }}>{t('kpis.failed')} <PixelButton variant="secondary" size="sm" onClick={() => void load()}>{t('kpis.retry')}</PixelButton></div>}
-      {!!page?.collecting?.length && (
-        <p role="status" dir="auto" className="cth-kpi-collecting">{nothing && page.collecting.length <= 3 ? t('kpis.collectingNone', { names: w.list(page.collecting) }) : page.collecting.length > 3 ? t('kpis.collectingMany', { count: page.collecting.length }) : t('kpis.collecting', { names: w.list(page.collecting) })}</p>
-      )}
+      {nothing && late.length > 0 && <p role="status" dir="auto" className="cth-kpi-nothing">{t('kpis.collectingNone', { names: late.length > 3 ? t('kpis.members', { count: late.length }) : w.list(late) })}</p>}
       {nothing && !page.hidden.length && !page.collecting?.length && (
-        <p dir="auto" style={{ marginBlock: 24, fontSize: 14, lineHeight: '22px', color: 'var(--cth-ink-2)' }}>
+        <p dir="auto" className="cth-kpi-nothing">
           {page.elsewhere ? t('kpis.emptyPeriod') : dept ? t('kpis.emptyMember', { name: shownWho?.name ?? t(`studio.dept.${dept.dept}`) }) : page.readOnly ? t('kpis.emptyView') : t('kpis.empty', { god })}
         </p>
       )}
-      {page && ownFirst(page.sections, dept?.dept ?? null).map((s) => <Section key={`${key}${s.work}`} s={s} page={page} w={w} dark={dark} onHide={(id) => hide(id, true)} />)}
-      {page && (from || page.hidden.length > 0 || !!page.watching?.length || !!page.collecting?.length) && (
+      {page && board.length > 0 && <KpiBoard rows={board} page={page} w={w} dark={dark} onOpen={(s) => pickDept(homeOf(s, depts))} />}
+      {page && board.some((s) => s.tips.length > 0) && <div className="cth-kpi-grid">{board.flatMap((s) => s.tips).map((n) => <Tip key={n.id} note={n} w={w} />)}</div>}
+      {page && shown.map((s) => <Section key={`${who ?? ''}${s.work}`} s={s} page={page} w={w} dark={dark} onHide={(id) => hide(id, true)}
+        name={shown.length > 1 || !dept || dept.members.length === 1 || s.work !== dept.dept ? heading(s.work, dept?.members.length === 1 && s.work === dept.dept ? shownWho : undefined) : undefined} />)}
+      {page && (from || page.hidden.length > 0 || !!page.watching?.length) && (
         <footer style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 18px', fontSize: 12, lineHeight: '18px', color: 'var(--cth-ink-3)' }}>
           {from && <span dir="auto">{from}</span>}
-          {updated && <span>{updated}</span>}
           {!!page.watching?.length && <span dir="auto">{t('kpis.watching', { kinds: w.list(page.watching.map((k) => w.kind(k).toLocaleLowerCase())) })}</span>}
           {page.needs.length > 0 && <span dir="auto">{t('kpis.needs')} {page.needs.map((n) => needLine(n, t, w)).join('; ')}</span>}
           {page.hidden.length > 0 && <button type="button" className="cth-kpi-link" aria-expanded={hiddenOpen} onClick={() => setHiddenOpen(!hiddenOpen)}>{t('kpis.hidden', { count: page.hidden.length })}</button>}
-          {(from || !!page.watching?.length || !!page.collecting?.length) && !page.readOnly && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => void update()}>{t('kpis.update')}</PixelButton><InfoTip text={t('kpis.updateTip')} align="end" /></span>}
-          <span role="status">{notice}</span>
           {hiddenOpen && (
             <div role="group" aria-label={t('kpis.hiddenList')} style={{ flexBasis: '100%', display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               {page.hidden.map((h) => <span key={h.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>{shortName(h.kind, h.shape, t, w)}<PixelButton variant="ghost" size="sm" onClick={() => hide(h.id, false)}>{t('kpis.show')}</PixelButton></span>)}

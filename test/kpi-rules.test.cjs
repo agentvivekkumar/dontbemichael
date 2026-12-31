@@ -51,3 +51,10 @@ test('what to follow comes from the member\'s own job, and a mailbox or calendar
   assert.match(R.watchNote(['finance'], 'Michael').body, /cash in the bank/); assert.doesNotMatch(b, /cash in the bank/);
   assert.match(R.kpiMemberRule('Michael'), /An email from a person that has to wait for your answer/);
 });
+
+test('once history is in, one lesson and one tip at most, resting on facts, before the word that all is in', () => {
+  const b = R.lookAgainNote(['sales'], ['sale: 3 in Dec'], ['sale']).body;
+  assert.match(b, /one learned note.*a tip too: the one step to take/); assert.match(b, /by id/); assert.match(b, /never a guess at the cause/); assert.match(b, /When nothing stands out, send none/);
+  assert.ok(b.indexOf('one learned note') < b.indexOf('that tells the app your numbers are complete'));
+  assert.doesNotMatch(b, /[\u2013\u2014]/);
+});

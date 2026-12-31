@@ -76,21 +76,54 @@ test('the tab only looks: it raises no card, shows no Research and uses no coral
   assert.match(read('src/renderer/src/shell/TopBar.tsx'), /tab\('kpis', t\('floorView\.kpis'\)\)/);
 });
 
-test('every card is on the page: no button holds any back, and a chart has its own row', async () => {
-  const m = await load(), F = false, T = true;
+test('every card is on the page, once: no button holds any back, and every row is full', async () => {
+  const m = await load();
   assert.doesNotMatch(read('src/renderer/src/components/kpis/KpisView.tsx'), /kpis\.(more|fewer)'|\.slice\(0/);
   const en = JSON.parse(read('src/renderer/src/i18n/locales/en.json')).kpis;
   assert.ok(!('more' in en) && !('fewer' in en));
-  assert.deepEqual(m.tileSpans([F, F, F, F, F], true), [5, 7, 7, 5, 12]);
-  assert.deepEqual(m.tileSpans([T, F, F, F, F], true), [12, 7, 5, 5, 7]);
-  assert.deepEqual(m.tileSpans([T, F, F, T, F, F, F], true), [12, 7, 5, 12, 5, 7, 12], 'a chart lower down');
-  assert.deepEqual(m.tileSpans([F, F], false), [7, 5]);
-  for (let n = 0; n < 256; n++) {
-    const tall = Array.from({ length: 8 }, (_, i) => !!(n & (1 << i)));
+  const rows = (n) => Array.from({ length: n }, (_, i) => ({ name: `R${i}`, n: 1, days: i }));
+  const make = [
+    (id) => ({ id, shape: 'total', columns: [{}] }), (id) => ({ id, shape: 'total' }), (id) => ({ id, shape: 'open', late: 0, rows: rows(4) }), (id) => ({ id, shape: 'open', late: 0, rows: rows(1) }),
+    (id) => ({ id, shape: 'by', rows: rows(5) }), (id) => ({ id, shape: 'share' }), (id) => ({ id, shape: 'time' }), (id) => ({ id, shape: 'level', points: [{}] })
+  ];
+  for (let seed = 0; seed < 4096; seed++) {
+    const cards = [seed & 7, (seed >> 3) & 7, (seed >> 6) & 7, (seed >> 9) & 7].slice(0, 1 + (seed % 4)).map((k, i) => make[k](`c${i}`));
+    const tiles = m.tilesOf(cards, seed % 3), cells = tiles.filter((t) => t.is === 'cell'), items = cells.flatMap((c) => c.items);
     let at = 0;
-    for (const s of m.tileSpans(tall, true)) { at += s; assert.ok(at <= 12, 'no gap in a row'); at %= 12; }
-    assert.equal(at, 0);
+    for (const t of tiles) { if (t.is === 'tips') { assert.equal(at, 0, 'a tip never splits a row'); continue; } at += t.span; assert.ok(at <= 12); at %= 12; }
+    assert.equal(at, 0, 'no gap in a row');
+    assert.deepEqual(items.flatMap((x) => (x.is === 'card' ? [x.card.id] : [])).sort(), cards.filter((c) => c.shape !== 'time').map((c) => c.id).sort());
+    assert.equal(items.filter((x) => x.is === 'know').length, cards.some((c) => c.shape === 'time') ? 1 : 0);
+    assert.equal(items.filter((x) => x.is === 'learned').length, seed % 3 ? 1 : 0);
   }
+  const top = m.tilesOf([make[0]('main'), make[4]('by'), make[2]('open')])[1];
+  assert.equal(top.items[0].card.id, 'open', 'what is open stands beside the main number');
+});
+
+test('a row of the company page opens the department that keeps it', async () => {
+  const m = await load(), depts = m.byDepartment([{ id: 's', description: 'Sales and Marketing' }, { id: 'f', description: 'Finance' }]);
+  const home = (work, ...keepers) => m.homeOf({ work, row: { cols: [], keepers } }, depts);
+  assert.equal(home('finance', 's', 'f'), 'finance'); assert.equal(home('marketing', 's'), 'sales', 'one member doing both');
+  assert.equal(home('sales', 'god'), null, 'what only Michael keeps has no page: it is whole on this one');
+  assert.match(read('src/renderer/src/components/kpis/KpisView.tsx'), /filter\(\(s\) => !board\.includes\(s\)\)/);
+});
+
+test('titles: a tie names both, a capital comes first, and own names read right', async () => {
+  const m = await load(), w = m.kpiWords(m.t, 'en');
+  const say = (c) => clean(m.headline({ id: 'x', from: 3, ...c }, m.t, w, 'year'), c.shape);
+  const by = (...ns) => ({ shape: 'by', kind: 'post', field: 'what', total: 20, others: 0, rows: ns.map((n, i) => ({ name: ['Blog', 'LinkedIn', 'Website'][i], n })) });
+  assert.equal(say(by(10, 10, 2)), 'Published: Blog and LinkedIn most, 10 each');
+  assert.equal(say(by(12, 8)), 'Most went out on Blog, 12 of 20');
+  assert.equal(say(by(5, 5, 5)), 'Published: 3 come up most, 5 each');
+  assert.equal(say({ shape: 'by', kind: 'mistake', field: 'what', total: 9, others: 0, rows: [{ name: 'order without name', n: 6 }, { name: 'b', n: 3 }] }), 'Order without name is the most common mistake, 6 of 9');
+  for (const same of ['iPhone case', 'digitalPress', 'example.com down']) assert.equal(m.capital(same), same);
+  assert.equal(say({ shape: 'time', kind: 'app rejected', days: 1, n: 5 }), 'App rejected: usually 1 day');
+  assert.equal(say({ shape: 'level', kind: 'early stage deal', unit: 'number', value: 28, day: '2026-12-31', points: [] }), 'Early stage deals');
+  assert.equal(m.t('kpis.daysAgo', { count: 1014 }), '1,014 days');
+  const open = (c) => clean(m.firstOpen({ shape: 'open', late: 0, more: 0, ...c }, m.t, w), 'open');
+  assert.equal(open({ n: 3, rows: [{ name: 'Lee', days: 1200 }] }), 'Oldest: Lee, 1,200 days'); assert.equal(open({ n: 1, rows: [{ name: 'Lee', days: 1 }] }), 'Lee, 1 day');
+  assert.equal(open({ n: 2, late: 1, rows: [{ name: 'Lee', days: 9, late: true }] }), 'Lee, 9 days past its date');
+  assert.equal(open({ n: 50, many: true, rows: [{ name: 'wrong label', n: 40, days: 3 }] }), 'Most: wrong label, 40');
 });
 
 test('three of five never make 100 percent', async () => {

@@ -149,6 +149,16 @@ const plain = (v: unknown, max: number): string | undefined => {
   const s = v.replace(/[\s\p{C}\u2028\u2029]+/gu, ' ').trim();
   return s ? [...s].slice(0, max).join('').trim() : undefined;
 };
+/** A name too long to keep, or one kept before this rule: it ends at a whole
+ *  word with "…", never inside one or in half a bracket. */
+export function wholeWords(s: string, max: number): string {
+  const all = [...s];
+  if (all.length < max || (all.length === max && s.endsWith('…'))) return s;
+  let cut = all.slice(0, max - 1).join('').replace(/\s+\S*$/u, '');
+  const open = cut.lastIndexOf('(');
+  if (open > max / 3 && cut.indexOf(')', open) < 0) cut = cut.slice(0, open);
+  return `${cut.replace(/[\s,;:.(\u2013\u2014-]+$/u, '')}…`;
+}
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 /** A real calendar day, near enough to be about this business. */
 export function isDay(v: unknown): v is string {
@@ -160,6 +170,7 @@ export function isDay(v: unknown): v is string {
 }
 const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 1e12 ? v : undefined);
 const text = (o: Record<string, unknown>, k: string, max: number): string | undefined => plain(o[k], max);
+const named = (o: Record<string, unknown>, k: string, max: number): string | undefined => { const s = plain(o[k], max); return s && wholeWords(s, max); };
 
 /** One word for one kind: small letters, single spaces, no plural on the last word of a known one. */
 export function kindName(v: unknown): string | undefined {
@@ -211,7 +222,7 @@ export function readFact(raw: unknown, by: Sender, today: string): Read<Fact> {
   const work = workFor(o.work, kind, by);
   if (!work) return bad(`"work" is missing: one of ${FOUNDATION_JOBS.join(', ')}`);
   // A name under the word a record would use is still a name.
-  const who = text(o, 'who', 60) ?? text(o, 'customer', 60) ?? text(o, 'supplier', 60);
+  const who = named(o, 'who', 60) ?? named(o, 'customer', 60) ?? named(o, 'supplier', 60);
   const source = (['told', 'work', 'system'] as const).find((s) => s === o.source) ?? 'work';
   const end = isDay(o.end) ? o.end : undefined;
   if (kind === 'email' && state === 'done' && !end) return bad('"end" is missing: the day it was answered');
@@ -221,9 +232,9 @@ export function readFact(raw: unknown, by: Sender, today: string): Read<Fact> {
     value: {
       id, kind, work, on: o.on, source,
       ...(state ? { state } : {}), ...(num(o.amount) !== undefined ? { amount: num(o.amount) } : {}), ...(currency ? { currency } : {}), ...(count !== undefined ? { count } : {}),
-      ...(who ? { who } : {}), ...(text(o, 'what', 60) ? { what: text(o, 'what', 60) } : {}),
+      ...(who ? { who } : {}), ...(named(o, 'what', 60) ? { what: named(o, 'what', 60) } : {}),
       // Someone's reason to be away is never kept (assumption 10).
-      ...(kind !== 'time off' && text(o, 'why', 80) ? { why: text(o, 'why', 80) } : {}),
+      ...(kind !== 'time off' && named(o, 'why', 80) ? { why: named(o, 'why', 80) } : {}),
       ...(isDay(o.due) ? { due: o.due } : {}), ...(end ? { end } : {}), ...(text(o, 'from', 40) ? { from: text(o, 'from', 40) } : {})
     }
   };
@@ -248,7 +259,7 @@ export function readReading(raw: unknown, by: Sender, today: string): Read<Readi
   if (Array.isArray(o.parts) && o.parts.length > PARTS_MAX) return bad(`"parts" takes at most ${PARTS_MAX}: send the biggest ones, never every row`);
   const parts: Part[] = [];
   for (const p of Array.isArray(o.parts) ? o.parts as Array<Record<string, unknown> | null> : []) {
-    const name = p && typeof p === 'object' ? text(p, 'name', 60) : undefined;
+    const name = p && typeof p === 'object' ? named(p, 'name', 60) : undefined;
     if (!p || !name) return bad('every part needs a "name"');
     const every = num(p.every);
     parts.push({ name, ...(num(p.amount) !== undefined ? { amount: num(p.amount) } : {}), ...(num(p.count) !== undefined ? { count: num(p.count) } : {}), ...(isDay(p.on) ? { on: p.on } : {}), ...(every !== undefined && every > 0 ? { every } : {}) });
@@ -283,7 +294,7 @@ export function readNote(raw: unknown, by: Sender): Read<NoteIn> {
   const o = raw as Record<string, unknown>;
   const type = o.type === 'tip' || o.type === 'learned' ? o.type : undefined;
   if (!type) return bad('"type" is learned or tip');
-  const title = text(o, 'title', 90), body = text(o, 'text', 240) ?? '';
+  const title = named(o, 'title', 90), body = named(o, 'text', 240) ?? '';
   if (!title) return bad('"title" is missing: one short line');
   if (LINK.test(title) || LINK.test(body)) return bad('it has a link or an address in it: write it without');
   const rests = [...new Set((Array.isArray(o.facts) ? o.facts : []).map((x) => plain(x, 80)).filter((x): x is string => !!x))];

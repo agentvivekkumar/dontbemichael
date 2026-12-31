@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next';
 import type { KpiCard, Money } from '@shared/kpiCount';
 import type { KpiPeriod } from '@shared/kpiPeriods';
 import { InfoTip } from '../InfoTip';
-import { headline, howCounted, type Words } from './kpiWords';
+import { capital, headline, howCounted, type Words } from './kpiWords';
 
 export interface CardProps { card: KpiCard; period: KpiPeriod; w: Words; lead?: boolean; onHide?: (id: string) => void }
 
@@ -39,14 +39,16 @@ function Columns({ cols, fmt, w, week, title }: { cols: NonNullable<Extract<KpiC
   const name = (c: { from: string }): string => (week ? w.day(c.from) : w.month(c.from));
   const full = (c: { from: string }): string => (week ? t('kpis.weekOf', { day: name(c) }) : name(c));
   const best = cols.reduce((a, c, i) => (c.hot && c.value !== null && (a < 0 || c.value > (cols[a].value ?? 0)) ? i : a), -1);
+  // Two that are equal are both named; more would be a row of the same number.
+  const tied = best >= 0 && cols.filter((c) => c.hot && c.value === cols[best].value).length === 2;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
+    <div className="cth-kpi-chart">
       {title && <span style={sub}>{title}</span>}
-      <div role="img" aria-label={cols.map((c) => `${full(c)}: ${c.value === null ? '-' : fmt(c.value)}`).join(', ')} style={{ display: 'flex', alignItems: 'flex-end', height: 150, borderBottom: '1px solid var(--cth-line-2)' }}>
+      <div role="img" aria-label={cols.map((c) => `${full(c)}: ${c.value === null ? '-' : fmt(c.value)}`).join(', ')} className="cth-kpi-plot">
         {cols.map((c, i) => (
           <div key={c.from} {...(c.value === null ? {} : { 'data-kpi-tip': `${full(c)}: ${fmt(c.value)}` })} style={{ flex: 1, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', alignItems: 'center', minWidth: 0 }}>
-            {i === best && <span style={{ ...nums, fontSize: 12, fontWeight: 600, marginBottom: 4, whiteSpace: 'nowrap' }}>{fmt(c.value!)}</span>}
-            {c.value !== null && <span className="cth-kpi-col" style={{ width: 'min(26px, 64%)', height: `${max ? Math.max(1, (c.value / max) * 84) : 1}%`, borderRadius: '5px 5px 0 0', background: c.hot ? 'var(--k)' : 'var(--km)' }} />}
+            {(i === best || (tied && c.hot && c.value === cols[best]?.value)) && <span style={{ ...nums, fontSize: 12, fontWeight: 600, marginBottom: 4, whiteSpace: 'nowrap' }}>{fmt(c.value!)}</span>}
+            {c.value !== null && <span className="cth-kpi-col" style={{ width: 'min(26px, 64%)', height: `${max ? Math.max(1, (c.value / max) * 80) : 1}%`, borderRadius: '5px 5px 0 0', background: c.hot ? 'var(--k)' : 'var(--km)' }} />}
           </div>
         ))}
       </div>
@@ -65,9 +67,9 @@ function Bars({ rows }: { rows: Array<{ name: string; value: number; text: strin
     <div className="cth-kpi-rows">
       {rows.map((r, i) => (
         <div key={`${r.name}${i}`} className="cth-kpi-row" data-kpi-tip={r.tip ?? `${r.name}: ${r.text}`}>
-          <span dir="auto" style={{ overflowWrap: 'anywhere' }}>{r.name}{r.sub && <span style={{ ...sub, display: 'block' }}>{r.sub}</span>}</span>
-          <span aria-hidden style={{ height: 16 }}><span className="cth-kpi-bar" style={{ display: 'block', height: '100%', width: `${Math.max(2, (r.value / max) * 100)}%`, background: r.faint ? 'var(--cth-line)' : r.strong === false ? 'var(--km)' : 'var(--k)', borderRadius: 4 }} /></span>
-          <span style={{ ...nums, fontSize: 12, textAlign: 'end', color: 'var(--cth-ink-2)' }}>{r.text}</span>
+          <span dir="auto" style={{ overflowWrap: 'anywhere' }}>{capital(r.name)}{r.sub && <span style={{ ...sub, display: 'block' }}>{r.sub}</span>}</span>
+          <span aria-hidden style={{ height: 8 }}><span className="cth-kpi-bar" style={{ display: 'block', height: '100%', width: `${Math.max(2, (r.value / max) * 100)}%`, background: r.faint ? 'var(--cth-line)' : r.strong === false ? 'var(--km)' : 'var(--k)', borderRadius: 4 }} /></span>
+          <span style={{ ...nums, fontSize: 13, fontWeight: 600, textAlign: 'end' }}>{r.text}</span>
         </div>
       ))}
     </div>
@@ -82,11 +84,11 @@ function Split({ parts, whole }: { parts: Array<{ name: string; value: number; t
       <div role="img" aria-label={parts.map((p) => `${p.name} ${p.text}`).join(', ')} style={{ display: 'flex', gap: 2, height: 56 }}>
         {parts.map((p, i) => <span key={p.name} data-kpi-tip={`${p.name}: ${p.text}`} style={{ width: `${(p.value / whole) * 100}%`, minWidth: 4, borderRadius: 6, background: p.rest ? 'var(--cth-line-2)' : PART[i] }} />)}
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr) auto', gap: '6px 10px', alignItems: 'center', maxWidth: 420 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr) auto', gap: '6px 10px', alignItems: 'center' }}>
         {parts.map((p, i) => (
           <span key={p.name} style={{ display: 'contents' }}>
             <i aria-hidden style={{ width: 10, height: 10, borderRadius: 3, background: p.rest ? 'var(--cth-line-2)' : PART[i] }} />
-            <span dir="auto" style={{ overflowWrap: 'anywhere' }}>{p.name}</span>
+            <span dir="auto" style={{ overflowWrap: 'anywhere' }}>{capital(p.name)}</span>
             <span style={{ ...nums, fontWeight: 600, textAlign: 'end' }}>{p.text}</span>
           </span>
         ))}
@@ -145,11 +147,11 @@ function DateLine({ c, w }: { c: Extract<KpiCard, { shape: 'dates' }>; w: Words 
     const level = from < 0 ? -1 : [0, 1, 2, 3].findIndex((l) => placed.every((p) => !(p.level === l && p.from < to && from < p.to) && !(p.level > l && p.from < x && x < p.to) && !(p.level < l && from < p.x && p.x < to)));
     placed.push({ r, x, back, from, to, level });
   }
-  // Too crowded, or too narrow, for a line: a list says it better.
-  const list = wide > 0 && placed.some((p) => p.level < 0);
+  // One day, too crowded, or too narrow for a line: words say it better.
+  const list = rows.length < 2 || (wide > 0 && placed.some((p) => p.level < 0));
   const h = Math.max(1, ...placed.map((p) => p.level + 1)) * 38;
   return (
-    <div ref={box} style={{ marginInline: 8 }}>
+    <div ref={box} style={{ marginInline: list ? 0 : 8 }}>
       {list ? <Names rows={rows.map((r) => [r.name, more(r)])} /> : wide > 0 && (
         <div role="img" aria-label={rows.map((r) => `${r.name}: ${more(r)}`).join('; ')} style={{ position: 'relative', height: h + 34 }}>
           <span aria-hidden style={{ position: 'absolute', insetInline: 0, top: h + 6, height: 2, background: 'var(--cth-line-2)' }} />
@@ -193,13 +195,16 @@ function Body({ card: c, period, w, lead }: CardProps) {
         </div>
       );
     }
-    case 'open': return (
+    case 'open': {
+      const age = (r: (typeof c.rows)[number]): string => (r.days ? t('kpis.daysAgo', { count: r.days }) : t('kpis.today'));
+      return (
       <>
-        <Bars rows={c.rows.map((r) => ({ name: r.name, sub: [r.n ? w.number(r.n) : '', r.more, r.money ? w.money(r.money) : ''].filter(Boolean).join(', ') || undefined, value: r.days ?? 0, text: r.days ? t('kpis.daysAgo', { count: r.days }) : t('kpis.today'), strong: c.late ? !!r.late : r === c.rows[0] }))} />
+        <Bars rows={c.rows.map((r) => ({ name: r.name, sub: [c.many ? age(r) : '', r.more, r.money ? w.money(r.money) : ''].filter(Boolean).join(', ') || undefined, value: c.many ? r.n ?? 1 : r.days ?? 0, text: c.many ? w.number(r.n ?? 1) : age(r), strong: c.late ? !!r.late : r === c.rows[0] }))} />
         {(c.late > 0 || c.more > 0) && <span style={sub}>{[c.late ? t('kpis.late', { count: c.late }) : '', c.more > 0 ? t('kpis.moreDates', { count: c.more }) : ''].filter(Boolean).join('. ')}</span>}
         <Apart list={c.apart} w={w} />
       </>
-    );
+      );
+    }
     case 'outcome': {
       const word = (k: 'yes' | 'no'): string => t([`kpis.${k}.${c.kind}`, `kpis.${k}.any`]);
       const text = (n: number, m?: Money): string => [share(n, c.yes + c.no, w, t), m ? w.money(m) : ''].filter(Boolean).join(', ');
@@ -222,11 +227,11 @@ function Body({ card: c, period, w, lead }: CardProps) {
             {c.rows.map((r) => (
               <div key={r.name} className="cth-kpi-row" data-kpi-tip={t('kpis.rhythmTip', r)}>
                 <span dir="auto" style={{ overflowWrap: 'anywhere' }}>{r.name}</span>
-                <span aria-hidden style={{ position: 'relative', height: 16 }}>
+                <span aria-hidden style={{ position: 'relative', height: 8 }}>
                   <span className="cth-kpi-bar" style={{ position: 'absolute', insetBlock: 0, insetInlineStart: 0, width: `${(r.since / max) * 100}%`, borderRadius: 4, background: r.late ? 'var(--k)' : 'var(--km)' }} />
                   <span style={{ position: 'absolute', insetBlock: -4, insetInlineStart: `calc(${(r.usual / max) * 100}% - 1px)`, width: 2, background: 'var(--cth-ink)' }} />
                 </span>
-                <span style={{ ...nums, fontSize: 12, textAlign: 'end', color: 'var(--cth-ink-2)' }}>{t('kpis.daysAgo', { count: r.since })}</span>
+                <span style={{ ...nums, fontSize: 13, fontWeight: 600, textAlign: 'end' }}>{t('kpis.daysAgo', { count: r.since })}</span>
               </div>
             ))}
           </div>
@@ -247,7 +252,7 @@ function Body({ card: c, period, w, lead }: CardProps) {
         </>
       );
     }
-    case 'by': return <Bars rows={[...c.rows.map((r, i) => ({ name: r.name, value: r.n, text: w.number(r.n), strong: i === 0 })), ...(c.others > 0 ? [{ name: t('kpis.others', { count: c.others }), value: c.others, text: w.number(c.others), strong: false }] : []), ...(c.none ? [{ name: t([`kpis.none.${c.field}.${c.kind}`, `kpis.none.${c.field}.any`]), value: c.none, text: w.number(c.none), faint: true }] : [])]} />;
+    case 'by': return <Bars rows={[...c.rows.map((r, i) => ({ name: r.name, value: r.n, text: w.number(r.n), strong: i === 0 && r.n > (c.rows[1]?.n ?? 0) })), ...(c.others > 0 ? [{ name: t('kpis.others', { count: c.others }), value: c.others, text: w.number(c.others), strong: false }] : []), ...(c.none ? [{ name: t([`kpis.none.${c.field}.${c.kind}`, `kpis.none.${c.field}.any`]), value: c.none, text: w.number(c.none), faint: true }] : [])]} />;
     case 'time': return c.before === undefined ? null : <span style={{ color: 'var(--cth-ink-2)' }}>{t(`kpis.before.${period}`)} <b style={{ fontWeight: 600, color: 'var(--cth-ink)' }}>{t('kpis.daysAgo', { count: Math.round(c.before) })}</b></span>;
     case 'share': return (
       <>
@@ -256,6 +261,7 @@ function Body({ card: c, period, w, lead }: CardProps) {
             ? Array.from({ length: c.total }, (_, i) => <i key={i} style={{ flex: 1, borderRadius: 4, background: i < c.done ? 'var(--km)' : 'var(--k)' }} />)
             : [c.done, c.total - c.done].map((n, i) => <i key={i} style={{ width: `${(n / c.total) * 100}%`, background: i ? 'var(--k)' : 'var(--km)', borderRadius: 4 }} />)}
         </span>
+        {c.missed && <span style={{ color: 'var(--cth-ink-2)' }}>{t('kpis.missedLast', { day: w.day(c.missed) })}</span>}
         {c.missing.length > 0 && <span dir="auto" style={{ color: 'var(--cth-ink-2)' }}>{t([`kpis.missing.${c.kind}`, 'kpis.missing.any'], { names: w.list(c.missing) })}</span>}
       </>
     );
@@ -293,24 +299,41 @@ function Body({ card: c, period, w, lead }: CardProps) {
 const key: CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 6 };
 
 function Names({ rows }: { rows: string[][] }) {
-  return <div style={{ display: 'grid', gap: 6 }}>{rows.map(([n, more], i) => <span key={i} dir="auto" style={{ color: 'var(--cth-ink-2)' }}><b style={{ fontWeight: 600, color: 'var(--cth-ink)' }}>{n}</b> {more}</span>)}</div>;
+  return <div style={{ display: 'grid', gap: 6 }}>{rows.map(([n, more], i) => <span key={i} dir="auto" style={{ color: 'var(--cth-ink-2)' }}><b style={{ fontWeight: 600, color: 'var(--cth-ink)' }}>{capital(n)}</b> {more}</span>)}</div>;
 }
 function Apart({ list, w }: { list?: Money[]; w: Words }) {
   const { t } = useTranslation();
   return list?.length ? <span style={sub}>{t('kpis.apart', { list: w.list(list.map(w.money)) })}</span> : null;
 }
 
-export function KpiTile(p: CardProps & { span: number }) {
-  const { t } = useTranslation();
-  const title = headline(p.card, t, p.w, p.period);
+/** The title, the (i) right after its last word, and Hide. */
+function Title({ p, as: As = 'h3' }: { p: CardProps; as?: 'h3' | 'span' }) {
+  const { t, i18n } = useTranslation();
+  const title = headline(p.card, t, p.w, p.period, i18n.language);
   return (
-    <article className={`cth-kpi-card${p.lead ? ' cth-kpi-card-lead' : ''}`} style={{ '--span': p.span } as CSSProperties}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
-        <h3 dir="auto" style={{ margin: 0, minWidth: 0, fontSize: 15, lineHeight: '21px', fontWeight: 600, textWrap: 'balance', overflowWrap: 'anywhere' } as CSSProperties}>{title}</h3>
-        <span style={{ marginTop: 2 }}><InfoTip text={howCounted(p.card, t)} /></span>
-        {p.onHide && <button type="button" className="cth-kpi-hide" aria-label={t('kpis.hideAria', { name: title })} onClick={() => p.onHide!(p.card.id)}>{t('kpis.hide')}</button>}
-      </div>
+    <div className="cth-kpi-title">
+      <div style={{ minWidth: 0 }}><As dir="auto">{title}</As>{'\u00A0'}<InfoTip text={howCounted(p.card, t)} />{As === 'span' && <Body {...p} />}</div>
+      {p.onHide && <button type="button" className="cth-kpi-hide" aria-label={t('kpis.hideAria', { name: title })} onClick={() => p.onHide!(p.card.id)}>{t('kpis.hide')}</button>}
+    </div>
+  );
+}
+
+export function KpiTile(p: CardProps) {
+  return (
+    <article className={`cth-kpi-card${p.lead ? ' cth-kpi-card-lead' : ''}`}>
+      <Title p={p} />
       <Body {...p} />
+    </article>
+  );
+}
+
+/** The KPIs that are only a sentence, together: a card each would stand empty. */
+export function KnowTile({ cards, ...p }: Omit<CardProps, 'card' | 'lead'> & { cards: KpiCard[] }) {
+  const { t } = useTranslation();
+  return (
+    <article className="cth-kpi-card">
+      <h3>{t('kpis.goodToKnow')}</h3>
+      <div className="cth-kpi-know">{cards.map((c) => <Title key={c.id} p={{ ...p, card: c }} as="span" />)}</div>
     </article>
   );
 }

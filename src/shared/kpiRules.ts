@@ -83,6 +83,7 @@ export function lookAgainNote(works: readonly Work[], got: readonly string[], wa
       ...(own.length ? [`You named ${own.map((x) => `"${x}"`).join(' and ')} yourself. When a kind in the list below can hold the same, move it there now with "rename": { "from": "<your name>", "to": "<the listed name>" }, and follow only the listed one: one thing that happened is one entry of one kind, never counted under two names.`] : []),
       ...(sent.length ? [`What the app has, by id. Never send one of these again under another id. When one thing is in this list twice, take one out: "remove": ["<id>"].\n${sent.map((x) => `- ${x}`).join('\n')}`] : []),
       `You follow: ${watch.join(', ')}. When something in this list is also your work and the owner would want to see it, follow it too and send what exists:\n${kindLines(works)}`,
+      'Then look at all of it once, as the owner would. If something stands out that they would want to know, send one learned note, and when they could do something about it, a tip too: the one step to take, in their words ("Send the May offer again: it brought the most orders"). Rest each on the facts or readings behind it, by id. Only what these numbers show, never a guess at the cause. When nothing stands out, send none.',
       'When all of it is in, send "watch" once more, the whole list, also when nothing was missing: that tells the app your numbers are complete. Ask nobody for anything. This needs no other reply.'
     ].join('\n\n')
   };

@@ -484,7 +484,8 @@ moving, and brings you only the decisions that need you.
   ([plan](designs/role-kpis.md)). Pick a department, then one agent when it has several, and see the work they handle: sales this quarter by
   month, who is late to reorder, quotes waiting, who owes you, bills and renewals by their date, open
   requests, unhappy customers, emails that wait for an answer, meetings ahead, stock, problems and
-  more. Every KPI is on the page. The first page is the whole company. Pick this week, month, quarter or year.
+  more. Every KPI is on its department's page. The first page is the whole company on one screen: a row for each
+  department with its main number, its months in color and what is open now. Click a row to open the department. Pick this week, month, quarter or year.
   - What shows depends on the work a member really does (Sales and Marketing in one member shows
     both), your business and the facts your office has. No CRM, email or target is needed: tell
     Michael "Lee paid 1,200" and it counts. A number your office thinks of itself, such as cakes
@@ -495,7 +496,7 @@ moving, and brings you only the decisions that need you.
     something you can do, and what the team learned. A chart that adds nothing is left out. Hide any
     KPI. An office with less than three months to show gets its growth week by week, new customers
     included. It only shows: no cards, no alerts, and nobody asks you for a missing number.
-  - While a member's earlier work is not in yet, the page says so. Members are asked one after another,
+  - While a member's earlier work is not in yet, a small label at the top says so ("Still collecting from Ryan"). Members are asked one after another,
     the one whose page is open first.
   - The app keeps it up to date once a week ("Update the KPIs" in Schedules, on by default), and
     each member decides once, from its own job, what is worth following, then sends what it already
