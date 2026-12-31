@@ -82,10 +82,10 @@ export const SHOW_GITHUB = true;
 export const SHOW_LOCAL_GIT = true;
 
 /** People and areas in Settings (docs/designs/office-for-several-people.md,
- *  step 1): who runs which agents and who can view them. Off in a release until
- *  people can join from their own computers, since until then it changes
- *  nothing; Settings shows it in a dev run. */
-export const SHOW_PEOPLE = false;
+ *  step 1): who runs which agents, who can view them, and people joining from
+ *  their own computers. On in releases since 0.7.8 (owner, 2026-12-31). Off
+ *  hides it all there, and setup no longer offers Join an office. */
+export const SHOW_PEOPLE = true;
 
 /** The relay, for people who work from outside the office (relay/README.md;
  *  step 9 of the same design). Online since 2026-12-29. An office contacts it

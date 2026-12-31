@@ -18,7 +18,8 @@ const cases = JSON.parse(process.env.PLACE_CASES || 'null') || {
   region: ['country=Ukraine&city=Kyiv', [['wait(800)'], ["type('State', 'Kyiv')", "press('Save the address')"]]],
   moved: ['country=United States&region=Texas&city=Austin', [[`save(${address({ city: 'Havana', country: 'Cuba' })})`], ['quit()']]],
   setup: ['setup=1', [
-    ["type('City', 'Dublin')", "type('Country', 'Ir', false)"], ["type('Country', 'Ireland', false)"],
+    // A new computer is first asked whose office this is.
+    ["press('Set up my business')", "type('City', 'Dublin')", "type('Country', 'Ir', false)"], ["type('Country', 'Ireland', false)"],
     ["type('City', 'Havana')", "type('Country', 'Cuba')", "press('Next')"],
     ["type('State', 'Illinois')", "type('Country', 'United States')"],
     ["type('City', 'Kyiv')", "type('State', '')", "type('Country', 'Ukraine')", "press('Next')"],

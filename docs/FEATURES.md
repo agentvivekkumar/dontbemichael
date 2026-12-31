@@ -1,6 +1,6 @@
 # Don't Be Michael: features and changes
 
-Everything the app does today, and every release that got it here (0.0.1 to 0.7.7). Part 1 is
+Everything the app does today, and every release that got it here (0.0.1 to 0.7.8). Part 1 is
 written to be lifted onto the GitHub page and the website as it is; Part 2 is the full list, release
 by release.
 
@@ -440,7 +440,25 @@ moving, and brings you only the decisions that need you.
   as written. Words a question says are on a page of your own website that it links count as public
   too; pages on other sites, such as your LinkedIn profile, do not.
 
-### 7. An office you can watch
+### 7. One office for several people
+- The people you work with open your office from their own computer. In Settings, People, add a
+  person, pick the areas they run and the ones they can only view, and send them an invite code. Areas
+  come filled in from your agents' departments.
+- They see your actual office with only their part of it: the floor, Needs you, Tasks, files, the
+  schedule, Pulse without costs, and their own conversation with Michael, which you can read. What they
+  may not see is not there at all.
+- Still one office, one team and one Michael, on your computer. It checks every request, and it has to
+  be on with the app open.
+- Cards from the agents a person runs wait for them, and you see one line that says how many. Money,
+  anything suspicious, hiring and commands outside an agent's limits stay yours. Decisions lists who
+  decided what.
+- What passes between two people's areas is checked first, and what one may not share waits for you.
+- They connect on the office's own network. From outside only if you allow that person, through a
+  relay that passes on encrypted data it can't read. Sign out ends their access at once.
+- The office needs a Mac, or a Linux computer with bubblewrap and socat; people can join from Windows
+  too. It is for people you trust: it stops accidents and curiosity, not someone set on getting in.
+
+### 8. An office you can watch
 - A pod for each department around Michael's glass office, each with a plate in front of the
   chairs naming its department (Finance, Sales, HR and so on), and every team member with a
   signature prop on their desk and as their avatar. The monitors are clear glass, tinted with
@@ -497,7 +515,7 @@ moving, and brings you only the decisions that need you.
   featured by GAACC. Pressing Send is your permission to publish; ask any time and we take it down.
   After a month of work, Pulse invites you once.
 
-### 8. Built for small business owners
+### 9. Built for small business owners
 - Setup by kind of business: restaurant and food, retail, professional services, home services,
   SaaS and consulting, or anything else. Each comes with a suggested team. When the kind is broad or
   none fits, you pick your industry from a list of 27. When none fits and we have a team for that
@@ -585,6 +603,22 @@ moving, and brings you only the decisions that need you.
   as a picture, and a part you select pastes as clean as the whole, in light or dark mode.
 
 ## Part 2: Every change, release by release
+
+### 0.7.8 (2026-12-31)
+
+- People you work with can join your office from their own computer, with an invite code and a six digit
+  number you both see. Settings, People says who runs and who can only view which agents.
+- An employee's app is the actual office, limited to what they may see. They can report a problem too.
+- Cards wait for the person whose agents they come from. Money and anything suspicious stay the owner's.
+- Working from outside the office, person by person, through our relay.
+- Decisions, a record of who decided what, that no agent can open.
+- A new install asks first: Set up my business, or Join an office.
+- Nobody can be invited to an office on Windows, or on Linux without a working bubblewrap and socat, since
+  the agents can't be kept apart there. The screen says so.
+- An email or invite to someone outside the business with a password, key, card number, government ID or
+  access code waits for the owner's yes, also when it sits in a link. The privacy filter knows more keys by their exact shape.
+- Every background check gives a slow Claude about 50 seconds to start.
+- A held calendar invite shows its place once, and asking again shows what the event holds now.
 
 ### 0.7.7 (2026-12-31)
 

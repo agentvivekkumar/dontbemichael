@@ -1,5 +1,5 @@
-- **Long questions open wide, with your answers beside them.**
-- Research can hand a public file to a teammate.
-- An HTML file opens as a page.
-- Waiting is not a loop, and one yes is enough.
-- Files reach teammates if the app is in your home folder.
+- **People you work with can open your office.**
+- You pick what each person runs or only views.
+- Each person decides for their own agents.
+- From outside the office, only if you allow it.
+- A password in an email waits for your yes.

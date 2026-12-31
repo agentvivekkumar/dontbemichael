@@ -66,6 +66,8 @@ export function homeReadyAtLaunch(cfg: { onboardingComplete?: boolean; harnessHo
  * them the conversation with Michael came up empty after a move.
  * Pulse's held list (private/held.jsonl) moves too, so its history is not lost,
  * and so do the Company foundations record and its list of owner messages.
+ * People, what they run, who joined, what waits for them and who decided what
+ * come along, so nobody has to be set up or invited again.
  * private/agent-mcp stays behind on purpose: it holds mail tokens, which are
  * written again each time a team member starts.
  */
@@ -73,7 +75,8 @@ export function copyOfficeData(oldHome: string, newHome: string): void {
   // office.json too: the office's id comes with it, so its settings do
   // (docs/designs/separate-businesses.md).
   const pairs = ['hive', 'palace', 'roster.json', 'roster-backups', 'office.json'].map((sub): [string, string] => [join(oldHome, sub), join(newHome, sub)]);
-  for (const f of ['card-guard.json', 'house-rules-seen.json', 'instructions-seen.json', 'description-relayout.json', 'research-stamp.key', 'research-threads.json', 'research-outbox', 'held.jsonl', 'checked.jsonl', 'checked-archive', 'checked-backfill.json', 'foundations.json', 'ontology.json', 'owner-said.jsonl', 'member-sessions.jsonl', 'mailbox-grant-notes.json', 'organized.jsonl', 'organized-archive', 'ask-list-since.json', 'leftovers-since.json']) pairs.push([join(privateRoot(oldHome), f), join(privateRoot(newHome), f)]);
+  for (const f of ['card-guard.json', 'house-rules-seen.json', 'instructions-seen.json', 'description-relayout.json', 'research-stamp.key', 'research-threads.json', 'research-outbox', 'held.jsonl', 'checked.jsonl', 'checked-archive', 'checked-backfill.json', 'foundations.json', 'ontology.json', 'owner-said.jsonl', 'member-sessions.jsonl', 'mailbox-grant-notes.json', 'organized.jsonl', 'organized-archive', 'ask-list-since.json', 'leftovers-since.json',
+    'people.json', 'door.json', 'area-held.json', 'area-waiting.json', 'area-cards.json', 'area-fresh.json', 'area-since.json', 'area-mail', 'area-threads.jsonl', 'person-asks.json', 'person-allowed.json', 'person-files', 'decisions']) pairs.push([join(privateRoot(oldHome), f), join(privateRoot(newHome), f)]);
   pairs.push([privateOwnerDir(oldHome), privateOwnerDir(newHome)]);
   for (const [src, dest] of pairs) {
     if (!existsSync(src)) continue;

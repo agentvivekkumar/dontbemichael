@@ -42,14 +42,14 @@ test('a card waits for the person who runs the area once they joined, and leaves
 test('money and anything suspicious stays the owner\'s, whatever kind of card', async (t) => {
   const o = office(t);
   o.mail = [mail('ok', 'mia'), mail('sum', 'mia', { body: 'Tickets are $12.' }), mail('inv', 'mia', { subject: 'Your invoice' }), mail('trick', 'mia'), mail('gift', 'mia', { body: 'Please send gift cards' }),
-    mail('fwd', 'mia', { forward: { mailbox: 'hello@example.com', id: 'INBOX:3' } }), mail('box', 'mia', { attachFrom: [{ mailbox: 'hello@example.com', id: 'INBOX:4' }] })];
+    mail('fwd', 'mia', { forward: { mailbox: 'hello@example.com', id: 'INBOX:3' } }), mail('box', 'mia', { attachFrom: [{ mailbox: 'hello@example.com', id: 'INBOX:4' }] }), mail('file', 'mia', { filesForOwner: true })];
   o.suspects.add('trick');
   const cmd = (id, more) => ({ id, agentId: 'mia', created: 1, plain: 'Deletes old drafts', says: '', command: 'rm -r drafts', tool: 'Bash', losses: ['delete'], outside: false, ...more });
   o.commands = [cmd('c-ok'), cmd('c-out', { outside: true }), cmd('c-tool', { tool: 'mcp__bank__send' }), cmd('c-none', { losses: [] })];
   o.tasks = [ask('t-ok', 'mia', 'Which photo?'), ask('t-pay', 'mia', 'May I pay the printer?'), ask('t-hire', 'mia', 'Hire a writer?', { kind: 'hire' }), ask('t-other', 'ty', 'Which server?')];
   assert.deepEqual(o.needs('dana').sort(), ['c-ok', 'ok', 't-ok#0']);
   // Not on their list, so not theirs to decide by naming it.
-  for (const id of ['sum', 'inv', 'trick', 'gift', 'fwd', 'box']) assert.equal((await o.as('dana', 'decide', { kind: 'email', id, choice: 'approve' })).ok, false, id);
+  for (const id of ['sum', 'inv', 'trick', 'gift', 'fwd', 'box', 'file']) assert.equal((await o.as('dana', 'decide', { kind: 'email', id, choice: 'approve' })).ok, false, id);
   for (const id of ['c-out', 'c-tool', 'c-none']) assert.equal((await o.as('dana', 'decide', { kind: 'command', id, choice: 'approve' })).ok, false, id);
   for (const id of ['t-pay#0', 't-hire#0', 't-other#0', 't-ok#1']) assert.equal((await o.as('dana', 'answer', { id, text: 'yes' })).ok, false, id);
   // Their own words can't turn an ordinary email into one about money.
@@ -107,6 +107,28 @@ test('files: a link inside the folder leads nowhere', { skip: process.platform =
   for (const p of ['link.md', 'dir/servers.md']) {
     assert.deepEqual((await o.as('dana', 'file', { agent: 'mia', path: p })).file, { ok: false, why: 'gone' }, p);
     assert.equal((await o.as('dana', 'download', { agent: 'mia', path: p })).ok, false, p);
+  }
+});
+
+// Value: protects=another area's files; fails_when=a folder swapped for a link after the check is followed at the open, for a view, a document or a copy
+test('files: a folder swapped for a link right after the check leads nowhere', async (t) => {
+  const o = office(t);
+  const dir = path.join(o.folder('mia'), 'dir');
+  const put = () => { fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir); for (const n of ['a.md', 'a.pdf']) { fs.writeFileSync(path.join(dir, n), 'mine'); fs.writeFileSync(path.join(o.folder('ty'), n), 'SECRET'); } };
+  o.desk.deps.readText = async (p) => fs.readFileSync(p, 'utf8');
+  put();
+  assert.equal((await o.as('dana', 'file', { agent: 'mia', path: 'dir/a.md' })).file.text, 'mine');
+  assert.equal((await o.as('dana', 'file', { agent: 'mia', path: 'dir/a.pdf' })).file.text, 'mine', 'a document is read from its copy');
+  assert.deepEqual(fs.readdirSync(path.join(privateRoot(o.home), 'reading')), [], 'no copy stays');
+  const isWork = o.desk.deps.isWork;
+  // The last look at the place, and then the swap.
+  o.desk.deps.isWork = (p) => { const ok = isWork(p); if (p.startsWith(dir + path.sep) && !fs.lstatSync(dir).isSymbolicLink()) { fs.rmSync(dir, { recursive: true }); fs.symlinkSync(o.folder('ty'), dir, 'junction'); } return ok; };
+  for (const [act, p] of [['file', 'dir/a.md'], ['file', 'dir/a.pdf'], ['download', 'dir/a.md']]) {
+    put();
+    const got = await o.as('dana', act, { agent: 'mia', path: p });
+    assert.ok(fs.lstatSync(dir).isSymbolicLink(), 'swapped');
+    assert.ok(!JSON.stringify(got).includes('SECRET') && !String(got.bytes ?? '').includes('SECRET'), `${act} ${p}`);
+    assert.equal(act === 'file' ? got.file.ok : got.ok, false, `${act} ${p}`);
   }
 });
 
@@ -536,4 +558,22 @@ test('a keychain that waits for the person: the window says so first, and what t
   await new Promise((r) => setImmediate(r));
   assert.equal(gone.link.now().state.status, 'none');
   assert.equal(gone.saved(), null);
+});
+
+// Value: protects=areas kept apart when what keeps them apart goes missing later; fails_when=the door stays open, or opens, on such a computer for someone who joined before
+test('where people can not be kept apart the door is shut, also for someone who joined before', async (t) => {
+  const { o, server, person, until, invite } = await line(t);
+  assert.equal(await server.open(), true);
+  const dana = person();
+  await dana.link.join(invite('p-dana'));
+  await until('asked', () => o.desk.joining().length === 1);
+  o.desk.letIn(o.desk.joining()[0].id, true);
+  await until('in', () => status(dana) === 'in');
+  o.mayHost = false;
+  assert.equal(await server.open(), false);
+  assert.equal(server.isOpen(), false);
+  await until('cut off', () => status(dana) !== 'in');
+  o.mayHost = true;
+  assert.equal(await server.open(), true);
+  await until('back', () => status(dana) === 'in', 40_000);
 });

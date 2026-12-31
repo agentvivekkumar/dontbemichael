@@ -73,7 +73,7 @@ const group: CSSProperties = { ...panelStyle, gap: 10 };
 // the model agents run on, how much they do alone and the limits that stop them.
 export type Section = 'General' | 'Company profile' | 'People' | 'Prerequisites' | 'Agents' | 'Connections' | 'Research & privacy' | 'Memory & Knowledge';
 const VISIBLE_SECTIONS: Section[] = ['General', 'Company profile', 'Prerequisites', 'Agents', 'Connections', 'Research & privacy', 'Memory & Knowledge'];
-// People and areas: in a dev run only until people can join (buildFeatures.ts).
+// People and areas: who runs what, and who may join (buildFeatures.ts).
 if (SHOW_PEOPLE || import.meta.hot) VISIBLE_SECTIONS.splice(2, 0, 'People');
 /** i18n key for each nav section's label — the Section values themselves stay
  *  as stable identifiers (tab state, deep links). */

@@ -84,6 +84,8 @@ import { kindOf } from '../shared/askFiles';
 import { parseRoleLine, workStyleBody } from '../shared/agentProfile';
 import type { PulseView } from '../shared/pulseView';
 import { DoorDesk, withAnswer } from './doorDesk';
+import { cantHost, type CantHost } from './doorHost';
+import { dropCopies, readBytes } from './steadyFile';
 import { DoorServer } from './doorServer';
 import { RelayWait } from './relayWire';
 import { localNets } from './doorWire';
@@ -1958,6 +1960,7 @@ const doorServer: DoorServer = new DoorServer({
     doorDesk.save({ secret: safeStorage.encryptString(key.toString('hex')).toString('base64') }, true);
     return key;
   },
+  mayHost: async () => !(await cantHost({ platform: process.platform })),
   port: () => doorDesk.read().port,
   keepPort: (port) => doorDesk.save({ port }, true),
   log: (e) => { try { hive.appendLog(e); } catch { /* best effort */ } }
@@ -1973,6 +1976,9 @@ function doorSync(): void {
   try { if (doorDesk.inUse()) { doorServer.recheck(); void doorServer.open().then((on) => relayWait.sync(on && doorServer.isOpen() ? doorDesk.meetings() : [])).catch((e) => console.error('[door] outside', e)); } else { relayWait.close(); void doorServer.close(); } } catch (e) { console.error('[door] sync', e); doorServer.recheck(); }
 }
 app.on('will-quit', () => { relayWait.close(); void doorServer.close(); });
+// On Linux what keeps people apart is separate software, which can go while
+// the office is open.
+if (process.platform === 'linux') setInterval(doorSync, 5 * 60_000).unref();
 /** Waits for the person who runs its area, so not on the owner's list. */
 function elsewhere(kind: OfficeNeed['kind'], id: string): boolean {
   if (!peopleOn()) return false;
@@ -2369,6 +2375,11 @@ async function documentText(path: string, limitMs?: number, display = false): Pr
 
 /** A saved attachment's text, within a minute so the save answers in time. */
 const attachmentText = (path: string): Promise<string | null> => documentText(path, 60_000);
+/** The text of a document that goes with an email, from a private copy. */
+async function outgoingText(f: { name: string; bytes: Buffer }): Promise<string | null> {
+  const home = readConfig().harnessHome;
+  return home ? readBytes(expandTilde(home), f.name, f.bytes, (copy) => documentText(copy, 20_000)) : null;
+}
 
 const integrationBroker = new IntegrationBroker({
   getRecord: integrations.getRecord,
@@ -2419,7 +2430,7 @@ const integrationBroker = new IntegrationBroker({
     log: (line) => console.log(line)
   }, agentId, op, body) : undefined,
   google: SHOW_GOOGLE ? (agentId, op, body) => handleGoogleRequest(googleRequestDeps(), agentId, op, body) : undefined,
-  mail: SHOW_MAILBOXES ? (agentId, op, body) => handleMailRequest(mailService, { outgoing: outgoingFiles, memberFolder: attachmentFolder, documentText: attachmentText, getConfig: () => readConfig(), audit: (event) => { try { hive.appendLog(event); } catch { /* best-effort */ } }, organized: (moved) => hive.recordOrganized(moved), proposals: mailApprovals, fitCheck: standingFit, ...(replyChecker ? { replyCheck: replyChecker } : {}), present: memberPresent, log: (line) => console.log(line), tellMichael: (subject, text) => { if (hive.enabled()) hive.send({ to: hiveGodId(), act: 'inform', subject, body: text }, 'mail'); }, holds: mailHolds, isMichael: (id) => id === hiveGodId() || id === 'god', michaelName: () => foundationsNameOf(hiveGodId()), agentName: (id) => foundationsNameOf(id) }, agentId, op, body) : undefined
+  mail: SHOW_MAILBOXES ? (agentId, op, body) => handleMailRequest(mailService, { outgoing: outgoingFiles, memberFolder: attachmentFolder, documentText: attachmentText, fileText: outgoingText, getConfig: () => readConfig(), audit: (event) => { try { hive.appendLog(event); } catch { /* best-effort */ } }, organized: (moved) => hive.recordOrganized(moved), proposals: mailApprovals, fitCheck: standingFit, ...(replyChecker ? { replyCheck: replyChecker } : {}), present: memberPresent, log: (line) => console.log(line), tellMichael: (subject, text) => { if (hive.enabled()) hive.send({ to: hiveGodId(), act: 'inform', subject, body: text }, 'mail'); }, holds: mailHolds, isMichael: (id) => id === hiveGodId() || id === 'god', michaelName: () => foundationsNameOf(hiveGodId()), agentName: (id) => foundationsNameOf(id) }, agentId, op, body) : undefined
 });
 
 /** Absolute path to the bundled md-git MCP server (same place as md-mail's). */
@@ -8637,11 +8648,12 @@ ipcMain.handle('door:state', (evt): DoorState => {
   if (!fromAppPage(evt) || !peopleOn()) return none;
   try { const o = doorDesk.others(); return { doors: doorDesk.doors().map((d) => (relayUrl() ? d : { ...d, outside: null })), joining: doorDesk.joining(), others: o.people, elsewhere: o.hidden.question }; } catch (e) { console.error('[door] state', e); return none; }
 });
-ipcMain.handle('door:invite', async (evt, personId: unknown): Promise<{ ok: true; code: string } | { ok: false; why: 'network' | 'windows' | 'failed' }> => {
+ipcMain.handle('door:invite', async (evt, personId: unknown): Promise<{ ok: true; code: string } | { ok: false; why: 'network' | CantHost | 'failed' }> => {
   if (!fromAppPage(evt) || !peopleOn() || typeof personId !== 'string') return { ok: false, why: 'failed' };
   try {
-    // Areas can't be kept apart there yet (no sandbox for the agents' commands).
-    if (process.platform === 'win32') return { ok: false, why: 'windows' };
+    // Areas can't be kept apart without a sandbox for the agents' commands.
+    const cant = await cantHost({ platform: process.platform });
+    if (cant) return { ok: false, why: cant };
     if (!localNets().length && !(relayUrl() && doorDesk.room(personId))) return { ok: false, why: 'network' };
     // Its key can't be read here, as after a move to another computer: a new
     // one, so everybody joins again. Never for a passing failure.
@@ -9401,6 +9413,7 @@ app.whenReady().then(() => {
   // The app's own menu, always: Electron's default carries Reload and the
   // developer tools, which are not for an office owner (owner, 2026-10-03).
   installAppMenu();
+  try { const h = readConfig().harnessHome; if (h) dropCopies(expandTilde(h)); } catch (e) { console.error('[people] copies', e); }
   doorSync();
   createWindow();
   app.on('activate', () => {

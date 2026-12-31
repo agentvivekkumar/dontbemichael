@@ -366,6 +366,9 @@ export interface MailProposal {
    *  (outgoingSecrets.ts), by kind and never the value. A card with this stays
    *  on Needs you even for a member on Can send (owner, 2026-12-31). */
   holds?: HeldKind[];
+  /** An attached file holds the same, or is a document that can't be read:
+   *  only the owner decides its card, never another person in the office. */
+  filesForOwner?: boolean;
   /** The parts of the messages this reply answers, as the app's check found
    *  them, for the owner's card (docs/designs/mixed-topic-messages.md). */
   parts?: ReplyPart[];

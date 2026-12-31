@@ -13,7 +13,7 @@
  *  - Everything refused is refused the same way, whatever the reason.
  */
 import { createHash, randomBytes } from 'node:crypto';
-import { closeSync, constants, fstatSync, lstatSync, mkdirSync, readFileSync, readSync, readdirSync, realpathSync } from 'node:fs';
+import { lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, extname, isAbsolute, join, normalize, relative, sep } from 'node:path';
 import { privateRoot } from '../shared/agentPrivatePaths';
@@ -41,7 +41,7 @@ import type { PulseView } from '../shared/pulseView';
 import { isPeriod, type Period } from '../shared/teamPerformance';
 import type { DeskAgent } from './areaDesk';
 import { writeFileAtomic } from './atomicFile';
-import { openNoFollow } from './noFollow';
+import { readCopy, readInPlace } from './steadyFile';
 import { FILE_MAX, checkNumber, isSalt, newCode, newSalt, promiseOf, writeInvite } from './doorWire';
 import { newRoomSecret, roomOf, type Meeting } from './relayWire';
 
@@ -368,7 +368,7 @@ export class DoorDesk {
       // One held for a password, card, ID or code is the owner's to decide.
       // An email it passes on, or files it takes from the mailbox, hold words
       // nobody here has read.
-      add(p.agentId, !!p.holds?.length || !!p.forward || !!p.attachFrom?.length || aboutMoney(...says) || looksSuspicious(...says) || this.deps.suspectMail(p), () => mailNeed(p, this.deps.address?.(p.mailbox) ?? p.mailbox));
+      add(p.agentId, !!p.holds?.length || !!p.filesForOwner || !!p.forward || !!p.attachFrom?.length || aboutMoney(...says) || looksSuspicious(...says) || this.deps.suspectMail(p), () => mailNeed(p, this.deps.address?.(p.mailbox) ?? p.mailbox));
     }
     for (const h of this.deps.github()) {
       const input = textIn(h.input);
@@ -587,27 +587,16 @@ export class DoorDesk {
     const at = [...theirs].sort((a, b) => Number(first.includes(b.id)) - Number(first.includes(a.id))).find((f) => this.fileFor(personId, 'readFiles', f.id, rel, all));
     return at ? { agent: at.id, path: rel } : null;
   }
-  private readFile(path: string, max: number): Buffer | null {
-    let fd: number | null = null;
-    try {
-      fd = openNoFollow(path, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
-      const s = fstatSync(fd);
-      if (!s.isFile() || s.size > max) return null;
-      const bytes = Buffer.alloc(s.size);
-      let at = 0;
-      while (at < bytes.length) { const n = readSync(fd, bytes, at, bytes.length - at, at); if (!n) break; at += n; }
-      return bytes.subarray(0, at);
-    } catch { return null; } finally { if (fd !== null) closeSync(fd); }
-  }
   private async fileView(path: string): Promise<OfficeFileView> {
     const ext = extname(path).toLowerCase();
     if (IMAGES[ext]) {
-      const b = this.readFile(path, IMAGE_MAX);
+      const b = readInPlace(path, IMAGE_MAX);
       return b ? { ok: true, kind: 'image', data: b.toString('base64'), type: IMAGES[ext] } : { ok: false, why: 'tooBig' };
     }
     const md = ext === '.md' || ext === '.markdown';
     if (!md && !TEXT.has(ext) && !TEXT_CODE_EXTENSIONS.has(ext.slice(1)) && !DOCS.has(ext)) return { ok: false, why: 'cantShow' };
-    const text = DOCS.has(ext) ? await this.deps.readText(path) : this.readFile(path, 5 * 1024 * 1024)?.toString('utf8') ?? null;
+    const home = this.deps.home();
+    const text = DOCS.has(ext) ? home && await readCopy(home, path, FILE_MAX, this.deps.readText) : readInPlace(path, 5 * 1024 * 1024)?.toString('utf8') ?? null;
     return text === null ? { ok: false, why: 'cantShow' } : { ok: true, kind: md ? 'markdown' : 'text', text: text.slice(0, TEXT_SHOWN), cut: text.length > TEXT_SHOWN };
   }
 
@@ -698,7 +687,7 @@ export class DoorDesk {
       case 'pulse': return yes({ pulse: this.pulse(org, me.id, isPeriod(m.period) ? m.period : 'this-week', m.compare === true) });
       case 'download': {
         const path = this.fileFor(me.id, 'downloadFiles', str(m.agent, 80), str(m.path, 2000));
-        const bytes = path && this.readFile(path, FILE_MAX);
+        const bytes = path && readInPlace(path, FILE_MAX);
         return path && bytes ? { head: { ok: true, name: basename(path), size: bytes.length }, bytes } : { head: { ok: false, why: 'gone' } };
       }
       case 'attachment': {

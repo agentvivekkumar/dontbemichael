@@ -82,9 +82,9 @@ test('the form says in plain words what the person gets before it is saved', () 
   assert.doesNotMatch(alex.split('Can view')[0], /\|Marketing\|/, 'an area someone else runs is not offered');
 });
 
-test('a release hides it, and only the app window may change it', () => {
+test('a release shows it, and only the app window may change it', () => {
   const read = (p) => fs.readFileSync(path.resolve(__dirname, '..', p), 'utf8');
-  assert.equal(loadTs('src/shared/buildFeatures.ts').SHOW_PEOPLE, false);
+  assert.equal(loadTs('src/shared/buildFeatures.ts').SHOW_PEOPLE, true);
   assert.match(read('src/renderer/src/components/SettingsModal.tsx'), /if \(SHOW_PEOPLE \|\| import\.meta\.hot\) VISIBLE_SECTIONS\.splice/);
   const main = read('src/main/index.ts');
   assert.match(main, /const peopleCall = [\s\S]{0,200}?if \(!fromAppPage\(evt\)\) return/);

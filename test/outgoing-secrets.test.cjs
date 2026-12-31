@@ -60,7 +60,7 @@ function office(t, { parent } = {}) {
   const outgoing = { read: async () => ({ ok: true, files: [{ ...item, bytes: Buffer.from('abc') }] }), keep: () => ({ key: 'k', items: [item] }), settled: () => {}, drop: () => {} };
   const deps = { getConfig: () => cfg, outgoing, proposals: approvals, audit: (e) => out.log.push(e), fitCheck: async () => { out.checks++; return { fits: true }; } };
   const call = (agent, op, body) => handleMailRequest(svc, deps, agent, op, body);
-  return { cfg, approvals, call, out, file };
+  return { cfg, approvals, call, out, file, deps };
 }
 
 const mail = (more = {}) => ({ mailbox: 'support', to: 'rob@client.example', subject: 'Your account', body: `Hi Rob,\nYour password is ${PASSWORD}\nThanks`, ...more });
@@ -362,4 +362,20 @@ test('an email or event held for what it holds waits for the owner, never for an
   o.mail = [mail('plain'), mail('held', { holds: ['code'] })];
   o.calendar = [event('visit'), event('heldvisit', { holds: ['code'] })];
   assert.deepEqual(o.needs('dana').sort(), ['plain', 'visit']);
+});
+
+test('an attached file that holds one keeps the card with the owner', async (t) => {
+  // Value: protects=only the owner lets a secret out, also inside a file, never another person in the office; fails_when=the card of such an email carries no mark, or a plain file marks it; why_new=0.7.8, people decide their own agents' cards; seam=fake svc
+  const o = office(t);
+  const card = async (name, bytes, text) => {
+    o.deps.outgoing = { ...o.deps.outgoing, read: async () => ({ ok: true, files: [{ name, size: bytes.length, kind: 'txt', sha256: 'x', from: `/f/${name}`, bytes }] }) };
+    o.deps.fileText = async () => text;
+    const r = await o.call('pam', 'propose', mail({ mailbox: 'ceo', subject: `File ${name} ${Math.random()}`, body: 'Attached.', attach_files: [name] }));
+    return o.approvals.get(r.body.proposal).filesForOwner;
+  };
+  assert.equal(await card('notes.txt', Buffer.from('The garden opens on Monday.')), undefined);
+  assert.equal(await card('login.txt', Buffer.from(`Admin login: bob\nPassword: ${PASSWORD}`)), true);
+  assert.equal(await card('a.pdf', Buffer.from('%PDF-1.4'), 'Terms and prices'), undefined);
+  assert.equal(await card('b.pdf', Buffer.from('%PDF-1.4'), `Card ${CARD} exp 12/27`), true);
+  assert.equal(await card('c.pdf', Buffer.from('%PDF-1.4'), null), true, 'a document that can not be read');
 });
