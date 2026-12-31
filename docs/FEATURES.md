@@ -555,6 +555,11 @@ moving, and brings you only the decisions that need you.
   Europe is running, never which one. The box never affects failure reports.
   The owner's name and public email come with it, only to contact them about the app.
   Email hello@dontbemichael.com to be removed.
+- Where the app is offered: US sanctions don't allow it for a business in Cuba, Iran, North Korea,
+  Crimea or the parts of Ukraine run by the so called Donetsk and Luhansk People's Republics. Only
+  the address the owner types is read. Setup stops there with a plain note, and an office already
+  set up shows the note and its address, with no team, schedules or mail, until the address is
+  corrected and the app opened again. A business in Ukraine adds its region.
 - Find words in an open file or email: a search box in the header marks every match, says "3 of 40"
   and steps through them. Cmd+F (Ctrl+F on Windows and Linux) goes to it, and to the search box on
   Tasks and in the Dictionary. Capitals, accents and thousands commas never matter, and a long

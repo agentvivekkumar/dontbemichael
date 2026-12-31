@@ -1652,11 +1652,24 @@
       "street": "Add the street address.",
       "city": "Add the city.",
       "country": "Add the country.",
+      "region": "For a business in Ukraine, add its region, such as Kyiv or Lviv.",
+      "heldArea": "Answer the question under the address.",
       "industryGroup": "Pick your industry.",
       "industry": "Say what you do.",
       "email": "Add a public email, like info@example.com."
     },
-    "required": "required"
+    "required": "required",
+    "heldArea": "Is the business in the part of the region run by the so called Donetsk or Luhansk People's Republic?",
+    "heldAreaYes": "Yes",
+    "heldAreaNo": "No"
+  },
+  "notServed": {
+    "title": "The app isn't offered here",
+    "body": "The app can't be used for a business in this place. US sanctions don't allow its makers to provide software or services to Cuba, Iran, North Korea, Crimea, or the parts of Ukraine run by the so called Donetsk and Luhansk People's Republics.",
+    "wrong": "If the address is wrong, correct it and save. Then close the app and open it again.",
+    "save": "Save the address",
+    "saved": "Saved. Close the app and open it again.",
+    "questions": "Questions: {{email}}"
   },
   "clearedBanner": {
     "text": "{{name}} got a fresh start {{ago}}. Nothing was lost.",

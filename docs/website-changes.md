@@ -22,6 +22,7 @@ mark it done with the date once it is live. Line numbers are from website commit
 | 19 | Same | `public/assets/office-demo.html`, `public/assets/studio-lab.html` | Copies of the app's screens; the setup step now offers this job. Make them again if they show that step | After the app release |
 | 20 | People working from outside the office ([plan](designs/office-for-several-people.md#from-outside-the-office)) | `public/privacy.html`, `public/security.html`, `public/llms.txt` | Say that this uses a relay we run at Cloudflare, only for people the owner allows; that it sees the internet addresses of both computers, when they connect and how much passes, and never what is sent; and how long Cloudflare keeps that. Any line that says nothing passes through our servers has to change | Live before the app release that has it, and before the relay is offered to anyone |
 | 21 | Electron 45 needs a newer macOS | Any page that says which Macs it runs on, `public/llms.txt`, the download page | Say it needs macOS 13 or later | With the app release that has it |
+| 22 | The app is not offered in places under full US sanctions (`src/shared/servedPlaces.ts`) | The FAQ, the download page, the terms, `public/llms.txt` | Say where the app is not offered, in the words of the note in the app, once a lawyer has checked them | With the app release that has it |
 
 ## Done
 

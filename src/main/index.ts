@@ -255,7 +255,7 @@ import { homeWallFor, repoOf } from './homeWall';
 import { FOLDER_READ_TOOLS, FOLDER_WRITE_TOOLS, folderPolicy, AGENT_TMP_DIR, agentTmpName, researchFolderPolicy, withAgentTmpWall, withGitMirrorWall, withMemberWall, withAreaWall, RESEARCH_TMP_DIR, shellTempWalls, withResearchWall, type AgentFolderPolicy, type FolderLayout, type HomeWall } from '../shared/folderAccess';
 import { sandboxNetwork } from '../shared/webAccess';
 import { businessNameMismatch, isOfficeId, legacyBusinessFolder, touchesOffice } from '../shared/officeRecord';
-import { cleanCompanyProfile, companyProfileContext, contactAnswer, industryAnswer, type CompanyProfile } from '../shared/companyProfile';
+import { cleanCompanyProfile, companyProfileContext, contactAnswer, industryAnswer, type CompanyProfile, officeMayOpen } from '../shared/companyProfile';
 import { officeIndustry } from '../shared/industries';
 import { scheduledRunBody } from '../shared/scheduleMessage';
 import { OFFICE_OPEN_SUBJECT, officeClosedInLog, officeOpenBody } from '../shared/officeOpen';
@@ -1967,7 +1967,7 @@ const relayWait: RelayWait = new RelayWait({ relay: relayUrl, took: (line, perso
 /** Listen while someone has joined or is invited, and cut off whoever may not
  *  be here any more. */
 function doorSync(): void {
-  if (!peopleOn()) return;
+  if (!peopleOn() || officeHeld) return;
   try { if (doorDesk.inUse()) { doorServer.recheck(); void doorServer.open().then((on) => relayWait.sync(on && doorServer.isOpen() ? doorDesk.meetings() : [])).catch((e) => console.error('[door] outside', e)); } else { relayWait.close(); void doorServer.close(); } } catch (e) { console.error('[door] sync', e); doorServer.recheck(); }
 }
 app.on('will-quit', () => { relayWait.close(); void doorServer.close(); });
@@ -4542,6 +4542,7 @@ ipcMain.handle('pty:spawn', async (evt, opts: AgentSpawnOptions) => {
   }
   // Record the spawning window as the PTY's owner so its output routes ONLY back
   // to that floor, then run the shared spawn core.
+  if (officeHeld) return { ok: false, error: 'The app is not offered at this address.' };
   const owner = BrowserWindow.fromWebContents(evt.sender)?.webContents ?? null;
   return spawnAgentCore(opts, owner);
 });
@@ -5521,6 +5522,9 @@ ipcMain.handle('config:update', (_evt, patch: Partial<HarnessConfig>) => {
   // The company profile and the foundations hold one set of facts (eng finding 6).
   if (patch && typeof patch === 'object' && 'companyProfile' in patch) { try { foundations.profileChanged(profileBefore); } catch (e) { console.error('[foundations] profile', e); } }
   if (!hiveWasEnabled && hive.enabled()) {
+    // An office found again by setup may be in a place that is not served.
+    officeHeld = !officeMayOpen(next);
+    if (officeHeld) return next;
     console.log('[hive] harnessHome configured — bootstrapping hive services');
     try { bootstrapHiveServices(); } catch (e) { console.error('[hive] bootstrap after onboarding:', e); failures.reportFailure('hive-setup', e); }
   }
@@ -5839,7 +5843,7 @@ ipcMain.handle('office:find', (_evt, path: unknown) => {
  *  uses it to decide between the floor and "we can't find your office", and
  *  Settings uses it to tell an existing office from an empty folder. */
 ipcMain.handle('config:homeStatus', (_evt, path: unknown) =>
-  homeFolderStatus(typeof path === 'string' && path ? resolve(expandTilde(path)) : readConfig().harnessHome ?? null)
+  typeof path === 'string' && path ? homeFolderStatus(resolve(expandTilde(path))) : { ...homeFolderStatus(readConfig().harnessHome ?? null), held: officeHeld }
 );
 
 /** Start an empty office in the CURRENT home path, after the old one went
@@ -9247,10 +9251,15 @@ function healthCheckPtys(reason: string, awayMs: number | null): void {
  *  power blocker, then — after a short grace for PTYs to wake their pipes —
  *  health-check the terminals. Idempotent: overlapping resume+unlock events
  *  collapse safely (clear-then-arm everywhere; at most one catch-up fire). */
+/** This office's place is not served (servedPlaces.ts): nothing of it was started.
+ *  Decided at the start and when setup finishes; only a new start lifts it. */
+let officeHeld = false;
+
 function onSystemResume(reason: string): void {
   console.log(`[power] ${reason} — re-arming scheduler, beats, router, keep-awake`);
   // A window caught loading at sleep is looked at again (bootWatchdog.ts).
   for (const dog of bootWatchdogs.values()) dog.resumed();
+  if (officeHeld) return; // waking must not start what the start held back
   try { syncMissions(); } catch (e) { console.error('[power] syncMissions on resume', e); }
   try { armAlwaysOnBeats(); } catch (e) { console.error('[power] armAlwaysOnBeats on resume', e); }
   // The hive message router (outbox→inbox drain) is a setInterval that freezes
@@ -9326,8 +9335,11 @@ app.whenReady().then(() => {
   // instead nothing touches it and the renderer asks where it went (homeFolder.ts).
   // A business just added and never opened has an empty folder: its office is
   // made now, then takes the business's own id (neverOpenedBusiness).
+  // A business in a place under full US sanctions opens no office either
+  // (homeReadyAtLaunch, servedPlaces.ts, owner, 2026-12-30).
   const firstOpen = neverOpenedBusiness(readStoredConfig());
   const homeReady = homeReadyAtLaunch(readConfig(), firstOpen);
+  officeHeld = !officeMayOpen(readConfig());
   if (homeReady) {
     // Never out of this callback: a throw here skipped createWindow below and
     // left the app running with no window, and opening it again only focused
@@ -9348,6 +9360,7 @@ app.whenReady().then(() => {
       if (businessNameMismatch(cfg, rec)) hive.appendLog({ kind: 'office-name-mismatch', officeId: rec?.id ?? null });
     } catch (e) { console.error('[office] name check:', e); }
   }
+  else if (officeHeld) console.warn('[home] the app is not offered at this address, office not opened');
   else console.warn('[home] office folder missing, waiting for the owner:', readConfig().harnessHome);
   // Survive sleep/lock. macOS freezes libuv timers during true system sleep, so a
   // locked/idle/slept Mac stops firing schedules and can wedge PTYs. On wake we

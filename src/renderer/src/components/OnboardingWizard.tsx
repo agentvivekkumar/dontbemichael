@@ -1,6 +1,8 @@
 import { useResearchName } from '@/shell/research';
 import { DEFAULT_HOME, businessHomeCandidates, numberedHomes } from '@shared/officeHome';
 import { CompanyProfileFields, localCurrency, localTimeZone } from './CompanyProfileFields';
+import { NotServedNote } from './NotServed';
+import { placeVerdict, typedVerdict } from '@shared/servedPlaces';
 import { CareQuestion } from './CareQuestion';
 import { cleanPrivacyChoices, type CareGroup, type PrivacyChoices } from '@shared/privacyRule';
 import { asksToShare, finishAnswer } from '@shared/shareInfo';
@@ -155,6 +157,12 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
     ...profileGaps
   ];
   const gapShown = (field: BusinessField) => triedBusiness && businessGaps.includes(field);
+  // Not offered in places under full US sanctions (servedPlaces.ts): setup
+  // stops on the Business step with the note, whatever else is filled in.
+  const place = cleanCompanyProfile(profile);
+  const notServed = placeVerdict(place.address, place.heldArea) === 'not-served';
+  const [typingCountry, setTypingCountry] = useState(false);
+  const noteShown = typedVerdict(place.address, place.heldArea, typingCountry) === 'not-served';
   // The same on step 2, for the public email.
   const [triedDetails, setTriedDetails] = useState(false);
   const detailGaps = missingDetailFields(cleanCompanyProfile(profile));
@@ -165,7 +173,9 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
     ceo: t('companyProfile.missing.ceo'),
     street: t('companyProfile.missing.street'),
     city: t('companyProfile.missing.city'),
+    region: t('companyProfile.missing.region'),
     country: t('companyProfile.missing.country'),
+    heldArea: t('companyProfile.missing.heldArea'),
     industryGroup: t('companyProfile.missing.industryGroup'),
     industry: t('companyProfile.missing.industry'),
     email: t('companyProfile.missing.email')
@@ -861,6 +871,7 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
                 <CompanyProfileFields
                   value={profile}
                   onChange={setProfile}
+                  onTypingCountry={setTypingCountry}
                   parts={['essentials']}
                   asks={industryAsks}
                   contact
@@ -871,6 +882,7 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
                 />
 
                 {triedBusiness && gapNote(businessGaps)}
+                {noteShown && <NotServedNote />}
               </>
             )}
 
@@ -1351,6 +1363,7 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
                       // Step 1 needs a name, a location and a business type before
                       // anything else. The button stays clickable so the owner is
                       // TOLD what's missing, rather than facing a grey button.
+                      if (step === 'business' && notServed) { document.querySelector('[data-not-served]')?.scrollIntoView({ block: 'center' }); return; }
                       if (step === 'business' && businessGaps.length > 0) {
                         setTriedBusiness(true);
                         return;

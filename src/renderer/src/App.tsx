@@ -1,4 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { NotServedScreen } from './components/NotServed';
+import { officeMayOpen } from '@shared/companyProfile';
 import { useStore, selectedAgent, ROSTER_BOOT_HOME, ACTION_CLOCKING_IN } from '@/store/store';
 import { rosterNeedsReload } from '@/store/rosterSource';
 import type { HarnessConfig } from '@/store/config';
@@ -89,7 +91,7 @@ export function App() {
   // the floor; 'missing' (moved, renamed or deleted) shows OfficeFolderMissing.
   // There is no picker on a normal launch any more: switching folders on
   // purpose lives in Settings → General (owner, 2026-09-24).
-  const [homeState, setHomeState] = useState<'checking' | 'ok' | 'missing'>('checking');
+  const [homeState, setHomeState] = useState<'checking' | 'ok' | 'missing' | 'held'>('checking');
   const hiveOpened = homeState === 'ok';
   const [settingsOpen, setSettingsOpen] = useState(false);
   /** Which tab Settings opens on. Set by a `cth:open-settings` deep link, reset
@@ -162,7 +164,8 @@ export function App() {
   // mounted: the Needs you board also shows its banner, but it unmounts when a
   // person is picked, which used to cancel the pending restore (review,
   // 2026-10-01). The hook's state is shared, so the two never double restore.
-  useRestoreTeam(config);
+  // Not before the office folder check: an office in a place not served starts nobody.
+  useRestoreTeam(hiveOpened ? config : null);
 
   // Quitting with people at work starts closing time straight away (owner,
   // 2026-09-30: no dialog; the floor shows the lights going out). The bar
@@ -264,7 +267,7 @@ export function App() {
     if (!config?.onboardingComplete || homeState !== 'checking') return;
     let alive = true;
     window.cth.homeStatus()
-      .then((st) => { if (alive) setHomeState(st.hasOffice ? 'ok' : 'missing'); })
+      .then((st) => { if (alive) setHomeState(st.held ? 'held' : st.hasOffice ? 'ok' : 'missing'); })
       // A failed check must not lock the owner out of a healthy office.
       .catch(() => { if (alive) setHomeState('ok'); });
     return () => { alive = false; };
@@ -517,8 +520,34 @@ export function App() {
     // (rosterSource.ts, rosterNeedsReload).
     return <OnboardingWizard onComplete={(next) => {
       if (rosterNeedsReload(ROSTER_BOOT_HOME, next.harnessHome)) { window.location.reload(); return; }
-      setConfig(next); setHomeState('ok');
+      setConfig(next); setHomeState(officeMayOpen(next) ? 'ok' : 'held');
     }} />;
+  }
+
+  const closingBar = (
+    <ClosingTimeBar
+      closing={closing}
+      onCancel={() => {
+        reopenAsked.current = false;
+        // Closing time starts the moment the quit is asked, so Cancel
+        // always stops it, even before its first progress event; main
+        // ignores a cancel when nothing is running.
+        if (closing?.phase !== 'error') cancelClosingTime();
+        window.cth.cancelClose();
+        setClosing(null);
+        setClosingOpen(false);
+      }}
+      // During a switch of business, the same button switches now (D20).
+      onForceQuit={() => { void (closing?.switching ? window.cth.switchNow() : window.cth.confirmClose()); }}
+      onRetry={() => { void startClosingTime(reopenAsked.current ? { relaunch: true } : undefined); }}
+    />
+  );
+
+  // Not offered in places under full US sanctions (servedPlaces.ts): the note
+  // and the address, never the office (owner, 2026-12-30). 'held': nothing of the
+  // office was started, so a corrected address opens it at the next start only.
+  if (homeState === 'held' || !officeMayOpen(config)) {
+    return <NotServedScreen config={config} held={homeState === 'held'} closingBar={closingOpen ? closingBar : null} />;
   }
 
   if (homeState === 'checking') {
@@ -651,24 +680,7 @@ export function App() {
           <div style={{ display: closingOpen || barHidden ? 'none' : 'contents' }}>
             <BottomBar />
           </div>
-          {closingOpen && (
-            <ClosingTimeBar
-              closing={closing}
-              onCancel={() => {
-                reopenAsked.current = false;
-                // Closing time starts the moment the quit is asked, so Cancel
-                // always stops it, even before its first progress event; main
-                // ignores a cancel when nothing is running.
-                if (closing?.phase !== 'error') cancelClosingTime();
-                window.cth.cancelClose();
-                setClosing(null);
-                setClosingOpen(false);
-              }}
-              // During a switch of business, the same button switches now (D20).
-              onForceQuit={() => { void (closing?.switching ? window.cth.switchNow() : window.cth.confirmClose()); }}
-              onRetry={() => { void startClosingTime(reopenAsked.current ? { relaunch: true } : undefined); }}
-            />
-          )}
+          {closingOpen && closingBar}
           {addBusiness && (
             <OnboardingWizard
               onComplete={() => setAddBusiness(null)}
