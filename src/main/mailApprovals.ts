@@ -44,6 +44,7 @@ import {
   type StandingApproval
 } from '../shared/mailProposals';
 import { localDay } from '../shared/messageView';
+import { blankHeld } from '../shared/outgoingSecrets';
 import type { SendingMode } from '../shared/mailboxes';
 import type { BirdErrorKind } from '../shared/whatsapp';
 import type { PromisedSend, ProposalStore } from './mail';
@@ -100,6 +101,10 @@ const BODY_MAX = 200_000;
 const NOTE_MAX = 2000;
 const STORE_UNREADABLE =
   'The saved mail approvals file could not be read, so nothing was saved over it. Try again; if it keeps failing, the file needs repair.';
+
+/** The email with every value that needs the owner's yes taken out, for a
+ *  message, a note or a reminder. */
+const unheld = (p: MailProposal): MailProposal => ({ ...p, subject: blankHeld(p.subject), body: blankHeld(p.body) });
 
 export class MailApprovals implements ProposalStore {
   /** The file as last read or written, with its size and time stamp then. */
@@ -229,7 +234,7 @@ export class MailApprovals implements ProposalStore {
     const gone = this.withdraw(match, reason, (p) => p.state === 'waiting' || p.state === 'approved' || p.state === 'sending');
     if (!gone.length) return 0;
     const agentId = gone[0].agentId;
-    const lines = gone.map((p) => `"${p.subject.slice(0, 80)}" to ${groupTo(p)} (${p.id})`).join('\n');
+    const lines = gone.map(unheld).map((p) => `"${p.subject.slice(0, 80)}" to ${groupTo(p)} (${p.id})`).join('\n');
     try {
       this.deps.send({ to: agentId, act: 'inform', subject: gone.length === 1 ? 'Email withdrawn' : `${gone.length} emails withdrawn`, body: `Not sent, and not to be sent another way: ${reason}\n${lines}` });
     } catch (e) { console.error('[mail] cancel message:', e); }
@@ -258,13 +263,14 @@ export class MailApprovals implements ProposalStore {
    * The owner changed a member's Sending on a mailbox it keeps (owner,
    * 2026-10-09). The member is told and its memory notes get the new rule, so
    * an older note to propose no longer wins. Can send takes its waiting emails
-   * off Ask me and hands them back to send itself; approved ones stay, and it
+   * off Ask me and hands them back to send itself, except one held for what it
+   * holds, which is the owner's to decide in every mode; approved ones stay, and it
    * may still send them by id. Draft only is withdrawn by `cancel` first.
    * `handBack` false (a paused grant, which can't send) keeps them on Ask me.
    */
   sendingChanged(agentId: string, mailbox: string, address: string, sending: SendingMode, handBack = true): void {
     const handedBack = sending === 'send' && handBack
-      ? this.withdraw({ agentId, mailbox }, `The owner set you to Can send from ${address}, so it is yours to send.`, (p) => p.state === 'waiting')
+      ? this.withdraw({ agentId, mailbox }, `The owner set you to Can send from ${address}, so it is yours to send.`, (p) => p.state === 'waiting' && !p.holds?.length)
       : [];
     try { this.deps.send({ to: agentId, ...sendingChangeMessage(address, sending, handedBack) }); } catch (e) { console.error('[mail] sending change message:', e); }
     try { this.deps.remember(agentId, sendingMemoryLine(address, sending, this.today()), `you changed Sending for mailbox ${mailbox}, ${this.today()}`); } catch { /* the change stands */ }
@@ -279,7 +285,7 @@ export class MailApprovals implements ProposalStore {
    */
   handBackCanSend(canSend: (agentId: string, mailbox: string) => string | null): number {
     const groups = new Map<string, MailProposal>();
-    for (const p of this.waiting()) groups.set(`${p.agentId}\u0000${p.mailbox}`, p);
+    for (const p of this.waiting().filter((x) => !x.holds?.length)) groups.set(`${p.agentId}\u0000${p.mailbox}`, p);
     let n = 0;
     for (const p of groups.values()) {
       const address = canSend(p.agentId, p.mailbox);
@@ -407,7 +413,7 @@ export class MailApprovals implements ProposalStore {
     const promises = readPromises(sent.promises);
     if (!promises.length) return true;
     const link = sent.messageId ? emailLinkFor(sent.mailbox, { from: `To ${sent.to.split(',')[0].trim()}`, date: new Date(this.now()).toISOString(), messageId: sent.messageId }) : null;
-    const msg = promiseMessage({ member: this.deps.agentName(sent.agentId), memberId: sent.agentId, to: sent.to, subject: sent.subject, body: sent.body, link, promises, sentAt: this.now() });
+    const msg = promiseMessage({ member: this.deps.agentName(sent.agentId), memberId: sent.agentId, to: sent.to, subject: blankHeld(sent.subject), body: blankHeld(sent.body), link, promises: promises.map(blankHeld), sentAt: this.now() });
     if (this.deps.send({ to: this.deps.godId(), ...msg }) !== false) return true;
     console.error('[mail] promises not filed: no hive');
     return false;
@@ -473,13 +479,23 @@ export class MailApprovals implements ProposalStore {
       ...(standing ? { standingId: standing.id } : {})
     };
     this.save({ proposals: list.map((x) => (x.id === id ? next : x)), ...(standing ? { standing: [...this.load().standing, standing] } : {}) });
-    const msg = decisionMessage(p, decision, edits, note, standing, removed, edits || cleared.length ? { subject, body, cleared } : undefined);
+    const told = this.told(p, { subject, body }, edits);
+    const msg = decisionMessage(told.p, decision, told.edits, note, standing, removed, edits || cleared.length ? { ...told.after, cleared } : undefined);
     try { this.deps.send({ to: p.agentId, ...msg }); } catch (e) { console.error('[mail] approval message:', e); }
     try { this.deps.onDecision?.(p.agentId, decision === 'approve' ? (edits ? 'approve-edited' : 'approve') : decision === 'changes' ? 'changes' : 'decline'); } catch { /* best-effort */ }
-    const line = memoryLine(p, decision, edits, note, this.today(), cleared);
+    const line = memoryLine(told.p, decision, told.edits, blankHeld(note), this.today(), cleared);
     if (line) { try { this.deps.remember(p.agentId, line, `you decided proposal ${p.id} on Needs you, ${this.today()}`); } catch { /* the decision stands */ } }
     if (standing) { try { this.deps.remember(p.agentId, standingMemoryLine(standing, true, this.today()), `you granted standing approval ${standing.id} on Needs you, ${this.today()}`); } catch { /* the approval stands */ } }
     return { ok: true };
+  }
+
+  /** The email and the owner's edits as the member's message and memory may say
+   *  them: with no password, card, ID or code in them (outgoing-secrets.md).
+   *  What goes out is still the version the owner approved. */
+  private told(p: MailProposal, after: { subject: string; body: string }, edits: string): { p: MailProposal; after: { subject: string; body: string }; edits: string } {
+    const clean = unheld(p);
+    const left = { subject: blankHeld(after.subject), body: blankHeld(after.body) };
+    return { p: clean, after: left, edits: edits && (describeEdits({ subject: clean.subject, body: clean.body }, left) || 'They changed a part the app leaves out of messages and notes.') };
   }
 
   /**
@@ -515,11 +531,12 @@ export class MailApprovals implements ProposalStore {
     }
     this.save({ proposals: [...list.map((x) => (x.id === p.id ? next : x)), ...children] });
     if (children.length) { try { this.deps.audit?.({ kind: 'mail-group-split', agentId: p.agentId, mailbox: p.mailbox, group: p.id, count: children.length }); } catch { /* the split stands */ } }
-    const edited = d.edits || d.cleared.length ? { subject: d.subject, body: d.body, cleared: d.cleared } : undefined;
-    const msg = decisionMessage(p, decision, d.edits, d.note, undefined, d.removed, edited, { children, removedPeople: decision === 'decline' ? [] : gone });
+    const told = this.told(p, d, d.edits);
+    const edited = d.edits || d.cleared.length ? { ...told.after, cleared: d.cleared } : undefined;
+    const msg = decisionMessage(told.p, decision, told.edits, d.note, undefined, d.removed, edited, { children, removedPeople: decision === 'decline' ? [] : gone });
     try { this.deps.send({ to: p.agentId, ...msg }); } catch (e) { console.error('[mail] approval message:', e); }
     try { this.deps.onDecision?.(p.agentId, decision === 'approve' ? (d.edits ? 'approve-edited' : 'approve') : decision === 'changes' ? 'changes' : 'decline'); } catch { /* best-effort */ }
-    const line = memoryLine(p, decision, d.edits, d.note, this.today(), d.cleared);
+    const line = memoryLine(told.p, decision, told.edits, blankHeld(d.note), this.today(), d.cleared);
     // Who the owner took off, as a count and domains only (D6).
     const off = gone.length && decision !== 'decline' ? ` They took ${gone.length} ${gone.length === 1 ? 'person' : 'people'} off (${recipientDomains(gone.map((x) => x.email).join(','))}).` : '';
     if (line) { try { this.deps.remember(p.agentId, off ? `${line.replace(/\n$/, '')}${off}\n` : line, `you decided proposal ${p.id} on Needs you, ${this.today()}`); } catch { /* the decision stands */ } }
@@ -667,11 +684,11 @@ export class MailApprovals implements ProposalStore {
       batches.set(key, [...(batches.get(key) ?? []), p]);
     }
     for (const [key, batch] of batches) {
-      const p = batch[0];
+      const p = unheld(batch[0]);
       const who = this.deps.agentName(p.agentId);
       const group = batch.length && p.group === key ? list.find((g) => g.id === key) : undefined;
       const body = group
-        ? `The owner approved ${who}'s email "${group.subject.slice(0, 120)}" to ${(group.people ?? []).length} people over an hour ago, and ${batch.length === 1 ? '1 of them has' : `${batch.length} of them have`} not gone out. Ask ${who} to send ${batch.length === 1 ? 'it' : 'each'}: send with mailbox "${p.mailbox}" and ${batch.length === 1 ? 'this' : 'its'} proposal id:\n${batch.map((c) => `- "${c.id}": ${c.to}`).join('\n')}`
+        ? `The owner approved ${who}'s email "${blankHeld(group.subject).slice(0, 120)}" to ${(group.people ?? []).length} people over an hour ago, and ${batch.length === 1 ? '1 of them has' : `${batch.length} of them have`} not gone out. Ask ${who} to send ${batch.length === 1 ? 'it' : 'each'}: send with mailbox "${p.mailbox}" and ${batch.length === 1 ? 'this' : 'its'} proposal id:\n${batch.map((c) => `- "${c.id}": ${c.to}`).join('\n')}`
         : `The owner approved ${who}'s email to ${p.to.slice(0, 200)}, "${p.subject.slice(0, 120)}", over an hour ago and it has not gone out. Ask ${who} to send it: send with mailbox "${p.mailbox}" and proposal "${p.id}".`;
       const sent = this.deps.send({ to: this.deps.godId(), act: 'request', subject: 'Approved email not sent', body });
       if (sent !== false) for (const c of batch) told.add(c.id);

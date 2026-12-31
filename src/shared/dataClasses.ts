@@ -117,7 +117,7 @@ function asciiDigit(ch: string): string {
 }
 
 /** The text as the patterns read it. */
-const readable = (text: unknown): string => (typeof text === 'string'
+export const readable = (text: unknown): string => (typeof text === 'string'
   ? text.normalize('NFKC').replace(/\p{Default_Ignorable_Code_Point}/gu, '').replace(OTHER_DIGIT, asciiDigit).replace(OTHER_HYPHEN, '-')
   : '');
 
@@ -182,7 +182,7 @@ export const FIXED_PHRASE: Record<FixedKind, string> = {
 };
 
 /** Where one fixed thing sits in the text as the patterns read it. */
-interface FixedSpan { kind: FixedKind; start: number; end: number }
+export interface FixedSpan { kind: FixedKind; start: number; end: number }
 
 /** A real card number: its length and opening digits as the card brands issue
  *  them, and Luhn. Luhn alone passes one tracking number in ten. */
@@ -252,7 +252,7 @@ function ibanSpans(t: string): Array<{ start: number; end: number }> {
   return out;
 }
 
-function fixedSpans(t: string): FixedSpan[] {
+export function fixedSpans(t: string): FixedSpan[] {
   const out: FixedSpan[] = [];
   const add = (kind: FixedKind, start: number, value: string): void => { out.push({ kind, start, end: start + value.length }); };
   const group = (kind: FixedKind, re: RegExp, ok: (v: string) => boolean = () => true): void => {

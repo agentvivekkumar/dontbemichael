@@ -7,6 +7,7 @@ import type { MailProposal } from '../shared/mailProposals';
 import type { MemberAsk } from '../shared/memberAsks';
 import type { ScheduledMission } from '../shared/missions';
 import type { AreaHeld } from '../shared/areaCheck';
+import { blankHeld } from '../shared/outgoingSecrets';
 import type { OfficePeople } from '../shared/officePeople';
 import type { ApprovedItem, DraftItem } from '../shared/ontology';
 import type { PersonAskHeld } from '../shared/personAsk';
@@ -47,9 +48,10 @@ export function describeDecisions(s: DecisionSources): Record<DecisionChannel, D
     const body = kind === 'whatsapp' ? text(edit) ?? text(e.body) : text(e.body);
     const changed = lines(text(e.subject) && e.subject !== p.subject && `Subject: ${e.subject as string}`, body && body !== p.body.trim() && body);
     return {
-      kind, did: didOf(choice), about: p.subject || p.toName || p.to,
-      saw: lines(`From ${s.agentName(p.agentId)} to ${p.to}`, p.cc && `Cc: ${p.cc}`, p.subject && `Subject: ${p.subject}`, p.files?.items.length ? `Files: ${p.files.items.map((f) => f.name).join(', ')}` : '', '', p.body),
-      wrote: lines(changed, text(note))
+      // The record keeps what was decided, never a password, card, ID or code in it.
+      kind, did: didOf(choice), about: blankHeld(p.subject) || p.toName || p.to,
+      saw: blankHeld(lines(`From ${s.agentName(p.agentId)} to ${p.to}`, p.cc && `Cc: ${p.cc}`, p.subject && `Subject: ${p.subject}`, p.files?.items.length ? `Files: ${p.files.items.map((f) => f.name).join(', ')}` : '', '', p.body)),
+      wrote: blankHeld(lines(changed, text(note)))
     };
   };
   const mission = (did: 'changed' | 'deleted'): Describe => ([arg]) => {
@@ -83,7 +85,7 @@ export function describeDecisions(s: DecisionSources): Record<DecisionChannel, D
     },
     'calendarHeld:decide': ([id, choice, note]) => {
       const h = find(s.calendar(), id);
-      return h ? { kind: 'calendar', did: didOf(choice), about: h.title, saw: lines(`${s.agentName(h.agentId)}, ${h.account}: ${h.kind}`, JSON.stringify(h.what, null, 1)), wrote: text(note) } : null;
+      return h ? { kind: 'calendar', did: didOf(choice), about: blankHeld(h.title), saw: lines(`${s.agentName(h.agentId)}, ${h.account}: ${h.kind}`, JSON.stringify(h.what, (_k, v: unknown) => (typeof v === 'string' ? blankHeld(v) : v), 1)), wrote: blankHeld(text(note) ?? '') || undefined } : null;
     },
     'memberAsks:decide': ([id, choice, note]) => {
       const a = find(s.asks(), id);
