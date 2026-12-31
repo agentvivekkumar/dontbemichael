@@ -119,7 +119,7 @@ import { backfilled, runBackfill, SENT_LOG_KINDS } from './pulseBackfill';
 import { readTeamMemory } from './teamMemory';
 import { readClaudeAccount } from './claudeAccount';
 import { detectedPlanView, planPrice } from '../shared/claudePlan';
-import { claudeProjectsRoot, projectDir, projectDirs, readContextTokens, seedSessionTranscript, resolveSessionCwd } from './transcript';
+import { claudeProjectsRoot, ownProjectDirs, projectDirs, readContextTokens, seedSessionTranscript, resolveSessionCwd } from './transcript';
 import { listIssues } from './github';
 import { AUTO_COMPACT_WINDOW_TOKENS } from '../shared/triggers';
 import { TelemetryCollector } from './telemetry';
@@ -2256,8 +2256,7 @@ function sweepOldCheckTranscripts(): void {
   if (oldCheckTranscriptsSwept) return;
   oldCheckTranscriptsSwept = true;
   const cutoff = Date.now() - 60 * 60_000;
-  for (const folder of CHECK_FOLDERS) {
-    const dir = projectDir(officeDataPath(folder));
+  for (const dir of CHECK_FOLDERS.flatMap((f) => ownProjectDirs(officeDataPath(f)))) {
     let names: string[] = [];
     try { names = readdirSync(dir); } catch { continue; }
     for (const n of names) {
@@ -2338,7 +2337,7 @@ function researchFolders(): string[] {
   const desk = researchDesk();
   // Its Claude Code conversation too: raw web pages and its own output, which
   // no one else reads (red team, third ship).
-  return [root ? join(root, 'agents', RESEARCH_ID) : '', desk ?? '', desk ? projectDir(desk) : ''].filter(Boolean);
+  return [root ? join(root, 'agents', RESEARCH_ID) : '', desk ?? '', ...(desk ? projectDirs(desk) : [])].filter(Boolean);
 }
 
 /** Where each team member started: the folder its sandbox writes, kept here
@@ -5058,8 +5057,8 @@ async function spawnAgentCore(opts: AgentSpawnOptions, owner: Electron.WebConten
       // another project: the session id is in a file agents can write, and
       // another agent's conversation holds office data (ship review).
       const resumable = isResearch
-        ? /^[\w-]{1,128}$/.test(sid) && existsSync(join(projectDir(opts.cwd), `${sid}.jsonl`))
-        : seedSessionTranscript(opts.cwd, sid, researchDesk() ? [projectDir(researchDesk()!)] : []);
+        ? /^[\w-]{1,128}$/.test(sid) && existsSync(join(projectDirs(opts.cwd)[0], `${sid}.jsonl`))
+        : seedSessionTranscript(opts.cwd, sid, researchDesk() ? projectDirs(researchDesk()!) : []);
       if (resumable) {
         args.push('--resume', sid);
         didResume = true;
@@ -7854,8 +7853,8 @@ ipcMain.handle('app:resetAll', () => {
     // Only folders outside the office folder: the hive, palace and Research's
     // desk are in its own entries, removed only when it really is an office.
     extra: [
-      ...(researchDesk() ? projectDirs(researchDesk()!) : []),
-      ...CHECK_FOLDERS.flatMap((f) => projectDirs(officeDataPath(f)))
+      ...(researchDesk() ? ownProjectDirs(researchDesk()!) : []),
+      ...CHECK_FOLDERS.flatMap((f) => ownProjectDirs(officeDataPath(f)))
     ],
     // Company knowledge the owner moved out of the app's data folder.
     knowledgeRoot: resolve(kgRoot) !== resolve(officeDataPath('knowledge')) ? kgRoot : null,
@@ -7935,7 +7934,7 @@ ipcMain.handle('app:resetMemory', async () => {
     memberIds,
     folders: memoryResetFolders(),
     sessions,
-    projectDirsOf: projectDirs,
+    projectDirsOf: (f) => (f === researchDesk() ? ownProjectDirs(f) : projectDirs(f)),
     gitTop: gitTopOf,
     research: { id: RESEARCH_ID, desk: researchDesk() },
     agyHome: join(homedir(), '.gemini', 'antigravity-cli'),

@@ -2,10 +2,10 @@ import * as pty from 'node-pty';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { resolveCommand, userShellPath } from './shellEnv';
 import { expandTilde } from './fs';
-import { projectDir, projectKey } from './transcript';
+import { projectDirs } from './transcript';
 import { lastAnsweredBy, lastAssistantText, transcriptFile } from './transcriptText';
 import { ensureKilled } from './procKill';
 import { Terminal } from '@xterm/headless';
@@ -379,10 +379,9 @@ export function runHiddenClaude(prompt: string, opts: HiddenClaudeOptions): Prom
     // Where this session's transcript lands: the throwaway folder when isolated.
     // Claude names it by the folder it finds itself in, which is the real one
     // when ours is reached through a link (issue 896).
-    const cwds = [opts.cwd];
-    try { cwds.push(realpathSync.native(opts.cwd)); } catch { /* as typed */ }
-    const sessionDirs = (): string[] => [...new Set(cwds.map((c) => (isolated ? join(isolated.dir, 'projects', projectKey(c)) : projectDir(c))))];
-    const sessionDir = (): string => { const dirs = sessionDirs(); return dirs.find((d) => existsSync(transcriptFile(d, sessionId))) ?? dirs[0]; };
+    const dirs = projectDirs(opts.cwd);
+    const sessionDirs = (): string[] => (isolated ? dirs.map((d) => join(isolated.dir, 'projects', basename(d))) : dirs);
+    const sessionDir = (): string => sessionDirs().find((d) => existsSync(transcriptFile(d, sessionId))) ?? sessionDirs()[0];
     let ptyProc: pty.IPty;
     try {
       ptyProc = pty.spawn(spawnFile, spawnArgs, {

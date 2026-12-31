@@ -2,8 +2,6 @@
 /**
  * readAgentUsage incremental-cache tests. Self-contained, no framework — run
  * with `node test/transcript-usage.test.cjs` (mirrors test/breaker.test.cjs).
- * transcript.ts + its dependency pricing.ts are transpiled with the bundled
- * `typescript` compiler.
  *
  * The breaker/cost beat calls readAgentUsage every ~30s per agent (transcript
  * fallback); it used to re-read and re-JSON.parse EVERY transcript in the
@@ -16,7 +14,6 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const ts = require('typescript');
 
 // Sandbox HOME so projectDir() maps into a throwaway dir, never the user's
 // real ~/.claude/projects. os.homedir() reads $HOME/$USERPROFILE per call.
@@ -24,15 +21,8 @@ const FAKE_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'home-'));
 process.env.HOME = FAKE_HOME;
 process.env.USERPROFILE = FAKE_HOME;
 
-const SRC = path.join(__dirname, '..', 'src', 'main');
-const out = fs.mkdtempSync(path.join(os.tmpdir(), 'transcript-'));
-for (const name of ['pricing', 'transcript']) {
-  const js = ts.transpileModule(fs.readFileSync(path.join(SRC, `${name}.ts`), 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true }
-  }).outputText;
-  fs.writeFileSync(path.join(out, `${name}.js`), js, 'utf8');
-}
-const { readAgentUsage, projectDir, __setUsageReadChunkForTest } = require(path.join(out, 'transcript.js'));
+const loadTs = require('./load-ts.cjs');
+const { readAgentUsage, projectDir, __setUsageReadChunkForTest } = loadTs('src/main/transcript.ts');
 
 /** A fake cwd whose projectDir we can write transcripts into. */
 function makeProject() {

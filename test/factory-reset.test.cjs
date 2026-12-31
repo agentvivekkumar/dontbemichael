@@ -197,8 +197,8 @@ test('app:resetAll erases the office data before it resets the config', () => {
   const erase = body.indexOf('eraseOfficeData(');
   assert.ok(erase > 0, 'the reset calls eraseOfficeData');
   assert.ok(erase < body.indexOf('\n  forgetOffice(resetOfficeId);'), 'before the config forgets the office folder');
-  assert.match(body, /\.\.\.\(researchDesk\(\) \? projectDirs\(researchDesk\(\)!\) : \[\]\),/, 'Research\'s conversation too, in either folder spelling');
-  assert.match(body, /\.\.\.CHECK_FOLDERS\.flatMap\(\(f\) => projectDirs\(officeDataPath\(f\)\)\)/);
+  assert.match(body, /\.\.\.\(researchDesk\(\) \? ownProjectDirs\(researchDesk\(\)!\) : \[\]\),/, 'Research\'s conversation too, in either folder spelling');
+  assert.match(body, /\.\.\.CHECK_FOLDERS\.flatMap\(\(f\) => ownProjectDirs\(officeDataPath\(f\)\)\)/);
   assert.match(body, /const kgRoot = knowledge\.root\(\);/, 'the knowledge store where it really is, read before the config resets');
   assert.match(body, /knowledgeRoot: resolve\(kgRoot\) !== resolve\(officeDataPath\('knowledge'\)\) \? kgRoot : null/);
   assert.ok(body.indexOf('const kgRoot') < body.indexOf('\n  forgetOffice(resetOfficeId);'));

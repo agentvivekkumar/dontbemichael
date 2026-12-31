@@ -1,6 +1,7 @@
-import { closeSync, cpSync, existsSync, fstatSync, mkdirSync, openSync, readSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { closeSync, cpSync, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { resolveCanonicalPath } from './harnessGuard';
 import { estimateCostUsd, normalizeModel } from './pricing';
 
 /** Claude Code's project key: the absolute cwd with EVERY non-alphanumeric
@@ -61,29 +62,50 @@ export function engineHistoryFile(): string {
   return path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'history.jsonl');
 }
 
-/** Every folder Claude Code may keep `cwd`'s conversations in: the current
- *  spelling and the older one, when it names a project. A reset removes both,
- *  where projectDir picks just one to read or write. */
-export function projectDirs(cwd: string): string[] {
-  const root = claudeProjectsRoot();
-  const legacyKey = legacyProjectKey(cwd);
-  const current = path.join(root, projectKey(cwd));
-  return legacyKey && legacyKey !== projectKey(cwd) ? [current, path.join(root, legacyKey)] : [current];
+/** `cwd` as the folder it really is, then as named: Claude Code names its
+ *  folder by the first, so an office reached through a link had every guard,
+ *  reset and resume looking under a name Claude never uses (issue 896). A
+ *  folder not made yet takes the real path of the ones above it. */
+function cwdSpellings(cwd: string): string[] {
+  const plain = path.normalize(cwd);
+  const named = path.dirname(plain) === plain ? plain : plain.replace(/[\\/]+$/, '');
+  const real = resolveCanonicalPath(cwd).path;
+  return real === path.resolve(cwd) ? [named] : [real, named];
 }
 
-export function projectDir(cwd: string): string {
+/** Every folder Claude Code may keep `cwd`'s conversations in, the one it uses
+ *  today first: the current spelling and the older one, when it names a
+ *  project. A reset removes all of them and a guard closes all of them, where
+ *  projectDir picks just one to read or write.
+ *
+ *  For cwd '/' the older key is the empty string, and path.join(root, '')
+ *  collapses to the projects ROOT, which holds every project rather than one.
+ *  An empty key, or one of dots only, is not a project name, so it is no
+ *  candidate at all. */
+export function projectDirs(cwd: string): string[] {
   const root = claudeProjectsRoot();
-  const current = path.join(root, projectKey(cwd));
-  if (existsSync(current)) return current;
-  // For cwd '/' the legacy key is the empty string, and path.join(root, '')
-  // collapses to the projects ROOT — which always exists, so the fallback would
-  // hand back a directory holding every project rather than one, and callers
-  // would read/seed `~/.claude/projects/<session>.jsonl`. An empty key is not a
-  // project name; treat it as no legacy candidate at all.
-  const legacyKey = legacyProjectKey(cwd);
-  if (!legacyKey) return current;
-  const legacy = path.join(root, legacyKey);
-  return existsSync(legacy) ? legacy : current;
+  const spellings = cwdSpellings(cwd);
+  const keys = [...spellings.map(projectKey), ...spellings.map(legacyProjectKey)].filter((k) => !/^\.*$/.test(k));
+  return [...new Set(keys)].map((k) => path.join(root, k));
+}
+
+/** `folder`'s conversation folders, for removing whole. One of the app's own
+ *  folders is never a link itself, so one found in its place is not followed:
+ *  it would lead the removal to another project's conversations. */
+export function ownProjectDirs(folder: string): string[] {
+  const dirs = projectDirs(folder);
+  let link = false;
+  try { link = lstatSync(folder).isSymbolicLink(); } catch { /* not there */ }
+  if (!link) return dirs;
+  const led = projectDirs(resolveCanonicalPath(folder).path);
+  return dirs.filter((d) => !led.includes(d));
+}
+
+/** The one folder to read or write: the first that is there, else the one
+ *  Claude Code will use. */
+export function projectDir(cwd: string): string {
+  const dirs = projectDirs(cwd);
+  return dirs.find((d) => existsSync(d)) ?? dirs[0];
 }
 
 /** Ensure session `<sessionId>.jsonl` exists in `cwd`'s Claude project dir so a
@@ -106,15 +128,18 @@ const VALID_SESSION_ID = /^[A-Za-z0-9_-]+$/;
 export function seedSessionTranscript(cwd: string, sessionId: string, skipDirs: string[] = []): boolean {
   try {
     if (!sessionId || !VALID_SESSION_ID.test(sessionId)) return false;
-    const target = path.join(projectDir(cwd), `${sessionId}.jsonl`);
+    // Where Claude Code will look, never an older spelling that is still there.
+    const target = path.join(projectDirs(cwd)[0], `${sessionId}.jsonl`);
     if (existsSync(target)) return true;
     const projectsRoot = claudeProjectsRoot();
     if (!existsSync(projectsRoot)) return false;
     // A project another agent may never take a conversation from (Research's,
     // full of raw web text; red team, third ship).
-    const skip = new Set(skipDirs.map((d) => path.resolve(d)));
+    // Known by any spelling: a link, or another letter case.
+    const same = (d: string): string => { const p = resolveCanonicalPath(d).path; return process.platform === 'linux' ? p : p.toLowerCase(); };
+    const skip = new Set(skipDirs.map(same));
     for (const dir of readdirSync(projectsRoot)) {
-      if (skip.has(path.resolve(projectsRoot, dir))) continue;
+      if (skip.has(same(path.join(projectsRoot, dir)))) continue;
       const candidate = path.join(projectsRoot, dir, `${sessionId}.jsonl`);
       if (existsSync(candidate)) {
         mkdirSync(path.dirname(target), { recursive: true });

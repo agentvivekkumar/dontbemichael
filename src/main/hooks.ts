@@ -21,7 +21,7 @@ import { redactSecrets, SOLO_ENDED, SOLO_RULES, type HiveManager } from './hive'
 import type { HarnessConfig } from './config';
 import type { ControlRegistry } from './control';
 import type { CircuitBreaker } from './breaker';
-import { claudeProjectsRoot, inClaudeProjects, projectDir } from './transcript';
+import { claudeProjectsRoot, inClaudeProjects, projectDirs } from './transcript';
 import { copySavedResult, ownSavedResult, savedResultIn, savedResultNote } from './savedResults';
 import { privateRoot } from '../shared/agentPrivatePaths';
 import { HOOK_PATH_UNCHECKED, HOOK_SENDER_UNCHECKED, MAX_HOOK_FRAME_BYTES, TERMINAL_PROMPT_TYPES, batchToolUseIds, isTerminalPrompt, validateHookEvent } from '../shared/hookEvents';
@@ -1836,7 +1836,7 @@ export class HookServer {
     // web text; that one is Claude Code's to write, not Research's tools'
     // (red team, third ship).
     const researchOwn = [hiveRoot ? join(hiveRoot, 'agents', RESEARCH_ID) : '', home ? join(home, RESEARCH_DESK_DIR) : ''].filter(Boolean);
-    const researchWall = [...researchOwn, home ? projectDir(join(home, RESEARCH_DESK_DIR)) : ''].filter(Boolean);
+    const researchWall = [...researchOwn, ...(home ? projectDirs(join(home, RESEARCH_DESK_DIR)) : [])].filter(Boolean);
     // Where Research's file tools may write: what its shell may (hive.ts
     // researchShellWrite), never the top of its folder.
     const researchWrite = [...(hiveRoot ? ['inbox', 'outbox', 'memory'].map((d) => join(hiveRoot, 'agents', RESEARCH_ID, d)) : []), home ? join(home, RESEARCH_DESK_DIR) : ''].filter(Boolean);
