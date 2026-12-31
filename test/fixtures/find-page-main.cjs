@@ -5,15 +5,27 @@ const fs = require('node:fs');
 const path = require('node:path');
 app.setPath('userData', path.join(process.argv[2], 'profile'));
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+// Windows and Linux draw no frames in a hidden window (card-stays-put-main.cjs).
+const show = process.platform !== 'darwin';
+for (const flag of ['disable-renderer-backgrounding', 'disable-backgrounding-occluded-windows', 'disable-background-timer-throttling']) app.commandLine.appendSwitch(flag);
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 app.whenReady().then(async () => {
-  const win = new BrowserWindow({ width: 800, height: 700, useContentSize: true, show: false, webPreferences: { backgroundThrottling: false } });
+  const win = new BrowserWindow({ width: 800, height: 700, useContentSize: true, show, skipTaskbar: true, webPreferences: { backgroundThrottling: false } });
   const wc = win.webContents;
   wc.on('console-message', (_e, level, message) => { if (level >= 3) process.stderr.write(`[page] ${message}\n`); });
   const run = (js) => wc.executeJavaScript(js);
   // On a busy machine the page can be behind: its own turns come after what is due there, the search for typed words included.
   const wait = async (ms) => { await pause(ms); await run('new Promise((r) => setTimeout(() => setTimeout(() => setTimeout(r)), 20))'); };
+  // A key can be lost on its way to the page on Windows: it counts once the page has it. One that never comes fails, and says where the cursor was.
+  const heard = () => run("window.keysHeard ?? (window.keysHeard = 0, window.addEventListener('keydown', () => { window.keysHeard += 1; }, true), 0)");
   const press = async (key, mods = {}) => {
-    for (const type of ['rawKeyDown', 'keyUp']) await wc.debugger.sendCommand('Input.dispatchKeyEvent', { type, key, code: /^[a-z]$/.test(key) ? `Key${key.toUpperCase()}` : key, windowsVirtualKeyCode: { Enter: 13, Escape: 27, f: 70, g: 71 }[key], modifiers: (mods.cmd ? 4 : 0) + (mods.shift ? 8 : 0) });
+    const before = await heard();
+    for (let tries = 1; ; tries++) {
+      for (const type of ['rawKeyDown', 'keyUp']) await wc.debugger.sendCommand('Input.dispatchKeyEvent', { type, key, code: /^[a-z]$/.test(key) ? `Key${key.toUpperCase()}` : key, windowsVirtualKeyCode: { Enter: 13, Escape: 27, f: 70, g: 71 }[key], modifiers: (mods.cmd ? 4 : 0) + (mods.shift ? 8 : 0) });
+      for (const end = Date.now() + 3000; await heard() === before && Date.now() < end;) await pause(20);
+      if (await heard() > before) break;
+      if (tries === 3) throw new Error(`${key} never reached the page; the cursor was in ${await run("document.activeElement?.outerHTML.slice(0, 120)")}`);
+    }
     await wait(60);
   };
   const type = async (text) => { await wc.debugger.sendCommand('Input.insertText', { text }); await wait(300); };
