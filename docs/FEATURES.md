@@ -582,7 +582,8 @@ moving, and brings you only the decisions that need you.
   you typed it, once a week while the office runs, kept in our PostHog account and never sold.
   The business may be listed by name, place, website and logo on dontbemichael.com. Every office is counted; the info icon by Business name in setup and Settings says so.
   In the EU, the UK, Norway, Iceland and Liechtenstein, a new office is asked first: an empty box under the
-  country, and the same box in Settings to stop later. Without a tick we only count that one more office in
+  country, and the same box in Settings to stop later. One tick covers all of it, the listing on our site and
+  a testimonial the owner gives us included. Without a tick we only count that one more office in
   Europe is running, never which one. The box never affects failure reports.
   The owner's name and public email come with it, only to contact them about the app.
   Email hello@dontbemichael.com to be removed.
@@ -615,6 +616,8 @@ moving, and brings you only the decisions that need you.
 - More kinds of secrets are recognized by their shape: login tokens, passwords inside links and commands,
   and keys saved under a settings name.
 - A member with several jobs is asked the company foundations questions of each.
+- The box for new offices in the EU, the UK, Norway, Iceland and Liechtenstein says in one line that we may
+  use the details and show the business on our site, so nobody is asked a second time.
 - Background checks give a slow Claude about 50 seconds to start.
 
 ### 0.7.7 (2026-12-31)

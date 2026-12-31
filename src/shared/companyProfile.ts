@@ -47,6 +47,9 @@ export interface CompanyProfile {
    *  Norway, Iceland, Liechtenstein); unset everywhere else and on an office
    *  set up before the box, which are counted as before (owner, 2026-12-26). */
   shareInfo?: 'yes' | 'no';
+  /** With `shareInfo: 'yes'`: the tick also covers our website (owner,
+   *  2026-12-31). Unset on one from before, which said we ask first. */
+  shareSite?: 'yes';
   /** For an address in the Donetsk or Luhansk region (servedPlaces.ts): 'yes'
    *  when the business is in the part run by the so-called People's Republic,
    *  where the app is not offered. Kept only while the address asks it. */
@@ -140,6 +143,7 @@ export function cleanCompanyProfile(raw: unknown): CompanyProfile {
     industryAsked: o.industryAsked === true ? true : undefined,
     ownerContact: o.ownerContact === 'yes' || o.ownerContact === 'no' ? o.ownerContact : undefined,
     shareInfo: o.shareInfo === 'yes' || o.shareInfo === 'no' ? o.shareInfo : undefined,
+    shareSite: o.shareInfo === 'yes' && o.shareSite === 'yes' ? 'yes' : undefined,
     heldArea: (o.heldArea === 'yes' || o.heldArea === 'no') && asksHeldArea(address) ? o.heldArea : undefined,
     legalName: clean(o.legalName),
     entityType: (ENTITY_TYPES as readonly string[]).includes(o.entityType as string) ? o.entityType as EntityType : undefined,

@@ -3,6 +3,25 @@
 Status: built 2026-12-26 (T1 to T5), ships in 0.7.5. Still open: the website's privacy page, live before the release
 (docs/website-changes.md, 15 to 17), and T6, the privacy lawyer, was dropped (owner, 2026-12-31).
 
+## One tick for everything (owner, 2026-12-31)
+
+"what we need is that checkbox gives consent to get us data like rest of the world. we do not need more permissions to then
+put their name and location or testimonial on the website. the checkbox just need to say in minimal words that allows us to
+use the data. we do not sell stays true."
+
+Replaces rule 10, the words in A2 and the info text below. Ships in 0.7.8.
+
+- **The box says:** "The makers of this app may use my business details, name and email, and show my business and any testimonial
+  I give on their website. My data is never sold. I can stop anytime in Settings." The website is in the visible words, not only
+  behind the icon, because a yes only covers what is read. The icon lists what is shown and how to be taken off.
+- **It still starts empty,** and no tick still means only the anonymous count.
+- **A tick from 0.7.5 to 0.7.7** was put under "only if you say yes when we ask". It keeps those words in Settings and that
+  promise: the record says `agreed: yes`, and we ask by email before listing it. Unticking and ticking again puts it under the
+  new words.
+- A new tick stores `shareSite: 'yes'` beside `shareInfo`, and its record says `agreed: website`. Only those may be listed
+  without asking.
+- The owner's own name shows only with a testimonial they give; the email never does.
+
 ## The ask (owner, 2026-12-26)
 
 "in order for eu compliance, add a checkbox on the onboarding that is checked by default and says "We get this info to
@@ -99,7 +118,7 @@ D6 words and an info icon holding the full list. Next works with or without a ti
    event name keeps the "new customer" email from firing. Never sent by offices that ticked or were never asked: those are in the
    named count. The one exception: an office that ticks later is in both counts for that week. A business moved to another
    computer is counted as new there, because this file stays on the old one.
-10. An EU, UK or EEA business goes on our website only after we ask it by email and it agrees. This is a rule for us, not app code.
+10. (Only for a tick from before 0.7.8, see One tick for everything.) An EU, UK or EEA business goes on our website only after we ask it by email and it agrees. This is a rule for us, not app code.
 
 ## Decision ledger
 

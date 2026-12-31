@@ -11,7 +11,7 @@ import { LanguagesPicker } from './LanguagesPicker';
 import { currencyOptions } from '@shared/currencies';
 import { CONTACT_EMAIL } from '@shared/appName';
 import type { IndustryAsk } from '@shared/industries';
-import { asksToShare, shareAnswer } from '@shared/shareInfo';
+import { asksToShare, shareAnswer, tickedBefore } from '@shared/shareInfo';
 import { asksHeldArea, placeVerdict } from '@shared/servedPlaces';
 import {
   ENTITY_TYPES, SERVICE_AREAS,
@@ -109,12 +109,15 @@ export function CompanyProfileFields({ value, onChange, parts, asks = 'nothing',
   const [typingCountry, setTypingCountry] = useState(false);
   const share = askShare ? asksToShare(value.address?.country, typingCountry) : value.shareInfo !== undefined;
   const agreed = value.shareInfo === 'yes';
+  // A tick is only as good as the words it was put under, so those stay.
+  const shareWords = tickedBefore(value) ? 'companyProfile.shareInfoBefore' : 'companyProfile.shareInfo';
+  const shareTip = t(tickedBefore(value) ? 'companyProfile.shareInfoTipBefore' : 'companyProfile.shareInfoTip', { email: CONTACT_EMAIL });
   // Where the app is offered (servedPlaces.ts): a region for Ukraine, and the
   // held area question for the Donetsk and Luhansk regions.
   const regionNeeded = placeVerdict({ ...value.address, region: undefined }) === 'ask-region' || miss('region');
   const heldAsked = asksHeldArea(value.address);
   const told = !contact ? {}
-    : share && !agreed ? { hint: t('companyProfile.contactNoteAsk'), info: t('companyProfile.shareInfoTip') }
+    : share ? { hint: t(agreed ? 'companyProfile.contactNote' : 'companyProfile.contactNoteAsk'), info: shareTip }
       : { hint: t('companyProfile.contactNote'), info: t('companyProfile.contactInfo', { email: CONTACT_EMAIL }) };
 
   // Words once here stay in view until the page closes, so none are ever saved
@@ -129,7 +132,7 @@ export function CompanyProfileFields({ value, onChange, parts, asks = 'nothing',
         <>
           <Panel>
           {businessName && (
-            <Field label={t('onboarding.business.nameLabel')} required info={share ? t('companyProfile.shareInfoTip') : t('onboarding.business.countInfo', { email: CONTACT_EMAIL })}>
+            <Field label={t('onboarding.business.nameLabel')} required info={share ? shareTip : t('onboarding.business.countInfo', { email: CONTACT_EMAIL })}>
               <input value={businessName.value} onChange={(e) => businessName.onChange(e.target.value)}
                 aria-required className="cth-input" style={fieldStyle} />
             </Field>
@@ -199,9 +202,9 @@ export function CompanyProfileFields({ value, onChange, parts, asks = 'nothing',
                 <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, minWidth: 0, cursor: 'pointer', fontSize: 13, lineHeight: '20px', color: 'var(--cth-ink-2)' }}>
                   <input type="checkbox" checked={agreed} onChange={(e) => onChange(shareAnswer(value, e.target.checked))}
                     style={{ width: 18, height: 18, flexShrink: 0, margin: '1px 0 0', accentColor: 'var(--cth-ink)' }} />
-                  <span>{t('companyProfile.shareInfo', { email: CONTACT_EMAIL })}</span>
+                  <span>{t(shareWords, { email: CONTACT_EMAIL })}</span>
                 </label>
-                <InfoTip text={t('companyProfile.shareInfoTip')} label={t('companyProfile.shareInfoTipLabel')} align="end" />
+                <InfoTip text={shareTip} label={t('companyProfile.shareInfoTipLabel')} align="end" />
               </>
             )}
           </div>

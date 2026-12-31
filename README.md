@@ -357,7 +357,7 @@ later the AppImage does not start; use the `.deb` there.
   on dontbemichael.com. To have your business removed, from the site and from our records, email
   hello@dontbemichael.com. The owner's name and public email come with it, only so we can contact you
   about the app; an office set up before we said so is asked first. In the EU, the UK, Norway, Iceland
-  and Liechtenstein, setup asks before any of this is sent: without a tick we only count that one more
+  and Liechtenstein, setup asks before any of this is sent or listed: without a tick we only count that one more
   office in Europe is running, never which one. See
   [`TELEMETRY.md`](./TELEMETRY.md#which-businesses-run-the-office).
 - **No other usage data.** Beyond that record the app sends nothing about how you use it. Failures
