@@ -471,6 +471,9 @@ function namesItAll(c: Call, ps: boolean): boolean {
   return c.targets.flatMap((t) => (ps ? t.split(',') : [t])).every((t) => !t || c.at.resolve(t) !== null);
 }
 
+/** A pattern that can leave the folder it starts in: .., braces, or .* which also reads as .. */
+const reachesOut = (t: string): boolean => /[{}]/.test(t) || t.split(/[\\/]/).some((s) => s === '..' || (s.startsWith('.') && WILD.test(s)));
+
 /** One pass over one piece of shell text. */
 class Run {
   private readonly names = new Map<string, string>();
@@ -479,6 +482,10 @@ class Run {
   unread = false;
   /** Nothing seen so far could make a loss differ by folder. */
   fixed = true;
+  /** Every loss so far stays inside the folder it names. */
+  held = true;
+  /** A cd that may have failed: a relative name may mean another folder. */
+  private strayed = false;
   private loose = false;
 
   constructor(public base: string | null, private readonly f: LossPlaces, private readonly ps: boolean, private readonly depth: number) {
@@ -546,7 +553,8 @@ class Run {
     if (!test) return;
     const call: Call = { name, args, targets: targetsOf(args), fed, text, at: this };
     const found = test(call);
-    if (found.length && !namesItAll(call, this.ps)) this.fixed = false;
+    if (found.length && !namesItAll(call, this.ps)) this.fixed = this.held = false;
+    if (found.length && call.targets.some((t) => reachesOut(t) || (this.strayed && !this.f.path.isAbsolute(nativePath(t, this.f.home, this.f.path))))) this.held = false;
     this.keep(found);
   }
 
@@ -561,7 +569,7 @@ class Run {
     if (name === 'popd') { this.base = null; return true; }
     if (!['cd', 'pushd', 'chdir', 'set-location', 'sl'].includes(name)) return false;
     // A cd that fails leaves what comes after a ; in the folder it was in.
-    if (this.loose) this.fixed = false;
+    if (this.loose) { this.fixed = false; this.strayed = true; }
     const to = args.find((a) => a !== '--' && !/^-[A-Za-z]/.test(a) && !/^\/d$/i.test(a));
     this.base = to === undefined ? this.f.home : to === '-' ? null : this.resolve(to);
     return true;
@@ -584,11 +592,13 @@ class Run {
 
   private nested(command: string, ps: boolean, same: boolean): void {
     const inner = new Run(this.base, this.f, ps, this.depth + 1);
+    inner.strayed = this.strayed;
     if (same) for (const [k, v] of this.names) inner.names.set(k, v);
     // The inner shell reads its own dollars; what this one could not fill in stays unknown.
     inner.run(command.replace(new RegExp(PLAIN_DOLLAR, 'g'), '$'));
     this.unread ||= inner.unread;
     this.fixed &&= inner.fixed;
+    this.held &&= inner.held;
     this.keep(inner.losses);
   }
 
@@ -641,6 +651,17 @@ function printed(words: readonly string[], doc: string): string {
 export function losesTheSameAnywhere(command: string, places: LossPlaces, tool = 'Bash'): boolean {
   const r = new Run(null, places, tool === 'PowerShell', 0).run(command);
   return !r.unread && r.fixed && r.losses.length > 0 && r.losses.every((l) => !!l.where);
+}
+
+/**
+ * The folders a command would delete several files in, when that is all it
+ * loses and nothing in it can reach outside them; null when any of it can't be
+ * told. For files the member just made (main/madeFiles.ts).
+ */
+export function deletesOnlyIn(command: string, cwd: string, places: LossPlaces): string[] | null {
+  const r = new Run(cwd || null, places, false, 0).run(command);
+  if (r.unread || !r.held || !r.losses.length || !r.losses.every((l) => l.kind === 'many' && !!l.where)) return null;
+  return r.losses.map((l) => l.where!);
 }
 
 /** What a shell command would lose for good, worst first; empty when nothing on the short list. */

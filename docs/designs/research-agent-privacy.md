@@ -306,6 +306,12 @@ every agent it also carries the new or reworded parts of its own start instructi
 (`src/shared/houseRulesNotice.ts`). Once per change; the first time an agent resumes with no
 record, it gets all of its instructions once.
 
+**After an outside review (2026-12-31).** A new file is checked to be where it should be before a
+byte is written, so a folder swapped for a link mid save gets nothing (mail attachments too). Files
+that a tool runs from (`package.json`, `pyproject.toml` and the like) count as code. A name written
+as one word is read for orders too. When a later file can't be saved, the earlier ones are taken
+back. Not changed: active content inside a PDF or Office file passes as it does by email.
+
 Known limits: on Windows Research's commands are refused, so there it can hand over only what its
 file tools can write (text). The steering check knows fixed phrases and looks at the first two
 million characters.

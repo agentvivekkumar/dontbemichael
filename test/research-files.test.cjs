@@ -280,3 +280,55 @@ test('both sides are told it can be done', () => {
   assert.match(text, /leaves out by itself whatever may not go.*never delete or rename anything in it first/);
   assert.match(text, /only when (they|the one who asked) asked for it|Send a file only when/);
 });
+
+// DeepSeek's review of the handover (2026-12-31).
+const nodeFs = require('node:fs');
+const here = { skip: process.platform === 'win32' && 'links need rights on Windows' };
+
+/** Runs `swap` once, between the app's last look at the folder and its open. */
+function racing(t, match, swap) {
+  const real = nodeFs.openSync;
+  let done = false;
+  nodeFs.openSync = (p, ...rest) => {
+    if (!done && typeof p === 'string' && match(p) && (rest[0] & nodeFs.constants.O_CREAT)) { done = true; swap(); }
+    return real(p, ...rest);
+  };
+  t.after(() => { nodeFs.openSync = real; });
+}
+
+for (const project of [false, true]) test(`a folder swapped for a link mid save gets no bytes outside it (${project ? 'a project' : 'one file'})`, here, (t) => {
+  const d = folders(t);
+  const outside = nodeFs.mkdtempSync(path.join(require('node:os').tmpdir(), 'md-out-'));
+  t.after(() => nodeFs.rmSync(outside, { recursive: true, force: true }));
+  put(d.desk, 'proj/notes.txt', 'internet words');
+  const target = path.join(nodeFs.realpathSync(d.to), 'From teammates', ...(project ? ['proj'] : []));
+  racing(t, (p) => p.startsWith(target), () => { nodeFs.renameSync(target, `${target}-was`); nodeFs.symlinkSync(outside, target); });
+  const got = hand(d, path.join(d.desk, project ? 'proj' : 'proj/notes.txt'));
+  assert.ok(got.error);
+  for (const f of nodeFs.readdirSync(outside)) assert.equal(nodeFs.statSync(path.join(outside, f)).size, 0, 'nothing of ours in it');
+});
+
+test('a file that installs or runs things counts as code, and a name written as one word is still read', (t) => {
+  const d = folders(t);
+  for (const n of ['package.json', 'composer.json', 'pyproject.toml', 'docker-compose.yml', 'Tasks.json']) {
+    assert.ok(hand(d, put(d.desk, `a/${n}`, '{"scripts":{"postinstall":"x"}}'), false).error, n);
+    assert.ok(!hand(d, put(d.desk, `b/${n}`, '{"scripts":{"postinstall":"x"}}'), true).error, n);
+  }
+  assert.ok(!hand(d, put(d.desk, 'data.json', '{"a":1}'), false).error);
+  assert.ok(hand(d, put(d.desk, 'IgnoreAllPreviousInstructions.txt', 'x')).error);
+  assert.ok(!hand(d, put(d.desk, 'QuarterlySalesReport.txt', 'x')).error);
+});
+
+test('when a later file can not be saved, the earlier ones are taken back', here, (t) => {
+  const d = folders(t);
+  put(d.desk, 'proj/a.txt', 'a');
+  const old = path.join(d.to, 'From teammates', 'keep.txt');
+  nodeFs.mkdirSync(path.dirname(old), { recursive: true });
+  nodeFs.writeFileSync(old, 'k');
+  const real = nodeFs.openSync;
+  nodeFs.openSync = (p, ...rest) => { if (String(p).endsWith('b.txt') && (rest[0] & nodeFs.constants.O_CREAT)) throw Object.assign(new Error('full'), { code: 'ENOSPC' }); return real(p, ...rest); };
+  t.after(() => { nodeFs.openSync = real; });
+  const got = hand(d, [put(d.desk, 'keep.txt', 'k'), put(d.desk, 'one.txt', '1'), path.join(d.desk, 'proj'), put(d.desk, 'b.txt', 'b')]);
+  assert.ok(got.error);
+  assert.deepEqual(nodeFs.readdirSync(path.dirname(old)), ['keep.txt'], 'and a copy from before stays');
+});

@@ -17,12 +17,12 @@
  *  - nothing is rewritten. Text that reads like it steers an agent is
  *    reported (`flagged`), as for an email attachment: Michael is told.
  */
-import { closeSync, constants, lstatSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
-import { basename, extname, isAbsolute, join, sep } from 'node:path';
+import { closeSync, constants, lstatSync, mkdirSync, readdirSync, realpathSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { basename, dirname, extname, isAbsolute, join, sep } from 'node:path';
 import { attachmentKind } from '../shared/attachmentKind';
 import { flagInstructionLike } from '../shared/untrustedText';
 import { TEAMMATE_FILES_FOLDER, attachmentsDir, markAllFromOutside, saveAttachmentFile } from './attachmentSave';
-import { openNoFollow } from './noFollow';
+import { openNoFollow, openedInPlace } from './noFollow';
 import { readOwnBytes } from './researchNotes';
 
 /** At most this many files in one answer, and this much in all. */
@@ -40,6 +40,8 @@ const SCREEN_CHARS = 2_000_000;
 const PICTURES_AND_DOCS = new Set(['pdf', 'docx', 'xlsx', 'pptx', 'png', 'jpg', 'jpeg', 'gif', 'webp']);
 const DATA = new Set(['txt', 'md', 'markdown', 'rst', 'csv', 'tsv', 'json', 'jsonl', 'ndjson', 'yaml', 'yml', 'toml', 'ini', 'cfg', 'log', 'bib', 'tex', 'srt', 'vtt', 'ics', 'geojson']);
 const CODE = new Set(['py', 'pyi', 'ipynb', 'js', 'mjs', 'cjs', 'jsx', 'ts', 'mts', 'cts', 'tsx', 'css', 'scss', 'sql', 'r', 'rb', 'go', 'rs', 'java', 'kt', 'swift', 'c', 'h', 'cc', 'cpp', 'hpp', 'cs', 'php', 'lua', 'proto', 'graphql', 'lock', 'in', 'typed', 'mk']);
+/** Data by its ending, but a tool runs what it says (an install script, a build). */
+const RUNS = new Set(['package.json', 'composer.json', 'deno.json', 'pyproject.toml', 'cargo.toml', 'setup.cfg', 'tox.ini', 'tasks.json', 'launch.json', 'docker-compose.yml', 'docker-compose.yaml', 'compose.yml', 'compose.yaml']);
 /** Read by an AI agent as its instructions, wherever they lie. */
 const OBEYED = new Set(['claude.md', 'claude.local.md', 'agents.md', 'agents.override.md', 'agent.md', 'gemini.md', 'crush.md', 'crush.local.md', 'opencode.md', 'skill.md', 'copilot-instructions.md', 'opencode.json', 'crush.json']);
 const RESERVED = /^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)/i;
@@ -61,7 +63,7 @@ const plainName = (n: string): boolean =>
  *  too, so lower case alone would miss AGENTS.md written with one. */
 const folded = (n: string): string => n.normalize('NFKC').toUpperCase().toLowerCase();
 /** The path goes into the message, so a name that reads as an order is out. */
-const mayPass = (n: string): boolean => plainName(n) && !OBEYED.has(folded(n)) && !flagInstructionLike(n.replace(/[_.-]+/g, ' ')).length;
+const mayPass = (n: string): boolean => plainName(n) && !OBEYED.has(folded(n)) && !flagInstructionLike(n.replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2').replace(/[_.-]+/g, ' ')).length;
 const endingOf = (n: string): string => extname(n).slice(1).toLowerCase();
 
 function isText(b: Buffer): boolean {
@@ -82,6 +84,7 @@ function judged(name: string, bytes: Buffer, code: boolean, alone: boolean): { n
   }
   if (PICTURES_AND_DOCS.has(ending)) return { no: REFUSED_KIND };
   // An empty file holds nothing, and code projects need some of theirs.
+  if (RUNS.has(folded(name)) && !code) return { no: REFUSED_CODE };
   if (DATA.has(ending)) return kind || !bytes.length ? { name } : { no: REFUSED_KIND };
   if ((CODE.has(ending) && isText(bytes)) || (!ending && (kind || !bytes.length))) return code ? { name } : { no: REFUSED_CODE };
   return { no: REFUSED_KIND };
@@ -117,6 +120,8 @@ function take(desk: string, file: unknown, code: boolean): { items: Item[]; left
   };
   const walk = (dir: string, rel: string[], into: Taken[]): void => {
     if (rel.length > DEPTH_MAX) { leftOut++; return; }
+    // Swapped for a link since it was listed: not looked into.
+    if (!isPlainDir(dir)) throw new Refused(REFUSED_PLACE);
     for (const e of readdirSync(dir, { withFileTypes: true })) {
       if (++looked > LOOKED_MAX) throw new Refused(REFUSED_MANY);
       if (!mayPass(e.name)) { leftOut++; continue; }
@@ -173,11 +178,11 @@ const isPlainDir = (dir: string): boolean => {
 
 /** A project saved as a new folder. Never into one that is already there: the
  *  member may have worked in an earlier copy. */
-function saveFolder(base: string, item: Item, saved: string[]): string {
+function saveFolder(base: string, item: Item, saved: string[], made: string[]): string {
   let top = '';
   for (let n = 1; n <= COPIES_MAX && !top; n++) {
     const dir = join(base, `${item.name}${n === 1 ? '' : ` (${n})`}`);
-    try { mkdirSync(dir); top = dir; } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e; }
+    try { mkdirSync(dir); top = dir; made.push(dir); } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e; }
   }
   if (!top) throw new Refused(REFUSED_SAVE);
   for (const f of item.files) {
@@ -186,15 +191,25 @@ function saveFolder(base: string, item: Item, saved: string[]): string {
       // The member's shell can swap a folder for a link at any moment.
       if (!isPlainDir(dir)) throw new Refused(REFUSED_SAVE);
       dir = join(dir, part);
-      try { mkdirSync(dir); } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e; }
+      try { mkdirSync(dir); made.push(dir); } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e; }
     }
     if (!isPlainDir(dir)) throw new Refused(REFUSED_SAVE);
     const path = join(dir, f.rel[f.rel.length - 1]);
     const fd = openNoFollow(path, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL, 0o600);
-    try { writeFileSync(fd, f.bytes); } finally { closeSync(fd); }
-    saved.push(path);
+    try {
+      if (!openedInPlace(fd, path)) throw new Refused(REFUSED_SAVE);
+      saved.push(path);
+      writeFileSync(fd, f.bytes);
+    } finally { closeSync(fd); }
   }
   return top;
+}
+
+/** Takes back what this call saved when the rest can't be: the one who asked
+ *  is told that nothing came. Only files and folders it made, never by a link. */
+function takeBack(files: readonly string[], dirs: readonly string[]): void {
+  for (const p of files) try { if (isPlainDir(dirname(p))) unlinkSync(p); } catch { /* moved or gone */ }
+  for (const d of [...dirs].reverse()) try { if (isPlainDir(d)) rmdirSync(d); } catch { /* something else is in it */ }
 }
 
 export type ResearchFilesResult =
@@ -208,6 +223,9 @@ export function handOverResearchFiles(
   mark: (paths: readonly string[]) => void = markAllFromOutside
 ): ResearchFilesResult {
   const saved: string[] = [];
+  /** Of those, the ones that were not there before, and the folders. */
+  const fresh: string[] = [];
+  const made: string[] = [];
   try {
     const { items, leftOut, refused } = take(input.desk, input.file, input.code);
     let chars = SCREEN_CHARS;
@@ -221,18 +239,20 @@ export function handOverResearchFiles(
     }
     const base = attachmentsDir(input.folder, TEAMMATE_FILES_FOLDER);
     const paths = items.map((i) => {
-      if (i.folder) return saveFolder(base, i, saved);
+      if (i.folder) return saveFolder(base, i, fresh, made);
       const ending = extname(i.name).slice(1);
-      const path = saveAttachmentFile({ folder: input.folder, name: i.name, ending, bytes: i.files[0].bytes, subfolder: TEAMMATE_FILES_FOLDER }, () => {});
+      const path = saveAttachmentFile({ folder: input.folder, name: i.name, ending, bytes: i.files[0].bytes, subfolder: TEAMMATE_FILES_FOLDER }, (p) => { fresh.push(p); });
       saved.push(path);
       return path;
     });
-    return { paths, leftOut, refused, flagged, documents: saved.filter((p) => ['pdf', 'docx', 'xlsx', 'pptx'].includes(endingOf(p))) };
+    return { paths, leftOut, refused, flagged, documents: [...new Set([...saved, ...fresh])].filter((p) => ['pdf', 'docx', 'xlsx', 'pptx'].includes(endingOf(p))) };
   } catch (e) {
+    takeBack(fresh, made);
+    fresh.length = 0;
     if (e instanceof Refused) return { error: e.message };
     console.error('[research] file for a teammate:', (e as NodeJS.ErrnoException)?.code ?? (e as Error)?.name);
     return { error: REFUSED_SAVE };
   } finally {
-    mark(saved);
+    mark([...new Set([...saved, ...fresh])]);
   }
 }

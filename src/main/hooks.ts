@@ -118,7 +118,8 @@ import type { GitHubHeldStore } from './githubConnector';
 import type { AskedCall, MemberAskStore } from './memberAsks';
 import * as nodePath from 'node:path';
 import { HELD_TEXT, NEVER_HELD_TOOLS, allowAnswer, denyAnswer, elsewhereText, storeFailText, type PermissionAnswer } from '../shared/memberAsks';
-import { SHELL_TOOLS, inside as insidePath, losesTheSameAnywhere, lossOf, type LossPlaces, type LossReading } from '../shared/lossList';
+import { MadeFiles } from './madeFiles';
+import { SHELL_TOOLS, deletesOnlyIn, inside as insidePath, losesTheSameAnywhere, lossOf, type LossPlaces, type LossReading } from '../shared/lossList';
 import { accessLine, unheldMailboxesLine, agentAccessSummary, whatsappLineDelivery, whatsappSetupLine, type WhatsAppLineDelivered } from '../shared/agentAccess';
 import { MAIL_TOOL_OPS, mailAccess } from '../shared/mailboxes';
 import { WHATSAPP_TOOL_OPS, whatsappAccess } from '../shared/whatsapp';
@@ -849,7 +850,7 @@ export class HookServer {
     }
     // The owner's yes to a loss is used up by a call that ran, and given back
     // by one another check refused (docs/designs/plain-member-asks.md, 2).
-    if (event === 'PostToolUse' || event === 'PostToolUseFailure') this.memberAsks?.callEnded(p.tool_use_id);
+    if (event === 'PostToolUse' || event === 'PostToolUseFailure') { this.memberAsks?.callEnded(p.tool_use_id); this.made.ended(p.tool_use_id); }
     if (event === 'PostToolBatch') this.memberAsks?.batchEnded(batchToolUseIds(p.tool_calls));
 
     // Mailboxes added in Settings (md-mail): the agent's Capabilities for the
@@ -1071,6 +1072,11 @@ export class HookServer {
         this.emitRefused(agentId, event, p);
         return mcpDeny(held);
       }
+    }
+    // When each member's commands and saves ran, so it can clear out what it just made.
+    if (event === 'PreToolUse' && agentId && (SHELL_TOOLS.has(toolName) || FOLDER_WRITE_TOOLS.has(toolName))) {
+      const i = (p.tool_input ?? {}) as { command?: unknown; file_path?: unknown };
+      this.made.started(agentId, p.tool_use_id, i.command ?? i.file_path);
     }
 
     // Memory pays off only if it's used (owner, 2026-09-25): record each time an
@@ -1431,6 +1437,19 @@ export class HookServer {
     try { return SHELL_TOOLS.has(tool) && typeof command === 'string' && losesTheSameAnywhere(command, this.lossPlaces(agentId), tool); } catch { return false; }
   }
 
+  readonly made = new MadeFiles();
+
+  /** Whether all a command deletes is files this member made itself just now
+   *  (owner, 2026-12-31): then it loses nothing of anyone's, and runs. */
+  private clearsOwn(agentId: string, tool: string, command: unknown, cwd: string): boolean {
+    if (tool !== 'Bash' || typeof command !== 'string') return false;
+    let folders: string[] | null = null;
+    try { folders = deletesOnlyIn(command, cwd, this.lossPlaces(agentId)); } catch { /* asks */ }
+    if (!folders?.length || !folders.every((f) => this.made.madeAll(agentId, f, command))) return false;
+    try { this.hive.appendLog({ kind: 'member-asked', agentId, tool: toolKind(tool), outcome: 'own-files' }); } catch { /* best effort */ }
+    return true;
+  }
+
   private noteUnread(agentId: string): void {
     try { this.hive.appendLog({ kind: 'loss-unread', agentId }); } catch { /* best effort */ }
   }
@@ -1447,6 +1466,7 @@ export class HookServer {
       if (r.unread) this.noteUnread(agentId);
       return null;
     }
+    if (this.clearsOwn(agentId, tool, command, cwd)) return null;
     return this.holdCall({ agentId, tool, input: p.tool_input, cwd, losses: r.losses, anywhere: this.sameAnywhere(agentId, tool, command), useId: p.tool_use_id });
   }
 
@@ -1499,7 +1519,7 @@ export class HookServer {
     const i = (input ?? {}) as { command?: unknown; dangerouslyDisableSandbox?: unknown };
     const shell = SHELL_TOOLS.has(tool);
     const losses = shell ? this.readLoss(agentId, tool, i.command, cwd).losses : [];
-    if (shell && !losses.length && i.dangerouslyDisableSandbox !== true) return this.ranUnasked(agentId, tool);
+    if (shell && i.dangerouslyDisableSandbox !== true && (!losses.length || this.clearsOwn(agentId, tool, i.command, cwd))) return this.ranUnasked(agentId, tool);
     const call: AskedCall = { agentId, tool, input, cwd, losses, anywhere: this.sameAnywhere(agentId, tool, i.command) };
     if (losses.length && store.hasPassed(call)) return allowAnswer();
     const held = this.holdCall(call);

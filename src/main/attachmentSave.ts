@@ -8,7 +8,7 @@
 
 import { execFile, execFileSync } from 'node:child_process';
 import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readSync, realpathSync, rmSync, writeFileSync, type Stats } from 'node:fs';
-import { openNoFollow } from './noFollow';
+import { openNoFollow, openedInPlace } from './noFollow';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { isSameOrInside } from './pathInside';
 import { attachmentKind } from '../shared/attachmentKind';
@@ -129,6 +129,10 @@ export function saveAttachmentFile(
       continue;
     }
     let failed: NodeJS.ErrnoException | undefined;
+    if (!openedInPlace(fd, path)) {
+      closeSync(fd);
+      throw new AttachmentSaveError(`${input.subfolder ?? ATTACHMENTS_FOLDER} in your folder is not a plain folder, so nothing was saved.`);
+    }
     try {
       writeFileSync(fd, input.bytes);
       savedFiles.add(fileId(fstatSync(fd)));

@@ -687,6 +687,8 @@ moving, and brings you only the decisions that need you.
   another check on the computer refused that run.
 - A step whose check was cut off (the computer slept) or never answered is refused and tried again
   instead of running unchecked. The sleep case needs Claude Code 2.1.295 or later.
+- A team member clears out files it made itself in the last two hours without asking. A file you or a
+  teammate added or changed, an older one, or a whole folder still asks.
 - What it does not see: a script or SQL file run by name, code that deletes files, an SQL condition that
   matches everything, and a shell alias. It is checked live on Claude Code on a Mac; team members on other
   engines and real Windows shells are not yet proven.
