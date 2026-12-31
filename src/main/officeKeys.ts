@@ -22,7 +22,7 @@ export const BUSINESS_KEYS = [
   // its Claude account
   'claudeAuth', 'claudeLogin', 'planPriceMonthly',
   // schedules
-  'missions', 'scheduleRequests', 'missionsOwnersMigrated', 'opsStandupSeeded', 'foundationsCheckSeeded',
+  'missions', 'scheduleRequests', 'missionsOwnersMigrated', 'opsStandupSeeded', 'foundationsCheckSeeded', 'kpisSeeded',
   'standupFocusSeeded', 'heartbeatSeeded',
   // Research and data
   'research', 'privacy', 'dataClasses', 'researchPublic',

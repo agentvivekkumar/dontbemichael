@@ -239,6 +239,74 @@ const MIGRATIONS: Array<(db: Database.Database) => void> = [
         at     INTEGER NOT NULL
       );
     `);
+  },
+  // → user_version 10: what members told the app for the KPIs
+  // (docs/designs/role-kpis.md, main/kpis.ts). `keeper` is the member, or
+  // "~<id>~<when>" once it was removed, with the area it was in then. `was`
+  // holds the last few versions of a corrected fact; `held` marks one that
+  // may be another person's fact, until Michael says.
+  (db) => {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS kpi_facts (
+        office   TEXT NOT NULL,
+        keeper   TEXT NOT NULL,
+        rid      TEXT NOT NULL,
+        kind     TEXT NOT NULL,
+        work     TEXT NOT NULL,
+        day      TEXT NOT NULL,
+        state    TEXT,
+        amount   REAL,
+        currency TEXT,
+        qty      REAL,
+        who      TEXT,
+        what     TEXT,
+        why      TEXT,
+        due      TEXT,
+        ended    TEXT,
+        source   TEXT NOT NULL,
+        origin   TEXT,
+        area     TEXT,
+        at       INTEGER NOT NULL,
+        was      TEXT,
+        held     TEXT,
+        PRIMARY KEY (office, keeper, rid)
+      );
+      CREATE INDEX IF NOT EXISTS idx_kf_day ON kpi_facts (office, day);
+      CREATE INDEX IF NOT EXISTS idx_kf_kind ON kpi_facts (office, kind, day);
+      CREATE TABLE IF NOT EXISTS kpi_readings (
+        office   TEXT NOT NULL,
+        keeper   TEXT NOT NULL,
+        rid      TEXT NOT NULL,
+        kind     TEXT NOT NULL,
+        work     TEXT NOT NULL,
+        from_day TEXT NOT NULL,
+        to_day   TEXT NOT NULL,
+        read_day TEXT NOT NULL,
+        amount   REAL,
+        currency TEXT,
+        qty      REAL,
+        value    REAL,
+        unit     TEXT,
+        parts    TEXT NOT NULL,
+        system   TEXT NOT NULL,
+        area     TEXT,
+        at       INTEGER NOT NULL,
+        PRIMARY KEY (office, keeper, rid)
+      );
+      CREATE TABLE IF NOT EXISTS kpi_notes (
+        id     INTEGER PRIMARY KEY AUTOINCREMENT,
+        office TEXT NOT NULL,
+        keeper TEXT NOT NULL,
+        type   TEXT NOT NULL,
+        work   TEXT NOT NULL,
+        title  TEXT NOT NULL,
+        text   TEXT NOT NULL,
+        rests  TEXT NOT NULL,
+        area   TEXT,
+        at     INTEGER NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_kn_office ON kpi_notes (office, at);
+    `);
   }
 ];
 
@@ -246,14 +314,15 @@ const MIGRATIONS: Array<(db: Database.Database) => void> = [
 export const OFFICE_TABLES = [
   'telemetry_events', 'telemetry_runs', 'telemetry_daily', 'telemetry_failures', 'telemetry_dismissed',
   'telemetry_applied', 'telemetry_safety', 'cost_ledger', 'owner_notes', 'mail_handled',
-  'whatsapp_seen', 'whatsapp_state'
+  'whatsapp_seen', 'whatsapp_state', 'kpi_facts', 'kpi_readings', 'kpi_notes'
 ] as const;
 
 /** kv keys that end in the office they belong to (the cost ledger's import
  *  mark, Pulse's backfill mark, processor position and last seen board, the
- *  run comparison's suggestions). pulse-office-id.test.cjs fails when a new
+ *  run comparison's suggestions, the KPIs an owner hid and when each member
+ *  was last heard and asked). pulse-office-id.test.cjs fails when a new
  *  one is not listed. */
-export const OFFICE_KV_PREFIXES = ['cost-ledger:import:', 'pulse:backfill:', 'pulse:state:', 'pulse:cards:', 'run-compare:'] as const;
+export const OFFICE_KV_PREFIXES = ['cost-ledger:import:', 'pulse:backfill:', 'pulse:state:', 'pulse:cards:', 'run-compare:', 'kpi:hidden:', 'kpi:heard:', 'kpi:asked:'] as const;
 
 /** The kv key that marks an office's rows as moved from its folder to its id. */
 const relabelledKey = (id: string): string => `office:relabelled:${id}`;

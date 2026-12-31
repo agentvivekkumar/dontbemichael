@@ -1,0 +1,231 @@
+'use strict';
+/**
+ * What members tell the app for the KPIs, kept in a real harness.db
+ * (docs/designs/role-kpis.md, step 3 and R10). Reruns itself under Electron's
+ * Node, which better-sqlite3 is built for (see pulse-telemetry.test.cjs).
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+
+if (!process.env.KPI_UNDER_ELECTRON) {
+  let bin = null;
+  try { bin = require('electron'); } catch { bin = null; }
+  const ok = typeof bin === 'string' && fs.existsSync(bin);
+  test('KPI store (run under Electron\'s Node)', { skip: ok ? false : 'no Electron binary' }, () => {
+    const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1', KPI_UNDER_ELECTRON: '1' };
+    delete env.NODE_TEST_CONTEXT;
+    const r = spawnSync(bin, ['--test', '--test-reporter=tap', __filename], { env, encoding: 'utf8', timeout: 300_000 });
+    assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
+    assert.match(r.stdout, /# fail 0/, 'the nested run reported its own results');
+  });
+  return;
+}
+
+const loadTs = require('./load-ts.cjs');
+const electron = require.resolve('electron');
+require.cache[electron] = { id: electron, filename: electron, loaded: true, exports: { app: { getPath: () => os.tmpdir() } } };
+const { PersistStore } = loadTs('src/main/db.ts');
+const { Kpis } = loadTs('src/main/kpis.ts');
+const DAY = 86_400_000;
+
+function setup(t, over = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'md-kpi-'));
+  const persist = new PersistStore(path.join(dir, 'harness.db'));
+  persist.open();
+  t.after(() => { persist.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  const s = { now: new Date(2026, 11, 31, 10).getTime(), office: '/office', told: [], team: { ada: ['sales', 'marketing'], ben: ['finance'], cat: ['sales'], god: [] }, area: { ada: 'a1', ben: 'a2', cat: 'a3' }, person: { ada: null, ben: null, cat: null } };
+  Object.assign(s, over);
+  const kpis = new Kpis({
+    db: () => persist.database(), office: () => s.office, now: () => s.now,
+    sender: (id) => (s.team[id] ? { work: s.team[id], any: id === 'god' } : null),
+    members: () => Object.keys(s.team), godId: () => 'god', nameOf: (id) => id.toUpperCase(),
+    areaOf: (id) => s.area[id] ?? null, personOf: (id) => s.person[id] ?? null,
+    settings: () => ({ currency: 'USD' }), tell: (to, subject, body) => s.told.push({ to, subject, body })
+  });
+  return { s, kpis, db: persist.database() };
+}
+const sale = (id, more = {}) => ({ id, kind: 'sale', on: '2026-12-10', amount: 100, source: 'work', ...more });
+const total = (p) => p.sections.flatMap((x) => x.cards).find((c) => c.shape === 'total');
+
+test('the same id replaces, remove takes back, and what is wrong is named while the rest is kept', (t) => {
+  const { kpis, db } = setup(t);
+  assert.equal(kpis.handle('ada', { facts: [sale('1'), sale('2')] }), null, 'nothing to say when all of it was kept');
+  assert.equal(kpis.handle('ada', { facts: [sale('1', { amount: 150 })] }), null);
+  assert.equal(total(kpis.page('ada', 'quarter')).value, 250);
+  assert.equal(JSON.parse(db.prepare("SELECT was FROM kpi_facts WHERE rid = '1'").get().was)[0].amount, 100, 'what it said before');
+  const said = kpis.handle('ada', { facts: [sale('3', { amount: '9' }), sale('4')] });
+  assert.match(said, /Fact "3": .*plain number/); assert.match(said, /the rest was/);
+  assert.equal(kpis.handle('ada', { remove: ['4'] }), null);
+  assert.equal(total(kpis.page('ada', 'quarter')).value, 250);
+});
+
+test('a message with nothing to read gets the format, three times a day at most', (t) => {
+  const { s, kpis } = setup(t);
+  for (let i = 0; i < 3; i++) assert.match(kpis.handle('ada', undefined), /"to": "kpi"/);
+  assert.equal(kpis.handle('ada', undefined), null);
+  s.now += DAY; assert.ok(kpis.handle('ada', {}));
+  assert.equal(kpis.handle('research', { facts: [sale('1')] }), null, 'nobody the app knows as a sender');
+  assert.match(kpis.handle('ada', { facts: {} }), /lists/);
+  assert.match(kpis.handle('ada', { facts: Array.from({ length: 201 }, (_, i) => sale(`x${i}`)) }), /at most 200/);
+});
+
+test('the same fact from two members is asked about, once, and a member\'s own twins are fine', (t) => {
+  const { kpis } = setup(t);
+  kpis.handle('ada', { facts: [sale('1', { who: 'Lee' }), sale('2', { who: 'Lee' }), sale('3')] });
+  assert.equal(total(kpis.page(null, 'quarter')).value, 300);
+  const said = kpis.handle('cat', { facts: [sale('z', { who: ' lee ' }), sale('y')] });
+  assert.match(said, /"z" .*from ADA/); assert.match(said, /"new": true/);
+  assert.equal(total(kpis.page(null, 'quarter')).value, 400);
+  assert.equal(kpis.handle('cat', { facts: [sale('z', { who: 'Lee', new: true })] }), null);
+  assert.equal(total(kpis.page(null, 'quarter')).value, 500);
+});
+
+test('across two people the members learn nothing, and Michael decides', (t) => {
+  const { s, kpis } = setup(t, { now: new Date(2026, 11, 20, 10).getTime(), person: { ada: 'p1', cat: 'p2', ben: null } });
+  kpis.handle('ada', { facts: [sale('1', { who: 'Lee' })] });
+  assert.equal(kpis.handle('cat', { facts: [sale('z', { who: 'Lee' })] }), null);
+  assert.equal(s.told.length, 1); assert.equal(s.told[0].to, 'god');
+  assert.equal(total(kpis.page('cat', 'quarter')), undefined, 'held until he says');
+  const token = /"same": "([0-9a-f]+)"/.exec(s.told[0].body)[1];
+  assert.match(kpis.handle('cat', { same: token, yes: false }), /only the manager/);
+  assert.equal(kpis.handle('god', { same: token, yes: false }), null);
+  assert.equal(total(kpis.page('cat', 'quarter')).value, 100);
+  assert.match(kpis.handle('god', { same: token, yes: true }), /already settled/);
+  // Nobody answered: counted after three days rather than lost.
+  kpis.handle('cat', { facts: [sale('q', { who: 'Lee', amount: 100 })] });
+  assert.equal(total(kpis.page('cat', 'quarter')).value, 100);
+  s.now += 4 * DAY; assert.equal(total(kpis.page('cat', 'quarter')).value, 200);
+});
+
+test('a new kind of its own is kept, named beside the ones in use, and can be renamed', (t) => {
+  const { s, kpis } = setup(t);
+  assert.equal(kpis.handle('ada', { facts: [sale('1', { kind: 'cake ordered' })] }), null, 'the first one has nothing to compare with');
+  assert.equal(kpis.handle('cat', { facts: [sale('1', { kind: 'cakes ordered' })] }), null, 'a plural is the same');
+  const said = kpis.handle('cat', { facts: [sale('2', { kind: 'cake booking' })] });
+  assert.match(said, /"cake booking"/); assert.match(said, /in use: "cake ordered"/);
+  assert.equal(kpis.handle('cat', { rename: { from: 'cake booking', to: 'cake ordered' } }), null);
+  assert.equal(total(kpis.page(null, 'quarter')).value, 300);
+  s.person.cat = 'p2';
+  assert.doesNotMatch(kpis.handle('cat', { facts: [sale('5', { kind: 'wedding cake' })] }) ?? '', /ADA|catering/);
+  kpis.handle('ada', { facts: [sale('9', { kind: 'secret project' })] });
+  assert.doesNotMatch(kpis.handle('cat', { facts: [sale('6', { kind: 'pie' })] }), /secret/, 'another person\'s names stay with them');
+});
+
+test('a note needs facts the app has, and goes when one of them changes', (t) => {
+  const { kpis } = setup(t);
+  kpis.handle('ada', { facts: [sale('1', { who: 'Lee' })] });
+  const note = { type: 'tip', title: 'Call Lee', text: 'They usually order by now.', facts: ['1'] };
+  assert.match(kpis.handle('ada', { notes: [{ ...note, facts: ['1', 'nope'] }] }), /"nope"/);
+  assert.equal(kpis.handle('ada', { notes: [note] }), null);
+  const tips = () => kpis.page('ada', 'quarter').sections.flatMap((x) => x.tips);
+  assert.deepEqual(tips().map((n) => [n.title, n.behind]), [['Call Lee', ['Lee']]]);
+  kpis.handle('ada', { facts: [sale('1', { who: 'Lee' })] });
+  assert.equal(tips().length, 1, 'sent again unchanged');
+  kpis.handle('ada', { facts: [sale('1', { who: 'Lee', amount: 5 })] });
+  assert.equal(tips().length, 0);
+});
+
+test('an employee\'s page is counted from what they may see, never cut down afterwards', (t) => {
+  const { kpis } = setup(t, { person: { ada: null, ben: 'p1', cat: null } });
+  kpis.handle('ada', { facts: [sale('1')] });
+  kpis.handle('ben', { facts: [{ id: 'm', kind: 'money in', on: '2026-12-10', amount: 70, source: 'work' }] });
+  kpis.handle('god', { facts: [sale('g', { amount: 9 })] });
+  const me = { id: 'p1', keeper: (id) => id === 'ben', area: (a) => a === 'a2' };
+  assert.deepEqual(kpis.page(null, 'quarter', me).sections.map((x) => x.work), ['finance'], 'money included, sales not, Michael\'s not');
+  assert.equal(total(kpis.page(null, 'quarter', me)).value, 70);
+  const none = kpis.page('ada', 'quarter', me);
+  assert.deepEqual([none.sections, none.elsewhere, none.needs, none.hidden], [[], false, [], []], 'no sign that it exists');
+  // Each hides for themselves.
+  kpis.hide('finance:money in:total', true, me);
+  assert.equal(kpis.page(null, 'quarter', me).sections.length, 0);
+  assert.equal(total(kpis.page('ben', 'quarter')).value, 70);
+  kpis.hide('finance:money in:total', false, me);
+  assert.equal(kpis.page(null, 'quarter', me).sections.length, 1);
+});
+
+test('the work decides whose page: a new member takes over a job, and a removed one\'s facts stay in its area', (t) => {
+  const { s, kpis } = setup(t);
+  kpis.handle('ada', { facts: [sale('1')] });
+  s.team.ada = ['marketing'];
+  assert.equal(total(kpis.page('cat', 'quarter')).value, 100, 'cat does sales now');
+  assert.equal(total(kpis.page('ada', 'quarter')), undefined);
+  delete s.team.cat;
+  assert.equal(total(kpis.page('ada', 'quarter')).value, 100, 'nobody else does it');
+  kpis.dropMember('ada'); delete s.team.ada;
+  assert.equal(total(kpis.page(null, 'quarter')).value, 100);
+  s.team.ada = ['sales'];
+  assert.equal(total(kpis.page('ada', 'quarter')).value, 100, 'the new one does that work');
+  assert.equal(kpis.keepers().length, 0, 'but keeps nothing yet');
+  const see = (area) => ({ id: 'p', keeper: () => false, area: (a) => a === area });
+  assert.equal(total(kpis.page(null, 'quarter', see('a1'))).value, 100);
+  assert.equal(total(kpis.page(null, 'quarter', see('a2'))), undefined);
+});
+
+test('two offices in one database never mix', (t) => {
+  const { s, kpis } = setup(t);
+  kpis.handle('ada', { facts: [sale('1')] });
+  s.office = '/other';
+  assert.deepEqual(kpis.page(null, 'quarter').sections, []);
+  assert.deepEqual(kpis.keepers(), []);
+});
+
+test('who keeps facts, where they read them, and who was asked', (t) => {
+  const { s, kpis } = setup(t);
+  kpis.handle('ben', { readings: [{ kind: 'sale', system: 'the books', from: '2026-12-01', to: '2026-12-31', amount: 41200, count: 90 }] });
+  assert.deepEqual(kpis.keepers(), [{ id: 'ben', systems: ['the books'], heard: s.now }]);
+  kpis.markAsked(['ada']); assert.deepEqual(kpis.asked(), { ada: s.now });
+});
+
+test('the weekly job leaves out who has nothing new, by hand it does not, and never twice in ten minutes', (t) => {
+  const { s, kpis } = setup(t);
+  kpis.d.daysWorked = (_since, id) => (id === 'cat' ? 0 : 2);
+  kpis.handle('ada', { facts: [sale('1')] }); kpis.handle('cat', { facts: [sale('2')] });
+  kpis.handle('ben', { readings: [{ kind: 'sale', system: 'the books', from: '2026-12-01', to: '2026-12-31', amount: 5 }] });
+  assert.equal(kpis.update(), 2);
+  assert.deepEqual(s.told.map((x) => x.to).sort(), ['ada', 'ben']);
+  assert.match(s.told.find((x) => x.to === 'ben').body, /Read the books again/);
+  assert.equal(kpis.update(['ada', 'cat']), 1, 'ada was asked a moment ago');
+  s.now += 11 * 60_000;
+  assert.equal(kpis.update(['ada', 'cat']), 2);
+});
+
+test('the first catch up asks each member once, one at a time, and never one that already sends', (t) => {
+  const { s, kpis } = setup(t);
+  kpis.d.daysWorked = () => 1;
+  assert.equal(kpis.firstCatchUp(), null, 'nothing to catch up on yet');
+  kpis.d.daysWorked = (_since, id) => (id === 'cat' ? 0 : 5);
+  kpis.handle('ada', { facts: [sale('1')] });
+  assert.equal(kpis.firstCatchUp(), 'ben'); assert.equal(kpis.firstCatchUp(), null);
+  assert.equal(s.told.length, 1);
+  assert.match(s.told[0].body, /last 12 months/); assert.match(s.told[0].body, /"invoice"/);
+  kpis.dropMember('ben'); assert.equal(kpis.firstCatchUp(), 'ben', 'a new hire under the id is its own');
+  s.team = { god: [] };
+  assert.equal(kpis.firstCatchUp(), 'god', 'Michael keeps records only when he is alone');
+});
+
+test('a fact sent through the hive reaches the writer, never the mail, and only a problem is answered', async (t) => {
+  const { HiveManager } = loadTs('src/main/hive.ts');
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'md-kpi-hive-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const hive = new HiveManager(() => home);
+  await hive.ensureAgent({ id: 'god', name: 'Michael', provider: 'claude', cwd: home, isGod: true });
+  await hive.ensureAgent({ id: 'ada', name: 'Ada', provider: 'claude', cwd: home });
+  await hive.ensureAgent({ id: 'research', name: 'Pete', provider: 'claude', cwd: home, isResearch: true });
+  const { kpis } = setup(t);
+  hive.onKpi((actor, payload) => kpis.handle(actor, payload));
+  let n = 0;
+  const drop = (id, msg) => { fs.writeFileSync(path.join(home, 'hive', 'agents', id, 'outbox', `m-${++n}.json`), JSON.stringify({ to: 'kpi', act: 'inform', subject: 'k', body: '', ...msg })); hive.routeOnce(); };
+  drop('ada', { kpi: { facts: [sale('1')] }, from: 'god' });
+  assert.equal(total(kpis.page('ada', 'quarter')).value, 100, 'the sender is its folder, never what it says');
+  assert.equal(hive.inbox('ada').length, 0);
+  drop('ada', { kpi: { facts: [sale('2', { on: 'yesterday' })] } });
+  assert.equal(hive.inbox('ada')[0].from, 'kpi'); assert.match(hive.inbox('ada')[0].body, /your copy: .*Fact "2"/);
+  drop('ada', { in_reply_to: hive.inbox('ada')[0].id });
+  drop('research', { kpi: { facts: [sale('3')] } });
+  assert.equal(hive.inbox('god').filter((m) => m.from === 'ada').length, 0, 'never mail');
+  assert.equal(total(kpis.page(null, 'quarter')).value, 100, 'Research sends none');
+});

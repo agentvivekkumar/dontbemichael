@@ -1,0 +1,185 @@
+'use strict';
+/**
+ * The KPI list and the sums (docs/designs/role-kpis.md, steps 4 and 8): every
+ * KPI with facts that show it and facts that must not.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const loadTs = require('./load-ts.cjs');
+const { countPage } = loadTs('src/shared/kpiCount.ts');
+const P = loadTs('src/shared/kpiPeriods.ts');
+const { KNOWN_KINDS } = loadTs('src/shared/kpiFacts.ts');
+const TODAY = '2026-12-31';
+let n = 0;
+const f = (kind, on, more = {}) => ({ id: `r${++n}`, keeper: 'm', kind, work: KNOWN_KINDS[kind]?.work ?? 'sales', on, source: 'work', at: n, ...more });
+const r = (kind, from, to, more = {}) => ({ id: `s${++n}`, keeper: 'm', kind, work: KNOWN_KINDS[kind]?.work ?? 'sales', from, to, read: TODAY, system: 'the books', parts: [], at: n, ...more });
+const page = (facts, more = {}) => countPage({ facts, readings: [], period: 'quarter', today: TODAY, currency: 'USD', ...more });
+const cards = (p) => p.sections.flatMap((s) => s.cards);
+const card = (p, shape, kind) => cards(p).find((c) => c.shape === shape && (!kind || c.kind === kind));
+const times = (k, make) => Array.from({ length: k }, (_, i) => make(i));
+
+test('periods follow the calendar, or the month the financial year starts', () => {
+  assert.deepEqual(P.kpiSpan('week', TODAY), { from: '2026-12-28', to: '2027-01-03' });
+  assert.deepEqual(P.kpiSpan('month', '2026-02-10'), { from: '2026-02-01', to: '2026-02-28' });
+  assert.deepEqual(P.kpiSpan('quarter', TODAY), { from: '2026-10-01', to: '2026-12-31' });
+  assert.deepEqual(P.kpiSpan('quarter', TODAY, 1, 1), { from: '2026-07-01', to: '2026-09-30' });
+  assert.deepEqual(P.kpiSpan('year', TODAY, 4), { from: '2026-04-01', to: '2027-03-31' });
+  assert.deepEqual(P.kpiSpan('year', '2026-02-10', 4), { from: '2025-04-01', to: '2026-03-31' });
+  assert.deepEqual(P.kpiSpan('quarter', '2026-01-15', 2), { from: '2025-11-01', to: '2026-01-31' });
+  assert.deepEqual(P.kpiSpan('quarter', '2026-01-15', 1, 1), { from: '2025-10-01', to: '2025-12-31' });
+  assert.equal(P.kpiColumns('year', TODAY).length, 12);
+  assert.deepEqual(P.kpiColumns('week', TODAY)[7], P.kpiSpan('week', TODAY));
+});
+
+test('sales are the sum of the period, with the quarter before only when it was recorded from its start', () => {
+  const now = [f('sale', '2026-10-05', { amount: 0.1 }), f('sale', '2026-12-31', { amount: 0.2 })];
+  const c = card(page(now), 'total');
+  assert.equal(c.value, 0.3); assert.equal(c.unit, 'money'); assert.equal(c.before, undefined); assert.equal(c.columns, undefined); assert.equal(c.also, 2);
+  assert.equal(card(page([...now, f('sale', '2026-08-20', { amount: 9 })]), 'total').before, undefined, 'half a quarter is no comparison');
+  assert.equal(card(page([...now, f('sale', '2026-07-03', { amount: 9 })]), 'total').before, 9);
+  const cols = card(page([...now, f('sale', '2026-11-03', { amount: 5 })]), 'total').columns;
+  assert.deepEqual(cols.map((x) => [x.value, x.hot]), [[0.1, true], [5, true], [0.2, true]]);
+});
+
+test('nothing recorded is never zero: no card, no column, and the page says it is elsewhere', () => {
+  const p = page([f('sale', '2026-03-05', { amount: 10 })]);
+  assert.deepEqual(p.sections, []); assert.equal(p.elsewhere, true);
+  assert.equal(page([]).elsewhere, false);
+  const cols = card(page([f('sale', '2026-07-05', { amount: 10 }), f('sale', '2026-09-05', { amount: 10 }), f('sale', '2026-12-05', { amount: 10 })]), 'total').columns;
+  assert.deepEqual(cols.map((c) => c.value), [10, null, 10, null, null, 10]);
+});
+
+test('two currencies are never added', () => {
+  const c = card(page([f('sale', '2026-12-01', { amount: 100 }), f('sale', '2026-12-02', { amount: 70, currency: 'EUR' }), f('sale', '2026-12-03', { amount: 30, currency: 'EUR' })]), 'total');
+  assert.equal(c.value, 100); assert.equal(c.currency, 'USD'); assert.deepEqual(c.apart, [{ currency: 'EUR', amount: 100 }]);
+});
+
+test('on days a reading covers, only the reading counts', () => {
+  const facts = [f('sale', '2026-11-10', { amount: 5 }), f('sale', '2026-12-10', { amount: 5 })];
+  const p = page(facts, { readings: [r('sale', '2026-11-01', '2026-11-30', { amount: 100, count: 10 })] });
+  assert.equal(card(p, 'total').value, 105);
+  assert.equal(card(p, 'total').also, 11);
+  // The same month read twice, and a quarter read half way through it.
+  const q = page(facts, { readings: [r('sale', '2026-11-01', '2026-11-30', { amount: 90, read: '2026-11-30' }), r('sale', '2026-11-01', '2026-11-30', { amount: 100, read: '2026-12-02' })] });
+  assert.equal(card(q, 'total').value, 105, 'the newer one');
+  const h = page([f('sale', '2026-12-30', { amount: 5 })], { readings: [r('sale', '2026-10-01', '2026-12-31', { amount: 100, read: '2026-12-15' })] });
+  assert.equal(card(h, 'total').value, 105, 'a reading holds no day after it was read');
+});
+
+test('a system read only for a longer span shows that span', () => {
+  const c = card(page([], { period: 'week', readings: [r('sale', '2026-12-01', '2026-12-31', { amount: 100 })] }), 'total');
+  assert.equal(c.value, 100); assert.deepEqual(c.span, { from: '2026-12-01', to: '2026-12-31' }); assert.equal(c.columns, undefined);
+});
+
+test('who is late follows each one\'s own rhythm', () => {
+  const every = (who, gap, last, k = 5) => times(k, (i) => f('sale', P.addDays(TODAY, -(last + gap * i)), { who, amount: 10 }));
+  const c = card(page([...every('Lakeside', 30, 64), ...every('Cafe', 14, 6), ...every('Law', 45, 71, 4), ...every('Once', 10, 100, 2)]), 'rhythm');
+  assert.equal(c.late, 2);
+  assert.deepEqual(c.rows.map((x) => [x.name, x.usual, x.since, x.late]), [['Lakeside', 30, 64, true], ['Law', 45, 71, true], ['Cafe', 14, 6, false]]);
+  assert.equal(card(page(every('Cafe', 14, 6)), 'rhythm'), undefined, 'nobody late, nothing to show');
+  assert.equal(card(page(every('Gone', 7, 300)), 'rhythm'), undefined, 'gone for good is not late');
+  const part = card(page([], { readings: [r('sale', '2026-12-01', '2026-12-31', { amount: 5, parts: [{ name: 'Lakeside', on: '2026-10-28', every: 30 }] })] }), 'rhythm');
+  assert.equal(part.rows[0].since, 64);
+});
+
+test('who brings in most needs four names and most of the money named', () => {
+  const some = [['A', 50], ['B', 30], ['a', 10], ['C', 5], ['D', 5]].map(([who, amount]) => f('sale', '2026-12-01', { who, amount }));
+  const c = card(page(some), 'top');
+  assert.deepEqual(c.parts, [{ name: 'A', value: 60 }, { name: 'B', value: 30 }, { name: 'C', value: 5 }]);
+  assert.deepEqual(c.others, { n: 1, value: 5 });
+  assert.equal(card(page(some.slice(0, 3)), 'top'), undefined);
+  assert.equal(card(page([...some, f('sale', '2026-12-02', { amount: 900 })]), 'top'), undefined, 'mostly unnamed');
+});
+
+test('quotes: waiting, won and lost, why; a shop with none sees none of it', () => {
+  const lost = times(3, (i) => f('quote', '2026-11-01', { state: 'lost', end: '2026-11-20', who: `L${i}`, why: i ? 'Price' : 'price', amount: 10 }));
+  const p = page([f('quote', '2026-12-10', { state: 'open', who: 'Patel', amount: 3400 }), f('quote', '2026-11-01', { state: 'won', end: '2026-11-05', who: 'W', amount: 7 }), ...lost]);
+  const o = card(p, 'open'); assert.equal(o.n, 1); assert.equal(o.money.amount, 3400); assert.equal(o.rows[0].days, 21);
+  const w = card(p, 'outcome'); assert.deepEqual([w.yes, w.no, w.yesMoney.amount, w.noMoney.amount], [1, 3, 7, 30]);
+  assert.equal(card(p, 'by'), undefined, 'one reason alone is no list');
+  assert.equal(card(page([...lost, f('quote', '2026-11-01', { state: 'lost', end: '2026-11-20', who: 'z', why: 'too slow' })]), 'by').rows[0].n, 3);
+  assert.equal(card(page(lost.slice(0, 2)), 'outcome'), undefined);
+  assert.deepEqual(cards(page([f('sale', '2026-12-01', { amount: 5 })])).map((c) => c.shape), ['total']);
+});
+
+test('money in stands with money out, and invoices say what is late', () => {
+  const p = page([f('money in', '2026-12-01', { amount: 100 }), f('money out', '2026-12-02', { amount: 60, what: 'rent' }), f('invoice', '2026-11-01', { state: 'open', who: 'Lee', amount: 9, due: '2026-12-01' }), f('invoice', '2026-12-20', { state: 'open', who: 'Patel', amount: 5, due: '2027-01-20' }), f('invoice', '2026-11-01', { state: 'done', end: '2026-11-09', who: 'Paid', amount: 5 })]);
+  const t = card(p, 'total'); assert.equal(t.kind, 'money in'); assert.equal(t.second.value, 60);
+  assert.equal(cards(p).filter((c) => c.shape === 'total').length, 1);
+  const o = card(p, 'open'); assert.deepEqual([o.n, o.late, o.money.amount, o.rows[0].name, o.rows[0].days], [2, 1, 14, 'Lee', 30]);
+});
+
+test('dates ahead come in order, and one that has passed is said', () => {
+  const p = page([f('license', '2026-01-01', { state: 'open', what: 'Food permit', due: '2027-02-09' }), f('renewal', '2026-01-01', { state: 'open', what: 'Cleaning', amount: 4800, due: '2027-01-15' }), f('renewal', '2026-01-01', { state: 'open', what: 'Old', due: '2026-12-20' }), f('renewal', '2026-01-01', { state: 'done', what: 'Settled', due: '2027-01-02' }), f('renewal', '2026-01-01', { state: 'open', what: 'Far', due: '2027-12-20' })]);
+  const d = card(p, 'dates', 'renewal'); assert.deepEqual(d.rows.map((x) => x.name), ['Old', 'Cleaning']); assert.equal(d.past, 1); assert.equal(d.rows[1].days, 15);
+  assert.equal(card(p, 'dates', 'license').rows[0].name, 'Food permit');
+});
+
+test('support: open, what about, how long, happy and unhappy by name', () => {
+  const done = times(5, (i) => f('request', '2026-12-01', { state: 'done', end: P.addDays('2026-12-01', i), what: i < 3 ? 'delivery' : 'price', who: `c${i}` }));
+  const p = page([...done, f('request', '2026-12-20', { state: 'open', who: 'Ana', what: 'delivery' }), f('complaint', '2026-12-05', { who: 'Ana', why: 'late' }), f('praise', '2026-12-06', { who: 'Bo' })]);
+  assert.equal(card(p, 'time').days, 2);
+  assert.deepEqual(card(p, 'by').rows[0], { name: 'delivery', n: 4 });
+  const m = card(p, 'mood'); assert.deepEqual([m.happy, m.unhappy, m.rows[0].name, m.rows[0].more], [1, 1, 'Ana', 'late']);
+  assert.ok(card(page([f('praise', '2026-12-06', { who: 'Bo' })]), 'mood'), 'praise alone shows too');
+  assert.equal(card(page(done.slice(1)), 'time'), undefined);
+});
+
+test('customers and plans: here now, who came and who left', () => {
+  const p = page([f('customer', '2025-01-01', { who: 'A' }), f('customer', '2026-11-01', { who: 'B' }), f('customer', '2025-01-01', { who: 'C', end: '2026-12-01', why: 'moved' }), f('plan', '2024-01-01', { who: 'A', amount: 50 }), f('plan', '2026-01-01', { who: 'Z', amount: 20, end: '2026-02-01' })]);
+  const c = card(p, 'running', 'customer'); assert.deepEqual([c.n, c.started, c.ended, c.endedNames[0]], [2, 1, 1, 'C']);
+  assert.deepEqual(card(p, 'running', 'plan').money, { currency: 'USD', amount: 50 });
+});
+
+test('staff, computers, stock and checks', () => {
+  const p = page([
+    f('time off', '2026-12-30', { who: 'Ana', end: '2027-01-04' }), f('time off', '2027-03-01', { who: 'Far' }),
+    ...times(3, (i) => f('two step login', '2026-10-01', { state: 'done', what: `acc${i}` })), f('two step login', '2026-10-01', { state: 'open', what: 'Bank' }),
+    f('backup test', '2026-12-01', { what: 'Files' }), f('problem', '2026-12-01', { what: 'Card reader', state: 'done', end: '2026-12-01' }), f('problem', '2026-11-20', { what: 'card reader', state: 'open' }),
+    ...times(3, (i) => f('delivery', '2026-12-01', { who: 'Farm', state: 'done', due: '2026-12-05', end: i ? '2026-12-04' : '2026-12-09' })),
+    ...times(6, (i) => f('safety check', '2026-12-0' + (i + 1), { what: 'Fridge', state: i ? 'done' : 'lost' }))
+  ]);
+  assert.deepEqual(card(p, 'away').rows.map((x) => x.name), ['Ana']);
+  const s = card(p, 'share', 'two step login'); assert.deepEqual([s.done, s.total, s.missing], [3, 4, ['Bank']]);
+  assert.equal(card(p, 'latest').days, 30);
+  assert.deepEqual(card(p, 'again', 'problem').rows, [{ name: 'Card reader', n: 2 }]);
+  assert.deepEqual([card(p, 'share', 'delivery').done, card(p, 'share', 'delivery').total], [2, 3]);
+  assert.deepEqual([card(p, 'share', 'safety check').done, card(p, 'share', 'safety check').total], [5, 6]);
+});
+
+test('a kind nobody listed counts by itself, after the ones on the list', () => {
+  const p = page([f('sale', '2026-12-01', { amount: 5 }), ...times(4, (i) => f('cakes ordered', '2026-12-0' + (i + 1), { count: 2 }))]);
+  assert.deepEqual(cards(p).map((c) => [c.kind, c.value]), [['sale', 5], ['cakes ordered', 8]]);
+  assert.equal(cards(p)[1].unit, 'count');
+});
+
+test('a level is a line only with six points, and marks when something happened', () => {
+  const level = (k, more) => times(k, (i) => r('food cost', P.addDays('2026-10-05', i * 7), P.addDays('2026-10-05', i * 7), { value: 30 + i, unit: 'percent', work: 'finance', ...more }));
+  const p = page([f('price change', '2026-11-04', { what: 'Cheese' })], { readings: level(12) });
+  const c = card(p, 'level'); assert.equal(c.points.length, 12); assert.deepEqual(c.event, { day: '2026-11-04', text: 'Cheese' }); assert.equal(c.value, 41);
+  assert.equal(card(page([], { readings: level(3), today: '2026-10-25' }), 'level').points.length, 0);
+  assert.equal(card(page([], { readings: level(3), today: '2027-02-25' }), 'level'), undefined, 'an old level is not now');
+});
+
+test('needs data names only what is half there', () => {
+  const lost = (more) => f('quote', '2026-12-01', { state: 'lost', end: '2026-12-02', who: 'x', ...more });
+  assert.deepEqual(page([lost(), lost(), lost({ why: 'price' })]).needs, [{ kind: 'quote', field: 'why', n: 2, of: 3 }]);
+  assert.deepEqual(page(times(9, () => f('sale', '2026-12-01', { amount: 5 }))).needs, [], 'a till sale has no name to miss');
+  assert.deepEqual(page([]).needs, []);
+});
+
+test('hidden KPIs leave the page and are listed, and the whole company is brief', () => {
+  const facts = [f('sale', '2026-12-01', { amount: 5 }), f('quote', '2026-12-10', { state: 'open', who: 'P' }), f('deal', '2026-12-10', { state: 'open', who: 'D' }), f('invoice', '2026-12-10', { state: 'open', who: 'I' })];
+  const p = page(facts, { hidden: ['sales:sale:total'] });
+  assert.deepEqual(p.hidden, [{ id: 'sales:sale:total', kind: 'sale', shape: 'total' }]);
+  assert.equal(card(p, 'total'), undefined);
+  const b = page(facts, { brief: true });
+  assert.deepEqual(b.sections.map((s) => [s.work, s.cards.length]), [['sales', 2], ['finance', 1]]);
+});
+
+test('at most two tips, none older than two weeks', () => {
+  const at = Date.parse('2026-12-30T12:00:00Z');
+  const note = (o) => ({ id: ++n, keeper: 'm', type: 'tip', work: 'sales', title: 't', text: '', at, behind: [], ...o });
+  const p = page([], { notes: [note({}), note({ at: at - 1 }), note({ at: at - 2, work: 'finance' }), note({ at: at - 20 * 86400000 }), note({ type: 'learned', at: at - 60 * 86400000 })] });
+  assert.deepEqual(p.sections.map((s) => [s.work, s.tips.length, s.learned.length]), [['sales', 2, 1]]);
+});

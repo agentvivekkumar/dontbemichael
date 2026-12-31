@@ -27,6 +27,8 @@ import { readOneFile } from './fileReader';
 import { attachmentKind } from '../shared/attachmentKind';
 import { Foundations, publishCopy } from './foundations';
 import { Ontology, publishOntologyCopy } from './ontology';
+import { Kpis } from './kpis';
+import { isKpiPeriod } from '../shared/kpiPeriods';
 import { handbookHtml, readHandbook } from '../shared/ontologyPlain';
 import { KnowledgeEdits } from './knowledgeEdits';
 import { FOUNDATION_JOBS, FOUNDATION_QUESTIONS, holdsSystem, isFoundationId, jobsAsking, knowledgeNoticeDue, michaelFoundations, namedFolders, readFoldersFor, sectionFor, settledAnswers, type FoundationId, type FoundationJob } from '../shared/foundations';
@@ -50,7 +52,7 @@ import { RESEARCH_DESK_DIR, RESEARCH_ID, RESEARCH_NAME, RESEARCH_WORK_STYLE } fr
 import { initAutoUpdater, abortPendingRestart } from './updater';
 import {
   readConfig, readStoredConfig, officeDataPath, businessDataPath, openOfficeId, forgetOffice, damagedConfigCopy, writeConfig, resetConfig, onConfigWritten, ensureHarnessHome, ensureClaudePermissionsAccepted, approveClaudeApiKey,
-  modelForRole, OPS_STANDUP_MISSION, OPS_STANDUP_BUILT_IN_BODIES, OPS_STANDUP_FOCUS, OPS_STANDUP_BUILT_IN_FOCUSES, HEARTBEAT_MISSION, heartbeatMessage, FOUNDATIONS_CHECK_MISSION, FOUNDATIONS_CHECK_BUILT_IN_FOCUSES, FOUNDATIONS_CHECK_FOCUS, type HarnessConfig, type ScheduledMission
+  modelForRole, OPS_STANDUP_MISSION, OPS_STANDUP_BUILT_IN_BODIES, OPS_STANDUP_FOCUS, OPS_STANDUP_BUILT_IN_FOCUSES, HEARTBEAT_MISSION, heartbeatMessage, FOUNDATIONS_CHECK_MISSION, KPIS_MISSION, FOUNDATIONS_CHECK_BUILT_IN_FOCUSES, FOUNDATIONS_CHECK_FOCUS, type HarnessConfig, type ScheduledMission
 } from './config';
 import { terminalLaunches } from './terminalAtFolder';
 import { readFileBinary, statAbs, expandTilde, askFileVerdict, askFileByName, askFileRootsFor, resolveAskFileRoots, readAskFile, isPackageDir, type AskFileAgent } from './fs';
@@ -1159,6 +1161,32 @@ const ontology: Ontology = new Ontology({
   daysWorked: (since) => { const office = pulseOffice(); return office ? pulse.daysWorked(office, dayKey(since)) : 0; },
   changed: () => { try { liveWebContents()?.send('ontology:changed'); } catch { /* window gone */ } }
 });
+const areaOfMember = (id: string) => officePeople.get().areas.find((a) => a.members.includes(id));
+/** What members tell the app for the KPIs tab, and its pages (main/kpis.ts). */
+const kpis: Kpis = new Kpis({
+  db: () => persist.database(),
+  office: pulseOffice,
+  sender: (id) => {
+    if (id === hiveGodId() || id === 'god') return { work: [], any: true };
+    const work = foundationsTeam().jobs[id];
+    return work ? { work, any: false } : null;
+  },
+  members: () => [...Object.keys(foundationsTeam().jobs), hiveGodId()],
+  godId: () => hiveGodId(),
+  nameOf: (id) => foundationsNameOf(id),
+  areaOf: (id) => areaOfMember(id)?.id ?? null,
+  personOf: (id) => areaOfMember(id)?.personId ?? null,
+  settings: () => { const p = cleanCompanyProfile(readConfig().companyProfile); return { yearStarts: p.fiscalYearStartMonth, currency: p.currency }; },
+  tell: (to, subject, body) => { if (hive.enabled()) hive.send({ to, act: 'inform', subject, body }, 'kpi'); },
+  present: (id) => { const a = hive.registry().agents[id]; return !!a && !a.archived; },
+  daysWorked: (since, id) => {
+    const office = pulseOffice();
+    if (!office) return 0;
+    return id ? pulse.memberDaysWorked(office, id, dayKey(since)) : pulse.daysWorked(office, dayKey(since));
+  },
+  changed: () => { try { liveWebContents()?.send('kpis:updated'); } catch { /* window gone */ } }
+});
+let kpiFirstAt = 0;
 /** App upkeep replies a member sends Michael, never a report (eng review,
  *  outside voice 3): closing time and the like. */
 const UPKEEP_SUBJECT = /^(?:CLOSING-TIME|Re:\s*(?:Heartbeat|Circuit breaker|Company foundations|Office open))/i;
@@ -2892,6 +2920,8 @@ function clearMissionTimers(): void {
  *  maintenance mission carries no dispatch (firePayload is null), so only the
  *  stamp happens. */
 function sendMission(m: ScheduledMission): void {
+  // The weekly KPI job sends each member its own note.
+  if (m.kind === 'kpis') kpis.update();
   const payload = firePayload(m);
   if (payload && hive.enabled()) {
     hive.send({ to: payload.to, act: 'inform', subject: payload.subject, body: payload.body }, 'scheduler');
@@ -3172,6 +3202,13 @@ function ensureDefaultMissions(): void {
       missions: has ? missions : [...missions, { ...FOUNDATIONS_CHECK_MISSION, lastFiredAt: Date.now() }],
       foundationsCheckSeeded: true
     });
+  }
+  // The weekly KPI update (role-kpis.md, B4), once.
+  const cfgK = readConfig();
+  if (!cfgK.kpisSeeded) {
+    const missions = cfgK.missions ?? [];
+    const has = missions.some((m) => m.id === KPIS_MISSION.id);
+    writeConfig({ missions: has ? missions : [...missions, { ...KPIS_MISSION, lastFiredAt: Date.now() }], kpisSeeded: true });
   }
 
   // autoCompact RETIREMENT: older offices kept `autoCompact: true` on the ops
@@ -8188,6 +8225,10 @@ function pulseNow(period: Period, compare: boolean): PulseView {
   return pulse.snapshot(period, compare);
 }
 ipcMain.handle('pulse:snapshot', (_evt, period: unknown, compare: unknown) => pulseNow(isPeriod(period) ? period : 'this-week', compare === true));
+// ─── IPC: KPIs (docs/designs/role-kpis.md) ───────────────────────────────────
+ipcMain.handle('kpis:page', (_evt, member: unknown, period: unknown) => kpis.page(typeof member === 'string' ? member : null, isKpiPeriod(period) ? period : 'quarter'));
+ipcMain.handle('kpis:hide', (evt, id: unknown, hidden: unknown) => { if (fromAppPage(evt) && typeof id === 'string') kpis.hide(id, hidden === true); });
+ipcMain.handle('kpis:update', (evt, member: unknown) => (fromAppPage(evt) ? kpis.update(typeof member === 'string' && member !== hiveGodId() ? [member] : kpis.keepers().map((k) => k.id)) : 0));
 ipcMain.handle('pulse:apply', (_evt, id: unknown, expected: unknown) => (typeof id === 'string' ? pulse.apply(id, expected) : { ok: false, error: 'stale' }));
 ipcMain.handle('pulse:modelApplied', (_evt, id: unknown, agentId: unknown, from: unknown, to: unknown) =>
   typeof id === 'string' && typeof agentId === 'string' && typeof to === 'string' ? pulse.modelApplied(id, agentId, typeof from === 'string' ? from : null, to) : 0);
@@ -8426,6 +8467,11 @@ ipcMain.handle('missions:runNow', (_evt, id: unknown): MissionOpResult => {
   try {
     const check = runNowCheck(readConfig().missions ?? [], id, Date.now());
     if (!check.ok) return check;
+    // By hand, every member that keeps facts is asked, new work or not.
+    if (check.mission.kind === 'kpis') {
+      kpis.update(kpis.keepers().map((k) => k.id));
+      return applyMissions((list) => list.map((x) => (x.id === check.mission.id ? { ...x, lastFiredAt: Date.now() } : x)));
+    }
     sendMission(check.mission);
   } catch (e) {
     console.error('[missions] run now failed', e);
@@ -8721,6 +8767,8 @@ ipcMain.handle('agent:deleted', (_evt, id: unknown): { withdrawn: number; cards:
   const agentCapabilities = { ...(readConfig().agentCapabilities ?? {}) };
   delete agentCapabilities[id];
   writeConfig({ agentCapabilities });
+  // Its KPI facts stay in the business, under the area it is in now.
+  try { kpis.dropMember(id); } catch (e) { console.error('[kpis] drop member', e); }
   // Nor in an area someone else can already see.
   try { officePeople.dropMember(id); } catch (e) { console.error('[people] drop member', e); }
   // Nor with the work its last job was read as.
@@ -8901,6 +8949,7 @@ function bootstrapHiveServices(): void {
   });
   try { foundations.seed(); } catch (e) { console.error('[foundations] seed', e); }
   hive.onOntology((actor, payload) => ontology.handle(actor, payload));
+  hive.onKpi((actor, payload) => kpis.handle(actor, payload));
   try { ontology.seed(); } catch (e) { console.error('[ontology] seed', e); }
   hive.setTrustLayer(trustLayer);
   // Michael's answers to the owner cover every part of the question (D12).
@@ -9208,6 +9257,11 @@ function armAlwaysOnBeats(): void {
     try { foundations.checkExpiry(); } catch (e) { console.error('[foundations] expiry', e); }
     // Yesterday's held dictionary candidates and its one time asks (office-ontology.md).
     try { ontology.tick(); } catch (e) { console.error('[ontology] tick', e); }
+    // One member at a time, ten minutes apart, so a large office never catches up all at once (B5).
+    if (hive.enabled() && Date.now() - kpiFirstAt > 10 * 60_000) {
+      kpiFirstAt = Date.now();
+      try { kpis.firstCatchUp(); } catch (e) { console.error('[kpis] first catch up', e); }
+    }
     try { if (hive.enabled()) hive.refreshOwnerRequests(); } catch (e) { console.error('[owner requests]', e); }
     ownerAnswerRetry.tick(Date.now());
   };

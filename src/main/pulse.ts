@@ -459,6 +459,15 @@ export class PulseService {
     } catch { return 0; }
   }
 
+  /** The same for one member. */
+  memberDaysWorked(office: string, agentId: string, from: string): number {
+    const db = this.d.db();
+    if (!db) return 0;
+    try {
+      return (db.prepare('SELECT COUNT(DISTINCT day) AS n FROM telemetry_daily WHERE office = ? AND agent_id = ? AND day >= ? AND emails + sent + tasks + checks > 0').get(office, agentId, from) as { n: number }).n;
+    } catch { return 0; }
+  }
+
   /** The case study invitation (D7): once the office has 30 distinct days
    *  with an outcome, until dismissed or sent. Kept in the Pulse store per
    *  office, never in office.json, which is rewritten from the config (eng A1). */

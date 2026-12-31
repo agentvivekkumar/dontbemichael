@@ -1177,6 +1177,7 @@
     "runNowAria": "Run {{job}} now",
     "runNowSending": "Sending...",
     "runNowSent": "Sent to {{name}}.",
+    "kpisSent": "Asked each member that keeps numbers.",
     "runNowJustRan": "It ran less than a minute ago. Try again in a minute.",
     "runNowFailed": "Didn't run. Try again.",
     "runNowSaveFirst": "Save your changes to run them.",

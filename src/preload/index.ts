@@ -8,6 +8,8 @@ import type { LearnedNote } from '../shared/teamLearning';
 import type { CheckedList } from '../shared/checkedRecord';
 import type { OrganizedList } from '../shared/organizedRecord';
 import type { PulseView } from '../shared/pulseView';
+import type { KpiPage } from '../shared/kpiCount';
+import type { KpiPeriod } from '../shared/kpiPeriods';
 import type { CaseDraftResult, CaseInput, CaseOpen, CasePrep, CaseSaveResult, CaseSendOutcome } from '../shared/caseStudy';
 import type { FoundationsView } from '../shared/foundations';
 import type { OntologyView } from '../shared/ontology';
@@ -1467,6 +1469,18 @@ const api = {
     const listener = (): void => cb();
     ipcRenderer.on('pulse:updated', listener);
     return () => ipcRenderer.removeListener('pulse:updated', listener);
+  },
+
+  // ─── KPIs (docs/designs/role-kpis.md) ──────────────────────────────────────
+  /** One member's page; null is the whole company. */
+  kpiPage: (member: string | null, period: KpiPeriod): Promise<KpiPage> => ipcRenderer.invoke('kpis:page', member, period),
+  kpiHide: (id: string, hidden: boolean): Promise<void> => ipcRenderer.invoke('kpis:hide', id, hidden),
+  /** Asks the members that keep these numbers to look again; how many were asked. */
+  kpiUpdate: (member: string | null): Promise<number> => ipcRenderer.invoke('kpis:update', member),
+  onKpisUpdated: (cb: () => void): (() => void) => {
+    const listener = (): void => cb();
+    ipcRenderer.on('kpis:updated', listener);
+    return () => ipcRenderer.removeListener('kpis:updated', listener);
   },
 
   // ─── Scheduled missions (recurring auto-dispatch) ──────────────────────────

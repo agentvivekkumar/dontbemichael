@@ -305,6 +305,8 @@ function ScheduleRow({ mission, nameOf, readOnly, last, ownerName, noEmail, focu
   }, [open]);
 
   const heartbeat = mission.kind === 'heartbeat';
+  // The app writes what the weekly KPI job sends, so it has a time and no focus.
+  const kpis = mission.kind === 'kpis';
   const legacy = heartbeat ? '' : mission.body.trim();
   const focusChanged = !heartbeat && (focusTouched || !!mission.focus) && (cleanFocus(focus) ?? '') !== (mission.focus ?? '');
   const storedWeekly = weeklyDraft(mission.weekly);
@@ -355,7 +357,7 @@ function ScheduleRow({ mission, nameOf, readOnly, last, ownerName, noEmail, focu
   const remove = () => { void run(() => window.cth.deleteMission(mission.id)); };
   // A job only, never the heartbeat. Main answers with the saved job, so a row
   // with unsaved edits asks for a save first instead of running the old text.
-  const canRunNow = !heartbeat && (mission.kind ?? 'dispatch') === 'dispatch';
+  const canRunNow = kpis || !heartbeat && (mission.kind ?? 'dispatch') === 'dispatch';
   const runNow = async () => {
     setRunState('sending');
     try {
@@ -455,7 +457,7 @@ function ScheduleRow({ mission, nameOf, readOnly, last, ownerName, noEmail, focu
               />
             </Field>
           )}
-          {!heartbeat && (
+          {!heartbeat && !kpis && (
             <FocusField
               value={focus}
               onChange={(v) => { setFocus(v); setFocusTouched(true); focusCheck.clear(); }}
@@ -470,7 +472,7 @@ function ScheduleRow({ mission, nameOf, readOnly, last, ownerName, noEmail, focu
           {canRunNow && (dirty || runState === 'sent' || runState === 'justRan') && (
             <div role="status" style={{ fontSize: 14, lineHeight: '20px', padding: '8px 0', color: 'var(--cth-ink-700)' }}>
               {dirty ? t('schedulesSection.runNowSaveFirst')
-                : runState === 'sent' ? t('schedulesSection.runNowSent', { name: ownerName })
+                : runState === 'sent' ? t(kpis ? 'schedulesSection.kpisSent' : 'schedulesSection.runNowSent', { name: ownerName })
                   : t('schedulesSection.runNowJustRan')}
             </div>
           )}

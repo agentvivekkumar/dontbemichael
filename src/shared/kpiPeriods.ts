@@ -1,0 +1,40 @@
+/**
+ * The spans of whole days the KPIs count over (docs/designs/role-kpis.md).
+ * Day keys only ("2026-12-31"), worked out on the calendar, so a clock change
+ * never loses or doubles a day. Quarter and year follow the month the
+ * business's financial year starts, or the calendar year. Pure.
+ */
+export const KPI_PERIODS = ['week', 'month', 'quarter', 'year'] as const;
+export type KpiPeriod = (typeof KPI_PERIODS)[number];
+export const isKpiPeriod = (v: unknown): v is KpiPeriod => (KPI_PERIODS as readonly unknown[]).includes(v);
+
+export interface Span { from: string; to: string }
+
+const utc = (day: string): Date => new Date(`${day}T00:00:00Z`);
+const key = (d: Date): string => d.toISOString().slice(0, 10);
+const ymd = (y: number, m: number, d: number): string => key(new Date(Date.UTC(y, m, d)));
+
+export const addDays = (day: string, n: number): string => { const d = utc(day); d.setUTCDate(d.getUTCDate() + n); return key(d); };
+/** Whole days from `a` to `b`; below zero when `b` is earlier. */
+export const daysBetween = (a: string, b: string): number => Math.round((utc(b).getTime() - utc(a).getTime()) / 86_400_000);
+export const inSpan = (day: string, s: Span): boolean => day >= s.from && day <= s.to;
+export const monthSpan = (day: string): Span => { const d = utc(day), y = d.getUTCFullYear(), m = d.getUTCMonth(); return { from: ymd(y, m, 1), to: ymd(y, m + 1, 0) }; };
+export const weekSpan = (day: string): Span => { const from = addDays(day, -((utc(day).getUTCDay() + 6) % 7)); return { from, to: addDays(from, 6) }; };
+
+/** The period `back` before the one `today` is in (0 is this one). */
+export function kpiSpan(period: KpiPeriod, today: string, yearStarts = 1, back = 0): Span {
+  if (period === 'week') return weekSpan(addDays(today, -7 * back));
+  const d = utc(today), y = d.getUTCFullYear(), m = d.getUTCMonth();
+  const size = { month: 1, quarter: 3, year: 12 }[period];
+  // Months since the financial year last began, cut to the start of the period.
+  const into = (m - (yearStarts - 1) + 12) % 12;
+  const first = m - (into % size) - size * back;
+  return { from: ymd(y, first, 1), to: ymd(y, first + size, 0) };
+}
+
+/** The spans its columns show: the last 8 weeks, or the last 12 months. */
+export function kpiColumns(period: KpiPeriod, today: string): Span[] {
+  if (period === 'week') return Array.from({ length: 8 }, (_, i) => weekSpan(addDays(today, -7 * (7 - i))));
+  const d = utc(today);
+  return Array.from({ length: 12 }, (_, i) => monthSpan(ymd(d.getUTCFullYear(), d.getUTCMonth() - 11 + i, 1)));
+}

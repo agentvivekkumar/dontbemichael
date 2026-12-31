@@ -78,7 +78,7 @@ export function whatWaits(saved: unknown, now: number): Waits | null {
 /** The office's own upkeep, never a job to catch up: the keep alive and
  *  compaction runs, and the built in standup. */
 export function isUpkeep(m: Pick<ScheduledMission, 'id' | 'kind'>, standupId: string): boolean {
-  return m.kind === 'heartbeat' || m.kind === 'compact' || m.id === standupId;
+  return m.kind === 'heartbeat' || m.kind === 'compact' || m.kind === 'kpis' || m.id === standupId;
 }
 
 /** When the open board's follow ups come due: each To do card's next step time

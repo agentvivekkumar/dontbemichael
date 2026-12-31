@@ -46,7 +46,9 @@ export interface ScheduledMission {
    *  A slot before this was never the schedule's to run, so it is not "missed"
    *  (catchUpFloor). Main stamps it; absent on rows from before it existed. */
   scheduledSince?: number;
-  kind?: 'dispatch' | 'heartbeat' | 'compact';
+  /** 'kpis' is the app's own weekly job (main/kpis.ts): each member that keeps
+   *  facts for the KPIs gets its own note, so it has no focus and no payload. */
+  kind?: 'dispatch' | 'heartbeat' | 'compact' | 'kpis';
   quietThresholdMs?: number;
   /** Who added it: `'owner'`, or the id of the agent whose request the owner
    *  approved in ASK ME. Absent on rows from before this existed (= owner). */
@@ -241,7 +243,7 @@ export function armPlan(m: ScheduledMission, now: number, ctx: ArmContext): ArmP
 
 /** What one run sends, or null for a compaction-only mission (no dispatch). */
 export function firePayload(m: ScheduledMission): { to: string; subject: string; body: string } | null {
-  if (m.kind === 'compact') return null;
+  if (m.kind === 'compact' || m.kind === 'kpis') return null;
   return {
     to: m.to,
     subject: m.label,
@@ -268,7 +270,7 @@ export type RunNowCheck =
 export function runNowCheck(list: ScheduledMission[], id: string, now: number): RunNowCheck {
   const mission = list.find((m) => m.id === id);
   if (!mission) return { ok: false, error: 'not found' };
-  if ((mission.kind ?? 'dispatch') !== 'dispatch' || !firePayload(mission)) return { ok: false, error: 'not a job' };
+  if (mission.kind !== 'kpis' && ((mission.kind ?? 'dispatch') !== 'dispatch' || !firePayload(mission))) return { ok: false, error: 'not a job' };
   const last = mission.lastFiredAt ?? 0;
   if (last > 0 && now >= last && now - last < RUN_NOW_GAP_MS) return { ok: false, error: 'just ran' };
   return { ok: true, mission };

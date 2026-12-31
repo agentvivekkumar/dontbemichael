@@ -1,0 +1,353 @@
+/**
+ * Keeps what members tell the app for the KPIs and counts a page from it
+ * (docs/designs/role-kpis.md). In harness.db, in the app's own data folder,
+ * where no agent writes: a member only sends a message to `kpi`, and every
+ * entry is read by shared/kpiFacts.ts first.
+ *
+ *  - A member's own record stays the record. This is what it said about it:
+ *    one small fact for each row, replaced when the member sends it again.
+ *  - Nothing is dropped silently: what can't be read is answered with why.
+ *  - Who may see what is asked for every page (`Viewer`), and the page is
+ *    counted from only those facts, never cut down afterwards.
+ */
+import { randomBytes } from 'node:crypto';
+import type Database from 'better-sqlite3';
+import { FACTS_MAX, isKnownKind, kindName, kindStem, nameKey, readFact, readNote, readReading, type Fact, type Part, type Reading, type Sender, type Work } from '../shared/kpiFacts';
+import { countPage, LEARNED_DAYS, type KpiPage, type StoredFact, type StoredNote, type StoredReading } from '../shared/kpiCount';
+import { addDays, type KpiPeriod } from '../shared/kpiPeriods';
+import { dayKey } from '../shared/teamPerformance';
+import { firstCatchUpNote, KPI_FORMAT, weeklyNote } from '../shared/kpiRules';
+
+const READINGS_MAX = 50;
+const NOTES_MAX = 10;
+/** Rows of one office: far past any real one, and a stop for a member that loops. */
+const ROWS_MAX = 100_000;
+const WAS_MAX = 5;
+/** A fact that may be someone else's too is counted once nobody said after this. */
+const HELD_MS = 3 * 86_400_000;
+const DAY_MS = 86_400_000;
+/** The first catch up waits until there is something to catch up on. */
+const FIRST_ASK_DAYS = 3;
+/** "Update now" again for the same member. */
+const UPDATE_GAP_MS = 10 * 60_000;
+/** Older days are only read for what is still going on. */
+const YEARS_DAYS = 800;
+const OWNER = 'owner';
+
+/** Who looks. The owner sees everything; anyone else only what these say. */
+export interface Viewer { id: string; keeper: (memberId: string) => boolean; area: (areaId: string) => boolean }
+
+export interface KpisDeps {
+  db: () => Database.Database | null;
+  office: () => string | null;
+  now?: () => number;
+  /** The work this member handles; null when it can't send any (Research, a stranger). */
+  sender: (id: string) => Sender | null;
+  members: () => string[];
+  godId: () => string;
+  nameOf: (id: string) => string;
+  areaOf: (memberId: string) => string | null;
+  /** Who runs this member's area; null is the owner. */
+  personOf: (memberId: string) => string | null;
+  settings: () => { yearStarts?: number; currency?: string };
+  tell: (to: string, subject: string, body: string) => void;
+  /** Members at work now: a note to a closed one would only wait. */
+  present?: (id: string) => boolean;
+  /** Days since `since` with something to show for them: one member's, or the office's. */
+  daysWorked?: (since: number, id?: string) => number;
+  changed?: () => void;
+}
+
+interface FactRow { keeper: string; rid: string; kind: string; work: string; day: string; state: string | null; amount: number | null; currency: string | null; qty: number | null; who: string | null; what: string | null; why: string | null; due: string | null; ended: string | null; source: string; origin: string | null; area: string | null; at: number; was: string | null; held: string | null }
+interface ReadingRow { keeper: string; rid: string; kind: string; work: string; from_day: string; to_day: string; read_day: string; amount: number | null; currency: string | null; qty: number | null; value: number | null; unit: string | null; parts: string; system: string; area: string | null; at: number }
+interface NoteRow { id: number; keeper: string; type: string; work: string; title: string; text: string; rests: string; area: string | null; at: number }
+
+const some = <T extends object>(o: T): T => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined)) as T;
+const factOf = (r: FactRow): StoredFact => some({ id: r.rid, keeper: r.keeper, kind: r.kind, work: r.work as Work, on: r.day, state: r.state as Fact['state'], amount: r.amount as number, currency: r.currency as string, count: r.qty as number, who: r.who as string, what: r.what as string, why: r.why as string, due: r.due as string, end: r.ended as string, source: r.source as Fact['source'], from: r.origin as string, at: r.at });
+const readingOf = (r: ReadingRow): StoredReading => some({ id: r.rid, keeper: r.keeper, kind: r.kind, work: r.work as Work, from: r.from_day, to: r.to_day, read: r.read_day, amount: r.amount as number, currency: r.currency as string, count: r.qty as number, value: r.value as number, unit: r.unit as Reading['unit'], parts: JSON.parse(r.parts) as Part[], system: r.system, at: r.at });
+const sameFact = (a: Fact, b: Fact): boolean => (['kind', 'work', 'on', 'state', 'amount', 'currency', 'count', 'who', 'what', 'why', 'due', 'end', 'source', 'from'] as const).every((k) => a[k] === b[k]);
+/** A member that was removed: its facts stay, its id is free for a new hire. */
+const isGone = (keeper: string): boolean => keeper.startsWith('~');
+
+export class Kpis {
+  private readonly told = new Map<string, number>();
+  private readonly updated = new Map<string, number>();
+  constructor(private readonly d: KpisDeps) {}
+  private now(): number { return (this.d.now ?? Date.now)(); }
+  private today(): string { return dayKey(this.now()); }
+  private at(): { db: Database.Database; office: string } | null {
+    const db = this.d.db(), office = this.d.office();
+    return db && office ? { db, office } : null;
+  }
+
+  private kv<T>(key: string, none: T): T {
+    const o = this.at();
+    const row = o?.db.prepare('SELECT value FROM kv WHERE key = ?').get(key + o.office) as { value: string } | undefined;
+    try { return row ? JSON.parse(row.value) as T : none; } catch { return none; }
+  }
+  private setKv(key: string, value: unknown): void {
+    const o = this.at();
+    o?.db.prepare('INSERT INTO kv (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at').run(key + o.office, JSON.stringify(value), this.now());
+  }
+
+  // ─── What members send ───────────────────────────────────────────────────
+
+  /** A message to `kpi`. The reply for the sender, or null when all of it was
+   *  kept: a member hears nothing about what went well. */
+  handle(from: string, payload: unknown): string | null {
+    const by = this.d.sender(from);
+    if (!by) return null;
+    const o = this.at();
+    if (!o) return 'Nothing saved: the app could not open its records just now. Send it again later.';
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return this.format(from);
+    const p = payload as Record<string, unknown>;
+    const list = (k: string): unknown[] | null => (p[k] === undefined || p[k] === null ? [] : Array.isArray(p[k]) ? p[k] as unknown[] : null);
+    const facts = list('facts'), readings = list('readings'), notes = list('notes'), remove = list('remove');
+    if (!facts || !readings || !notes || !remove) return 'Nothing saved: "facts", "readings", "notes" and "remove" are lists.';
+    if (p.same !== undefined) return from === this.d.godId() ? this.decideSame(p) : 'Nothing saved: only the manager answers that.';
+    if (!facts.length && !readings.length && !notes.length && !remove.length && !p.rename) return this.format(from);
+    if (facts.length > FACTS_MAX || readings.length > READINGS_MAX || notes.length > NOTES_MAX) return `Nothing saved: one message takes at most ${FACTS_MAX} facts, ${READINGS_MAX} readings and ${NOTES_MAX} notes. Send the rest in the next one.`;
+    const n = (o.db.prepare('SELECT COUNT(*) AS n FROM kpi_facts WHERE office = ?').get(o.office) as { n: number }).n;
+    if (facts.length && n + facts.length > ROWS_MAX) return 'Nothing saved: the office holds as many facts as the app keeps. Send totals instead of single sales.';
+    const wrong: string[] = [], fresh = new Set<string>(), asks: Array<{ id: string; other: string; line: string }> = [];
+    let twins: Array<() => void> = [];
+    o.db.transaction(() => {
+      twins = [];
+      if (p.rename) { const said = this.rename(o, from, p.rename); if (said) wrong.push(said); }
+      for (const id of remove) if (typeof id === 'string') for (const t of ['kpi_facts', 'kpi_readings']) o.db.prepare(`DELETE FROM ${t} WHERE office = ? AND keeper = ? AND rid = ?`).run(o.office, from, id.trim());
+      facts.forEach((raw, i) => {
+        const r = readFact(raw, by, this.today());
+        if (!r.ok) { wrong.push(`Fact ${this.which(raw, i)}: ${r.why}.`); return; }
+        const fact = this.kindFor(o, r.value, from, fresh);
+        const twin = (raw as { new?: unknown }).new === true ? null : this.twin(o, from, fact);
+        if (twin && this.d.personOf(twin.keeper) === this.d.personOf(from)) { asks.push({ id: fact.id, other: twin.keeper, line: this.line(fact) }); return; }
+        // In someone else's area: the member hears nothing, Michael decides.
+        const held = twin ? randomBytes(4).toString('hex') : null;
+        this.put(o, from, fact, held);
+        if (held && twin) twins.push(() => this.askMichael(held, from, twin.keeper, fact));
+      });
+      readings.forEach((raw, i) => {
+        const r = readReading(raw, by, this.today());
+        if (!r.ok) wrong.push(`Reading ${this.which(raw, i)}: ${r.why}.`);
+        else this.putReading(o, from, this.kindFor(o, r.value, from, fresh));
+      });
+      notes.forEach((raw, i) => {
+        const r = readNote(raw, by);
+        if (!r.ok) { wrong.push(`Note ${i + 1}: ${r.why}.`); return; }
+        const rests = r.value.rests.map((id) => this.restAt(o, from, id));
+        if (rests.some((x) => x === null)) { wrong.push(`Note ${i + 1}: "facts" names ${r.value.rests.filter((_, j) => rests[j] === null).map((x) => `"${x}"`).join(', ')}, which the app does not have from you. Send the fact first.`); return; }
+        o.db.prepare('INSERT INTO kpi_notes (office, keeper, type, work, title, text, rests, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+          .run(o.office, from, r.value.type, r.value.work, r.value.title, r.value.text, JSON.stringify(r.value.rests.map((id, j) => ({ id, at: rests[j] }))), this.now());
+      });
+      this.setKv('kpi:heard:', { ...this.kv<Record<string, number>>('kpi:heard:', {}), [from]: this.now() });
+    })();
+    for (const t of twins) t();
+    try { this.d.changed?.(); } catch { /* the view reads again when it opens */ }
+    const out: string[] = [];
+    if (wrong.length) out.push(`Not saved, the rest was: ${wrong.slice(0, 8).join(' ')}${wrong.length > 8 ? ` And ${wrong.length - 8} more like these.` : ''}`);
+    if (asks.length) out.push(`Not saved, because a teammate already recorded one with the same kind, day, name and amount: ${asks.slice(0, 8).map((a) => `"${a.id}" (${a.line}, from ${this.d.nameOf(a.other)})`).join('; ')}. If it is the same one, leave it. If it is a different one, send it again with "new": true.`);
+    if (fresh.size) {
+      const used = this.kindsNear(o, from).filter((k) => !fresh.has(k));
+      if (used.length) out.push(`Saved under ${fresh.size === 1 ? 'a new name' : 'new names'}: ${[...fresh].map((k) => `"${k}"`).join(', ')}. Names already in use: ${used.map((k) => `"${k}"`).join(', ')}. If one of them means the same, send { "rename": { "from": "<new name>", "to": "<name in use>" } } and use that name from now on. If not, there is nothing to do.`);
+    }
+    return out.join('\n') || null;
+  }
+
+  private which(raw: unknown, i: number): string {
+    const id = (raw as { id?: unknown } | null)?.id;
+    return typeof id === 'string' && id.trim() ? `"${id.trim().slice(0, 40)}"` : `${i + 1}`;
+  }
+  /** The format, at most three times a day to one member: two that keep
+   *  answering each other must stop. */
+  private format(from: string): string | null {
+    const key = `${from} ${this.today()}`, n = this.told.get(key) ?? 0;
+    this.told.set(key, n + 1);
+    return n >= 3 ? null : `Nothing saved: the message had no "kpi" field the app could read. ${KPI_FORMAT}`;
+  }
+  private line(f: Fact): string { return [f.kind, f.who, f.amount !== undefined ? String(f.amount) : '', f.on].filter(Boolean).join(', '); }
+
+  /** A kind nobody listed, under the name already in use when only a plural
+   *  differs. New ones are named back to the sender. */
+  private kindFor<T extends { kind: string }>(o: { db: Database.Database; office: string }, x: T, from: string, fresh: Set<string>): T {
+    if (isKnownKind(x.kind)) return x;
+    const near = this.kindsNear(o, from);
+    const had = near.find((k) => k === x.kind) ?? near.find((k) => kindStem(k) === kindStem(x.kind));
+    if (!had) fresh.add(x.kind);
+    return had ? { ...x, kind: had } : x;
+  }
+  /** Names in use that the app may tell this member: its own, and those of
+   *  members who work for the same person. */
+  private kindsNear(o: { db: Database.Database; office: string }, from: string): string[] {
+    const who = this.d.personOf(from);
+    const rows = o.db.prepare('SELECT DISTINCT kind, keeper FROM kpi_facts WHERE office = ? UNION SELECT DISTINCT kind, keeper FROM kpi_readings WHERE office = ?').all(o.office, o.office) as Array<{ kind: string; keeper: string }>;
+    return [...new Set(rows.filter((r) => !isKnownKind(r.kind) && (r.keeper === from || (!isGone(r.keeper) && this.d.personOf(r.keeper) === who))).map((r) => r.kind))].sort().slice(0, 30);
+  }
+  private rename(o: { db: Database.Database; office: string }, from: string, raw: unknown): string | null {
+    const r = raw as { from?: unknown; to?: unknown } | null, a = kindName(r?.from), b = kindName(r?.to);
+    if (!a || !b) return '"rename" needs "from" and "to".';
+    for (const t of ['kpi_facts', 'kpi_readings']) o.db.prepare(`UPDATE ${t} SET kind = ? WHERE office = ? AND keeper = ? AND kind = ?`).run(b, o.office, from, a);
+    return null;
+  }
+
+  /** Someone else's fact that says the same: kind, day, name and amount. A
+   *  member's own rows are its own business: a shop sells the same thing twice. */
+  private twin(o: { db: Database.Database; office: string }, from: string, f: Fact): FactRow | null {
+    if (!f.who || f.amount === undefined || this.fact(o, from, f.id)) return null;
+    const rows = o.db.prepare('SELECT * FROM kpi_facts WHERE office = ? AND kind = ? AND day = ? AND amount = ? AND keeper <> ?').all(o.office, f.kind, f.on, f.amount, from) as FactRow[];
+    return rows.find((r) => !isGone(r.keeper) && !!r.who && nameKey(r.who) === nameKey(f.who!) && (r.currency ?? '') === (f.currency ?? '')) ?? null;
+  }
+  private askMichael(token: string, from: string, other: string, f: Fact): void {
+    this.d.tell(this.d.godId(), 'KPIs: is this the same one?', `${this.d.nameOf(from)} and ${this.d.nameOf(other)} work for different people, and each recorded this: ${this.line(f)}. Is it one and the same? Decide from what you know and the board, and answer the app, not them: { "to": "kpi", "act": "inform", "subject": "same", "body": "same", "kpi": { "same": "${token}", "yes": true } }, or "yes": false when they are two. Tell neither of them what the other recorded.`);
+  }
+  private decideSame(p: Record<string, unknown>): string | null {
+    const o = this.at();
+    if (!o || typeof p.same !== 'string' || typeof p.yes !== 'boolean') return 'Nothing saved: "same" is the mark from the app\'s message, and "yes" is true or false.';
+    const r = p.yes
+      ? o.db.prepare('DELETE FROM kpi_facts WHERE office = ? AND held = ?').run(o.office, p.same)
+      : o.db.prepare('UPDATE kpi_facts SET held = NULL WHERE office = ? AND held = ?').run(o.office, p.same);
+    if (r.changes) try { this.d.changed?.(); } catch { /* as above */ }
+    return r.changes ? null : 'Nothing to change: that one was already settled.';
+  }
+
+  private fact(o: { db: Database.Database; office: string }, keeper: string, rid: string): FactRow | undefined {
+    return o.db.prepare('SELECT * FROM kpi_facts WHERE office = ? AND keeper = ? AND rid = ?').get(o.office, keeper, rid) as FactRow | undefined;
+  }
+  /** When the fact or reading a note rests on was last changed; null when the member never sent it. */
+  private restAt(o: { db: Database.Database; office: string }, keeper: string, rid: string): number | null {
+    return this.fact(o, keeper, rid)?.at ?? (o.db.prepare('SELECT at FROM kpi_readings WHERE office = ? AND keeper = ? AND rid = ?').get(o.office, keeper, rid) as { at: number } | undefined)?.at ?? null;
+  }
+  private put(o: { db: Database.Database; office: string }, keeper: string, f: Fact, held: string | null): void {
+    const old = this.fact(o, keeper, f.id);
+    // The same again changes nothing, so a tip that rests on it stays.
+    if (old && sameFact(factOf(old), f)) return;
+    const { was: _was, held: _held, ...before } = old ?? {} as Partial<FactRow>;
+    const was = old ? JSON.stringify([...(old.was ? JSON.parse(old.was) as unknown[] : []), { ...before, until: this.now() }].slice(-WAS_MAX)) : null;
+    o.db.prepare(`INSERT OR REPLACE INTO kpi_facts (office, keeper, rid, kind, work, day, state, amount, currency, qty, who, what, why, due, ended, source, origin, at, was, held)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(o.office, keeper, f.id, f.kind, f.work, f.on, f.state ?? null, f.amount ?? null, f.currency ?? null, f.count ?? null, f.who ?? null, f.what ?? null, f.why ?? null, f.due ?? null, f.end ?? null, f.source, f.from ?? null, Math.max(this.now(), (old?.at ?? 0) + 1), was, held ?? old?.held ?? null);
+  }
+  private putReading(o: { db: Database.Database; office: string }, keeper: string, r: Reading): void {
+    const old = o.db.prepare('SELECT * FROM kpi_readings WHERE office = ? AND keeper = ? AND rid = ?').get(o.office, keeper, r.id) as ReadingRow | undefined;
+    if (old) { const { keeper: _k, at: _a, ...had } = readingOf(old); if (JSON.stringify(Object.entries(had).sort()) === JSON.stringify(Object.entries(r).sort())) return; }
+    o.db.prepare(`INSERT OR REPLACE INTO kpi_readings (office, keeper, rid, kind, work, from_day, to_day, read_day, amount, currency, qty, value, unit, parts, system, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(o.office, keeper, r.id, r.kind, r.work, r.from, r.to, r.read, r.amount ?? null, r.currency ?? null, r.count ?? null, r.value ?? null, r.unit ?? null, JSON.stringify(r.parts), r.system, Math.max(this.now(), (old?.at ?? 0) + 1));
+  }
+
+  /** A removed member: its facts stay in the business, in the area it was in,
+   *  and a later hire under its id starts with none. */
+  dropMember(id: string): void {
+    const o = this.at();
+    if (!o) return;
+    const gone = `~${id}~${this.now()}`, area = this.d.areaOf(id);
+    o.db.transaction(() => {
+      for (const t of ['kpi_facts', 'kpi_readings', 'kpi_notes']) o.db.prepare(`UPDATE ${t} SET keeper = ?, area = ? WHERE office = ? AND keeper = ?`).run(gone, area, o.office, id);
+      const heard = this.kv<Record<string, number>>('kpi:heard:', {}), asked = this.kv<Record<string, number>>('kpi:asked:', {});
+      delete heard[id]; delete asked[id];
+      this.setKv('kpi:heard:', heard); this.setKv('kpi:asked:', asked);
+    })();
+  }
+
+  // ─── The page ────────────────────────────────────────────────────────────
+
+  /** One member's page, or everything this viewer may see (`member` null). */
+  page(member: string | null, period: KpiPeriod, viewer: Viewer | null = null): KpiPage {
+    const o = this.at(), today = this.today(), god = this.d.godId();
+    const settings = this.d.settings();
+    const whole = member === null || member === god;
+    const mayKeep = (keeper: string, area: string | null): boolean => !viewer || (isGone(keeper) ? !!area && viewer.area(area) : viewer.keeper(keeper));
+    const works = new Map<string, readonly Work[]>(this.d.members().map((id) => [id, this.d.sender(id)?.work ?? []]));
+    const mine = member ? works.get(member) ?? [] : [];
+    /** On whose page: the member that keeps it, while it does that work; then
+     *  whoever does it now; the keeper's own when nobody does. */
+    const onPage = (keeper: string, work: Work): boolean => {
+      if (whole) return true;
+      const own = works.get(keeper);
+      if (keeper === member) return !own?.length || own.includes(work) || ![...works].some(([id, w]) => id !== keeper && w.includes(work));
+      // Michael's own facts stay on his page; another's move only with the work.
+      if (keeper === god || (own && (!own.length || own.includes(work)))) return false;
+      return mine.includes(work);
+    };
+    const may = (r: { keeper: string; area: string | null; work: string }): boolean => mayKeep(r.keeper, r.area) && onPage(r.keeper, r.work as Work);
+    if (!o || (viewer && member && !viewer.keeper(member) && member !== god)) return countPage({ facts: [], readings: [], period, today });
+    const since = addDays(today, -YEARS_DAYS);
+    const facts = (o.db.prepare(`SELECT * FROM kpi_facts WHERE office = ? AND (day >= ? OR state = 'open' OR ended >= ? OR kind IN ('plan', 'customer', 'two step login', 'computer up to date', 'backup test', 'contact')) AND (held IS NULL OR at < ?)`)
+      .all(o.office, since, since, this.now() - HELD_MS) as FactRow[]).filter(may);
+    const readings = (o.db.prepare('SELECT * FROM kpi_readings WHERE office = ? AND to_day >= ?').all(o.office, since) as ReadingRow[]).filter(may);
+    const byKey = new Map<string, { at: number; name: string | null }>([
+      ...facts.map((f): [string, { at: number; name: string | null }] => [`${f.keeper} ${f.rid}`, { at: f.at, name: f.who ?? f.what }]),
+      ...readings.map((r): [string, { at: number; name: string | null }] => [`${r.keeper} ${r.rid}`, { at: r.at, name: r.system }])
+    ]);
+    const notes = (o.db.prepare('SELECT * FROM kpi_notes WHERE office = ? AND at >= ? ORDER BY at DESC, id DESC LIMIT 300').all(o.office, this.now() - (LEARNED_DAYS + 1) * DAY_MS) as NoteRow[]).filter(may).flatMap((n): StoredNote[] => {
+      // Gone once a fact behind it changed, went, or is not this viewer's to see.
+      const rests = (JSON.parse(n.rests) as Array<{ id: string; at: number }>).map((r) => ({ at: r.at, now: byKey.get(`${n.keeper} ${r.id}`) }));
+      if (!rests.length || rests.some((r) => r.now?.at !== r.at)) return [];
+      return [{ id: n.id, keeper: n.keeper, type: n.type as StoredNote['type'], work: n.work as Work, title: n.title, text: n.text, at: n.at, behind: [...new Set(rests.flatMap((r) => (r.now?.name ? [r.now.name] : [])))].slice(0, 6) }];
+    });
+    const page = countPage({ facts: facts.map(factOf), readings: readings.map(readingOf), notes, period, today, brief: whole, hidden: this.hiddenFor(viewer), ...settings });
+    // A member that looked again and found nothing new was still heard.
+    const heard = this.kv<Record<string, number>>('kpi:heard:', {});
+    const keepers = new Set([...facts, ...readings].map((x) => x.keeper));
+    if (page.updatedAt) page.updatedAt = Math.max(page.updatedAt, ...[...keepers].map((k) => heard[k] ?? 0));
+    return page;
+  }
+
+  private hiddenFor(viewer: Viewer | null): string[] { return this.kv<Record<string, string[]>>('kpi:hidden:', {})[viewer?.id ?? OWNER] ?? []; }
+  /** Hide or show again, for this viewer alone. What it was counted from stays. */
+  hide(id: string, hidden: boolean, viewer: Viewer | null = null): void {
+    if (!/^[a-z-]{2,20}:[\p{L}\p{N} ]{1,40}:[a-z-]{2,20}$/u.test(id)) return;
+    const all = this.kv<Record<string, string[]>>('kpi:hidden:', {}), who = viewer?.id ?? OWNER;
+    const rest = (all[who] ?? []).filter((x) => x !== id);
+    this.setKv('kpi:hidden:', { ...all, [who]: hidden ? [...rest, id].slice(-200) : rest });
+    try { this.d.changed?.(); } catch { /* as above */ }
+  }
+
+  // ─── Catching up ─────────────────────────────────────────────────────────
+
+  /** Members that keep facts here, with the systems they read them in. */
+  keepers(): Array<{ id: string; systems: string[]; heard: number }> {
+    const o = this.at();
+    if (!o) return [];
+    const heard = this.kv<Record<string, number>>('kpi:heard:', {});
+    const systems = o.db.prepare('SELECT DISTINCT keeper, system AS s FROM kpi_readings WHERE office = ? UNION SELECT DISTINCT keeper, origin FROM kpi_facts WHERE office = ? AND source = \'system\' AND origin IS NOT NULL').all(o.office, o.office) as Array<{ keeper: string; s: string }>;
+    const ids = (o.db.prepare('SELECT DISTINCT keeper FROM kpi_facts WHERE office = ? UNION SELECT DISTINCT keeper FROM kpi_readings WHERE office = ?').all(o.office, o.office) as Array<{ keeper: string }>).map((r) => r.keeper);
+    return ids.filter((id) => !isGone(id)).map((id) => ({ id, systems: systems.filter((s) => s.keeper === id).map((s) => s.s), heard: heard[id] ?? 0 }));
+  }
+  /** Who was asked once to send the dated facts it already had, and when. */
+  asked(): Record<string, number> { return this.kv('kpi:asked:', {}); }
+  /** The weekly job, or "Update now" (`only`): each member that keeps facts gets
+   *  its own note. On its clock it leaves out who has nothing new: no work
+   *  since it was last heard and no connected system to read. */
+  update(only?: readonly string[]): number {
+    const team = this.d.members();
+    let n = 0;
+    for (const k of this.keepers()) {
+      if (!team.includes(k.id) || this.d.present?.(k.id) === false || (only && !only.includes(k.id))) continue;
+      if (!only && !k.systems.length && this.d.daysWorked?.(k.heard, k.id) === 0) continue;
+      if (only && this.now() - (this.updated.get(k.id) ?? 0) < UPDATE_GAP_MS) continue;
+      this.updated.set(k.id, this.now());
+      const note = weeklyNote(this.d.sender(k.id)?.work ?? [], k.systems, this.d.nameOf(this.d.godId()));
+      this.d.tell(k.id, note.subject, note.body);
+      n++;
+    }
+    return n;
+  }
+  /** One member at a time, once ever: send the dated facts it already has. One
+   *  that already sends them, or has not worked yet, has nothing to catch up on. */
+  firstCatchUp(): string | null {
+    if (!this.at() || (this.d.daysWorked?.(0) ?? 0) < FIRST_ASK_DAYS) return null;
+    const asked = this.asked(), god = this.d.godId(), team = this.d.members();
+    const heard = this.kv<Record<string, number>>('kpi:heard:', {});
+    // Michael keeps records himself only when he works alone.
+    for (const id of team.length > 1 ? team.filter((x) => x !== god) : team) {
+      if (asked[id] || this.d.present?.(id) === false) continue;
+      if (heard[id]) { this.markAsked([id]); continue; }
+      if ((this.d.daysWorked?.(0, id) ?? 0) < FIRST_ASK_DAYS) continue;
+      const note = firstCatchUpNote(this.d.sender(id)?.work ?? [], this.d.nameOf(god));
+      this.markAsked([id]);
+      this.d.tell(id, note.subject, note.body);
+      return id;
+    }
+    return null;
+  }
+  markAsked(ids: string[]): void { this.setKv('kpi:asked:', { ...this.asked(), ...Object.fromEntries(ids.map((id) => [id, this.now()])) }); }
+}
