@@ -393,7 +393,10 @@ in or no network is never reported, a missing model or a refused request is (`se
 `service-too-long`, `service-bad-request`, `service-cut-off`, `service-unknown`). `answer` says how an
 unreadable answer was laid out (`empty`, `declined`, `code-block`, `one-line`, `few-lines`,
 `many-lines`), and `ask` how long the command was that a card's plain line is about, or `empty`
-(issue 892). Times are bands only (`under-1m`, `1-5m`, `5-15m`, `15-60m`,
+(issue 892). A call that ran out of time also says how far its answer got, `reached` (`nothing`,
+`working`, `writing`, or `wrote`: text that was not the answer yet), and `paused`, the longest the app
+stood still meanwhile (`no`, `5-30s`, `over-30s`), because a slow answer read the same as a computer
+that slept (issue 896). Times are bands only (`under-1m`, `1-5m`, `5-15m`, `15-60m`,
 `1-4h`, `over-4h`, `never`). Context is rendered as `context.<key>` rows, is
 not in the fingerprint (a failure groups the same whatever its context), and a
 bad entry is dropped by the app rather than losing the report; the validator

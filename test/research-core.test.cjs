@@ -228,7 +228,7 @@ test('the trust layer\'s checks keep no transcript of Research\'s text, and Rese
   } finally { fs.rmSync(base, { recursive: true, force: true }); }
   const hidden = src('src/main/hiddenClaude.ts');
   assert.match(hidden, /if \(opts\.dropTranscript\) \{/);
-  assert.match(hidden, /for \(const p of \[transcriptFile\(dir, sessionId\), join\(dir, sessionId\)\]\)/);
+  assert.match(hidden, /for \(const p of sessionDirs\(\)\.flatMap\(\(dir\) => \[transcriptFile\(dir, sessionId\), join\(dir, sessionId\)\]\)\)/);
   assert.match(hidden, /setTimeout\(drop, DROP_AGAIN_MS\)/);
 });
 

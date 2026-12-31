@@ -241,10 +241,11 @@ const TIMED_OUT_OWNERS = new Set(['rate-limited', 'signed-out']);
  *  the log event; cleanContext keeps only the closed words. */
 export function hiddenFailContext(result: HiddenRun): Record<string, string> {
   if (result.ok) return {};
-  const { launch, missing, drew, screen } = result.exitContext ?? {};
+  const { launch, missing, drew, screen, reached, paused } = result.exitContext ?? {};
   const { apiError, status } = result.answeredBy ?? {};
   return {
     ...(launch ? { launch } : {}), ...(missing ? { missing } : {}), ...(drew ? { drew } : {}), ...(screen ? { screen } : {}),
+    ...(reached ? { reached } : {}), ...(paused ? { paused } : {}),
     // Which service error it was (issue 892).
     ...(apiError ? { service: (SERVICE_ERRORS as readonly string[]).includes(apiError) ? apiError : 'other' } : {}),
     ...(apiError && status ? { status: String(status) } : {})
@@ -252,7 +253,7 @@ export function hiddenFailContext(result: HiddenRun): Record<string, string> {
 }
 
 /** What a report reads off a background run. */
-interface HiddenRun { ok: boolean; text?: string; exitContext?: { launch?: string; missing?: string; drew?: string; screen?: string }; answeredBy?: AnsweredBy }
+interface HiddenRun { ok: boolean; text?: string; exitContext?: { launch?: string; missing?: string; drew?: string; screen?: string; reached?: string; paused?: string }; answeredBy?: AnsweredBy }
 
 /** How an answer that could not be read was laid out, never its text (issue
  *  892): nothing, a refusal, a code block, or how many lines. */
@@ -614,6 +615,16 @@ export function textSizeBucket(chars: number): (typeof TEXT_SIZE)[number] {
  *  typed but not sent, or a screen the app does not know. Never its text. */
 export const WAITING_SCREEN = ['starting', 'empty-box', 'typed', 'unknown'] as const;
 
+/** How far an answer got when time ran out (issue 896): nothing on screen,
+ *  Claude at work, its words being written, or text in its transcript that was
+ *  not the answer yet. */
+export const ANSWER_REACHED = ['nothing', 'working', 'writing', 'wrote'] as const;
+/** The longest the app stood still during a timed out call: a computer that
+ *  slept, or a frozen app (issue 896). */
+export const PAUSED = ['no', '5-30s', 'over-30s'] as const;
+export function pausedBucket(ms: number): (typeof PAUSED)[number] {
+  return ms < 5_000 ? 'no' : ms < 30_000 ? '5-30s' : 'over-30s';
+}
 /** How long a background check's Claude took to show anything, for one that
  *  never took its question or ran out of time (issue 872: a blank screen could
  *  not say a slow start from a stuck one). */
@@ -678,7 +689,7 @@ const CONTEXT: Partial<Record<FailureKind, Readonly<Record<string, (v: string) =
   'agent-stuck': { asked: oneOf(...BUILTIN_TOOLS, 'mcp', 'other', 'none') },
   // A trust check that failed: a message to Research (in) or Research's own
   // (out), and how much text it read (issue 808).
-  'trust-check-failed': { way: oneOf('in', 'out'), size: oneOf(...TEXT_SIZE), launch: oneOf(...EXIT_LAUNCH), missing: oneOf(...EXIT_MISSING), drew: oneOf(...FIRST_DRAW), screen: oneOf(...WAITING_SCREEN), service: oneOf(...SERVICE_ERRORS), status: (v) => /^[45]\d\d$/.test(v) },
+  'trust-check-failed': { way: oneOf('in', 'out'), size: oneOf(...TEXT_SIZE), launch: oneOf(...EXIT_LAUNCH), missing: oneOf(...EXIT_MISSING), drew: oneOf(...FIRST_DRAW), screen: oneOf(...WAITING_SCREEN), reached: oneOf(...ANSWER_REACHED), paused: oneOf(...PAUSED), service: oneOf(...SERVICE_ERRORS), status: (v) => /^[45]\d\d$/.test(v) },
   // How Claude was started and which command was missing (issue 837).
   // reply: how an unreadable answer was laid out (2026-12-17), fixed words
   // that jsonReply.ts replyShape gives (kept here as this file imports
@@ -688,7 +699,7 @@ const CONTEXT: Partial<Record<FailureKind, Readonly<Record<string, (v: string) =
   // service and status: the service error in the answer's place. answer: how
   // an unreadable answer was laid out. ask: how long the command a card asks
   // about was, or that it had none (issue 892).
-  'hidden-call-failed': { launch: oneOf(...EXIT_LAUNCH), missing: oneOf(...EXIT_MISSING), drew: oneOf(...FIRST_DRAW), screen: oneOf(...WAITING_SCREEN), reply: oneOf('empty', 'no-json', 'prose-first', 'json', 'list', 'list-after-words'), noParts: oneOf('no-text', 'own-words', 'question-mark'), service: oneOf(...SERVICE_ERRORS), status: (v) => /^[45]\d\d$/.test(v), answer: oneOf(...ANSWER_LAYOUT), ask: oneOf('empty', ...TEXT_SIZE) },
+  'hidden-call-failed': { launch: oneOf(...EXIT_LAUNCH), missing: oneOf(...EXIT_MISSING), drew: oneOf(...FIRST_DRAW), screen: oneOf(...WAITING_SCREEN), reached: oneOf(...ANSWER_REACHED), paused: oneOf(...PAUSED), reply: oneOf('empty', 'no-json', 'prose-first', 'json', 'list', 'list-after-words'), noParts: oneOf('no-text', 'own-words', 'question-mark'), service: oneOf(...SERVICE_ERRORS), status: (v) => /^[45]\d\d$/.test(v), answer: oneOf(...ANSWER_LAYOUT), ask: oneOf('empty', ...TEXT_SIZE) },
   'main-uncaught': crashContext,
   'main-rejection': crashContext,
   // The component the screen crashed in (componentFromStack).
