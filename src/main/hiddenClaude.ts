@@ -36,6 +36,12 @@ import { exitCause, missingCommand, plainLines, type MissingCommand, type PtyLau
 
 /** ms of PTY silence that signals the TUI is ready for input (boot complete). */
 const BOOT_QUIET_MS = 1500;
+/** How long Claude may take to take its question, once it is typed (at most
+ *  7 s in). On a busy Windows computer it needed 15 to 30 seconds just to
+ *  draw, and at 20 a check gave up right before Claude was ready (failure
+ *  reports of 2026-12-31; issue 872 for the privacy check). A sign in screen
+ *  still ends it at once. A check needs a timeoutMs well above this. */
+const START_MS = 43_000;
 
 export interface HiddenClaudeOptions {
   /** Model to use (e.g. 'claude-haiku-4-5'). */
@@ -66,7 +72,7 @@ export interface HiddenClaudeOptions {
   timeoutMs?: number;
   /** ms after the prompt by which its transcript must exist. A session stuck
    *  on a sign-in or trust screen never takes the prompt, so the call gives up
-   *  then instead of at timeoutMs. Default 20000. */
+   *  then instead of at timeoutMs. Default START_MS. */
   promptTakenMs?: number;
   /** Extra env merged over the resolved shell env (e.g. the shared MemPalace). */
   env?: Record<string, string>;
@@ -352,7 +358,7 @@ export function runHiddenClaude(prompt: string, opts: HiddenClaudeOptions): Prom
     const bootCapMs = opts.bootCapMs ?? 7000;
     const idleMs = opts.idleMs ?? 3500;
     const timeoutMs = opts.timeoutMs ?? 180_000;
-    const promptTakenMs = opts.promptTakenMs ?? 20_000;
+    const promptTakenMs = opts.promptTakenMs ?? START_MS;
 
     // Windows: node-pty's CreateProcess can't exec the npm `.cmd`/extensionless
     // `claude` shim directly (ERROR_BAD_EXE_FORMAT, error 193) — route non-.exe
