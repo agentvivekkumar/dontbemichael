@@ -223,16 +223,20 @@ test('the weekly job leaves out who has nothing new, by hand it does not, and ne
   assert.equal(kpis.update(['ada', 'cat']), 2);
 });
 
-test('the first catch up asks each member once, one at a time, and never one that already sends', (t) => {
+test('the first catch up asks each member with work from before the tab once, one at a time', (t) => {
   const { s, kpis } = setup(t);
-  kpis.d.daysWorked = () => 1;
-  assert.equal(kpis.firstCatchUp(), null, 'nothing to catch up on yet');
-  kpis.d.daysWorked = (_since, id) => (id === 'cat' ? 0 : 5);
+  // Days each one worked before the tab came, and since.
+  const before = { ada: 5, ben: 5, cat: 1, god: 9 }, since = { ada: 0, ben: 0, cat: 0, god: 0 };
+  const came = s.now;
+  kpis.d.daysWorked = (from, id) => since[id] + (from < came ? before[id] : 0);
+  // Told the rule on a restart, it sends its first fact at once: its history is still asked for.
   kpis.handle('ada', { facts: [sale('1')] });
-  assert.equal(kpis.firstCatchUp(), 'ben'); assert.equal(kpis.firstCatchUp(), null);
-  assert.equal(s.told.length, 1);
-  assert.match(s.told[0].body, /last 12 months/); assert.match(s.told[0].body, /"invoice"/);
-  kpis.dropMember('ben'); assert.equal(kpis.firstCatchUp(), 'ben', 'a new hire under the id is its own');
+  assert.equal(kpis.firstCatchUp(), 'ada'); assert.equal(kpis.firstCatchUp(), 'ben'); assert.equal(kpis.firstCatchUp(), null);
+  assert.equal(s.told.length, 2);
+  assert.match(s.told[1].body, /last 12 months/); assert.match(s.told[1].body, /"invoice"/);
+  // Weeks later: who came after the tab has sent all along, and a restart asks nobody again.
+  s.now += 30 * DAY; since.cat = 20;
+  assert.equal(kpis.firstCatchUp(), null);
   s.team = { god: [] };
   assert.equal(kpis.firstCatchUp(), 'god', 'Michael keeps records only when he is alone');
 });

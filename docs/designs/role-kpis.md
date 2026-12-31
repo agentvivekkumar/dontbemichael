@@ -121,7 +121,7 @@ that, and what a KPI is about never matters (R10). There is no new setting.
 | B2 | Michael | Hands on news for someone's record from members | Also hands on facts the owner mentions in passing, such as a sale, without being asked. The same for an employee, about an area they run: he treats their message as work for the member who keeps that record, and the app hands it over in their own words. Their word is enough, and the fact says who told it |
 | B3 | Michael, when nobody's role covers it | Raises a card: hire, or extend a role | For a plain fact, sends it to the app himself and raises no card. Real work nobody covers still gets the card |
 | B4 | Every member that keeps such facts | Nothing | Once a week: checks its facts against its record, reads its connected systems again, and writes learned lines and a tip if there is one |
-| B5 | Every member that keeps a record, once | Nothing | After the update, sends the dated facts it already has, so the view does not start empty |
+| B5 | Every member that keeps a record, once | Nothing | After the update, sends the dated facts it already has, so the view does not start empty. Only members with at least 3 days of work from before the tab came |
 | B6 | Members with several jobs | Asked the foundations questions of one job | Asked those of every job they do |
 | B7 | Everyone | | Nobody ever asks the owner or an employee for a KPI fact. A gap shows only on the tab |
 

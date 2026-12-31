@@ -26,7 +26,7 @@ const WAS_MAX = 5;
 /** A fact that may be someone else's too is counted once nobody said after this. */
 const HELD_MS = 3 * 86_400_000;
 const DAY_MS = 86_400_000;
-/** The first catch up waits until there is something to catch up on. */
+/** Days a member worked before the tab came, for there to be something to catch up on. */
 const FIRST_ASK_DAYS = 3;
 /** "Update now" again for the same member. */
 const UPDATE_GAP_MS = 10 * 60_000;
@@ -353,23 +353,30 @@ export class Kpis {
     }
     return n;
   }
-  /** One member at a time, once ever: send the dated facts it already has. One
-   *  that already sends them, or has not worked yet, has nothing to catch up on. */
+  /** One member at a time, once ever: send the dated facts it already has. What
+   *  decides is work from before the tab came, never that it already sends new
+   *  ones: a member told the rule on a restart sends one within minutes, and its
+   *  history would never come. One hired later has sent all along. */
   firstCatchUp(): string | null {
-    if (!this.at() || (this.d.daysWorked?.(0) ?? 0) < FIRST_ASK_DAYS) return null;
+    if (!this.at()) return null;
+    const start = this.start();
     const asked = this.asked(), god = this.d.godId(), team = this.d.members();
-    const heard = this.kv<Record<string, number>>('kpi:heard:', {});
     // Michael keeps records himself only when he works alone.
     for (const id of team.length > 1 ? team.filter((x) => x !== god) : team) {
       if (asked[id] || this.d.present?.(id) === false) continue;
-      if (heard[id]) { this.markAsked([id]); continue; }
-      if ((this.d.daysWorked?.(0, id) ?? 0) < FIRST_ASK_DAYS) continue;
+      if ((this.d.daysWorked?.(0, id) ?? 0) - (this.d.daysWorked?.(start, id) ?? 0) < FIRST_ASK_DAYS) continue;
       const note = firstCatchUpNote(this.d.sender(id)?.work ?? [], this.d.nameOf(god));
       this.markAsked([id]);
       this.d.tell(id, note.subject, note.body);
       return id;
     }
     return null;
+  }
+  /** The day this office got the tab. */
+  private start(): number {
+    const had = this.kv<number>('kpi:start:', 0);
+    if (!had) this.setKv('kpi:start:', this.now());
+    return had || this.now();
   }
   markAsked(ids: string[]): void { this.setKv('kpi:asked:', { ...this.asked(), ...Object.fromEntries(ids.map((id) => [id, this.now()])) }); }
 }
