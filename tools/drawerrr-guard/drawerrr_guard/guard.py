@@ -17,8 +17,11 @@ from .fixed import blank_spans, fixed_spans, readable
 
 def _fixed(t: str) -> list[tuple[int, int]]:
     """The app's fixed patterns, less the ones that caught only a stand in:
-    "password=<your-password>", "API_KEY=${API_KEY}", "password: ********"."""
-    return [(s, e) for kind, s, e in fixed_spans(t) if not (kind == "secrets" and kinds.stand_in_label(t[s:e]))]
+    "password=<your-password>", "API_KEY=${API_KEY}", "000-00-0000"."""
+    return [
+        (s, e) for kind, s, e in fixed_spans(t)
+        if not (kind == "secrets" and kinds.stand_in_label(t[s:e])) and not (kind == "id" and set(t[s:e]) <= set("0- "))
+    ]
 
 
 def _core_spans(t: str) -> list[tuple[int, int]]:

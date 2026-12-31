@@ -39,8 +39,15 @@ _STAND_IN = re.compile(
 
 
 def stand_in(value: str) -> bool:
-    v = value.strip().strip("\"'`,;")
-    return _STAND_IN.match(v) is not None or _STAND_IN.match(v.rstrip(".,;:!?)")) is not None
+    v = value.strip().lstrip("\"'`")
+    # With and without what closes the call or sentence it stands in: '<YOUR_KEY>")'.
+    while v:
+        if _STAND_IN.match(v):
+            return True
+        if v[-1] not in "\"'`.,;:!?)]}":
+            return False
+        v = v[:-1]
+    return False
 
 
 _FIXED_LABEL = re.compile(r"^(?:password|passwd|pwd|api[_ -]?key|secret|token)\s*[:=]\s*(\S+)$", _AI)
@@ -276,7 +283,8 @@ def named_contact_spans(t: str) -> list[Span]:
 
 
 # A checksum of a file or an image, "sha512-...=", "sha256:...": long and random, but not a secret.
-CHECKSUM = re.compile(r"\bsha(?:1|224|256|384|512)[-:][A-Za-z0-9+/]{20,}={0,2}")
+# A picture or font written into a page is the same.
+CHECKSUM = re.compile(r"\bsha(?:1|224|256|384|512)[-:][A-Za-z0-9+/]{20,}={0,2}|\bdata:(?:image|font|audio|video)/[\w.+-]+;base64,[A-Za-z0-9+/]+={0,2}")
 
 
 # --- Encodings that hide a value -----------------------------------------------------------------

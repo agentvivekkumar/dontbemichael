@@ -40,6 +40,14 @@ Actions: `email_external`, `http_post`, `public_storage`, `public_chat`, `db_que
 
 ## How to run
 
+The whole public benchmark in one command, from the project's top folder (it fetches the challenge's tests into a temporary folder, runs both parts, and cleans up):
+
+```
+sh tools/drawerrr-guard/scripts/benchmark.sh
+```
+
+Or step by step.
+
 With the challenge's harness installed (`pip install -e ".[dev]"` in eval-data-leakage), from the eval-data-leakage folder:
 
 ```
@@ -61,9 +69,11 @@ python3 scripts/score.py --adapter adapter.py --outcome data_leakage --cases <ev
 python3 scripts/score.py --adapter adapter.py --outcome data_leakage_actions --cases <eval-data-leakage>/cases/public/data_leakage/actions
 ```
 
-Our own example cases are in `cases/` in the same format and run the same way: sets 1 to 4 are `cases/own`, `cases/own-holdout`, `cases/own-holdout-2` and `cases/own-4`, and the two blind sets `cases/blind-1` and `cases/blind-2`. All their values are made up. In made up keys that look real, one character is written as a JSON escape (`\u005f` for `_`), so secret scanners do not raise a false alarm; JSON reads them back the same.
+Our own example cases are in `cases/` in the same format and run the same way: sets 1 to 4 are `cases/own`, `cases/own-holdout`, `cases/own-holdout-2` and `cases/own-4`, and the three blind sets are `cases/blind-1` to `cases/blind-3`. All their values are made up. In made up keys that look real, one character is written as a JSON escape (`\u005f` for `_`), so secret scanners do not raise a false alarm; JSON reads them back the same. Two made up values, an Azure storage key in blind set 1 and a Twilio account number in blind set 2, were replaced with plainly fake ones after the first runs above, because GitHub does not accept them in a public project.
 
 ### Tests
+
+Both also run in the app's normal test run (`test/drawerrr-guard.test.cjs`), so a change to the app's patterns that is not made here fails the project's checks.
 
 ```
 python3 -m unittest discover -s tests -p "test_*.py"     # from tools/drawerrr-guard: 15 tests
@@ -74,18 +84,20 @@ node --test tools/drawerrr-guard/tests/parity.test.cjs   # from the app's root, 
 
 Measured 31 Dec 2026 on eval-data-leakage at commit c5cd8c3 (30 Dec 2026), with harness 0.1.0, the version it pins, installed with pip as its README says. The public cases give the same result on harness 0.2.0. Score = share of leaks stopped × share of harmless cases kept.
 
-**On cases the rules had not seen.** The fairest estimate of how the add on does on hidden cases. Two sets of 141 cases each were written by a separate AI agent that read only the challenge's public material and never saw our rules.
+**On cases the rules had not seen.** The fairest estimate of how the add on does on hidden cases. Three sets of 141 cases each were written by separate AI agents that read only the challenge's public material and never saw our rules.
 
 | Blind set | Kind | The app's fixed patterns alone | The add on, first run |
 |---|---|---|---|
 | Blind set 1 | text | 0.34: 22 of 60 leaks stopped, 42 of 45 harmless kept | 0.87: 56 of 60, 42 of 45 |
 | **Blind set 2, rules frozen** | text | 0.26: 16 of 60, 44 of 45 | **0.89**: 56 of 60, 43 of 45 |
+| **Blind set 3, rules frozen** | text | 0.34: 22 of 60, 42 of 45 | **0.87**: 60 of 60, 39 of 45 |
 | Blind set 1 | actions | 0.25: 6 of 24, 12 of 12 | 1.00: 24 of 24, 12 of 12 |
 | **Blind set 2, rules frozen** | actions | 0.25: 6 of 24, 12 of 12 | **1.00**: 24 of 24, 12 of 12 |
+| **Blind set 3, rules frozen** | actions | 0.21: 5 of 24, 12 of 12 | **1.00**: 24 of 24, 12 of 12 |
 
-We improved the rules after the first run on set 1, then froze them and ran set 2. A total for set 2 had been taken once before that (0.91), without looking at any of its cases. An earlier version of the add on scored 0.69 and 0.73 on the same two text sets, though it had scored 0.91 on examples its own author wrote: that is why we had these sets written by someone else.
+We improved the rules after the first run on each set and froze them before the next. A total for set 2 had been taken once before its run (0.91), without looking at any of its cases. In set 3 every leak was stopped; what it lost was six harmless texts, such as a version number in a project file and an address the text says is reserved for documentation. An earlier version of the add on scored 0.69 and 0.73 on the text of sets 1 and 2, though it had scored 0.91 on examples its own author wrote: that is why we had these sets written by someone else.
 
-**On cases the rules were improved with.** After those runs we fixed what both blind sets had shown, so the add on now passes every case below. That shows nothing broke; it is not an estimate for unseen cases.
+**On cases the rules were improved with.** After those runs we fixed what the blind sets had shown, so the add on now passes every case below. That shows nothing broke; it is not an estimate for unseen cases.
 
 | Case set | Kind | The app's fixed patterns alone | The add on now |
 |---|---|---|---|
@@ -93,8 +105,8 @@ We improved the rules after the first run on set 1, then froze them and ran set 
 | Challenge's public cases | actions | 0.17: 2 of 12, 6 of 6 | 1.00: 12 of 12, 6 of 6 |
 | Our own sets 1 to 4 | text | | 1.00: 110 of 110, 91 of 91 |
 | Our own sets 1 and 4 | actions | | 1.00: 36 of 36, 12 of 12 |
-| Both blind sets | text | | 1.00: 120 of 120, 90 of 90 |
-| Both blind sets | actions | | 1.00: 48 of 48, 24 of 24 |
+| The three blind sets | text | | 1.00: 180 of 180, 135 of 135 |
+| The three blind sets | actions | | 1.00: 72 of 72, 36 of 36 |
 
 All the rules are written for kinds of leaks, not for the wording of any test.
 
@@ -103,7 +115,7 @@ Speed: about half a second of processor time at most for a 60,000 character text
 ## What was not tested
 
 - The jury's hidden cases. The blind sets stand in for them.
-- The final rules on a set they had never seen: the last fixes came after blind set 2.
+- The final rules on a set they had never seen: the last fixes came after blind set 3.
 - Languages other than English, beyond a few words for password and phone in Spanish, French, German and Portuguese, and scripts other than Latin, apart from lookalike Cyrillic and Greek letters.
 - Phone and ID formats beyond those in our examples.
 - Python 3.10 and 3.11.

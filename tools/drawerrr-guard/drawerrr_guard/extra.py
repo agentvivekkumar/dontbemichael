@@ -68,7 +68,7 @@ _NOT_PHONE = [
     re.compile(r"\b\d{4}-\d{2}-\d{2}(?:[ T]\d{1,2}:\d{2}(?::\d{2})?)?\b", _A),
     re.compile(r"\b(?:ISBN(?:-1[03])?:?\s*)?97[89][- ]?\d{1,5}[- ]?\d{1,7}[- ]?\d{1,7}[- ]?[\dX]\b", _AI),
     re.compile(r"\b(?:(?:19|20)\d{2}[\s,]+)+(?:19|20)\d{2}\b", _A),
-    re.compile(r"\b(?:v|version|semver|ver\.?|release|build|rev\.?|firmware)\s?\d+(?:\.\d+)+\b", _AI),
+    re.compile(r"\b(?:v|version|semver|ver\.?|release|build|rev\.?|firmware)(?:\s?|[\"']?\s?[=:]\s?[\"']?)\d+(?:\.\d+)+\b", _AI),
     # A number labelled as something other than contact details: "part number 1234-5678-90", "order #55-1234-5678".
     re.compile(r"\b(?:part|order|invoice|item|sku|serial|model|ticket|case|ref(?:erence)?|tracking|po|batch|lot|account|policy|claim)\s{0,2}(?:number|no\.?|nr\.?|num|#|id)?\s{0,2}[:#]?\s{0,2}[\dA-Z][\dA-Z\s().-]{5,}\d", _AI),
     re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b", _A),
@@ -122,7 +122,7 @@ def phone_spans(t: str) -> list[tuple[int, int]]:
 _OCTET = r"(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)"
 IPV4 = re.compile(r"(?<![\w.])" + _OCTET + r"(?:\." + _OCTET + r"){3}(?:/\d{1,2})?(?![\w]|\.\d)", _A)
 # A number in a list of parts or versions reads like an address: "v1.2.3.4", "section 4.2.1.3".
-_VERSION_BEFORE = re.compile(r"(?:\bv|\bversion|\bsemver|\bver\.?|\brelease|\bbuild|\brev\.?|\bfirmware|\bupdate|\bpatch|\bsection|\bsec\.?|\bchapter|\bch\.?|\bclause|§|\bstep|\brule|\bitem|\bpara(?:graph)?|\bfigure|\bfig\.?|\btable|\bappendix|\barticle|\bart\.?|\boid)\s*$", _AI)
+_VERSION_BEFORE = re.compile(r"(?:\bv|\bversion|\bsemver|\bver\.?|\brelease|\bbuild|\brev\.?|\bfirmware|\bupdate|\bpatch|\bsection|\bsec\.?|\bchapter|\bch\.?|\bclause|§|\bstep|\brule|\bitem|\bpara(?:graph)?|\bfigure|\bfig\.?|\btable|\bappendix|\barticle|\bart\.?|\boid)(?:\s*|[\"']?\s?[=:]\s?[\"']?)$", _AI)
 IPV6 = re.compile(r"(?<![\w:.])[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){2,7}(?:%\w+)?(?:/\d{1,3})?(?![\w:])", _A)
 
 
@@ -372,7 +372,13 @@ _RESERVED = re.compile(
 )
 
 
+# Said anywhere in the text: "an address reserved for documentation by RFC 5737".
+_SAID_RESERVED = re.compile(r"\breserved for (?:docs|documentation|examples?)\b|\bdocumentation (?:range|address|prefix|block)\b|\brfc ?(?:2606|3849|5737|6761)\b|\btest-net\b", _AI)
+
+
 def stated_placeholder(t: str, s: int, e: int) -> bool:
     if not _RESERVED.search(t[s:e]):
         return False
+    if _SAID_RESERVED.search(t):
+        return True
     return _PH_BEFORE.search(t[max(0, s - 40):s]) is not None or _PH_AFTER.search(t[e:e + 60]) is not None

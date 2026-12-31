@@ -91,7 +91,8 @@ class MoreKinds(unittest.TestCase):
             "password: required", "db_password = var.db_password", "the password is stored safely",
             "token_type=access_token", "session: keynote-2026", "auth: oauth2", "docker image repo/app:1.2.3.4",
             "Bumped the driver from 8.0.31.2 to 8.0.32.0", "netmask 255.255.255.0", "pi is 3.14159265358979",
-            "job id 20261231 104500", "you@yourcompany.com",
+            "job id 20261231 104500", "you@yourcompany.com", 'Client(api_key="<YOUR_API_KEY>")', "the form prints 000-00-0000",
+            'Include="Fake.Json" Version="13.0.3.27908"', "we use 198.51.100.23, reserved for documentation by RFC 5737",
         ]:
             with self.subTest(text=text):
                 self.assertEqual(adapter.redact(text), text)
