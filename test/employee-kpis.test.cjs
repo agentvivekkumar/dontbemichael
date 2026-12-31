@@ -1,0 +1,50 @@
+'use strict';
+/**
+ * Employees and the KPIs (docs/designs/role-kpis.md, R10): the office computer
+ * counts a page from the areas someone runs or can view, money included, and
+ * from nothing else.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const loadTs = require('./load-ts.cjs');
+const { office } = require('./office-door-kit.cjs');
+const P = loadTs('src/shared/officePeople.ts');
+
+test('the job decides whose numbers someone sees: areas they run or can view', async (t) => {
+  const o = office(t, ['dana', 'al', 'lee']);
+  // Dana runs Marketing (mia) and can view Sales (sol); Lee runs Website (wes).
+  assert.equal((await o.as('dana', 'kpis', { member: 'sol', period: 'month' })).kpis.readOnly, true, 'only looks at Sales');
+  assert.equal(o.kpiAsked.member, 'sol'); assert.equal(o.kpiAsked.period, 'month');
+  const { viewer } = o.kpiAsked;
+  assert.equal(viewer.id, 'p-dana');
+  assert.deepEqual(['mia', 'sol', 'wes', 'ty', 'god', 'nobody'].filter(viewer.keeper), ['mia', 'sol']);
+  assert.deepEqual(['a-mkt', 'a-sales', 'a-web', 'a-tech'].filter(viewer.area), ['a-mkt', 'a-sales']);
+  assert.equal((await o.as('dana', 'kpis', { period: 'nonsense' })).kpis.readOnly, undefined, 'runs one of them');
+  assert.equal(o.kpiAsked.member, null); assert.equal(o.kpiAsked.period, 'quarter');
+  assert.equal((await o.as('al', 'kpis', {})).kpis.readOnly, true, 'Al runs nothing');
+});
+
+test('an area handed over takes its numbers along, and leaves the one before with nothing', async (t) => {
+  const o = office(t, ['dana', 'lee']);
+  o.org = P.withAreaMoved(o.org, { id: 'a-mkt', to: 'p-lee', view: false }).org;
+  await o.as('dana', 'kpis'); assert.equal(o.kpiAsked.viewer.keeper('mia'), false);
+  await o.as('lee', 'kpis'); assert.equal(o.kpiAsked.viewer.keeper('mia'), true);
+});
+
+test('looking again is work, so only for agents someone runs; hiding is their own', async (t) => {
+  const o = office(t, ['dana', 'al']);
+  assert.equal((await o.as('dana', 'kpiUpdate')).asked, 1);
+  assert.deepEqual(o.kpiUpdated, ['mia'], 'not Sales, which they only view, and never Michael');
+  o.kpiUpdated = null;
+  o.now += 20_000;
+  assert.equal((await o.as('dana', 'kpiUpdate', { member: 'sol' })).asked, 0);
+  assert.equal((await o.as('al', 'kpiUpdate')).asked, 0);
+  assert.equal(o.kpiUpdated, null);
+  await o.as('al', 'kpiHide', { id: 'sales:sale:total', hidden: true });
+  assert.deepEqual(o.kpiHid, ['sales:sale:total', true, 'p-al']);
+});
+
+test('money is no reason to keep a KPI from the person whose job it is', () => {
+  const src = require('node:fs').readFileSync('src/main/doorDesk.ts', 'utf8');
+  assert.doesNotMatch(src.slice(src.indexOf('// — KPIs —'), src.indexOf('// — files —')), /aboutMoney|readMoney|deps\.money/);
+});

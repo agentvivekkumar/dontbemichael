@@ -1,6 +1,7 @@
 import type { CthApi } from '../../../preload';
 import type { NeedKind, OfficeCard, OfficeMessage, StaffAnswer } from '@shared/officeDoor';
 import type { PulseView } from '@shared/pulseView';
+import type { KpiPage } from '@shared/kpiCount';
 import { kindOf } from '@shared/askFiles';
 import type { DockItem, OwnerDock } from '@shared/ownerRequests';
 import type { PersonTurn } from '@shared/personAsk';
@@ -104,7 +105,24 @@ async function pulse(period: string, compare: boolean): Promise<PulseView> {
   if (!shown) throw new Error(r.why ?? 'failed');
   return shown;
 }
-/** Pulse is read again while it is open: nothing tells this computer that a figure moved. */
+const kpiPages = new Map<string, KpiPage>();
+async function kpiPage(member: string | null, period: string): Promise<KpiPage> {
+  const key = `${member ?? ''} ${period}`;
+  const r = await window.staff.ask('kpis', { ...(member ? { member } : {}), period });
+  if (r.ok && r.kpis) kpiPages.set(key, r.kpis);
+  // Kept only for while the office can't be reached: a no means no.
+  else if (employeeOffice().state?.status === 'in') kpiPages.delete(key);
+  const shown = kpiPages.get(key);
+  if (!shown) throw new Error(r.why ?? 'failed');
+  return shown;
+}
+async function kpiAsk(act: 'kpiHide' | 'kpiUpdate', args: Record<string, unknown>): Promise<number> {
+  const r = await window.staff.ask(act, args);
+  if (!r.ok) throw new Error(r.why ?? 'failed');
+  return r.asked ?? 0;
+}
+const everyMinute = (cb: () => void): (() => void) => { const timer = setInterval(() => { if (!document.hidden) cb(); }, PULSE_AGAIN_MS); return () => clearInterval(timer); };
+/** Pulse and the KPIs are read again while open: nothing tells this computer that a figure moved. */
 const PULSE_AGAIN_MS = 60_000;
 
 const bytesOf = (base64: string): number[] => Array.from(atob(base64), (c) => c.charCodeAt(0));
@@ -172,7 +190,11 @@ const known = {
   quickbooksRoleDefaults: async () => [],
   hiveHistory: history,
   pulseSnapshot: pulse,
-  onPulseUpdated: (cb: () => void) => { const timer = setInterval(() => { if (!document.hidden) cb(); }, PULSE_AGAIN_MS); return () => clearInterval(timer); },
+  onPulseUpdated: everyMinute,
+  kpiPage,
+  kpiHide: async (id: string, hidden: boolean) => { await kpiAsk('kpiHide', { id, hidden }); },
+  kpiUpdate: (member: string | null) => kpiAsk('kpiUpdate', member ? { member } : {}),
+  onKpisUpdated: everyMinute,
   askFiles: findFiles,
   // A file named without its ending stays the words it is.
   askFileNames: async () => ({}),

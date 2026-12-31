@@ -160,7 +160,7 @@ export function KpisView() {
       {failed && <div role="alert" style={{ color: 'var(--cth-ink-2)' }}>{t('kpis.failed')} <PixelButton variant="secondary" size="sm" onClick={() => void load()}>{t('kpis.retry')}</PixelButton></div>}
       {nothing && !page.hidden.length && (
         <p dir="auto" style={{ marginBlock: 24, fontSize: 14, lineHeight: '22px', color: 'var(--cth-ink-2)' }}>
-          {page.elsewhere ? t('kpis.emptyPeriod') : shownWho ? t('kpis.emptyMember', { name: shownWho.name }) : t('kpis.empty', { god })}
+          {page.elsewhere ? t('kpis.emptyPeriod') : shownWho ? t('kpis.emptyMember', { name: shownWho.name }) : page.readOnly ? t('kpis.emptyView') : t('kpis.empty', { god })}
         </p>
       )}
       {page?.sections.map((s) => <Section key={`${key}${s.work}`} s={s} page={page} w={w} dark={dark} onHide={(id) => hide(id, true)} />)}
@@ -170,7 +170,7 @@ export function KpisView() {
           {updated && <span>{updated}</span>}
           {page.needs.length > 0 && <span dir="auto">{t('kpis.needs')} {page.needs.map((n) => needLine(n, t, w)).join('; ')}</span>}
           {page.hidden.length > 0 && <button type="button" className="cth-kpi-link" aria-expanded={hiddenOpen} onClick={() => setHiddenOpen(!hiddenOpen)}>{t('kpis.hidden', { count: page.hidden.length })}</button>}
-          {from && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => void update()}>{t('kpis.update')}</PixelButton><InfoTip text={t('kpis.updateTip')} align="end" /></span>}
+          {from && !page.readOnly && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => void update()}>{t('kpis.update')}</PixelButton><InfoTip text={t('kpis.updateTip')} align="end" /></span>}
           <span role="status">{notice}</span>
           {hiddenOpen && (
             <div role="group" aria-label={t('kpis.hiddenList')} style={{ flexBasis: '100%', display: 'flex', flexWrap: 'wrap', gap: 8 }}>

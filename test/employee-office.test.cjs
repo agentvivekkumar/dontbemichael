@@ -153,6 +153,19 @@ test('Pulse keeps the last figures while the office is away, each period its own
   await assert.rejects(cth.pulseSnapshot('today', false));
 });
 
+test('KPIs keep the last numbers while the office is away, each page its own', async () => {
+  const page = { period: 'quarter', sections: [] };
+  reply = { ok: true, kpis: page };
+  assert.equal(await cth.kpiPage('mia', 'quarter'), page);
+  assert.deepEqual(sent.pop(), ['kpis', { member: 'mia', period: 'quarter' }]);
+  reply = { ok: false, why: 'away' };
+  await assert.rejects(cth.kpiPage(null, 'quarter'));
+  await assert.rejects(cth.kpiHide('sales:sale:total', true));
+  reply = { ok: true, asked: 2 };
+  assert.equal(await cth.kpiUpdate(null), 2);
+  assert.deepEqual(sent.pop(), ['kpiUpdate', {}]);
+});
+
 test('the schedule is the jobs the office sent, told of every change', async () => {
   show({ jobs: [{ id: 'j-1', label: 'Newsletter', to: 'mia' }] });
   assert.deepEqual((await cth.listMissions()).map((j) => j.id), ['j-1']);

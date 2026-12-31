@@ -16,16 +16,17 @@ import type { MemberAsk } from './memberAsks';
 import type { PersonTurn } from './personAsk';
 import type { AccessItem } from './agentAccess';
 import type { ScheduledMission } from './missions';
+import type { KpiPage } from './kpiCount';
 import type { PulseView } from './pulseView';
 
 /** Raised when either side changes what it sends. */
-export const DOOR_VERSION = 4;
+export const DOOR_VERSION = 5;
 
 /** Files someone sends with a message to Michael: this many, and this much in all. */
 export const ASK_FILES_MAX = 10;
 export const ASK_BYTES_MAX = 25 * 1024 * 1024;
 
-export const DOOR_ACTIONS = ['hello', 'join', 'watch', 'ping', 'ask', 'askOwner', 'decide', 'answer', 'files', 'file', 'find', 'download', 'attachment', 'agent', 'messages', 'pulse', 'leave'] as const;
+export const DOOR_ACTIONS = ['hello', 'join', 'watch', 'ping', 'ask', 'askOwner', 'decide', 'answer', 'files', 'file', 'find', 'download', 'attachment', 'agent', 'messages', 'pulse', 'kpis', 'kpiHide', 'kpiUpdate', 'leave'] as const;
 export type DoorAction = (typeof DOOR_ACTIONS)[number];
 export const isDoorAction = (v: unknown): v is DoorAction => typeof v === 'string' && (DOOR_ACTIONS as readonly string[]).includes(v);
 
@@ -192,6 +193,10 @@ export interface StaffAnswer {
   /** Left out when nothing changed since `mark`. */
   messages?: OfficeMessage[]; mark?: string;
   pulse?: PulseView;
+  /** Counted from what this person may see, never cut down afterwards. */
+  kpis?: KpiPage;
+  /** How many agents were asked to look again. */
+  asked?: number;
 }
 
 /** What someone wrote with a decision, on one line and between marks only the

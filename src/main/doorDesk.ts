@@ -38,6 +38,9 @@ import { isRoutine } from '../shared/messageView';
 import { ownerOf, type ScheduledMission } from '../shared/missions';
 import { pulseFor } from '../shared/pulseForPerson';
 import type { PulseView } from '../shared/pulseView';
+import type { KpiPage } from '../shared/kpiCount';
+import { isKpiPeriod } from '../shared/kpiPeriods';
+import type { Kpis, Viewer } from './kpis';
 import { isPeriod, type Period } from '../shared/teamPerformance';
 import type { DeskAgent } from './areaDesk';
 import { writeFileAtomic } from './atomicFile';
@@ -65,7 +68,7 @@ const DETAIL_MAX = 60_000;
 /** What a person's app may ask for in ten seconds: opening a file weighs more. */
 const ASKED_MS = 10_000;
 const ASKED_COST = 200;
-const COST: Partial<Record<string, number>> = { files: 4, file: 10, find: 4, download: 10, attachment: 10, agent: 4, messages: 6, pulse: 10 };
+const COST: Partial<Record<string, number>> = { files: 4, file: 10, find: 4, download: 10, attachment: 10, agent: 4, messages: 6, pulse: 10, kpis: 10, kpiHide: 4, kpiUpdate: 20 };
 /** Each file a `find` names is looked for on the disk. */
 const findCost = (paths: unknown): number => COST.find! + (Array.isArray(paths) ? Math.min(paths.length, FIND_MAX) : 0);
 const FIND_MAX = 20;
@@ -148,6 +151,8 @@ export interface DoorDeskDeps {
   /** Since when this agent has worked for who runs its area (main/areaDesk.ts). */
   worksSince: (agentId: string) => number | null;
   pulse: (period: Period, compare: boolean) => PulseView;
+  /** The KPIs tab (main/kpis.ts), for this person. */
+  kpis: Pick<Kpis, 'page' | 'hide' | 'keepers' | 'update'>;
   record: (by: { id: string; name: string } | null, did: 'approved' | 'declined' | 'changed' | 'stopped', about: string) => void;
   random?: (n: number) => Buffer;
   now?: () => number;
@@ -510,6 +515,21 @@ export class DoorDesk {
     return pulseFor(had.view, (id) => personMay(org, personId, 'seeAgent', id));
   }
 
+  // — KPIs —
+
+  /** Whose facts count for this person: agents in areas they run or can view,
+   *  and what agents since deleted kept there. Money is no exception (owner,
+   *  2026-12-31): the job decides. Facts of an agent in no area, Michael's own
+   *  included, are the owner's. */
+  private viewer(org: OfficePeople, personId: string): Viewer {
+    return { id: personId, keeper: (id) => personMay(org, personId, 'seeKpis', id), area: (id) => [...areasRunBy(org, personId), ...areasViewedBy(org, personId)].some((a) => a.id === id) };
+  }
+  private kpis(org: OfficePeople, personId: string, member: string | null, period: unknown): KpiPage {
+    const page = this.deps.kpis.page(member, isKpiPeriod(period) ? period : 'quarter', this.viewer(org, personId));
+    const runs = areasRunBy(org, personId).some((a) => (member ? a.members.includes(member) : true));
+    return runs ? page : { ...page, readOnly: true };
+  }
+
   // — files —
 
   private folders(): Folder[] {
@@ -696,6 +716,13 @@ export class DoorDesk {
         return yes(m.mark === mark ? { mark } : { mark, messages });
       }
       case 'pulse': return yes({ pulse: this.pulse(org, me.id, isPeriod(m.period) ? m.period : 'this-week', m.compare === true) });
+      case 'kpis': return yes({ kpis: this.kpis(org, me.id, typeof m.member === 'string' ? str(m.member, 80) : null, m.period) });
+      case 'kpiHide': { this.deps.kpis.hide(str(m.id, 90), m.hidden === true, this.viewer(org, me.id)); return yes({}); }
+      case 'kpiUpdate': {
+        // It is work for the agent: only for someone who may give it some.
+        const which = this.deps.kpis.keepers().map((k) => k.id).filter((id) => (typeof m.member !== 'string' || id === m.member) && personMay(org, me.id, 'giveWork', id));
+        return yes({ asked: which.length ? this.deps.kpis.update(which) : 0 });
+      }
       case 'download': {
         const path = this.fileFor(me.id, 'downloadFiles', str(m.agent, 80), str(m.path, 2000));
         const bytes = path && this.readFile(path, FILE_MAX);

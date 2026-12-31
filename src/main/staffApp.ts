@@ -29,7 +29,7 @@ export const isStaffComputer = (): boolean => !!read();
 
 /** What the page may ask of the office; anything else stops here, and the
  *  office checks every one of them again. */
-const ASKS: readonly string[] = ['ask', 'askOwner', 'decide', 'answer', 'files', 'file', 'find', 'agent', 'messages', 'pulse'];
+const ASKS: readonly string[] = ['ask', 'askOwner', 'decide', 'answer', 'files', 'file', 'find', 'agent', 'messages', 'pulse', 'kpis', 'kpiHide', 'kpiUpdate'];
 const GETS: readonly string[] = ['download', 'attachment'];
 
 let win: BrowserWindow | null = null;

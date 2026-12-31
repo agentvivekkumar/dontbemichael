@@ -1925,6 +1925,7 @@ const doorDesk: DoorDesk = new DoorDesk({
   messages: (id) => hive.messageHistory(id, 1000).map((m) => ({ id: m.id, conversation: m.conversation ?? '', from: m.from, to: m.to, act: m.act, subject: m.subject, body: m.body, created_at: m.created_at, ...(m.first_to ? { first_to: m.first_to } : {}) })),
   worksSince: (id) => areaDesk.worksSince(id),
   pulse: pulseNow,
+  kpis,
   mail: () => mailApprovals.waiting().filter((p) => memberPresent(p.agentId)),
   address: (id) => readConfig().mailboxes?.find((m) => m.id === id)?.address,
   github: () => githubHeld.waiting().filter((h) => memberPresent(h.agentId)),
