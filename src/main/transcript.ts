@@ -90,15 +90,15 @@ export function projectDirs(cwd: string): string[] {
 }
 
 /** `folder`'s conversation folders, for removing whole. One of the app's own
- *  folders is never a link itself, so one found in its place is not followed:
- *  it would lead the removal to another project's conversations. */
+ *  folders is never a link itself, and neither is its conversation folder, so
+ *  a link in place of either is not followed: it would lead the removal to
+ *  another project's conversations. */
 export function ownProjectDirs(folder: string): string[] {
-  const dirs = projectDirs(folder);
-  let link = false;
-  try { link = lstatSync(folder).isSymbolicLink(); } catch { /* not there */ }
-  if (!link) return dirs;
-  const led = projectDirs(resolveCanonicalPath(folder).path);
-  return dirs.filter((d) => !led.includes(d));
+  const isLink = (p: string): boolean => { try { return lstatSync(p).isSymbolicLink(); } catch { return false; } };
+  // Mac and Windows disks ignore letter case.
+  const fold = (p: string): string => (process.platform === 'linux' ? p : p.toLowerCase());
+  const led = isLink(folder) ? projectDirs(resolveCanonicalPath(folder).path).map(fold) : [];
+  return projectDirs(folder).filter((d) => !led.includes(fold(d)) && !isLink(d));
 }
 
 /** The one folder to read or write: the first that is there, else the one

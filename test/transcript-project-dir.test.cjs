@@ -223,3 +223,22 @@ test('no spelling of a folder names another project or the projects folder itsel
     }
   });
 });
+
+test('a removal is stopped at a link in the projects folder, and by a name that differs only in letter case', () => {
+  // Value: protects=another project's conversations; fails_when=a linked project folder, or a case twin on Mac and Windows, stays on the delete list; why_new=outside review, second pass; seam=HOME pointed at a temp folder; no_claim=who could plant one
+  withHome((home, mkProject) => {
+    const base = fs.realpathSync.native(home);
+    const desk = path.join(base, 'research-desk');
+    const victim = path.join(base, 'Research.Desk');
+    fs.mkdirSync(victim);
+    fs.symlinkSync(victim, desk, 'junction');
+    const taken = projectKey(victim).toLowerCase();
+    const low = ownProjectDirs(desk).map((d) => path.basename(d).toLowerCase());
+    if (process.platform !== 'linux') assert.ok(!low.includes(taken), 'the same folder on a disk that ignores case');
+    fs.rmSync(desk, { recursive: false, force: true });
+    fs.mkdirSync(desk);
+    const other = mkProject('-another-project');
+    fs.symlinkSync(other, path.join(claudeProjectsRoot(), projectKey(desk)), 'junction');
+    assert.ok(!ownProjectDirs(desk).includes(path.join(claudeProjectsRoot(), projectKey(desk))));
+  });
+});
