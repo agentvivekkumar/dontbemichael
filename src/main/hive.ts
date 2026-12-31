@@ -109,7 +109,7 @@ import {
   privateOwnerSentDir, privateOwnerStatePath, privateRoot,
   areaMailDir
 } from '../shared/agentPrivatePaths';
-import { HOUSE_RULES_CHANGED_SUBJECT, houseRulesNoticeBody, houseRulesToTell } from '../shared/houseRulesNotice';
+import { HOUSE_RULES_CHANGED_SUBJECT, houseRulesNoticeBody, houseRulesToTell, instructionsToTell } from '../shared/houseRulesNotice';
 import { TOOLS_CHANGED_SUBJECT, toolsChangedBody, toolsToTell, type AppTool } from '../shared/toolChanges';
 import { DESCRIPTION_RELAYOUT_SUBJECT, cardsToRelayout, descriptionRelayoutBody } from '../shared/descriptionRelayout';
 import { applyGuardFixes, restoreDone, dueReminders, guardSignature, emptyGuardState, guardCards, waitingChecks, type GuardCard, type GuardState } from '../shared/cardGuards';
@@ -2528,8 +2528,10 @@ export class HiveManager {
     // text below.
     if (meta.isResearch) {
       const paths: PromptPaths = { inbox: inDir('inbox'), inboxDone: inDir('inbox', '.done'), outbox: inDir('outbox'), protocol: inRoot('PROTOCOL.md'), hiveRoot: root };
+      const own = researchInstructions(business ?? {}, godNameForPrompt || 'Michael', paths, this.researchName());
+      this.startInstructions.set(meta.id, own);
       return [
-        researchInstructions(business ?? {}, godNameForPrompt || 'Michael', paths, this.researchName()),
+        own,
         '',
         this.houseRules(),
         '',
@@ -2548,10 +2550,12 @@ export class HiveManager {
       };
       const b = business ?? {};
       const roleTitle = (meta.role ?? '').split(': ')[0].trim() || 'team member';
+      const own = meta.isGod
+        ? michaelInstructions(meta.name, b, paths)
+        : teamMemberInstructions(meta.name, roleTitle, godNameForPrompt || 'Michael', b, paths);
+      this.startInstructions.set(meta.id, own);
       return [
-        meta.isGod
-          ? michaelInstructions(meta.name, b, paths)
-          : teamMemberInstructions(meta.name, roleTitle, godNameForPrompt || 'Michael', b, paths),
+        own,
         '',
         this.houseRules(),
         '',
@@ -3954,32 +3958,40 @@ export class HiveManager {
   }
 
   /**
-   * As an agent starts, tell it the house rules that changed since its last
-   * start (shared/houseRulesNotice.ts). The rules it has seen are app-private,
+   * As an agent starts, tell it the house rules, and the parts of its own
+   * start instructions, that changed since its last start: a resumed
+   * conversation goes on with the instructions saved in it
+   * (shared/houseRulesNotice.ts). What it has seen is app-private,
    * beside the owner state, so no agent can mark a rule as read. They are
    * recorded only once the note is in its inbox, so a note that failed is sent
-   * again at the next start. Returns the rules it was told.
+   * again at the next start. Returns what it was told.
    */
   tellHouseRules(agentId: string, resumed: boolean): string[] {
     const home = this.getHome();
     const agent = this.registry().agents[agentId];
-    // Research reads its rules in its start instructions; a notice would cost
-    // a trust layer check at every start.
-    if (!home || !this.root() || !agent || agent.isAssistant || agentId === RESEARCH_ID) return [];
+    if (!home || !this.root() || !agent || agent.isAssistant) return [];
     const file = join(privateRoot(home), 'house-rules-seen.json');
     let seenAll: Record<string, string[]> = {};
     try { seenAll = JSON.parse(readFileSync(file, 'utf8')) as Record<string, string[]>; } catch { /* first start */ }
     const { tell, keys } = houseRulesToTell(this.houseRules(), Array.isArray(seenAll[agentId]) ? seenAll[agentId] : undefined, resumed);
-    if (tell.length) {
+    const own = this.startInstructions.get(agentId);
+    const ownFile = join(privateRoot(home), 'instructions-seen.json');
+    let ownSeen: Record<string, string[]> = {};
+    try { ownSeen = JSON.parse(readFileSync(ownFile, 'utf8')) as Record<string, string[]>; } catch { /* first start */ }
+    const job = own === undefined ? null : instructionsToTell(own, Array.isArray(ownSeen[agentId]) ? ownSeen[agentId] : undefined, resumed);
+    if (tell.length || job?.tell.length) {
       try {
-        const msg = this.send({ to: agentId, act: 'inform', subject: HOUSE_RULES_CHANGED_SUBJECT, body: houseRulesNoticeBody(tell) }, 'human');
+        const msg = this.send({ to: agentId, act: 'inform', subject: HOUSE_RULES_CHANGED_SUBJECT, body: houseRulesNoticeBody(tell, job?.tell) }, 'human', 'rules');
         if (this.lastRouted?.id !== msg.id || !this.lastRouted.delivered.includes(agentId)) return [];
       } catch { return []; }
     }
     mkdirSync(dirname(file), { recursive: true });
     this.atomicWriteJson(file, { ...seenAll, [agentId]: keys });
-    return tell;
+    if (job) this.atomicWriteJson(ownFile, { ...ownSeen, [agentId]: job.keys });
+    return [...tell, ...(job?.tell ?? [])];
   }
+  /** Each agent's own start instructions, as its last start was given them. */
+  private readonly startInstructions = new Map<string, string>();
 
   /**
    * As a member starts, tell it which of the app's own tools changed since its

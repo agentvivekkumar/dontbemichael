@@ -296,6 +296,14 @@ only words, and no one can open its folder, so the work stopped. The app now car
 - Text that reads like it steers an agent is delivered as it is and told to Michael only, as for
   an email attachment. Test data for checking AI agents often reads this way.
 
+**Reaching an office already running.** Claude Code saves the start instructions inside a
+conversation and a resumed one goes on with the saved copy, whatever it is started with (tried
+live, 2026-12-31). So Research, started with all of this, still answered that it attached no files.
+The "House rules changed" note now goes to Research too, as app upkeep with no paid check, and for
+every agent it also carries the new or reworded parts of its own start instructions
+(`src/shared/houseRulesNotice.ts`). Once per change; the first time an agent resumes with no
+record, it gets all of its instructions once.
+
 Known limits: on Windows Research's commands are refused, so there it can hand over only what its
 file tools can write (text). The steering check knows fixed phrases and looks at the first two
 million characters.
