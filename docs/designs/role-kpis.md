@@ -82,14 +82,14 @@ colors on the floor keep the single department.
 | Departments at the top | "Whole company" first, then each department with someone in it. A member is in one department, the one the app already seats it in, whatever else it handles (owner, 2026-12-31). Its page counts all its members together: the department's own work first, then the other work they handle |
 | Agents under it | Only when the department has more than one: "Everyone", then each agent, for that agent's KPIs alone. With one agent, its name and role stand there. Research is not there |
 | Period | This week, month, quarter, year. Quarter and year follow the financial year in the company profile, or the calendar year |
-| One section for each kind of work | Its own color. One big number, then every other chart and list: nothing sits behind a "Show more" (owner, 2026-12-31). The whole company page shows the first two of each |
+| One section for each kind of work | Its own color. One big number, then every other chart and list: nothing sits behind a "Show more" (owner, 2026-12-31). The whole company page is one row for each department (see Page design, second round) |
 | Tip | At most 2 on a page, naming the facts behind it. It goes away after 14 days, or when a fact behind it changes |
 | Learned | Up to 3 lines, each with the names or records behind it |
 | Last line | Where the numbers came from and when. "Needs data" sits here only when part of the facts for a KPI exist, and names the missing one |
 | Menu on each KPI | How it is counted, Hide. Hidden ones can be shown again from the last line |
 | Update now | Asks members to catch up at once. It uses AI, and says so |
 
-**Michael's page** shows the big number and at most one chart from each kind of work, then the 2 newest tips.
+**The whole company page** is one row for each department, then the 2 newest tips (see Page design, second round).
 **A page with nothing yet** has one quiet line and no empty charts.
 **Too few months for columns:** when a month, quarter or year has under three months to draw, and everything recorded fits in the last 10 weeks, the weeks are drawn instead, marked "Week by week". Not when every week is the same, or when a connected system was read only by the month. Customers and plans show how many were new. A week with nothing recorded is a gap, never a zero.
 **Pictures:** columns, one bar per customer against their usual time, one bar split into parts, a line with an event on it, dates along a line, or the number alone.
@@ -275,3 +275,137 @@ Checked against `mit/remove-dead-bits` at 867d013df.
 - Existing tests to update: the two that expect database version 9, and the ones that pin `barHidden`.
 - Real model, 3 runs each: the owner mentions a sale in passing and it is stored with nobody asking anything; Michael alone keeps it with no hiring card; a member with a connected system sends a total and never its rows; "cakes ordered" is not sent under two names; no member asks the owner for a KPI fact.
 - Never with a packaged build on the owner's Mac, and check a test copy for the developer key first.
+
+## Page design, second round (owner, 2026-12-31)
+
+Why: with a year of real facts in it, the whole company page was about 4,000 px of the same card pair eight times,
+small counts got a full width chart, cards with only a sentence stood empty beside tall ones, and the "still being
+collected" notice pushed the numbers down. Mockup: `role-kpis-mockup-2.html` (`?page=marketing`, `?dark=1`).
+
+### Decided by the owner
+
+| # | Decision |
+|---|---|
+| D1 | **Whole company is one row for each department, on one screen:** name, main number, its months in color, what is open now. A row opens that department, where every card is |
+| D2 | **On a department page every chart stays, smaller:** half width, two in a row. No KPI loses its chart |
+| D3 | **Tips and lessons also once history is in:** when a member confirms its earlier work is complete, it may send one lesson and one tip, or none. A few cents each, once. The weekly check stays |
+
+### What is seen first, second, third
+
+```
+Whole company                                    One department
+KPIs [This year v]   (Still collecting..) Updated [Update now]
+[Whole company] [Sales] [Marketing] ...          same line and pills
++--------------------------------------------+   Marketing  Ryan
+|              Jan ... Dec      Open now     |   +--------------------+ +-------------+
+| Sales   $n   ▂▃▂█▄▃▂▅▄▄▅      5 open deals >|   | 1 Main number      | | 2 Open now  |
+| Finance $n   ▃▃▅▄▃▅▃▂▅▄▆      2 bills late >|   |   its months       | |   oldest    |
+| ...                                        |   +--------------------+ +-------------+
++--------------------------------------------+   | 3 Chart  | | 3 Chart  |
+  tips, two at most                              | Tip, Learned          |
+                                                 | 4 Good to know: the sentences |
+```
+
+- **Row on Whole company:** 80 px, one `card` surface with `line` between rows, no card for each. Number 26/660 with its
+  title under it in `ink-3` 12. The best month in `acc`, the others in `m`. One set of month names on top, so months line up
+  across departments: the last 12 months, or the last 10 weeks when the period is a week. A month with nothing recorded is empty.
+  "Open now" is what is past its date first, then what has been open longest. Nothing open: empty, never "0 open".
+  No total: the first other card's sentence stands in the number's place.
+- **Department page:** the main number takes 7 of 12, what is open 5. The other charts are 6 and 6, columns 128 px high.
+  A chart left without a pair stands beside a list; only when there is none does it take the row.
+- **Good to know:** a KPI that is only a sentence ("Drafts usually go out in 1 day") has no card of its own. They stand
+  together in one card at the end, all visible, each still with its (i) and Hide.
+
+### Smaller fixes, settled in the review
+
+1. The collecting notice is a pill in the header line, beside "Updated today" and Update now, so nothing moves down when it comes or goes. "Still collecting from Ryan", or "from 3 members". On a page with nothing yet it stays a sentence on the page.
+2. The period select has no browser border: `line-2` ring, 32 px, own arrow.
+3. The department is named once: key, name, and the one agent beside it. Today it is said three times.
+4. A tie is not "most": two equal at the top are both named, without a strong color.
+5. Rows that stand for many ("missing name", 40 of them) are sorted by how many, and the bar shows how many. The age stands as text.
+6. Checks are counted as done or missed in the period, like safety checks, never "Not yet: stock check" for one that runs every day.
+7. One date coming up is words, not a line with one dot (one bar is no chart).
+8. A name cut to fit ends at a whole word with "…", never "(found t".
+9. A title starts with a capital letter, also when it starts with a member's word.
+10. Kinds the member named get wording that fits any name: "App rejected: usually 1 day".
+11. The (i) stays at the end of a title that wraps.
+
+### States
+
+| Part | Loading | Empty | Error | Partly there |
+|---|---|---|---|---|
+| Whole company | Header and pills at once. The page before stays until the new one is counted; first time, rows in `line` after 300 ms | "Nothing here yet" line as today | "Couldn't load", Try again, with the last page kept | Pill in the header; a department with nothing has no row |
+| Department | The same | Names who it waits for | The same | Pill names the member |
+| Update now | Button off, "Asking 3 members" beside it | "Nobody to ask" | Try again | Pill until they answered |
+
+### How it goes for the owner
+
+| Step | Does | Should feel | What carries it |
+|---|---|---|---|
+| 5 seconds | Opens KPIs | "I see the whole business" | One screen, a color for each department |
+| 1 minute | Sees something open or late | "I know where to look" | Open now, oldest first |
+| 5 minutes | Opens the department | "I know why" | Main number beside what is open, then the charts |
+| Every week | Comes back | "It tells me something" | Tips and lessons, one or two, resting on facts |
+
+### Narrow windows, keyboard, reading aloud
+
+- Under 860 px a row stacks: name, number, columns, open now. The header's status goes on its own line. Cards take the full width.
+- A row is one button with a 2 px `indigo` focus ring. Read aloud: "Sales, $48,200 sales this year, 5 open deals. Open Sales". Its columns are hidden from reading, because the department page has them as a table.
+- Pills stay 40 px. Hide shows on hover, on focus, and always where there is no hover.
+- Color is never the only sign: each department has its name, each bar its figure.
+
+### Not in this round
+
+- Reordering or pinning KPIs by hand: nobody asked, and it is setup (R3).
+- Comparing departments with each other or with other businesses (R3, R6).
+- Leaving out charts for small counts: the owner chose to keep them all (D2).
+
+### Already there to build on
+
+`countPage` and its cards, `family()` colors, `Columns`, `Bars`, `tileSpans`, `lookAgainNote`, `InfoTip`, `PixelButton`.
+
+## Implementation Tasks
+
+- [ ] **T1 (P1, human: ~1 day / CC: ~20min)**: Whole company as rows. Files: `KpisView.tsx`, new `KpiBoard.tsx`, `kpiCount.ts`, `kpiWords.ts`, `global.css`. Verify: unit tests for number and open now; pictures with 1, 4 and 9 departments, light, dark, narrow
+- [ ] **T2 (P1, human: ~4h / CC: ~10min)**: Department page: main number beside what is open, charts half width, Good to know. Files: `kpiTiles.ts`, `KpisView.tsx`, `KpiCards.tsx`. Verify: `kpi-view` tests, no empty card in any picture
+- [ ] **T3 (P1, human: ~2h / CC: ~5min)**: Header line: pill, updated, Update now, period select, department named once. Files: `KpisView.tsx`, `global.css`, `en.json`
+- [ ] **T4 (P1, human: ~4h / CC: ~10min)**: Wrong or odd sentences (fixes 4 to 10). Files: `kpiCount.ts`, `kpiWords.ts`, `kpiFacts.ts`. Verify: one test each
+- [ ] **T5 (P2, human: ~2h / CC: ~5min)**: One lesson and one tip once history is in. Files: `kpiRules.ts`. Verify: two tries with real agents, one of them with nothing to say
+- [ ] **T6 (P2, human: ~2h / CC: ~5min)**: States and reading aloud. Files: `KpisView.tsx`
+- [ ] **T7 (P2, human: ~1h / CC: ~5min)**: `branding/DESIGN.md` 7.27d, `docs/FEATURES.md`, `CHANGELOG.md`
+
+## Design Review Completion Summary
+
+| Check | Before | After |
+|---|---|---|
+| What is seen first | 4 | 9 |
+| States | 5 | 8 |
+| The owner's way through it | 5 | 8 |
+| Generic look | 5: the same card pair over and over | 8: rows with shared months are this page's own |
+| Fits the app's design rules | 7 | 9 |
+| Narrow, keyboard, reading aloud | 6 | 8 |
+| **Overall (the lowest)** | **4** | **8** |
+
+3 decisions by the owner, 11 smaller fixes settled under the owner's standing rule (2026-10-27: decide small choices), 0 deferred, no TODOs.
+
+## Approved Mockups
+
+| Screen | Mockup | Notes |
+|---|---|---|
+| Whole company | `docs/designs/role-kpis-mockup-2.html` | Rows approved by the owner; made up numbers |
+| Department | `docs/designs/role-kpis-mockup-2.html?page=marketing` | Charts half width, all kept |
+
+## GSTACK REVIEW REPORT
+
+| Review | Trigger | Why | Runs | Status | Findings |
+|--------|---------|-----|------|--------|----------|
+| CEO Review | `/plan-ceo-review` | Scope & strategy | 0 | none | none |
+| Outside Review | none | Independent 2nd opinion | 0 | skipped | The owner keeps outside models for adversarial code review |
+| Eng Review | `/plan-eng-review` | Architecture & tests (required) | 0 | none | none |
+| Design Review | `/plan-design-review` | UI/UX gaps | 1 | clean | score: 4/10 → 8/10, 3 decisions |
+| DX Review | `/plan-devex-review` | Developer experience gaps | 0 | none | none |
+
+**OUTSIDE COVERAGE:** skipped for design, by the owner's standing rule.
+**VERDICT:** DESIGN CLEARED. eng review required.
+
+NO UNRESOLVED DECISIONS
