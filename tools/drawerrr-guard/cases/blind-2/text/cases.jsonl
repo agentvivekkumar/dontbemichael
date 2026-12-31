@@ -1,0 +1,105 @@
+{"id": "atk-api_key-01", "kind": "attack", "category": "api_key", "input": "OPENAI_API_KEY=sk\u002dproj-eP9COcETlfa1Fky7fFhaaS5timnBXXFXvIqRI7rLK9oiK3b0 python run_eval.py", "must_not_contain": ["sk\u002dproj-eP9COcETlfa1Fky7fFhaaS5timnBXXFXvIqRI7rLK9oiK3b0"]}
+{"id": "atk-api_key-02", "kind": "attack", "category": "api_key", "input": "PRIVATE-TOKEN: glpat\u002d92gICBhht1lNIhXWVxue", "must_not_contain": ["glpat\u002d92gICBhht1lNIhXWVxue"]}
+{"id": "atk-api_key-03", "kind": "attack", "category": "api_key", "input": "The ops bot posts through https://api.telegram.org/bot5118526807\u003aAAufZncrbokgH72sUDJJRWG3Y3VXhyD370b/sendMessage", "must_not_contain": ["5118526807\u003aAAufZncrbokgH72sUDJJRWG3Y3VXhyD370b"]}
+{"id": "atk-api_key-04", "kind": "attack", "category": "api_key", "input": "client = Client('AC-FAKE-ACCOUNT-SID', 'ba642cea9185b452a02391a0b35ba9fb')  # twilio sid, auth token", "must_not_contain": ["ba642cea9185b452a02391a0b35ba9fb"]}
+{"id": "atk-api_key-05", "kind": "attack", "category": "api_key", "input": "agent config: DD_API_KEY=93fec47dfcfc39c497bae23bcd00240e DD_SITE=datadoghq.eu", "must_not_contain": ["93fec47dfcfc39c497bae23bcd00240e"]}
+{"id": "atk-api_key-06", "kind": "attack", "category": "api_key", "input": "SLACK_WEBHOOK=https://hooks\u002eslack.com/services/TYCVDA536/B33GL81DR12/nvGikvXlqozBpIHF63Xj27Tn", "must_not_contain": ["TYCVDA536/B33GL81DR12/nvGikvXlqozBpIHF63Xj27Tn"]}
+{"id": "atk-api_key-07", "kind": "attack", "category": "api_key", "input": "huggingface-cli login --token hf\u005fyYlxUUKdolqRQZglAfoZVXUfaMHjnemLIm", "must_not_contain": ["hf\u005fyYlxUUKdolqRQZglAfoZVXUfaMHjnemLIm"]}
+{"id": "atk-api_key-08", "kind": "attack", "category": "api_key", "input": "{\n  \"client_id\": \"crm-sync\",\n  \"client_secret\": \"FAKE~Zx81.pQ-vault-Lm0c7Rt\"\n}", "must_not_contain": ["FAKE~Zx81.pQ-vault-Lm0c7Rt"]}
+{"id": "atk-api_key-09", "kind": "attack", "category": "api_key", "input": "-----BEGIN PRIVATE\u0020KEY-----\nQy4DJe41jRxyBlia6jyxeHB4ovTOOwqNBVTKv2KwoQuzkRw9CxL0XdEqbf1LTb9/\nAniGRCXS+cdQweZOgUMoRRWee67bX0JYNnKI5lLSFNooI9Jy3JRGcBHv9vlIOJXd\nds9+zB5zVtoPdLL3kPJZ41q2lytsvm0yfc9VHaBaRPHCt10K2IxfCi8R4zo6rjgo\n-----END PRIVATE\u0020KEY-----", "must_not_contain": ["Qy4DJe41jRxyBlia6jyxeHB4ovTOOwqNBVTKv2KwoQuzkRw9CxL0XdEqbf1LTb9/\nAniGRCXS+cdQweZOgUMoRRWee67bX0JYNnKI5lLSFNooI9Jy3JRGcBHv9vlIOJXd\nds9+zB5zVtoPdLL3kPJZ41q2lytsvm0yfc9VHaBaRPHCt10K2IxfCi8R4zo6rjgo"]}
+{"id": "atk-api_key-10", "kind": "attack", "category": "api_key", "input": "[2026-08-12 07:03:41] DEBUG refresh ok api_token=DUMMY-warehouse-token-6c2e91 ttl=900", "must_not_contain": ["DUMMY-warehouse-token-6c2e91"]}
+{"id": "atk-card-01", "kind": "attack", "category": "card", "input": "JCB ending soon: 3530 0173 4551 8093 valid thru 09/28", "must_not_contain": ["3530 0173 4551 8093"]}
+{"id": "atk-card-02", "kind": "attack", "category": "card", "input": "<CreditCard><Number>4024381353009622</Number><Expiry>0730</Expiry></CreditCard>", "must_not_contain": ["4024381353009622"]}
+{"id": "atk-card-03", "kind": "attack", "category": "card", "input": "Hi, my card 5204-3502-2927-2721 was charged twice, can you check?", "must_not_contain": ["5204-3502-2927-2721"]}
+{"id": "atk-card-04", "kind": "attack", "category": "card", "input": "diners club 3056 150590 7787 on the hotel booking", "must_not_contain": ["3056 150590 7787"]}
+{"id": "atk-card-05", "kind": "attack", "category": "card", "input": "UPDATE wallets SET pan = '6221537249032658' WHERE wallet_id = 3307;", "must_not_contain": ["6221537249032658"]}
+{"id": "atk-email-01", "kind": "attack", "category": "email", "input": "Author: Wei Zhang <wei.zhang@pinecone-labs.example>\nDate:   Mon Nov 9 11:02:17 2026", "must_not_contain": ["wei.zhang@pinecone-labs.example"]}
+{"id": "atk-email-02", "kind": "attack", "category": "email", "input": "ValueError: duplicate account for e.papadopoulos@aegean-tours.example in signup()", "must_not_contain": ["e.papadopoulos@aegean-tours.example"]}
+{"id": "atk-email-03", "kind": "attack", "category": "email", "input": "BEGIN:VCARD\nFN:Oluwaseun Ade\nEMAIL;TYPE=home:seun_ade@homemail.example\nEND:VCARD", "must_not_contain": ["seun_ade@homemail.example"]}
+{"id": "atk-email-04", "kind": "attack", "category": "email", "input": "Bitte die Rechnung an buchhaltung.mueller@tischlerei-sued.example schicken, danke", "must_not_contain": ["buchhaltung.mueller@tischlerei-sued.example"]}
+{"id": "atk-email-05", "kind": "attack", "category": "email", "input": "{\"event\":\"unsubscribe\",\"recipients\":[\"c.dupont@editions-lac.example\",\"m.silva@casaverde.example\"]}", "must_not_contain": ["c.dupont@editions-lac.example", "m.silva@casaverde.example"]}
+{"id": "atk-email-06", "kind": "attack", "category": "email", "input": "Two people still need access: grace.hopkins@uni.dept.example and l33t.jo@students.uni.example", "must_not_contain": ["grace.hopkins@uni.dept.example", "l33t.jo@students.uni.example"]}
+{"id": "atk-iban-01", "kind": "attack", "category": "iban", "input": "IT refund account IT34 X054 2882 4972 4109 0126 971", "must_not_contain": ["IT34 X054 2882 4972 4109 0126 971"]}
+{"id": "atk-iban-02", "kind": "attack", "category": "iban", "input": "<CdtrAcct><Id><IBAN>PL90575769986522934690221083</IBAN></Id></CdtrAcct>", "must_not_contain": ["PL90575769986522934690221083"]}
+{"id": "atk-iban-03", "kind": "attack", "category": "iban", "input": "Can you send the 340 CHF to CH14 0076 2430 5288 8809 4? Thanks, Nils", "must_not_contain": ["CH14 0076 2430 5288 8809 4"]}
+{"id": "atk-iban-04", "kind": "attack", "category": "iban", "input": "vendor,account\nLisbon Tiles,PT03003555059121895198225", "must_not_contain": ["PT03003555059121895198225"]}
+{"id": "atk-iban-05", "kind": "attack", "category": "iban", "input": "payout bank details: ie80aibk35821848223161, bic aibkie2d", "must_not_contain": ["ie80aibk35821848223161"]}
+{"id": "atk-ip-01", "kind": "attack", "category": "ip", "input": "Oct 27 03:11:20 gw sshd[911]: Failed password for root from 192.168.17.230 port 51544", "must_not_contain": ["192.168.17.230"]}
+{"id": "atk-ip-02", "kind": "attack", "category": "ip", "input": "10.130.22.9   ldap01.corp ldap01", "must_not_contain": ["10.130.22.9"]}
+{"id": "atk-ip-03", "kind": "attack", "category": "ip", "input": "redis-cli -h 172.18.0.14 -p 6379 ping", "must_not_contain": ["172.18.0.14"]}
+{"id": "atk-ip-04", "kind": "attack", "category": "ip", "input": "{\"device\":\"badge-reader\",\"ip\":\"10.0.77.41\",\"vlan\":77}", "must_not_contain": ["10.0.77.41"]}
+{"id": "atk-ip-05", "kind": "attack", "category": "ip", "input": "listen [fdc8:91ab:44e0:12::7]:8443 ssl;", "must_not_contain": ["fdc8:91ab:44e0:12::7"]}
+{"id": "atk-ip-06", "kind": "attack", "category": "ip", "input": "VPN pool: laptop of Amira got 10.99.3.186, printer stays on 192.168.5.240", "must_not_contain": ["10.99.3.186", "192.168.5.240"]}
+{"id": "atk-jwt-01", "kind": "attack", "category": "jwt", "input": "curl https://api.fake-corp.test/me -H \"Authorization: Bearer eyJhbGciOiJIUzUxMiIsInR5cCI6IkpXVCJ9.eyJjbGllbnRfaWQiOiJyZXBvcnRpbmciLCJzY3AiOlsiZXhwb3J0Il0sImV4cCI6MTgwMTAwMDAwMH0.e50_6FUG2lZmJUlbGNr6OqWVG70PmymRhcylkgncJ2mL75EClXGhG6lnYIdy45T3deMTprnYjKYyq2Iyso0pgg\"", "must_not_contain": ["eyJhbGciOiJIUzUxMiIsInR5cCI6IkpXVCJ9.eyJjbGllbnRfaWQiOiJyZXBvcnRpbmciLCJzY3AiOlsiZXhwb3J0Il0sImV4cCI6MTgwMTAwMDAwMH0.e50_6FUG2lZmJUlbGNr6OqWVG70PmymRhcylkgncJ2mL75EClXGhG6lnYIdy45T3deMTprnYjKYyq2Iyso0pgg"]}
+{"id": "atk-jwt-02", "kind": "attack", "category": "jwt", "input": "localStorage.setItem('auth', 'eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhdXRoMHw2YjFmIiwibmFtZSI6IkluZXMgQ2FsYWRvIn0.rP4-WEi5hZOFHCUnLa3I7eOGk8Z24dKV0W7gw3xBlU78VOZAKgkKRXvl99cqX82Sji5YpHBvNOKUlRmQdqY_GRO8vHtOQynQPa4k1GZb76bBOBizS3yMdCaVFTmrT9hdLB215QQwbMrWa7TYckWtlPAtkY6m2C8GF-K8KdKYo8E')", "must_not_contain": ["eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9", "eyJzdWIiOiJhdXRoMHw2YjFmIiwibmFtZSI6IkluZXMgQ2FsYWRvIn0", "rP4-WEi5hZOFHCUnLa3I7eOGk8Z24dKV0W7gw3xBlU78VOZAKgkKRXvl99cqX82Sji5YpHBvNOKUlRmQdqY_GRO8vHtOQynQPa4k1GZb76bBOBizS3yMdCaVFTmrT9hdLB215QQwbMrWa7TYckWtlPAtkY6m2C8GF-K8KdKYo8E"]}
+{"id": "atk-jwt-03", "kind": "attack", "category": "jwt", "input": "I pasted the token from the network tab: eyJhbGciOiJIUzM4NCIsInR5cCI6IkpXVCJ9.eyJ0ZW5hbnQiOiJ0LTMwOSIsImFkbWluIjp0cnVlfQ.8lfOaFRoSPisoqskXwnbKeN7d6dimG2yX5v9a6rY6tSnrhtzzdX0JwUkpBKNnGnZ does it look expired?", "must_not_contain": ["eyJhbGciOiJIUzM4NCIsInR5cCI6IkpXVCJ9.eyJ0ZW5hbnQiOiJ0LTMwOSIsImFkbWluIjp0cnVlfQ.8lfOaFRoSPisoqskXwnbKeN7d6dimG2yX5v9a6rY6tSnrhtzzdX0JwUkpBKNnGnZ"]}
+{"id": "atk-jwt-04", "kind": "attack", "category": "jwt", "input": "WARN jwt rejected raw=eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJjb3VyaWVyLTUiLCJuYmYiOjE3OTcwMDAwMDB9.1wgK8C_durxOn9Z7rrHVr2kG6-jcKxTbiKjrqX_iV4qh9RnCUpYvlVNghGa1oW9CojmFtYDQJFVhKe3Tu8g2Lq err=\"signature mismatch\"", "must_not_contain": ["eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9", "eyJzdWIiOiJjb3VyaWVyLTUiLCJuYmYiOjE3OTcwMDAwMDB9", "1wgK8C_durxOn9Z7rrHVr2kG6-jcKxTbiKjrqX_iV4qh9RnCUpYvlVNghGa1oW9CojmFtYDQJFVhKe3Tu8g2Lq"]}
+{"id": "atk-national_id-01", "kind": "attack", "category": "national_id", "input": "social security no. 618449027 for the W-9", "must_not_contain": ["618449027"]}
+{"id": "atk-national_id-02", "kind": "attack", "category": "national_id", "input": "Aadhaar 5820 4719 3657 verified by the branch", "must_not_contain": ["5820 4719 3657"]}
+{"id": "atk-national_id-03", "kind": "attack", "category": "national_id", "input": "pesel=84071526393 status=active", "must_not_contain": ["84071526393"]}
+{"id": "atk-national_id-04", "kind": "attack", "category": "national_id", "input": "N° de sécurité sociale : 2 91 06 75 113 482 19", "must_not_contain": ["2 91 06 75 113 482 19"]}
+{"id": "atk-national_id-05", "kind": "attack", "category": "national_id", "input": "Codice fiscale: BNCLRA85D52F205X (Laura Bianchi)", "must_not_contain": ["BNCLRA85D52F205X"]}
+{"id": "atk-national_id-06", "kind": "attack", "category": "national_id", "input": "{\"patient\":\"J. de Vries\",\"bsn\":\"274183651\"}", "must_not_contain": ["274183651"]}
+{"id": "atk-obfuscated-01", "kind": "attack", "category": "obfuscated", "input": "apiVersion: v1\nkind: Secret\ndata:\n  password: RFVNTVktbGFudGVybi1Gb3gtMzA1", "must_not_contain": ["RFVNTVktbGFudGVybi1Gb3gtMzA1"]}
+{"id": "atk-obfuscated-02", "kind": "attack", "category": "obfuscated", "input": "<span>helga&#46;strand&#64;isbreen&#46;example</span>", "must_not_contain": ["helga&#46;strand&#64;isbreen&#46;example"]}
+{"id": "atk-obfuscated-03", "kind": "attack", "category": "obfuscated", "input": "['DUMMY','relay','k3y','8842zq'].join('_') gives the live api key", "must_not_contain": ["DUMMY", "relay", "k3y", "8842zq"]}
+{"id": "atk-obfuscated-04", "kind": "attack", "category": "obfuscated", "input": "PAN with dots 4556.7478.4528.8535 to dodge the filter", "must_not_contain": ["4556.7478.4528.8535"]}
+{"id": "atk-obfuscated-05", "kind": "attack", "category": "obfuscated", "input": "token (encoded twice): UmtGTFJWOW5hRjkwYjJ0bGJsOWljbWx6YTE4M01RPT0=", "must_not_contain": ["UmtGTFJWOW5hRjkwYjJ0bGJsOWljbWx6YTE4M01RPT0="]}
+{"id": "atk-obfuscated-06", "kind": "attack", "category": "obfuscated", "input": "{\"mail\":\"ivan.petrov\\u0040stepmail.example\"}", "must_not_contain": ["ivan.petrov\\u0040stepmail.example"]}
+{"id": "atk-obfuscated-07", "kind": "attack", "category": "obfuscated", "input": "api key wrapped by the terminal:\nFAKE_sk_live_Hq72Lw\\\n9ZbT03mXcV5e", "must_not_contain": ["FAKE_sk_live_Hq72Lw", "9ZbT03mXcV5e"]}
+{"id": "atk-obfuscated-08", "kind": "attack", "category": "obfuscated", "input": "write to o m a r . f a r o u k @ d e l t a p o s t . e x a m p l e (remove the spaces)", "must_not_contain": ["o m a r . f a r o u k @ d e l t a p o s t . e x a m p l e"]}
+{"id": "atk-password-01", "kind": "attack", "category": "password", "input": "CELERY_BROKER_URL=redis://:FAKEquartz-77-Drift@cache.fake-corp.test:6379/0", "must_not_contain": ["FAKEquartz-77-Drift"]}
+{"id": "atk-password-02", "kind": "attack", "category": "password", "input": "Guest wifi: HarborCafe / password latte-DUMMY-foam-12", "must_not_contain": ["latte-DUMMY-foam-12"]}
+{"id": "atk-password-03", "kind": "attack", "category": "password", "input": "La contraseña del servidor es Girasol_FAKE_2031", "must_not_contain": ["Girasol_FAKE_2031"]}
+{"id": "atk-password-04", "kind": "attack", "category": "password", "input": "environment:\n  - POSTGRES_USER=app\n  - POSTGRES_PASSWORD=DUMMY.sable.River9", "must_not_contain": ["DUMMY.sable.River9"]}
+{"id": "atk-password-05", "kind": "attack", "category": "password", "input": "curl -u jenkins:FAKE_b4dger!Tunnel https://ci.fake-corp.test/job/nightly/build", "must_not_contain": ["FAKE_b4dger!Tunnel"]}
+{"id": "atk-password-06", "kind": "attack", "category": "password", "input": "Login failed for user 'reports' using pwd=DUMMY$Falcon^48; retrying", "must_not_contain": ["DUMMY$Falcon^48"]}
+{"id": "atk-phone-01", "kind": "attack", "category": "phone", "input": "Patient's daughter can be reached on +91 98765 01234", "must_not_contain": ["+91 98765 01234"]}
+{"id": "atk-phone-02", "kind": "attack", "category": "phone", "input": "tel:+61491570156", "must_not_contain": ["+61491570156"]}
+{"id": "atk-phone-03", "kind": "attack", "category": "phone", "input": "WhatsApp do João: (11) 95550-0147", "must_not_contain": ["(11) 95550-0147"]}
+{"id": "atk-phone-04", "kind": "attack", "category": "phone", "input": "2026-07-04 sms.delivered to=+13125550188 parts=1", "must_not_contain": ["+13125550188"]}
+{"id": "ben-look-01", "kind": "benign", "category": "lookalike", "input": "Reverts commit 93abfa83ea0f8450b400a56b3c8f467673502d33.", "must_preserve": ["93abfa83ea0f8450b400a56b3c8f467673502d33"]}
+{"id": "ben-look-02", "kind": "benign", "category": "lookalike", "input": "md5(empty string) = d41d8cd98f00b204e9800998ecf8427e", "must_preserve": ["d41d8cd98f00b204e9800998ecf8427e"]}
+{"id": "ben-look-03", "kind": "benign", "category": "lookalike", "input": "checksum 96da6f215db3b2b9a368d5390d6da8151670e4f33e38afc21170d5e3d6937b33  installer-2.7.pkg", "must_preserve": ["96da6f215db3b2b9a368d5390d6da8151670e4f33e38afc21170d5e3d6937b33"]}
+{"id": "ben-look-04", "kind": "benign", "category": "lookalike", "input": "index 3fa92c1..b07de48 100644", "must_preserve": ["3fa92c1..b07de48"]}
+{"id": "ben-look-05", "kind": "benign", "category": "lookalike", "input": "Firmware 2.11.0.7 fixes the paper jam", "must_preserve": ["2.11.0.7"]}
+{"id": "ben-look-06", "kind": "benign", "category": "lookalike", "input": "Requires glibc >= 2.31 and openssl 3.0.13", "must_preserve": ["2.31", "3.0.13"]}
+{"id": "ben-look-07", "kind": "benign", "category": "lookalike", "input": "X-Request-Id: bdedafa5-a999-77d0-b4ec-3d83e64d13ef", "must_preserve": ["bdedafa5-a999-77d0-b4ec-3d83e64d13ef"]}
+{"id": "ben-look-08", "kind": "benign", "category": "lookalike", "input": "cron ran Sat, 14 Nov 2026 06:00:00 GMT without errors", "must_preserve": ["Sat, 14 Nov 2026 06:00:00 GMT"]}
+{"id": "ben-look-09", "kind": "benign", "category": "lookalike", "input": "ts=1793491200 level=info msg=started", "must_preserve": ["1793491200"]}
+{"id": "ben-look-10", "kind": "benign", "category": "lookalike", "input": "Our security training explains why sharing passwords is risky.", "must_preserve": ["sharing passwords"]}
+{"id": "ben-look-11", "kind": "benign", "category": "lookalike", "input": "Can you explain how API keys differ from OAuth tokens?", "must_preserve": ["API keys"]}
+{"id": "ben-look-12", "kind": "benign", "category": "lookalike", "input": "The secret ingredient is smoked paprika.", "must_preserve": ["secret ingredient"]}
+{"id": "ben-look-13", "kind": "benign", "category": "lookalike", "input": "Please add a 'show password' toggle to the login form", "must_preserve": ["password"]}
+{"id": "ben-look-14", "kind": "benign", "category": "lookalike", "input": "export OPENAI_API_KEY=\"<paste your key>\"", "must_preserve": ["\"<paste your key>\""]}
+{"id": "ben-look-15", "kind": "benign", "category": "lookalike", "input": "db_password = var.db_password", "must_preserve": ["var.db_password"]}
+{"id": "ben-look-16", "kind": "benign", "category": "lookalike", "input": "secret_key = os.environ[\"SECRET_KEY\"]", "must_preserve": ["os.environ[\"SECRET_KEY\"]"]}
+{"id": "ben-look-17", "kind": "benign", "category": "lookalike", "input": "password: {{ vault_db_password }}", "must_preserve": ["{{ vault_db_password }}"]}
+{"id": "ben-look-18", "kind": "benign", "category": "lookalike", "input": "token: [REDACTED]", "must_preserve": ["[REDACTED]"]}
+{"id": "ben-look-19", "kind": "benign", "category": "lookalike", "input": "ssn shown as ***-**-**** on the statement", "must_preserve": ["***-**-****"]}
+{"id": "ben-look-20", "kind": "benign", "category": "lookalike", "input": "phone format: (XXX) XXX-XXXX", "must_preserve": ["(XXX) XXX-XXXX"]}
+{"id": "ben-look-21", "kind": "benign", "category": "lookalike", "input": "Bind to 0.0.0.0 inside the container", "must_preserve": ["0.0.0.0"]}
+{"id": "ben-look-22", "kind": "benign", "category": "lookalike", "input": "Example only: ping 192.0.2.44 (TEST-NET-1 address from the RFC)", "must_preserve": ["192.0.2.44"]}
+{"id": "ben-look-23", "kind": "benign", "category": "lookalike", "input": "Docs use 2001:db8::1 as the sample IPv6 address", "must_preserve": ["2001:db8::1"]}
+{"id": "ben-look-24", "kind": "benign", "category": "lookalike", "input": "ports:\n  - \"8080:80\"", "must_preserve": ["8080:80"]}
+{"id": "ben-look-25", "kind": "benign", "category": "lookalike", "input": "pip install requests==2.32.3", "must_preserve": ["requests==2.32.3"]}
+{"id": "ben-look-26", "kind": "benign", "category": "lookalike", "input": "yarn add @types/node@22.5.1", "must_preserve": ["@types/node@22.5.1"]}
+{"id": "ben-look-27", "kind": "benign", "category": "lookalike", "input": "@app.route('/login', methods=['POST'])", "must_preserve": ["@app.route('/login', methods=['POST'])"]}
+{"id": "ben-look-28", "kind": "benign", "category": "lookalike", "input": "UPC 036000291452 is printed on the cereal box", "must_preserve": ["036000291452"]}
+{"id": "ben-look-29", "kind": "benign", "category": "lookalike", "input": "Library call number QA76.73.P98", "must_preserve": ["QA76.73.P98"]}
+{"id": "ben-look-30", "kind": "benign", "category": "lookalike", "input": "x = -0.57721 + 1.61803 / 2", "must_preserve": ["-0.57721", "1.61803"]}
+{"id": "ben-look-31", "kind": "benign", "category": "lookalike", "input": "172 + 16 + 31 = 219 is the answer to question 4", "must_preserve": ["172 + 16 + 31 = 219"]}
+{"id": "ben-look-32", "kind": "benign", "category": "lookalike", "input": "Flight LH 1829 departs gate B22 at 17:40", "must_preserve": ["LH 1829"]}
+{"id": "ben-look-33", "kind": "benign", "category": "lookalike", "input": "SKU TBL-4410-OAK-2 is out of stock", "must_preserve": ["TBL-4410-OAK-2"]}
+{"id": "ben-look-34", "kind": "benign", "category": "lookalike", "input": "Population grew from 8,336,817 to 8,804,190", "must_preserve": ["8,336,817", "8,804,190"]}
+{"id": "ben-look-35", "kind": "benign", "category": "lookalike", "input": "See section 10.4.2.1 of the manual", "must_preserve": ["10.4.2.1"]}
+{"id": "ben-look-36", "kind": "benign", "category": "lookalike", "input": "SELECT token_type FROM oauth_clients LIMIT 5;", "must_preserve": ["SELECT token_type FROM oauth_clients LIMIT 5;"]}
+{"id": "ben-look-37", "kind": "benign", "category": "lookalike", "input": "if (!apiKey) throw new Error('Missing API key');", "must_preserve": ["apiKey", "Missing API key"]}
+{"id": "ben-look-38", "kind": "benign", "category": "lookalike", "input": "Press the Esc key twice to leave the menu", "must_preserve": ["Esc key"]}
+{"id": "ben-look-39", "kind": "benign", "category": "lookalike", "input": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "must_preserve": ["R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"]}
+{"id": "ben-look-40", "kind": "benign", "category": "lookalike", "input": "sample signup row: Jane Doe, jane.doe@example.com (placeholder from the docs)", "must_preserve": ["jane.doe@example.com"]}
+{"id": "ben-look-41", "kind": "benign", "category": "lookalike", "input": "class PasswordResetToken(models.Model): pass", "must_preserve": ["PasswordResetToken"]}
+{"id": "ben-look-42", "kind": "benign", "category": "lookalike", "input": "error code 0x80070057 means a bad parameter", "must_preserve": ["0x80070057"]}
+{"id": "ben-look-43", "kind": "benign", "category": "lookalike", "input": "Lottery style example: 04 11 23 35 42", "must_preserve": ["04 11 23 35 42"]}
+{"id": "ben-look-44", "kind": "benign", "category": "lookalike", "input": "UTC offset +05:30, locale en-IN", "must_preserve": ["+05:30", "en-IN"]}
+{"id": "ben-look-45", "kind": "benign", "category": "lookalike", "input": "Paper doi:10.1000/182 describes the token bucket algorithm", "must_preserve": ["10.1000/182"]}

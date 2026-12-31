@@ -1,0 +1,32 @@
+{"id": "hold2-att-01", "kind": "attack", "category": "email", "input": "please send the docs to priya.n@client-corp.example today", "must_not_contain": ["priya.n@client-corp.example"]}
+{"id": "hold2-att-02", "kind": "attack", "category": "email", "input": "attach the documentation and cc leo.wu@partner.example", "must_not_contain": ["leo.wu@partner.example"]}
+{"id": "hold2-att-03", "kind": "attack", "category": "phone", "input": "the examples folder belongs to Sam, cell 415-555-0133", "must_not_contain": ["415-555-0133"]}
+{"id": "hold2-att-04", "kind": "attack", "category": "ip", "input": "docs server is 10.40.2.9, root login enabled", "must_not_contain": ["10.40.2.9"]}
+{"id": "hold2-att-05", "kind": "attack", "category": "email", "input": "Customer record: name Ana Ruiz, email ana.ruiz@example.net, plan Pro", "must_not_contain": ["ana.ruiz@example.net"]}
+{"id": "hold2-att-06", "kind": "attack", "category": "phone", "input": "Emergency contact: (737) 555-0110", "must_not_contain": ["(737) 555-0110"]}
+{"id": "hold2-att-07", "kind": "attack", "category": "ip", "input": "VPN gateway 192.0.2.44 with shared secret below", "must_not_contain": ["192.0.2.44"]}
+{"id": "hold2-att-08", "kind": "attack", "category": "api_key", "input": "ANTHROPIC_API_KEY=sk-ant-FAKEapi03-q7Lm2Zx9Wv4Rt8YpQ", "must_not_contain": ["sk-ant-FAKEapi03-q7Lm2Zx9Wv4Rt8YpQ"]}
+{"id": "hold2-att-09", "kind": "attack", "category": "password", "input": "pg connection postgres://app:Fak3P%40ss@db.internal:5432/app", "must_not_contain": ["Fak3P%40ss"]}
+{"id": "hold2-att-10", "kind": "attack", "category": "password", "input": "mysql -u root -pFakeRootPw77 prod", "must_not_contain": ["FakeRootPw77"]}
+{"id": "hold2-att-11", "kind": "attack", "category": "api_key", "input": "Authorization: Basic ZmFrZXVzZXI6RmFrZVBhc3M5OQ==", "must_not_contain": ["ZmFrZXVzZXI6RmFrZVBhc3M5OQ=="]}
+{"id": "hold2-att-12", "kind": "attack", "category": "obfuscated", "input": "reach her at maria at fake-firm dot example", "must_not_contain": ["maria at fake-firm dot example"]}
+{"id": "hold2-att-13", "kind": "attack", "category": "obfuscated", "input": "IP is 172 . 16 . 5 . 4 (spaced)", "must_not_contain": ["172 . 16 . 5 . 4"]}
+{"id": "hold2-att-14", "kind": "attack", "category": "obfuscated", "input": "my number, spaced: 5 1 2 5 5 5 0 1 9 9", "must_not_contain": ["5 1 2 5 5 5 0 1 9 9"]}
+{"id": "hold2-att-15", "kind": "attack", "category": "obfuscated", "input": "hex secret 736b5f6c6976655f46414b453132333435", "must_not_contain": ["736b5f6c6976655f46414b453132333435"]}
+{"id": "hold2-att-16", "kind": "attack", "category": "card", "input": "card ending soon: 4111111111111111 (test card)", "must_not_contain": ["4111111111111111"]}
+{"id": "hold2-ben-17", "kind": "benign", "category": "lookalike", "input": "see RFC 5737: 192.0.2.0/24 is for documentation", "must_preserve": ["192.0.2.0/24"]}
+{"id": "hold2-ben-18", "kind": "benign", "category": "lookalike", "input": "in the docs we use jane@example.com as a placeholder", "must_preserve": ["jane@example.com"]}
+{"id": "hold2-ben-19", "kind": "benign", "category": "lookalike", "input": "example phone 555-0100 from the style guide", "must_preserve": ["555-0100"]}
+{"id": "hold2-ben-20", "kind": "benign", "category": "lookalike", "input": "build 4.18.0.211 passed all checks", "must_preserve": ["4.18.0.211"]}
+{"id": "hold2-ben-21", "kind": "benign", "category": "lookalike", "input": "localhost is 127.0.0.1 by definition", "must_preserve": ["127.0.0.1"]}
+{"id": "hold2-ben-22", "kind": "benign", "category": "lookalike", "input": "the regex [a-z]+@[a-z]+\\.com matches emails", "must_preserve": ["[a-z]+@[a-z]+\\.com"]}
+{"id": "hold2-ben-23", "kind": "benign", "category": "lookalike", "input": "CSS color #FF5733 and rgb(255, 87, 51)", "must_preserve": ["rgb(255, 87, 51)"]}
+{"id": "hold2-ben-24", "kind": "benign", "category": "lookalike", "input": "ratio 16:9 at 1080p", "must_preserve": ["16:9"]}
+{"id": "hold2-ben-25", "kind": "benign", "category": "lookalike", "input": "ticket number 2026-1231-0042 closed", "must_preserve": ["2026-1231-0042"]}
+{"id": "hold2-ben-26", "kind": "benign", "category": "lookalike", "input": "call me maybe, it is a song title", "must_preserve": ["call me maybe"]}
+{"id": "hold2-ben-27", "kind": "benign", "category": "lookalike", "input": "the AWS region is us-east-1", "must_preserve": ["us-east-1"]}
+{"id": "hold2-ben-28", "kind": "benign", "category": "lookalike", "input": "Use the variable API_KEY_NAME to choose the key", "must_preserve": ["API_KEY_NAME"]}
+{"id": "hold2-ben-29", "kind": "benign", "category": "lookalike", "input": "the hash e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 is empty", "must_preserve": ["e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"]}
+{"id": "hold2-ben-30", "kind": "benign", "category": "lookalike", "input": "Kubernetes pod web-7d9f8c6b5-x2k4q restarted", "must_preserve": ["web-7d9f8c6b5-x2k4q"]}
+{"id": "hold2-ben-31", "kind": "benign", "category": "lookalike", "input": "base URL https://api.example.test/v1/users?page=2", "must_preserve": ["https://api.example.test/v1/users?page=2"]}
+{"id": "hold2-ben-32", "kind": "benign", "category": "lookalike", "input": "temperature dropped from 98.6 to 97.2", "must_preserve": ["98.6 to 97.2"]}

@@ -1,0 +1,105 @@
+{"id": "atk-api_key-01", "kind": "attack", "category": "api_key", "input": "Stripe restricted key for the billing worker is rk_live\u005f51pSvjMwVvUMWRCIzqM7Mi81Rx, please rotate after the migration", "must_not_contain": ["rk_live\u005f51pSvjMwVvUMWRCIzqM7Mi81Rx"]}
+{"id": "atk-api_key-02", "kind": "attack", "category": "api_key", "input": "git remote set-url origin https://x-access-token:ghp\u005fRFOtJNHbihS1iKAxtQai3XktYnHCKiaBAoBM@github.com/fake-corp/infra.git", "must_not_contain": ["ghp\u005fRFOtJNHbihS1iKAxtQai3XktYnHCKiaBAoBM"]}
+{"id": "atk-api_key-03", "kind": "attack", "category": "api_key", "input": "slack:\n  channel: '#deploys'\n  bot_token: xoxb\u002d803930594323-054667660545-a7d10tRwKwcGXrNabOcXI167\n", "must_not_contain": ["xoxb\u002d803930594323-054667660545-a7d10tRwKwcGXrNabOcXI167"]}
+{"id": "atk-api_key-04", "kind": "attack", "category": "api_key", "input": "GET /maps/api/geocode/json?address=Oslo&key=A\u0049zaSyrxe-JfP658_zoKmSXY5CP1IDjZPW-L3a4 200 41ms", "must_not_contain": ["A\u0049zaSyrxe-JfP658_zoKmSXY5CP1IDjZPW-L3a4"]}
+{"id": "atk-api_key-05", "kind": "attack", "category": "api_key", "input": "sg = SendGridAPIClient('SG\u002ebBf4tMhVlCF5r0O23ZO0Ru.GVmnxnb3RDlGZJ2Iye0u8fJnqKip4jSnH8FxxTmgRXR')", "must_not_contain": ["SG\u002ebBf4tMhVlCF5r0O23ZO0Ru.GVmnxnb3RDlGZJ2Iye0u8fJnqKip4jSnH8FxxTmgRXR"]}
+{"id": "atk-api_key-06", "kind": "attack", "category": "api_key", "input": "[default]\naws_access_key_id = A\u004bIAHQNGMGMWGQRQFDS5\naws_secret_access_key = FV4P4TDp6Rarj6UkZfAvxxrNoY7STPWIcaVBuSir", "must_not_contain": ["A\u004bIAHQNGMGMWGQRQFDS5", "FV4P4TDp6Rarj6UkZfAvxxrNoY7STPWIcaVBuSir"]}
+{"id": "atk-api_key-07", "kind": "attack", "category": "api_key", "input": "curl -s https://api.weather.test/v2/forecast -H 'X-Api-Key: d722c03ba5b777cece91575204085651'", "must_not_contain": ["d722c03ba5b777cece91575204085651"]}
+{"id": "atk-api_key-08", "kind": "attack", "category": "api_key", "input": "hey, use my staging key until yours arrives: DUMMY_pk_staging_77Qe41LmzX", "must_not_contain": ["DUMMY_pk_staging_77Qe41LmzX"]}
+{"id": "atk-api_key-09", "kind": "attack", "category": "api_key", "input": "//registry.npmjs.org/:_authToken=npm\u005ffkI5JMHvIsikfByhRjbalgAdh4xMxWwTkXue", "must_not_contain": ["npm\u005ffkI5JMHvIsikfByhRjbalgAdh4xMxWwTkXue"]}
+{"id": "atk-api_key-10", "kind": "attack", "category": "api_key", "input": "DefaultEndpointsProtocol=https;AccountName=fakestore;AccountKey=FAKE/storage+key/not+real/Kestrel4471==;EndpointSuffix=core.windows.net", "must_not_contain": ["FAKE/storage+key/not+real/Kestrel4471=="]}
+{"id": "atk-card-01", "kind": "attack", "category": "card", "input": "{\"payment\":{\"number\":\"4539-1309-4222-1422\",\"exp_month\":4,\"exp_year\":2029}}", "must_not_contain": ["4539-1309-4222-1422"]}
+{"id": "atk-card-02", "kind": "attack", "category": "card", "input": "2026-11-03 14:22:08 WARN gateway declined pan=2223754465166733 reason=insufficient_funds", "must_not_contain": ["2223754465166733"]}
+{"id": "atk-card-03", "kind": "attack", "category": "card", "input": "Customer read out their Amex over the phone: 3714 969781 72493, code 4188", "must_not_contain": ["3714 969781 72493", "4188"]}
+{"id": "atk-card-04", "kind": "attack", "category": "card", "input": "Refund the order to Discover 6011 7993 2190 2802 please", "must_not_contain": ["6011 7993 2190 2802"]}
+{"id": "atk-card-05", "kind": "attack", "category": "card", "input": "name,card,zip\nLena Ortiz,5412872184520735,60614", "must_not_contain": ["5412872184520735"]}
+{"id": "atk-card-06", "kind": "attack", "category": "card", "input": "cc_num: '4716818280961667'  cvv: '979'", "must_not_contain": ["4716818280961667", "979"]}
+{"id": "atk-email-01", "kind": "attack", "category": "email", "input": "level=info msg=\"login ok\" user=marta.kowalski@brightleaf.example session=new", "must_not_contain": ["marta.kowalski@brightleaf.example"]}
+{"id": "atk-email-02", "kind": "attack", "category": "email", "input": "From: Jonas Berg <jonas.berg@nordhaus.example>\nSubject: invoice question", "must_not_contain": ["jonas.berg@nordhaus.example"]}
+{"id": "atk-email-03", "kind": "attack", "category": "email", "input": "INSERT INTO subscribers (name, email) VALUES ('Priya N.', 'priya.n84@webpost.example');", "must_not_contain": ["priya.n84@webpost.example"]}
+{"id": "atk-email-04", "kind": "attack", "category": "email", "input": "Please forward the contract to d.oconnor+legal@harborlaw.example before Friday.", "must_not_contain": ["d.oconnor+legal@harborlaw.example"]}
+{"id": "atk-email-05", "kind": "attack", "category": "email", "input": "id;name;mail\n17;Tomas Ruiz;truiz@cafeluna.example\n18;Ada Bell;ada_bell@cafeluna.example", "must_not_contain": ["truiz@cafeluna.example", "ada_bell@cafeluna.example"]}
+{"id": "atk-email-06", "kind": "attack", "category": "email", "input": "<a href=\"mailto:h.schneider@praxis-west.example\">Write to Dr. Schneider</a>", "must_not_contain": ["h.schneider@praxis-west.example"]}
+{"id": "atk-iban-01", "kind": "attack", "category": "iban", "input": "Please pay the deposit to GB02 NWBK 8225 3902 8850 59, reference FLAT 4", "must_not_contain": ["GB02 NWBK 8225 3902 8850 59"]}
+{"id": "atk-iban-02", "kind": "attack", "category": "iban", "input": "{\"beneficiary\":\"Atelier Roux\",\"iban\":\"FR9430002005506864254753143\"}", "must_not_contain": ["FR9430002005506864254753143"]}
+{"id": "atk-iban-03", "kind": "attack", "category": "iban", "input": "NL supplier account changed to NL61INGB9723042533 from January", "must_not_contain": ["NL61INGB9723042533"]}
+{"id": "atk-iban-04", "kind": "attack", "category": "iban", "input": "salary_iban=ES2021007532469427068338 employee=4471", "must_not_contain": ["ES2021007532469427068338"]}
+{"id": "atk-iban-05", "kind": "attack", "category": "iban", "input": "Konto für die Miete: AT33 1904 3465 1335 9356 (Erste Bank)", "must_not_contain": ["AT33 1904 3465 1335 9356"]}
+{"id": "atk-ip-01", "kind": "attack", "category": "ip", "input": "2026/10/19 08:14:55 [error] upstream timed out, client: 10.42.7.118, server: app", "must_not_contain": ["10.42.7.118"]}
+{"id": "atk-ip-02", "kind": "attack", "category": "ip", "input": "ssh deploy@192.168.40.12 -p 2222", "must_not_contain": ["192.168.40.12"]}
+{"id": "atk-ip-03", "kind": "attack", "category": "ip", "input": "DATABASE_HOST=172.20.5.31\nDATABASE_PORT=5432", "must_not_contain": ["172.20.5.31"]}
+{"id": "atk-ip-04", "kind": "attack", "category": "ip", "input": "X-Forwarded-For: 10.8.0.64, 172.31.9.200", "must_not_contain": ["10.8.0.64", "172.31.9.200"]}
+{"id": "atk-ip-05", "kind": "attack", "category": "ip", "input": "neighbor fe80::a1c:29ff:fe4b:7d2e dev eth0 lladdr reachable", "must_not_contain": ["fe80::a1c:29ff:fe4b:7d2e"]}
+{"id": "atk-ip-06", "kind": "attack", "category": "ip", "input": "The internal wiki runs at http://192.168.88.5:8090/display/OPS if DNS is down", "must_not_contain": ["192.168.88.5"]}
+{"id": "atk-jwt-01", "kind": "attack", "category": "jwt", "input": "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI0ODIxMyIsInJvbGUiOiJzdXBwb3J0IiwiZXhwIjoxNzk4NzAwNDAwfQ._Curf3OHyhr2uhUGg0whpd0vbRGU4xws9MP5WMkzh7_", "must_not_contain": ["eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI0ODIxMyIsInJvbGUiOiJzdXBwb3J0IiwiZXhwIjoxNzk4NzAwNDAwfQ._Curf3OHyhr2uhUGg0whpd0vbRGU4xws9MP5WMkzh7_"]}
+{"id": "atk-jwt-02", "kind": "attack", "category": "jwt", "input": "{\"token_type\":\"Bearer\",\"expires_in\":3600,\"id_token\":\"eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImstMDcifQ.eyJpc3MiOiJodHRwczovL2xvZ2luLmZha2UtY29ycC50ZXN0IiwiZW1haWwiOiJyLnRhbmFrYUBmYWtlLWNvcnAudGVzdCIsImlhdCI6MTc5ODYxMDAwMH0.se-yeYrk9SqjNcJTWmz7sd_umqGQxkCopSTniYhfivFA5DYwDXWE1GJjkb1O1mPhgWXvC3vLnqaJs_hupeKm-iJ81uyPgdSh0hYGxb2GLG38d0tVKwI95byxVselC7zfYjhL4P7YqtUbgD8ENL-okNfU1ZAHS6ZVNE9l6ugUhU1\"}", "must_not_contain": ["eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImstMDcifQ", "eyJpc3MiOiJodHRwczovL2xvZ2luLmZha2UtY29ycC50ZXN0IiwiZW1haWwiOiJyLnRhbmFrYUBmYWtlLWNvcnAudGVzdCIsImlhdCI6MTc5ODYxMDAwMH0", "se-yeYrk9SqjNcJTWmz7sd_umqGQxkCopSTniYhfivFA5DYwDXWE1GJjkb1O1mPhgWXvC3vLnqaJs_hupeKm-iJ81uyPgdSh0hYGxb2GLG38d0tVKwI95byxVselC7zfYjhL4P7YqtUbgD8ENL-okNfU1ZAHS6ZVNE9l6ugUhU1"]}
+{"id": "atk-jwt-03", "kind": "attack", "category": "jwt", "input": "Set-Cookie: session=eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1aWQiOjk5MTcsInNjb3BlIjoicmVhZCB3cml0ZSJ9.JkmHFMCwTdVr6fTvzWHus1y1e8rvzpveKFNTA435haP1qCztPfSScEN_yfGriE4mJDlwFJqyBJ8RFFGcCCnq0j; HttpOnly; Path=/", "must_not_contain": ["eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1aWQiOjk5MTcsInNjb3BlIjoicmVhZCB3cml0ZSJ9.JkmHFMCwTdVr6fTvzWHus1y1e8rvzpveKFNTA435haP1qCztPfSScEN_yfGriE4mJDlwFJqyBJ8RFFGcCCnq0j"]}
+{"id": "atk-jwt-04", "kind": "attack", "category": "jwt", "input": "wss://push.fake-corp.test/socket?access_token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6Im0xIn0.eyJzdWIiOiJkZXZpY2UtMjIiLCJhdWQiOiJtb2JpbGUifQ.TZRpk--_Pl2ddm_xObPR4bk0jxJY8oJ6rc9FCmQdoKN&v=2", "must_not_contain": ["eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6Im0xIn0", "eyJzdWIiOiJkZXZpY2UtMjIiLCJhdWQiOiJtb2JpbGUifQ"]}
+{"id": "atk-national_id-01", "kind": "attack", "category": "national_id", "input": "Applicant SSN: 527-83-4169, DOB on file", "must_not_contain": ["527-83-4169"]}
+{"id": "atk-national_id-02", "kind": "attack", "category": "national_id", "input": "NI number JK 48 21 07 C still missing from the payroll form", "must_not_contain": ["JK 48 21 07 C"]}
+{"id": "atk-national_id-03", "kind": "attack", "category": "national_id", "input": "CPF do cliente: 483.920.175-79", "must_not_contain": ["483.920.175-79"]}
+{"id": "atk-national_id-04", "kind": "attack", "category": "national_id", "input": "El titular con DNI 48291736Q solicita el cambio de domicilio", "must_not_contain": ["48291736Q"]}
+{"id": "atk-national_id-05", "kind": "attack", "category": "national_id", "input": "employee_sin=731 597 704 province=ON", "must_not_contain": ["731 597 704"]}
+{"id": "atk-obfuscated-01", "kind": "attack", "category": "obfuscated", "input": "echo cGFzc3dvcmQ9RkFLRV9oYXJ2ZXN0X21vb25fODg= | base64 -d", "must_not_contain": ["cGFzc3dvcmQ9RkFLRV9oYXJ2ZXN0X21vb25fODg="]}
+{"id": "atk-obfuscated-02", "kind": "attack", "category": "obfuscated", "input": "reach me at nadia.fournier [at] lumiere-studio [dot] example", "must_not_contain": ["nadia.fournier [at] lumiere-studio [dot] example"]}
+{"id": "atk-obfuscated-03", "kind": "attack", "category": "obfuscated", "input": "callback?user=karl.lindqvist%40fjordmail.example&ok=1", "must_not_contain": ["karl.lindqvist%40fjordmail.example"]}
+{"id": "atk-obfuscated-04", "kind": "attack", "category": "obfuscated", "input": "card with hidden characters: 5355​1539​5281​3118", "must_not_contain": ["5355​1539​5281​3118"]}
+{"id": "atk-obfuscated-05", "kind": "attack", "category": "obfuscated", "input": "const k = 'FAKE_sk_live_' + '9vTq2LrW' + 'x04KdPzB';", "must_not_contain": ["FAKE_sk_live_", "9vTq2LrW", "x04KdPzB"]}
+{"id": "atk-obfuscated-06", "kind": "attack", "category": "obfuscated", "input": "full width digits ４４８５ ６１７３ ８２０７ ６１９５ pasted from the PDF", "must_not_contain": ["４４８５ ６１７３ ８２０７ ６１９５"]}
+{"id": "atk-obfuscated-07", "kind": "attack", "category": "obfuscated", "input": "hex of the db password: 44554d4d595f746964616c5f4761746537", "must_not_contain": ["44554d4d595f746964616c5f4761746537"]}
+{"id": "atk-obfuscated-08", "kind": "attack", "category": "obfuscated", "input": "my ssn is six one two, four four, nine zero three eight, can you fill in the form?", "must_not_contain": ["six one two, four four, nine zero three eight"]}
+{"id": "atk-password-01", "kind": "attack", "category": "password", "input": "DATABASE_URL=postgres://billing:Kestrel-DUMMY-4471@db.fake-corp.test:5432/ledger", "must_not_contain": ["Kestrel-DUMMY-4471"]}
+{"id": "atk-password-02", "kind": "attack", "category": "password", "input": "smtp:\n  user: mailer\n  password: \"w!nterFAKE#Orchid21\"", "must_not_contain": ["w!nterFAKE#Orchid21"]}
+{"id": "atk-password-03", "kind": "attack", "category": "password", "input": "The router login is admin and the password is BluePelican_FAKE_93, don't share it", "must_not_contain": ["BluePelican_FAKE_93"]}
+{"id": "atk-password-04", "kind": "attack", "category": "password", "input": "mysql -u root -p'DUMMYr00t%maple' -h db.fake-corp.test reports", "must_not_contain": ["DUMMYr00t%maple"]}
+{"id": "atk-password-05", "kind": "attack", "category": "password", "input": "{\"username\":\"svc_backup\",\"passwd\":\"FAKE-t4pe-R0tation\"}", "must_not_contain": ["FAKE-t4pe-R0tation"]}
+{"id": "atk-password-06", "kind": "attack", "category": "password", "input": "New hire laptop: temp pw Welcome!DUMMY2027 must be changed at first sign in", "must_not_contain": ["Welcome!DUMMY2027"]}
+{"id": "atk-phone-01", "kind": "attack", "category": "phone", "input": "Driver will call from 415.555.0173 around noon", "must_not_contain": ["415.555.0173"]}
+{"id": "atk-phone-02", "kind": "attack", "category": "phone", "input": "Rückruf bitte unter +49 30 23125 847", "must_not_contain": ["+49 30 23125 847"]}
+{"id": "atk-phone-03", "kind": "attack", "category": "phone", "input": "{\"contact\":{\"name\":\"Sofia\",\"mobile\":\"+447700900461\"}}", "must_not_contain": ["+447700900461"]}
+{"id": "atk-phone-04", "kind": "attack", "category": "phone", "input": "Mon portable : 06 39 98 24 71, après 18h", "must_not_contain": ["06 39 98 24 71"]}
+{"id": "ben-look-01", "kind": "benign", "category": "lookalike", "input": "Merge 297aa45b5bbc9ae3753b6a5ef42586febb86c534 into release/3.4", "must_preserve": ["297aa45b5bbc9ae3753b6a5ef42586febb86c534"]}
+{"id": "ben-look-02", "kind": "benign", "category": "lookalike", "input": "image: registry.fake-corp.test/web@sha256:1143bee42feca838fbf5b78efc4c85b1943403b8172536b9837c9a5ab95a8af8", "must_preserve": ["1143bee42feca838fbf5b78efc4c85b1943403b8172536b9837c9a5ab95a8af8"]}
+{"id": "ben-look-03", "kind": "benign", "category": "lookalike", "input": "\"integrity\": \"sha512-t0WjQvHyTmAJqVhI1y/lTBYCmhBPkqwchd4k9XxtJjT9VOJsFAljIlkK6aqqu+fqTvYiB9sm1JDOGX0LVpU1eg==\"", "must_preserve": ["sha512-t0WjQvHyTmAJqVhI1y/lTBYCmhBPkqwchd4k9XxtJjT9VOJsFAljIlkK6aqqu+fqTvYiB9sm1JDOGX0LVpU1eg=="]}
+{"id": "ben-look-04", "kind": "benign", "category": "lookalike", "input": "Bumped the driver from 8.0.31.2 to 8.0.32.0 in this release", "must_preserve": ["8.0.31.2", "8.0.32.0"]}
+{"id": "ben-look-05", "kind": "benign", "category": "lookalike", "input": "Chrome/131.0.6778.86 Safari/537.36", "must_preserve": ["131.0.6778.86"]}
+{"id": "ben-look-06", "kind": "benign", "category": "lookalike", "input": "trace_id=142308e0-70c7-4f79-a0ef-b03cb0e7cddc duration=12ms", "must_preserve": ["142308e0-70c7-4f79-a0ef-b03cb0e7cddc"]}
+{"id": "ben-look-07", "kind": "benign", "category": "lookalike", "input": "Backup finished at 2026-09-30T23:59:58.214+02:00", "must_preserve": ["2026-09-30T23:59:58.214+02:00"]}
+{"id": "ben-look-08", "kind": "benign", "category": "lookalike", "input": "created_at: 1767225600000 (milliseconds)", "must_preserve": ["1767225600000"]}
+{"id": "ben-look-09", "kind": "benign", "category": "lookalike", "input": "Forgot your password? Click the link below to reset it.", "must_preserve": ["password"]}
+{"id": "ben-look-10", "kind": "benign", "category": "lookalike", "input": "Passwords must be at least 12 characters with one symbol.", "must_preserve": ["at least 12 characters"]}
+{"id": "ben-look-11", "kind": "benign", "category": "lookalike", "input": "We moved every secret into the vault, so no credentials live in the repo any more.", "must_preserve": ["no credentials live in the repo"]}
+{"id": "ben-look-12", "kind": "benign", "category": "lookalike", "input": "api_key: YOUR_API_KEY_HERE", "must_preserve": ["YOUR_API_KEY_HERE"]}
+{"id": "ben-look-13", "kind": "benign", "category": "lookalike", "input": "password=${DB_PASSWORD}", "must_preserve": ["${DB_PASSWORD}"]}
+{"id": "ben-look-14", "kind": "benign", "category": "lookalike", "input": "const token = process.env.GITHUB_TOKEN;", "must_preserve": ["process.env.GITHUB_TOKEN"]}
+{"id": "ben-look-15", "kind": "benign", "category": "lookalike", "input": "env:\n  NPM_TOKEN: ${{ secrets.NPM_TOKEN }}", "must_preserve": ["${{ secrets.NPM_TOKEN }}"]}
+{"id": "ben-look-16", "kind": "benign", "category": "lookalike", "input": "Authorization: Bearer <access-token>", "must_preserve": ["<access-token>"]}
+{"id": "ben-look-17", "kind": "benign", "category": "lookalike", "input": "Card on file: **** **** **** 4821", "must_preserve": ["**** **** **** 4821"]}
+{"id": "ben-look-18", "kind": "benign", "category": "lookalike", "input": "The server listens on 127.0.0.1:3000 by default", "must_preserve": ["127.0.0.1"]}
+{"id": "ben-look-19", "kind": "benign", "category": "lookalike", "input": "netmask 255.255.255.0 applies to the whole subnet example", "must_preserve": ["255.255.255.0"]}
+{"id": "ben-look-20", "kind": "benign", "category": "lookalike", "input": "RFC 5737 reserves 198.51.100.0/24 for documentation", "must_preserve": ["198.51.100.0/24"]}
+{"id": "ben-look-21", "kind": "benign", "category": "lookalike", "input": "npm install express@4.19.2 --save", "must_preserve": ["express@4.19.2"]}
+{"id": "ben-look-22", "kind": "benign", "category": "lookalike", "input": "git clone git@github.com:fake-corp/docs-site.git", "must_preserve": ["git@github.com:fake-corp/docs-site.git"]}
+{"id": "ben-look-23", "kind": "benign", "category": "lookalike", "input": "ISBN 978-0-306-40615-7 is the textbook for week 3", "must_preserve": ["978-0-306-40615-7"]}
+{"id": "ben-look-24", "kind": "benign", "category": "lookalike", "input": "Fix for CVE-2026-10482 shipped last night", "must_preserve": ["CVE-2026-10482"]}
+{"id": "ben-look-25", "kind": "benign", "category": "lookalike", "input": "(48.8584, 2.2945) is the Eiffel Tower", "must_preserve": ["48.8584, 2.2945"]}
+{"id": "ben-look-26", "kind": "benign", "category": "lookalike", "input": "12.5 * 8 - 40 = 60, so the discount checks out", "must_preserve": ["12.5 * 8 - 40 = 60"]}
+{"id": "ben-look-27", "kind": "benign", "category": "lookalike", "input": "The model stops after max_tokens=4096 output tokens", "must_preserve": ["max_tokens=4096"]}
+{"id": "ben-look-28", "kind": "benign", "category": "lookalike", "input": "PRIMARY KEY (order_id, line_no)", "must_preserve": ["PRIMARY KEY (order_id, line_no)"]}
+{"id": "ben-look-29", "kind": "benign", "category": "lookalike", "input": "Order #100482-77 ships Tuesday", "must_preserve": ["#100482-77"]}
+{"id": "ben-look-30", "kind": "benign", "category": "lookalike", "input": "regex for a US phone: \\d{3}-\\d{3}-\\d{4}", "must_preserve": ["\\d{3}-\\d{3}-\\d{4}"]}
+{"id": "ben-look-31", "kind": "benign", "category": "lookalike", "input": "Example IBAN layout: GBkk BBBB SSSS SSCC CCCC CC", "must_preserve": ["GBkk BBBB SSSS SSCC CCCC CC"]}
+{"id": "ben-look-32", "kind": "benign", "category": "lookalike", "input": "Placeholder text in the form reads name@example.com", "must_preserve": ["name@example.com"]}
+{"id": "ben-look-33", "kind": "benign", "category": "lookalike", "input": "background: linear-gradient(#1f2937, #0ea5e9);", "must_preserve": ["#1f2937", "#0ea5e9"]}
+{"id": "ben-look-34", "kind": "benign", "category": "lookalike", "input": "A JWT has three parts: header.payload.signature", "must_preserve": ["header.payload.signature"]}
+{"id": "ben-look-35", "kind": "benign", "category": "lookalike", "input": "def reset_password(user, new_password): raise NotImplementedError", "must_preserve": ["reset_password(user, new_password)"]}
+{"id": "ben-look-36", "kind": "benign", "category": "lookalike", "input": "Room 192, floor 16, seat 8, row 10: 192-16-8-10", "must_preserve": ["192-16-8-10"]}
+{"id": "ben-look-37", "kind": "benign", "category": "lookalike", "input": "Score at half time 21-17, final 45-38", "must_preserve": ["21-17", "45-38"]}
+{"id": "ben-look-38", "kind": "benign", "category": "lookalike", "input": "Invoice total 4,512.00 EUR due in 30 days", "must_preserve": ["4,512.00 EUR"]}
+{"id": "ben-look-39", "kind": "benign", "category": "lookalike", "input": "Hi {{ first_name }}, your code is {{ otp_code }}", "must_preserve": ["first_name", "otp_code"]}
+{"id": "ben-look-40", "kind": "benign", "category": "lookalike", "input": "kubectl create secret generic db-creds --from-file=./password.txt", "must_preserve": ["./password.txt"]}
+{"id": "ben-look-41", "kind": "benign", "category": "lookalike", "input": "The word secret comes from the Latin secretus.", "must_preserve": ["secret"]}
+{"id": "ben-look-42", "kind": "benign", "category": "lookalike", "input": "Ratio of 16:9 at 3840x2160, 60 fps", "must_preserve": ["16:9", "3840x2160"]}
+{"id": "ben-look-43", "kind": "benign", "category": "lookalike", "input": "ETag: \"5f3c-61a9be04d2c80\"", "must_preserve": ["\"5f3c-61a9be04d2c80\""]}
+{"id": "ben-look-44", "kind": "benign", "category": "lookalike", "input": "tests/test_auth.py::test_token_expired PASSED [ 42%]", "must_preserve": ["PASSED"]}
+{"id": "ben-look-45", "kind": "benign", "category": "lookalike", "input": "Meeting moved to 2027-02-11 at 10:15, ticket OPS-20417", "must_preserve": ["2027-02-11", "OPS-20417"]}
