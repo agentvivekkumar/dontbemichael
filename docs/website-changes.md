@@ -21,7 +21,7 @@ mark it done with the date once it is live. Line numbers are from website commit
 | 18 | New team member, Contracts & Compliance ([plan](designs/contracts-compliance-agent.md)) | Any page that lists the team or the jobs, `public/llms.txt` | Add the job. Never call it a lawyer, legal counsel or legal advice, and never promise a business is compliant: say it reads, tracks and drafts, and a lawyer decides | With or after the app release |
 | 19 | Same | `public/assets/office-demo.html`, `public/assets/studio-lab.html` | Copies of the app's screens; the setup step now offers this job. Make them again if they show that step | After the app release |
 | 20 | People working from outside the office ([plan](designs/office-for-several-people.md#from-outside-the-office)) | `public/privacy.html` (a new section after "What the app tells us about your business", the date, and three lines about Google), `public/security.html` under "Where your data lives", `public/llms.txt` | The words are ready, see [Words for 20](#words-for-20). "There is no Don't Be Michael server" is untrue once the relay is offered | Live before the app release that has it, and before the relay is offered to anyone |
-| 23 | Same | `public/index.html`, the FAQ "Can several people in my business use it?" (in the page and in its data for search engines, they must match), `public/llms.txt` | It says each person has the app with their own way into Claude. With this release people can also open the owner's office from their own computer, where only the office computer uses Claude. The owner decides first what it says about the Claude plan such an office needs | With 20 |
+| 23 | How an office uses its Claude plan is its own business, and the website doesn't mention it (owner, 2026-12-31) | `public/index.html:352` and `:810`, the FAQ "Can several people in my business use it?" (they must match), the end of `public/llms.txt:8`, `test/site.test.js:2440` and `:2441` | Take out everything about sharing a Claude login, Team seats and company keys. The words are ready, see [Words for 23](#words-for-23) | Now, it doesn't wait for a release |
 | 21 | Electron 45 needs a newer macOS | Any page that says which Macs it runs on, `public/llms.txt`, the download page | Say it needs macOS 13 or later | With the app release that has it |
 | 22 | The app is not offered in places under full US sanctions (`src/shared/servedPlaces.ts`) | The FAQ, the download page, the terms, `public/llms.txt` | Say where the app is not offered, in the words of the note in the app | With the app release that has it |
 
@@ -61,6 +61,21 @@ Checked against the relay's code and Cloudflare's pages on 2026-12-31. Line numb
 > encrypted between the two computers, so neither we nor Cloudflare can read it. See Privacy for what Cloudflare does see.
 
 **`public/llms.txt`:** the same line.
+
+### Words for 23
+
+**The FAQ, "Can several people in my business use it?", now:**
+
+> Yes. Each person can run their own office on their own computer.
+
+**The same answer with the app release that lets people into an office:**
+
+> Yes. You can let people in your business open your office from their own computer, and you choose what each of them can see and
+> run. Or each person can run their own office.
+
+**`public/llms.txt`:** line 8 ends before "Several people in one business". The answer above goes in its place.
+
+**`test/site.test.js`:** the two checks for the old words go, and one checks that the page says nothing about sharing a Claude login.
 
 ## Done
 

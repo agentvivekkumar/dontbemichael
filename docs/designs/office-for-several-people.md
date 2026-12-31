@@ -96,7 +96,7 @@ of the page). A marketing head would lose the easiest route to those tools. The 
 
 **The assumption (owner, 2026-12-27): the office keeps running on the owner's one sign in,** Michael and every agent
 included. The bill stays flat, Claude's own connectors keep working, and the app needs no change here. The terms above
-don't clearly allow it, so the question to Anthropic stays at the end of this page. If the answer is no, Michael and other
+don't clearly allow it. The owner decided on 2026-12-31 that this is each office's own business and holds nothing up. If the answer is no, Michael and other
 people's agents would move to a business API key, which the app can already hand to each agent as it starts.
 
 **Cost warning.** The one office we measured used about $436 of Claude in a week at API prices, or about $1,890 a month,
@@ -1179,7 +1179,8 @@ view includes reading files.
 ## Before committing to build
 
 1. **Claude's rules could stop this.** Staff can't use the owner's Pro or Max plan, and a Team seat may not do a
-   colleague's work. The plan assumes the owner's sign in is fine; Anthropic's answer should come before customers use it.
+   colleague's work. How an office uses its Claude plan is the
+   office's own business (owner, 2026-12-31): it holds up no release, and the website doesn't mention it.
    Read the Commercial Terms too: Anthropic asks for them from products that run Claude Code ([legal page](https://code.claude.com/docs/en/legal-and-compliance), read 2026-12-27).
 2. **The bill stays flat only while that assumption holds.** With everything on an API key, the one office measured would
    be about $1,890 a month.
