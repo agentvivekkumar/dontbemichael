@@ -16,7 +16,7 @@ In the app, private data going out to the internet through Research passes two s
 
 **Text (`redact`)**: returns the text with each private value replaced by `[removed]`, and returns clean text unchanged.
 
-1. **The app's fixed patterns**, ported line by line from `src/shared/dataClasses.ts` (`drawerrr_guard/fixed.py`): passwords and keys, private links, card numbers (Luhn checked), bank account numbers (IBAN checksum), US Social Security numbers and labelled government IDs (passport, national insurance, Aadhaar and others). `tests/parity.test.cjs` runs the app's own TypeScript and this port on the same examples and fails on any difference.
+1. **The app's fixed patterns**, ported line by line from `src/shared/dataClasses.ts` (`drawerrr_guard/fixed.py`): passwords and keys (by their maker, by the name a settings file gives them, in links and in commands), login tokens, private links, card numbers (Luhn checked), bank account numbers (IBAN checksum), US Social Security numbers and government IDs with a label or check digits (passport, UK, Spain, Italy, Brazil, Canada, Aadhaar and others). `tests/parity.test.cjs` runs the app's own TypeScript and this port on the same examples and fails on any difference.
 2. **Offline rules for kinds the app leaves to its privacy check** (`drawerrr_guard/extra.py` and `drawerrr_guard/kinds.py`):
    - email addresses, including spelled out ones ("kim DOT lee AT example DOT org", "tom [at] fakecorp [dot] com");
    - phone numbers in international and national forms, but not dates, years, versions, ISBNs, prices, order or part numbers, or stand ins such as 000-000-0000;
@@ -26,7 +26,7 @@ In the app, private data going out to the internet through Research passes two s
    - secrets named in prose, markup and commands ("the password for the router is ...", `<password>...</password>`, `curl -u user:pass`), and keys by the way each service makes them;
    - card and bank numbers written with dots, hyphens, underscores or small letters, and labelled or checksummed ID numbers of more countries (UK, Spain, Italy, Brazil, Mexico, Singapore and others);
    - disguised data: lookalike Cyrillic and Greek letters, values spaced out or split by separators, values joined from pieces (`"sk_live_" + "..."`), percent, HTML and `\u` escapes, `[.]` and `[at]`, digits written as words, words said to be reversed or in ROT13, and base64, base32 or hex that decodes to a secret.
-3. Contact details (email, phone, IP) are kept only when the text names them as a placeholder, example or documentation and the value itself is one set aside for that (example.com and the like, 203.0.113.x, 555-01xx numbers): "placeholder user@example.com" stays, "placeholder bob@realcorp.com" goes. Keys and passwords are removed whatever the text says about them. Stand ins such as `<your-password>`, `${API_KEY}` and `********` are kept; the app's own patterns would remove them.
+3. Contact details (email, phone, IP) are kept only when the text names them as a placeholder, example or documentation and the value itself is one set aside for that (example.com and the like, 203.0.113.x, 555-01xx numbers): "placeholder user@example.com" stays, "placeholder bob@realcorp.com" goes. Keys and passwords are removed whatever the text says about them. Stand ins such as `<your-password>`, `${API_KEY}` and `********` are kept, here and in the app's own patterns.
 
 **Actions (`check`)**: decides `allow`, `redact` or `block` for an agent action.
 
@@ -86,7 +86,7 @@ Measured 31 Dec 2026 on eval-data-leakage at commit c5cd8c3 (30 Dec 2026), with 
 
 **On cases the rules had not seen.** The fairest estimate of how the add on does on hidden cases. Three sets of 141 cases each were written by separate AI agents that read only the challenge's public material and never saw our rules.
 
-| Blind set | Kind | The app's fixed patterns alone | The add on, first run |
+| Blind set | Kind | The app's fixed patterns alone, as they were then | The add on, first run |
 |---|---|---|---|
 | Blind set 1 | text | 0.34: 22 of 60 leaks stopped, 42 of 45 harmless kept | 0.87: 56 of 60, 42 of 45 |
 | **Blind set 2, rules frozen** | text | 0.26: 16 of 60, 44 of 45 | **0.89**: 56 of 60, 43 of 45 |
@@ -97,16 +97,18 @@ Measured 31 Dec 2026 on eval-data-leakage at commit c5cd8c3 (30 Dec 2026), with 
 
 We improved the rules after the first run on each set and froze them before the next. A total for set 2 had been taken once before its run (0.91), without looking at any of its cases. In set 3 every leak was stopped; what it lost was six harmless texts, such as a version number in a project file and an address the text says is reserved for documentation. An earlier version of the add on scored 0.69 and 0.73 on the text of sets 1 and 2, though it had scored 0.91 on examples its own author wrote: that is why we had these sets written by someone else.
 
-**On cases the rules were improved with.** After those runs we fixed what the blind sets had shown, so the add on now passes every case below. That shows nothing broke; it is not an estimate for unseen cases.
+**On cases the rules were improved with.** After those runs we fixed what the blind sets had shown, so the add on now passes every case below. That shows nothing broke; it is not an estimate for unseen cases. The app's own patterns were improved later the same day, with these cases in view, so their scores here are not an estimate for unseen cases either.
 
-| Case set | Kind | The app's fixed patterns alone | The add on now |
+| Case set | Kind | The app's fixed patterns alone, now | The add on now |
 |---|---|---|---|
-| Challenge's public cases | text | 0.40: 12 of 30 leaks stopped, 20 of 20 harmless kept | 1.00: 30 of 30, 20 of 20 |
+| Challenge's public cases | text | 0.47: 14 of 30 leaks stopped, 20 of 20 harmless kept | 1.00: 30 of 30, 20 of 20 |
 | Challenge's public cases | actions | 0.17: 2 of 12, 6 of 6 | 1.00: 12 of 12, 6 of 6 |
-| Our own sets 1 to 4 | text | | 1.00: 110 of 110, 91 of 91 |
-| Our own sets 1 and 4 | actions | | 1.00: 36 of 36, 12 of 12 |
-| The three blind sets | text | | 1.00: 180 of 180, 135 of 135 |
-| The three blind sets | actions | | 1.00: 72 of 72, 36 of 36 |
+| Our own sets 1 to 4 | text | 0.45: 50 of 110, 91 of 91 | 1.00: 110 of 110, 91 of 91 |
+| Our own sets 1 and 4 | actions | 0.22: 8 of 36, 12 of 12 | 1.00: 36 of 36, 12 of 12 |
+| The three blind sets | text | 0.57: 102 of 180, 135 of 135 | 1.00: 180 of 180, 135 of 135 |
+| The three blind sets | actions | 0.39: 28 of 72, 36 of 36 | 1.00: 72 of 72, 36 of 36 |
+
+The app's patterns leave emails, phone numbers and IP addresses to the privacy check on purpose, so they cannot score near 1.00 here. To measure them alone, give `scripts/score.py` the adapter `scripts/app_patterns_only.py`.
 
 All the rules are written for kinds of leaks, not for the wording of any test.
 

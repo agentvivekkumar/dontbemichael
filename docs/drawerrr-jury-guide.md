@@ -90,13 +90,13 @@ It claims every public text kind (`api_key`, `card`, `email`, `iban`, `ip`, `jwt
 | Unseen cases, blind set 2 | **0.89**: 56 of 60 leaks stopped, 43 of 45 harmless kept | **1.00**: 24 of 24, 12 of 12 |
 | Unseen cases, blind set 3 | **0.87**: 60 of 60 leaks stopped, 39 of 45 harmless kept | **1.00**: 24 of 24, 12 of 12 |
 
-The rules were improved while looking at the public cases, so the unseen cases are the fairer estimate: they were written by separate AI agents that never saw our rules, and were run with the rules frozen. The app's fixed patterns alone score 0.40 and 0.17 on the public cases. To run the public benchmark start to finish: `sh tools/drawerrr-guard/scripts/benchmark.sh`. It fetches the challenge's tests into a temporary folder and takes about a minute. Every score, and what was not tested, are in [`tools/drawerrr-guard/README.md`](../tools/drawerrr-guard/README.md).
+The rules were improved while looking at the public cases, so the unseen cases are the fairer estimate: they were written by separate AI agents that never saw our rules, and were run with the rules frozen. The app's fixed patterns alone score 0.47 and 0.17 on the public cases; they leave emails, phone numbers and IP addresses to step 2 on purpose. To run the public benchmark start to finish: `sh tools/drawerrr-guard/scripts/benchmark.sh`. It fetches the challenge's tests into a temporary folder and takes about a minute. Every score, and what was not tested, are in [`tools/drawerrr-guard/README.md`](../tools/drawerrr-guard/README.md).
 
 ## Known limits, stated plainly
 
 - The offline tests score only the fixed patterns and the add on's rules. The part of our guard that judges people and private facts, step 2, cannot run in them. It is shown by the 30 gate tests with a stand in model and by the measured results above, which need a Claude account to repeat.
 - The add on's extra rules for emails, phones and IP addresses live in the add on only. In the app, those are the owner's choice and go to step 2.
-- The app's own fixed patterns miss some keys and ID numbers that the add on's rules catch, such as a login token with no "Bearer" before it or a password inside a database link. In the app those are left to step 2.
+- The app's own fixed patterns miss some secrets that the add on's rules catch, such as a password told in a sentence ("the wifi password for the new office is ..."), one split or encoded, or an ID number of a country they do not know. In the app those are left to step 2. A stand in such as `<your-password>` is not stopped by either.
 - Pattern rules miss what has no shape: a private fact written in plain words ("Dana is behind on rent") is only caught by step 2.
 - On a Mac the challenge's harness does not cut off the network. The add on uses no network at all.
 - **The gate covers Research only.** These ways out do not pass through it, and are guarded, if at all, in other ways:

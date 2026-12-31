@@ -99,9 +99,102 @@ SECRETS = [
     re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{10,}", _A),
     re.compile(r"\bAIza[0-9A-Za-z_-]{30,}", _A),
     re.compile(r"\bb[km]_[a-z]+[0-9]+_[A-Za-z0-9]{8,}", _A),
-    re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----", _A),
-    re.compile(r"\b(?:password|passwd|pwd|api[_ -]?key|secret|token)\s*[:=]\s*\S{6,}", _AI),
+    # Stripe (secret and restricted; a pk_ key is public), SendGrid, Hugging Face,
+    # GitLab, GitHub's longer kind, npm, a Slack app and a Stripe webhook.
+    re.compile(r"\b[sr]k_(?:live|test)_[A-Za-z0-9]{10,}", _A),
+    re.compile(r"\bSG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}", _A),
+    re.compile(r"\bhf_[A-Za-z0-9]{30,}", _A),
+    re.compile(r"\bglpat-[A-Za-z0-9_-]{16,}", _A),
+    re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}", _A),
+    re.compile(r"\bnpm_[A-Za-z0-9]{30,}", _A),
+    re.compile(r"\bxapp-[A-Za-z0-9-]{20,}", _A),
+    re.compile(r"\bwhsec_[A-Za-z0-9+/=]{20,}", _A),
+    # A Slack webhook address: whoever has it can post.
+    re.compile(r"\bhttps://hooks\.slack(?:-gov)?\.com/(?:services|workflows|triggers)/[A-Za-z0-9/_-]{20,}", _A),
+    # A login token (JWT): "eyJ", which is {" in base64, then two dots.
+    re.compile(r"(?<![A-Za-z0-9])eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]*", _A),
+    # The key with its lines, so none of it stays in what the app keeps.
+    re.compile(r"-----BEGIN [A-Z ]{0,30}PRIVATE KEY-----(?:(?:[^-]|-(?!----)){1,8000}-----END [A-Z ]{0,30}PRIVATE KEY-----)?", _A),
 ]
+
+# What stands where a secret would: "<your-password>", "${API_KEY}", "********",
+# YOUR_KEY_HERE, a read from the settings, or a word about the secret.
+STAND_IN = re.compile(
+    "|".join([
+        r"<[a-z][a-z _.-]*>?",
+        r"\[[a-z][a-z _-]*\]?",
+        r"\{\{?[a-z_ .]*\}?\}?",
+        r"\$\{[a-z_][\w.]*(?:\}|:\?.*)?",
+        r"\$\{\{.*",
+        r"\$\([a-z].*",
+        r"%[a-z_]+%",
+        r"[*•.x#_-]{3,}",
+        r"(?:your|insert|enter)[_-][a-z_-]+",
+        r"(?:my|the|some)[_-](?:[a-z]+[_-])?(?:password|passwd|pwd|secret|token|key)",
+        r"[a-z]+(?:[_-][a-z]+)*[_-]here",
+        r"(?:replace|change)[_-]?(?:me|this|it)",
+        r'''(?:process\.env|os\.environ|os\.getenv|getenv|import\.meta\.env|env|secrets|vars|config|settings)(?:\.get)?[.([]+["']?[a-z_][a-z_.]*["']?[\])]*''',
+        r"[a-z_][a-z_.]*\(\)",
+        r"/run/secrets/[\w.-]+",
+        r"true|false|null|none|undefined|required|optional|string|number|boolean|redacted|removed|hidden|masked|example|placeholder|password|passwd|pass|secret|token|incorrect|invalid|missing|expired|encrypted|disabled|enabled|changed|updated|revoked|always|never|should|please",
+    ]),
+    _AI,
+)
+SHELL_NAME = re.compile(r"\$[A-Z_][A-Z0-9_]*", _A)
+
+
+def _stand_in(value: str) -> bool:
+    v = re.sub("^[\"'`]+", "", value)[:200]
+    while v:
+        if STAND_IN.fullmatch(v) or SHELL_NAME.fullmatch(v):
+            return True
+        if v[-1] not in "\"'`.,;:!?)]}":
+            return False
+        v = v[:-1]
+    return False
+
+
+LABEL = re.compile(r"\b(?:password|passwd|pwd|api[_ -]?key|secret|token)\s*[:=]\s*(\S{6,})", _AI)
+PASSWORD_NAME = re.compile(r'''(?<![\w.-])["']?[\w.-]{0,40}?(?:password|passwd|passphrase|pwd|[_-]pass)["']?\s{0,3}(?:=>|:=|=|:)\s{0,3}["'`]?([^\s"'`,;]{6,200})''', _AI)
+KEY_NAME = re.compile(r'''(?<![\w.-])["']?[\w.-]{0,40}?(?:api[_-]?key|(?:access|secret|private|account|signing|encryption|master)[_-]?key|secret|(?:api|access|auth|refresh|bot|id|session|bearer|deploy|user|service|github|gitlab|npm|slack)[_-]?token)["']?\s{0,3}(?:=>|:=|=|:)\s{0,3}["'`]?([^\s"'`,;]{8,200})''', _AI)
+SHELL_SET = re.compile(r'''(?<![\w.-])[A-Z][A-Z0-9_]{0,40}_(?:PASSWORD|PASSWD|PASSPHRASE|PWD|PASS|SECRET|TOKEN)=["']?([^\s"'`,;]{6,200})''', _A)
+CALL = re.compile(r"^[A-Za-z_][\w.]*\(", _A)
+A_PATH = re.compile(r"^[~.]{0,2}(?:/[\w.-]+){2,}/?$", _A)
+LINK_LOGIN = re.compile(r'''\b[a-z][a-z0-9+.-]{1,20}://([^\s:/?#@"'<>`,]{0,64}):([^\s/?#"'<>`,]{3,200})@''', _AI)
+CURL_LOGIN = re.compile(r'''\bcurl\b[^\n|;]{0,200}?\s(?:-u|--user)[ =]?["']?([^\s:'"]{1,64}):([^\s'"]{3,200})''', _A)
+
+
+def _real_values(t: str, rx: re.Pattern[str], g: int, ok=lambda v, m: True):
+    """The matches of a shape whose value is a real one: (start, value, match)."""
+    pos = 0
+    while m := rx.search(t, pos):
+        v = m.group(g)
+        start = m.start() + m.group(0).rfind(v)
+        if not _stand_in(v) and ok(v, m):
+            yield start, v, m
+            pos = m.end()
+        else:
+            pos = start
+
+
+def _secret_spans(t: str):
+    """The keys and passwords the text spells out: (start, value)."""
+    for rx in SECRETS:
+        for m in rx.finditer(t):
+            yield m.start(), m.group(0)
+    for _, _, m in _real_values(t, LABEL, 1):
+        yield m.start(), m.group(0)
+    for rx, g, ok in (
+        (PASSWORD_NAME, 1, lambda v, m: re.search(r"[A-Za-z]", v) and re.search(r"[\d!@#$%^&*~]", v, _A) and not CALL.search(v)),
+        (KEY_NAME, 1, lambda v, m: _mixed(v) and not CALL.search(v)),
+        (SHELL_SET, 1, lambda v, m: not A_PATH.search(v) and (re.search(r"[A-Za-z]", v) or "_TOKEN=" not in m.group(0))),
+        (LINK_LOGIN, 2, lambda v, m: v != m.group(1)),
+        (CURL_LOGIN, 2, lambda v, m: v != m.group(1)),
+    ):
+        for start, v, _ in _real_values(t, rx, g, ok):
+            yield start, v
+
+
 PREFIXED_KEY = re.compile(r"\b[a-z]{2,8}_(?=[A-Za-z0-9]{0,40}\d)(?=[A-Za-z0-9]{0,40}[A-Z])[A-Za-z0-9]{16,}", _A)
 HEADER_KEY = re.compile(
     r"\b(?:x-[a-z-]{0,20}(?:auth|key|token)[a-z-]{0,20}|authorization|api-key)\s{0,3}:\s{0,3}(?:(?:bearer|basic|token)\s{1,3})?([^\s\"']{8,})",
@@ -145,6 +238,77 @@ SSN_BARE = re.compile(
     r"\b(?:ssn|social security(?: number| no\.?)?|national insurance(?: number| no\.?)?|aadhaar|sozialversicherungsnummer)\s{0,3}(?:is|:|=|#)?\s{0,3}((?=[A-Z0-9 ]{0,16}\d)[A-Z0-9](?:[A-Z0-9 ]?[A-Z0-9]){7,13})\b",
     _AI,
 )
+
+
+# A card written with dots, and ID numbers of more countries, each by its name or its check digits.
+DOTTED_CARD = re.compile(r"(?<![\d.])(?:\d{4}(?:\.\d{4}){3}|3[47]\d{2}\.\d{6}\.\d{5})(?!\.?\d)", _A)
+NI_NUMBER = re.compile(r'''\b(?:NI (?:number|no\.?)|NINO)["']?\s{0,3}(?:is|:|=|#)?\s{0,3}["']?([A-CEGHJ-PR-TW-Z][A-CEGHJ-NPR-TW-Z] ?\d{2} ?\d{2} ?\d{2} ?[A-D])\b''', _AI)
+DNI = re.compile(r"\b(?:DNI|NIF|NIE)\b[^\d\n]{0,12}?\b((?:\d{2}\.?\d{3}\.?\d{3}|[XYZ]-?\d{7})-?[A-HJ-NP-TV-Z])\b", _AI)
+FISCAL_CODE = re.compile(r"\b[A-Z]{6}\d{2}[A-EHLMPRST]\d{2}[A-Z]\d{3}[A-Z]\b", _AI)
+FISCAL_CODE_NAMED = re.compile(r"\bcodice[ _-]?fiscale\b[^\w\n]{0,5}([A-Z]{6}\d{2}[A-EHLMPRST]\d{2}[A-Z]\d{3}[A-Z])\b", _AI)
+CPF = re.compile(r"(?<![\d.-])\d{3}\.\d{3}\.\d{3}-\d{2}(?![\d-])", _A)
+CPF_NAMED = re.compile(r"\bCPF\b[^\d\n]{0,20}(\d{3}\.?\d{3}\.?\d{3}-?\d{2})(?!\d)", _AI)
+SIN = re.compile(r'''(?:\bSIN|_sin|["']sin(?=["'])|\b[Ss]ocial [Ii]nsurance(?: [Nn]umber| [Nn]o\.?)?)["']?\s{0,3}(?:number|no\.?)?\s{0,3}(?:is|:|=|#)?\s{0,3}["']?(\d{3}([ -]?)\d{3}\2\d{3})(?![ -]?\d)''', _A)
+
+
+def _dni_letter(v: str) -> bool:
+    s = re.sub(r"[.-]", "", v).upper()
+    n = re.sub(r"^[XYZ]", lambda m: str("XYZ".index(m.group(0))), s[:-1])
+    return "TRWAGMYFPDXBNJZSQVHLCKE"[int(n) % 23] == s[-1]
+
+
+def _fiscal_letter(v: str) -> bool:
+    s = v.upper()
+    odd = [1, 0, 5, 7, 9, 13, 15, 17, 19, 21, 2, 4, 18, 20, 11, 3, 6, 8, 12, 14, 16, 10, 22, 25, 24, 23]
+    total = 0
+    for i, c in enumerate(s[:15]):
+        n = int(c) if c.isdigit() else ord(c) - 65
+        total += n if i % 2 else odd[n]
+    return total % 26 == ord(s[15]) - 65
+
+
+def _cpf_digits(v: str) -> bool:
+    d = [int(c) for c in re.sub(r"\D", "", v)]
+    if len(set(d)) == 1:
+        return False
+
+    def check(n: int) -> int:
+        return sum(x * (n + 1 - i) for i, x in enumerate(d[:n])) * 10 % 11 % 10
+
+    return check(9) == d[9] and check(10) == d[10]
+
+
+# How long an IBAN is, by country (the SWIFT IBAN registry).
+IBAN_LENGTH = {
+    c: int(g[:2])
+    for g in re.split(
+        r"\s(?=\d\d)",
+        "15NO 16BE 18DK FO FI GL NL SD FK 19MK SI 20AT BA EE KZ LT LU MN XK 21CH HR LI LV 22BG BH CR DE GB GE IE ME RS VA 23AE GI IL IQ OM SO TL "
+        "24AD CZ ES MD PK RO SA SE SK TN VG 25LY PT ST 26IS TR 27BI DJ FR GR IT MC MR SM 28AL AZ BY CY DO GT HN HU LB NI PL SV 29BR EG PS QA UA 30JO KW MU YE 31MT SC 32LC 33RU",
+    )
+    for c in g[2:].split()
+}
+IBAN_START = re.compile(r"(?<![A-Za-z0-9])[A-Za-z]{2}\d{2}(?=[ -]?[A-Za-z0-9])", _A)
+
+
+def _loose_iban_spans(t: str) -> list[tuple[int, int]]:
+    """An IBAN in small letters or with hyphens: country, length, digits and check digits must all hold."""
+    out: list[tuple[int, int]] = []
+    for m in IBAN_START.finditer(t):
+        length = IBAN_LENGTH.get(m.group(0)[:2].upper())
+        if not length:
+            continue
+        v, at = m.group(0), m.start() + 4
+        while len(v) < length:
+            if t[at:at + 1] in (" ", "-"):
+                at += 1
+            if not re.match(r"[A-Za-z0-9]", t[at:at + 1]):
+                break
+            v += t[at]
+            at += 1
+        if len(v) == length and not re.match(r"[A-Za-z0-9]", t[at:at + 1]) and len(re.sub(r"\D", "", v)) >= 10 and _real_iban(v.upper()):
+            out.append((m.start(), at))
+    return out
 
 
 def _iban_spans(t: str) -> list[tuple[int, int]]:
@@ -197,12 +361,14 @@ def fixed_spans(t: str) -> list[tuple[str, int, int]]:
             if ok(v):
                 add(kind, m.start() + m.group(0).rfind(v), v)
 
-    for rx in SECRETS:
-        group("secrets", rx)
+    for start, v in _secret_spans(t):
+        add("secrets", start, v)
     group("secrets", PREFIXED_KEY)
-    group("secrets", HEADER_KEY, lambda v: re.search(r"\d", v) is not None)
+    for start, v, _ in _real_values(t, HEADER_KEY, 1, lambda v, m: re.search(r"\d", v, _A)):
+        add("secrets", start, v)
     group("secrets", BEARER, _mixed)
-    group("secrets", PASSWORD_IS, lambda v: re.search(r"[\d!@#$%^&*_]", v[:-1]) is not None)
+    for start, v, _ in _real_values(t, PASSWORD_IS, 1, lambda v, m: re.search(r"[\d!@#$%^&*_]", v[:-1], _A)):
+        add("secrets", start, v)
     group("secrets", SIGN_IN_WITH)
     group("code", CODE_IS)
     for u in URL_RE.finditer(t):
@@ -217,12 +383,20 @@ def fixed_spans(t: str) -> list[tuple[str, int, int]]:
     for m in DIGIT_RUN.finditer(t):
         for s, e in _card_spans(m.group(0)):
             add("card", m.start() + s, m.group(0)[s:e])
-    for s, e in _iban_spans(t):
+    group("card", DOTTED_CARD, lambda v: _brand_card(re.sub(r"\D", "", v)))
+    for s, e in _iban_spans(t) + _loose_iban_spans(t):
         add("bank", s, t[s:e])
     group("bank", BANK_NUMBER)
-    group("id", US_SSN)
+    group("id", US_SSN, lambda v: re.search(r"[1-9]", v) is not None)
     group("id", PASSPORT)
     group("id", SSN_BARE, lambda v: len(re.findall(r"\d", v)) >= 6)
+    group("id", NI_NUMBER)
+    group("id", DNI, _dni_letter)
+    group("id", FISCAL_CODE, _fiscal_letter)
+    group("id", FISCAL_CODE_NAMED)
+    group("id", CPF, _cpf_digits)
+    group("id", CPF_NAMED, lambda v: re.search(r"[1-9]", v) is not None)
+    group("id", SIN, lambda v: re.search(r"[1-9]", v) is not None and _luhn(re.sub(r"\D", "", v)))
     return out
 
 
