@@ -4,6 +4,8 @@
  * monospace, CSV and TSV as a table (E3), images fitted to the width, and the
  * words of a Word, PowerPoint or PDF file as a page (R3a), and an Excel
  * workbook as a table per sheet.
+ * An HTML file shows as the page it is, locked like an email; Show code has
+ * its text (owner, 2026-12-31).
  * Main reads it after the same folder check as Open, and the tab re-reads it within
  * a second of a change on disk while it is shown (E1), keeping the scroll.
  * Copy puts it on the clipboard ready to paste (docs/designs/copy-document.md).
@@ -24,6 +26,8 @@ import { BidiText } from '@/markdown/BidiText';
 import { FindBox } from './FindBox';
 import { EMPLOYEE, officeFile, runsAgent, useEmployeeOffice, useOfficeAway } from '@/shell/employee';
 import { canFindInPage, useFindInPage } from './findInPage';
+import { useFrameFind } from './frameFind';
+import { buildPageFrame } from '@shared/emailFrame';
 
 type Read =
   | { status: 'reading' }
@@ -104,7 +108,13 @@ function FileTabBody({ tab }: { tab: FileTab }) {
   const [words, setWords] = useState('');
   const canFind = read.status === 'ok' && read.kind !== 'image' && read.size > 0 && canFindInPage();
   useEffect(() => { if (!canFind) setWords(''); }, [canFind]);
-  const { found, step } = useFindInPage(scroller, words);
+  // An HTML file: the page, or its code. The page is in a frame of its own, with
+  // its own search.
+  const isPage = read.status === 'ok' && read.kind === 'text' && read.size > 0 && /^html?$/.test(extensionOf(tab.id));
+  const [code, setCode] = useState(false);
+  const page = useMemo(() => (isPage && read.status === 'ok' && !code ? buildPageFrame(read.text ?? '') : null), [isPage, read, code]);
+  const inPage = useFrameFind(page?.doc ?? '');
+  const { found, step } = useFindInPage(scroller, page ? '' : words);
   // Read once per file, not again on every step of a search.
   const csv = useMemo(() => (read.status === 'ok' && read.kind === 'csv' ? parseDelimited(read.text ?? '', extensionOf(tab.id) === 'tsv' ? '\t' : ',') : null), [read, tab.id]);
   const sheets = useMemo(() => (read.status === 'ok' && read.kind === 'sheet' ? parseSheets(read.text ?? '')?.filter((x) => x.rows.length) : undefined), [read]);
@@ -128,7 +138,8 @@ function FileTabBody({ tab }: { tab: FileTab }) {
         });
       } else {
         let data: CopyData = { text: read.text ?? '' };
-        if ((kind === 'markdown' || kind === 'document') && scroller.current) data = onePost(postTexts()) ?? cleanCopy(scroller.current);
+        if (page) data = cleanCopy(new DOMParser().parseFromString(page.doc, 'text/html').body);
+        else if ((kind === 'markdown' || kind === 'document') && scroller.current) data = onePost(postTexts()) ?? cleanCopy(scroller.current);
         else if (kind === 'csv') {
           const rows = parseDelimited(read.text ?? '', extensionOf(tab.id) === 'tsv' ? '\t' : ',');
           if (rows && rows.length) data = tableCopy(rows);
@@ -250,7 +261,10 @@ function FileTabBody({ tab }: { tab: FileTab }) {
             <div dir="auto" title={`⁨${officeFile(tab.id)?.path ?? tab.id}⁩`} style={{ fontSize: 12, color: 'var(--cth-ink-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{where}</div>
           )}
         </div>
-        {canFind && <FindBox label={t('fileTab.find')} found={found} onWords={setWords} onStep={step} />}
+        {canFind && (page
+          ? <FindBox key="page" label={t('fileTab.find')} found={inPage.found} problem={inPage.cantFind ? t('fileTab.cantFind') : undefined} onWords={inPage.search} onStep={inPage.step} />
+          : <FindBox key="text" label={t('fileTab.find')} found={found} onWords={setWords} onStep={step} />)}
+        {isPage && <PixelButton variant="secondary" size="sm" onClick={() => { setWords(''); inPage.search(''); setCode(!code); }}>{t(code ? 'fileTab.showPage' : 'fileTab.showCode')}</PixelButton>}
         {read.status === 'ok' && read.size > 0 && (
           <PixelButton variant="secondary" size="sm" onClick={() => void copyTab()} disabled={copy === 'busy'}>
             {/* All three words share one cell, so the button keeps the widest one's width. */}
@@ -268,11 +282,19 @@ function FileTabBody({ tab }: { tab: FileTab }) {
         {read.status !== 'not found' && <PixelButton variant="secondary" size="sm" onClick={reveal}>{revealLabel}</PixelButton>}
         </>}
       </div>
+      {page ? (
+        <>
+          {page.partial && <p role="status" data-page-partial style={{ margin: 0, padding: '8px 20px', fontSize: 12, color: 'var(--cth-ink-2)', background: 'var(--cth-card-2)', borderBottom: '1px solid var(--cth-line)' }}>{t('fileTab.pagePartial')}</p>}
+          <iframe title={tab.title} sandbox="allow-popups" referrerPolicy="no-referrer" {...inPage.frameProps} style={{ flex: 1, minHeight: 0, width: '100%', border: 0, background: '#FFFFFF' }} />
+          {read.status === 'ok' && read.cut && <p style={{ margin: 0, padding: '8px 20px', fontSize: 12.5, color: 'var(--cth-ink-3)' }}>{t('staff.fileCut')}</p>}
+        </>
+      ) : <>
       {/* cth-file-tab lifts the Markdown reading cap: a report fills the pane. */}
       <div ref={scroller} className="cth-file-tab" onCopy={copySelection} style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: read.status === 'ok' && (read.kind === 'markdown' || read.kind === 'document') && read.size > 0 ? 0 : '16px 20px' }}>
         {body}
         {read.status === 'ok' && read.cut && <p style={{ margin: '12px 0 0', fontSize: 12.5, color: 'var(--cth-ink-3)' }}>{t('staff.fileCut')}</p>}
       </div>
+      </>}
     </div>
   );
 }

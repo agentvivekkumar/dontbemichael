@@ -1521,6 +1521,10 @@
     "rowsFound_other": "Showing {{shown}} of {{total}} rows, and {{found}} more that match",
     "rowsLeft": "Showing {{shown}} of {{total}} rows, and {{found}} more that match. {{left}} more also match: open the file in its app to see them.",
     "find": "Find in file",
+    "showCode": "Show code",
+    "showPage": "Show page",
+    "pagePartial": "Some parts of this page can't run or load here, so it may look incomplete.",
+    "cantFind": "Can't search this page",
     "opened": "{{name}} opened"
   },
   "companyProfile": {

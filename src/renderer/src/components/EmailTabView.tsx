@@ -24,7 +24,7 @@ import { Icon } from './Icon';
 import { WordsHere } from './DictionaryLookup';
 import { PixelButton } from './PixelButton';
 import { FindBox } from './FindBox';
-import { markEmail, type MarkedEmail } from './emailFind';
+import { useFrameFind } from './frameFind';
 
 type Load =
   | { status: 'reading' }
@@ -134,36 +134,8 @@ export function EmailTabView({ tab }: { tab: FileTab }) {
     ? buildEmailFrame({ html: email.html, text: email.text, inline: email.inline, pictures: pics.status === 'shown' && !locked ? pics.pictures : null, locked })
     : ''), [email, pics, locked]);
 
-  // Search (find-in-file.md, rule 4): the page with its matches marked takes the
-  // frame's place, and each step sends the frame to a match. A cleared search
-  // keeps that page, its marks off, so the reader stays where they were.
-  const frame = useRef<HTMLIFrameElement>(null);
-  const [words, setWords] = useState('');
-  const [marked, setMarked] = useState<{ of: string; words: string; page: MarkedEmail | null } | null>(null);
-  const [at, setAt] = useState(0);
-  const inFrame = useRef<{ el: HTMLIFrameElement; doc: string } | null>(null);
-  const goTo = (address: string | undefined): void => { if (address) frame.current?.contentWindow?.location.replace(address); };
-  useEffect(() => {
-    if (!words || !srcDoc) return;
-    let page: MarkedEmail | null = null;
-    try { page = markEmail(srcDoc, words); } catch (e) { console.warn('[find] email', e); }
-    if (!page) console.warn('[find] this email can not be marked');
-    // The same words again after a clear: the frame has this page already, so
-    // it does not load, and is sent to the first match here.
-    if (page?.count && inFrame.current?.el === frame.current && page.doc === inFrame.current?.doc) goTo(page.target(0));
-    setMarked({ of: srcDoc, words, page });
-    setAt(0);
-  }, [words, srcDoc]);
-  const shownMarks = marked?.of === srcDoc ? marked.page : null;
-  const goToMatch = (n: number): void => goTo(!words ? shownMarks?.off : shownMarks?.count ? shownMarks.target(n) : undefined);
-  const search = (next: string): void => { setWords(next); if (!next) goTo(shownMarks?.off); };
-  const stepMatch = (by: 1 | -1): void => {
-    if (!shownMarks?.count) return;
-    const n = (at + by + shownMarks.count) % shownMarks.count;
-    setAt(n);
-    goToMatch(n);
-  };
-  const answered = !!words && marked?.of === srcDoc && marked.words === words;
+  // Search (find-in-file.md, rule 4).
+  const find = useFrameFind(srcDoc);
 
   const showPictures = () => {
     if (!href || locked || pics.status !== 'hidden') return;
@@ -235,16 +207,7 @@ export function EmailTabView({ tab }: { tab: FileTab }) {
             title={t('emailTab.frameTitle', { sender: e.fromName || e.fromAddress })}
             sandbox={locked ? '' : 'allow-popups'}
             referrerPolicy="no-referrer"
-            ref={frame}
-            srcDoc={shownMarks?.doc ?? srcDoc}
-            onLoad={(ev) => {
-              // Going to a match counts as a load too: only a new page starts
-              // at its match, or the frame would be sent back forever.
-              const now = { el: ev.currentTarget, doc: shownMarks?.doc ?? srcDoc };
-              if (inFrame.current?.el === now.el && inFrame.current.doc === now.doc) return;
-              inFrame.current = now;
-              goToMatch(at);
-            }}
+            {...find.frameProps}
             style={{ flex: 1, minWidth: 320, minHeight: 360, border: 0, borderRadius: 'var(--cth-r-md)', background: '#FFFFFF', boxShadow: '0 0 0 1px var(--cth-line)' }}
           />
         </div>
@@ -287,10 +250,10 @@ export function EmailTabView({ tab }: { tab: FileTab }) {
         {load.status === 'ok' && (
           <FindBox
             label={t('emailTab.find')}
-            found={answered && shownMarks ? { count: shownMarks.count, at, more: shownMarks.more } : null}
-            problem={answered && !shownMarks ? t('emailTab.cantFind') : undefined}
-            onWords={search}
-            onStep={stepMatch}
+            found={find.found}
+            problem={find.cantFind ? t('emailTab.cantFind') : undefined}
+            onWords={find.search}
+            onStep={find.step}
           />
         )}
         {load.status === 'ok' && openGmail}

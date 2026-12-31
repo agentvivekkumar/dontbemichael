@@ -10,6 +10,7 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync, rmSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { extname, join } from 'node:path';
+import { frameNavigationAllowed } from '../shared/emailFrame';
 import { ASK_BYTES_MAX, type StaffAnswer } from '../shared/officeDoor';
 import { writeFileAtomic } from './atomicFile';
 import { saveFromElsewhere, wouldRun } from './fromElsewhere';
@@ -48,7 +49,8 @@ export function openStaffApp(o: { title: string; preload: string; page: { url?: 
   // leaves the page or gets a permission. Web links go to the browser.
   w.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:\/\//i.test(url)) void shell.openExternal(url); return { action: 'deny' }; });
   w.webContents.on('will-navigate', (e, url) => { if (url.split('#')[0] !== w.webContents.getURL().split('#')[0]) { e.preventDefault(); if (/^https?:\/\//i.test(url)) void shell.openExternal(url); } });
-  w.webContents.on('will-frame-navigate', (e) => { if (!e.isMainFrame) e.preventDefault(); });
+  // An HTML file shows in a frame of its own (FileTabView), as in the office.
+  w.webContents.on('will-frame-navigate', (e) => { if (!frameNavigationAllowed(e.url, e.isMainFrame)) e.preventDefault(); });
   w.webContents.session.setPermissionRequestHandler((_wc, p, done) => done(p === 'clipboard-sanitized-write'));
   if (!wired) {
     wired = true;

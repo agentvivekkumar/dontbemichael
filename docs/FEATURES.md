@@ -560,6 +560,9 @@ moving, and brings you only the decisions that need you.
   the address the owner types is read. Setup stops there with a plain note, and an office already
   set up shows the note and its address, with no team, schedules or mail, until the address is
   corrected and the app opened again. A business in Ukraine adds its region.
+- An HTML file, such as a dashboard a member made, opens as the page it is, in its own look, with
+  search and Copy. Nothing in it runs, loads from the web or sends anything; a line says when that
+  leaves parts out. Links open in the browser, and Show code has its text.
 - Find words in an open file or email: a search box in the header marks every match, says "3 of 40"
   and steps through them. Cmd+F (Ctrl+F on Windows and Linux) goes to it, and to the search box on
   Tasks and in the Dictionary. Capitals, accents and thousands commas never matter, and a long
