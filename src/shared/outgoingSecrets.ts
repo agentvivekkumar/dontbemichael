@@ -35,10 +35,13 @@ export function heldWords(kinds: readonly HeldKind[]): string {
 const isHeld = (s: FixedSpan): boolean => (HELD_KINDS as readonly string[]).includes(s.kind);
 
 /** A key known by its make, not by a label beside it: held even inside a link. */
-const MADE_KEY = /^(?:sk-|sk_live_|rk_live_|AKIA|gh[pousr]_|github_pat_|xox[a-z]-|AIza|SG\.|hf_|glpat-|npm_|b[km]_|-----BEGIN)/;
+const MADE_KEY = /^(?:sk-|sk_live_|rk_live_|AKIA|gh[pousr]_|github_pat_|xox[a-z]-|AIza|SG\.|hf_|glpat-|npm_|xapp-|whsec_|b[km]_|-----BEGIN|https:\/\/hooks\.slack)/;
 const madeKey = (v: string): boolean => MADE_KEY.test(v);
 
 const URL_RE = /https?:\/\/[^\s<>"'”’)\]]+/gi;
+/** The name and password a web address signs in with, before its @.
+ *  That is a password, not a private link. */
+const LOGIN_BEFORE = /^https?:\/\/[^\s/?#@]*:$/i;
 /** "Password: https://..." and "your password: www...": a link, not a password. */
 const LINK_VALUE = /[:=]\s*["'“‘<(]?(?:https?:\/\/|www\.)/i;
 
@@ -91,8 +94,11 @@ function heldSpans(t: string): FixedSpan[] {
   return found.filter((s) => {
     const text = t.slice(s.start, s.end);
     if (s.kind === 'secrets' || s.kind === 'code') {
-      // A token inside a link is a private link, unless it is a key by its make.
-      if (!madeKey(text) && (LINK_VALUE.test(text) || urls.some((u) => s.start >= u.start && s.end <= u.end))) return false;
+      // A token inside a link is a private link, unless it is a key by its make
+      // or the password the address signs in with.
+      const url = urls.find((u) => s.start >= u.start && s.end <= u.end);
+      const login = !!url && t[s.end] === '@' && LOGIN_BEFORE.test(t.slice(url.start, s.start));
+      if (!madeKey(text) && !login && (url || LINK_VALUE.test(text))) return false;
     }
     return !meetingPasscode(t, s);
   }).map((s) => wholeKey(t, s));

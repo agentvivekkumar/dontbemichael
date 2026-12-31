@@ -313,3 +313,14 @@ test('the cards say what is held in plain words, and the folded card never shows
   const mailCard = fs.readFileSync(path.join(__dirname, '..', 'src/renderer/src/components/MailProposalCards.tsx'), 'utf8');
   assert.match(mailCard, /summary=\{<>\{toWords\}<br \/>\{blankHeld\(subject\)\}/);
 });
+
+test('a password or key inside a web link is held, and an invite or reset link still goes', () => {
+  // Value: protects=a login or posting key can't leave because it sits in a link; fails_when=every secret inside an http link counts as a private link; why_new=the link patterns and this check were built apart; seam=pure
+  const slack = 'https://hooks.slack' + '.com/services/T0FAKE000/B0FAKE000/FAKEfakeFAKEfake12345678';
+  const token = 'eyJ' + 'hbGciOiJGQUtFIn0.eyJmYWtlIjoidHJ1ZSJ9.FAKEsignature123';
+  for (const t of ['Staging: https://admin:Hunter22fake@staging.acme.example/login', `Post here: ${slack}`, 'https://a.example/?t=xapp-' + '1-FAKE00000-1234567890-fakefake']) {
+    assert.deepEqual(heldKinds(t), ['secrets'], t);
+    assert.ok(blankHeld(t).includes('[removed]') && !/Hunter22fake|FAKEfake|FAKE00000/.test(blankHeld(t)), t);
+  }
+  for (const t of [`Join: https://app.acme.example/invite?token=${token}`, 'Reset: https://acme.example/reset?token=9fA83kdKQ02mZ', 'Mail https://acme.example/find?q=a:b@c.example']) assert.deepEqual(heldKinds(t), [], t);
+});

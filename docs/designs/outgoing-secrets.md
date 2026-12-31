@@ -17,7 +17,7 @@ the text the member wrote. If it holds one of these, it is not sent. It goes on 
 | Password or key, card number, government ID number, access code | Held |
 | A meeting's own passcode or dial in PIN | Goes: every Zoom and Teams invite carries one |
 | Bank account number | Goes: an invoice carries the business's own |
-| Private link (invite, reset, signing) | Goes: ordinary mail |
+| Private link (invite, reset, signing) | Goes: ordinary mail. A web address with a name and password in it, or a Slack posting address, is a password or key and is held |
 
 - **Can send:** held. This is the one card Can send puts on Needs you (an exception to the owner's
   2026-10-09 rule). It is not handed back at launch or when Sending changes to Can send.

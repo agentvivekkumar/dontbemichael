@@ -29,6 +29,7 @@ On the way back, Research's answers are cleaned of instructions aimed at AI agen
 |---|---|
 | `src/main/trustLayer.ts` | The gate: both steps, the decisions, retries and the fail closed rules |
 | `src/shared/dataClasses.ts` | The fixed patterns (`fixedHit`, `blankFixed`, `patternHits`) |
+| `src/shared/outgoingSecrets.ts` | The same patterns applied to outgoing email and invites (see Known limits) |
 | `src/shared/privacyRule.ts` | The privacy rule and the owner's choices that the AI step follows |
 | `test/trust-layer.test.cjs` | 30 tests of the gate, using a stand in model |
 | `test/privacy-rule.test.cjs` | 10 tests of the rule and the settings |
@@ -100,7 +101,7 @@ The rules were improved while looking at the public cases, so the unseen cases a
 - Pattern rules miss what has no shape: a private fact written in plain words ("Dana is behind on rent") is only caught by step 2.
 - On a Mac the challenge's harness does not cut off the network. The add on uses no network at all.
 - **The gate covers Research only.** These ways out do not pass through it, and are guarded, if at all, in other ways:
-  - **Email.** Agents draft and send email from the business mailbox. What may leave without the owner's approval is the owner's sending setting for each mailbox (for example, send only on approval). The fixed patterns are not run on outgoing mail.
+  - **Email.** Agents draft and send email from the business mailbox. What may leave without the owner's approval is the owner's sending setting for each mailbox (for example, send only on approval). Whatever that setting says, an email or calendar invite to someone outside the business that holds a password or key, a card number, a government ID number or an access code is not sent: it waits for the owner (`src/shared/outgoingSecrets.ts`, tested by `test/outgoing-secrets.test.cjs`). This check uses the fixed patterns only, so a private fact in plain words is not seen. Attachments and the original text of a forwarded email are not read. Bank account numbers, private links and a meeting's own passcode go out, since ordinary mail carries them. This check is newer than the last released version, 0.7.6.
   - **Connected services.** Google Calendar and Drive, GitHub and any other connector the owner turns on are reached directly by the agents given access to them, within what the owner allowed on each agent's access tab. Code going to GitHub is scanned for passwords and keys and flagged, not stopped.
   - **The AI model itself.** Agents run on Claude unless the owner picks another engine, so the text each agent works with is sent to Anthropic, or to that engine's maker, to be processed. That is the service the app is built on, not a leak through Research.
   - **The app's own reports.** The app sends its own reports to its developer and checks GitHub for updates. At setup it reads the business's logo from its own website and looks up a street address as it is typed. Our privacy page: https://dontbemichael.com/privacy
