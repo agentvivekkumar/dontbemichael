@@ -1,5 +1,5 @@
 - **KPIs: see how your business is doing, by department.**
 - The whole company on one screen.
-- No setup, CRM or targets needed.
 - People you work with see the KPIs of their own areas.
 - Several jobs in one team member count as several.
+- Ask for changes shows its text box again.

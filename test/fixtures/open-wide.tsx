@@ -49,7 +49,11 @@ let cancelled = 0;
 const group = { ...mail[0], id: 'g1', to: '', cc: undefined, subject: 'New delivery days', body: 'We now deliver on Tuesdays.', offersTimes: undefined, parts: undefined, promises: undefined,
   people: [{ email: 'dana@bakery.example', name: 'Dana' }, { email: 'sam@cafe.example', name: 'Sam' }], files: { items: [{ from: '/office/prices.pdf', name: 'prices.pdf', size: 2000 }, { from: '/office/days.pdf', name: 'days.pdf', size: 2000 }] } } as unknown as MailProposal;
 const offer = { ...mail[0], id: 'o1', offersTimes: undefined, offerStanding: 'Delivery day notes' } as unknown as MailProposal;
+const whatsapp = { ...mail[0], id: 'w1', channel: 'whatsapp', mailbox: 'whatsapp', to: '15550100', cc: undefined, subject: '', offersTimes: undefined, parts: undefined, promises: undefined, contact: { key: '15550100', name: 'Dana' }, lastInboundAt: Date.now() - 60_000 } as unknown as MailProposal;
+const decided: unknown[] = [];
 const base: Record<string, unknown> = {
+  decideMailProposal: (id: string, decision: string, _edits: unknown, note?: string) => { decided.push([id, decision, note]); return quiet({ ok: true }); },
+  decideWhatsApp: (id: string, decision: string, _text: unknown, note?: string) => { decided.push([id, decision, note]); return quiet({ ok: true }); },
   platform: 'darwin', rosterReadSync: () => ({ agents, archived: [], restorable: [], queues: {}, selectedId: 'god' }), harnessHomeSync: () => '/office',
   getConfig: () => quiet(config), updateConfig: () => quiet(config), hiveRegistry: () => quiet({ agents: { god: { name: 'Morgan', isGod: true } } }),
   hiveTasks: () => quiet({ tasks: JSON.parse(JSON.stringify(cards)) }), mailProposals: () => quiet([...mail]), listMailProposals: () => quiet([...mail]),
@@ -100,12 +104,15 @@ const box = (el: Element | null | undefined) => { if (!el) return null; const r 
   // A real press: whatever is on top at the button's middle gets it, or nothing.
   tap: async (words: string) => { const b = [...document.querySelectorAll<HTMLButtonElement>('button')].find((x) => x.textContent?.trim() === words && x.getBoundingClientRect().width > 0); if (!b) throw new Error(`no button ${words}`); const r = b.getBoundingClientRect(); (document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) as HTMLElement | null)?.click(); await still(700); },
   addBusiness: async () => { window.dispatchEvent(new CustomEvent('cth:add-business', { detail: {} })); await still(900); },
-  mailIs: async (which: 'group' | 'offer') => { mail = [which === 'group' ? group : offer]; mailEvents.forEach((cb) => cb()); refreshNeedsYou(); await still(700); },
+  mailIs: async (which: 'group' | 'offer' | 'whatsapp') => { mail = [{ group, offer, whatsapp }[which]]; mailEvents.forEach((cb) => cb()); refreshNeedsYou(); await still(700); },
   mailGone: async () => { mail = []; mailEvents.forEach((cb) => cb()); refreshNeedsYou(); await still(700); },
   // The conversation, wide, waiting behind a wide card, as after a file over both closed.
   behind: async () => { useStore.setState({ openWide: true, dockOpen: true, centerClaim: 'dock', sideForNow: false, aside: null } as never); await still(400); },
   file: async (id: string) => { st().openFileTab({ id: `/office/${id}.md`, title: id, kind: 'text', who: {} } as never); await still(500); },
   focusIn: async (sel: string) => { q(sel)!.focus(); await still(60); },
+  // The email or WhatsApp card, open in the column or wide.
+  unfold: async () => { const h = q('[data-mail-card] .cth-askme-head, [data-whatsapp-card] .cth-askme-head')!; if (h.getAttribute('aria-expanded') !== 'true') h.click(); await still(300); },
+  widen: async () => { q('[data-mail-card] .cth-askme-wideicon, [data-whatsapp-card] .cth-askme-wideicon')!.click(); await until(() => !!wideButton(), 'wide'); await still(420); },
   // The card goes back by itself: something else, not the owner's hand, moved it.
   backAlone: async () => { st().setWideCard(null); await still(600); },
   theme: async (t: string) => { document.documentElement.setAttribute('data-cth-theme', t); await still(300); },
@@ -121,6 +128,8 @@ const box = (el: Element | null | undefined) => { if (!el) return null; const r 
       column: box(column), sides, boardSeen: seen(card('short')), pill: pill ? { waiting: Number(/\d+/.exec(pill.textContent ?? '')?.[0] ?? 0), off: !!pill.closest('[inert]') } : null,
       typed: [...document.querySelectorAll('textarea')].map((x) => x.value).filter(Boolean), picked: document.querySelectorAll('.cth-askme-chip.is-on, .cth-askme-opt.is-on').length,
       questions: document.querySelectorAll('.cth-askme-card.is-open .cth-askme-chip').length, gone: q('[data-wide-gone] [role="alert"]')?.textContent ?? null, note: st().wideCardNote?.text ?? null,
+      // The box that asks what should change, or why not.
+      noteBox: (() => { const n = q<HTMLTextAreaElement>('[data-side=act] textarea'); return n && { asks: n.placeholder, seen: seen(n), focused: document.activeElement === n, value: n.value }; })(), decided: [...decided],
       saved: localStorage.getItem('cth.openWide'), asked: /Discard changes to/.test(document.body.innerText),
       bar: !!q('[data-closing-bar]'), barFocused: !!document.activeElement?.closest('[data-closing-bar]'), cancelled, setup: seen(q('.cth-onb-glow')?.parentElement ?? null) && !!document.elementFromPoint(640, 400)?.closest('.cth-onb-glow, .cth-onb-glow ~ *'),
       focus: { lost: !document.activeElement || document.activeElement === document.body, inCard: !!document.activeElement?.closest('[data-askme-id="many"]'), inDock: !!document.activeElement?.closest('#cth-dock-center') }

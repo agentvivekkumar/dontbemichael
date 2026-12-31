@@ -84,6 +84,16 @@ test('everything opens wide in one place, one way back, and nothing typed is los
     for (const s of r.mail) assert.ok(s.typed.includes('Hi Dana, changed'));
     side(r.mail[1], 'the email');
 
+    // Ask for changes and Don't send open a box to type in at once, still empty.
+    for (const [name, id] of [['noteEmail', 'm1'], ['noteEmailWide', 'm1'], ['noteWhatsApp', 'w1'], ['noteWhatsAppWide', 'w1']]) {
+      const box = (i, asks, value) => assert.deepEqual(r[name][i].noteBox, { asks, seen: true, focused: true, value }, `${name}, step ${i}`);
+      box(0, 'What should change?', '');
+      box(1, 'What should change?', 'Shorter please');
+      box(2, 'Why not? Optional', '');
+      box(3, 'Why not? Optional', 'Wrong person');
+      assert.deepEqual(r[name][4].decided, [[id, 'changes', 'Shorter please']], `${name}: the note is sent`);
+    }
+
     // One memory; Esc and the Needs you button are for now.
     wide(r.memory[0], 'Nick'); assert.equal(r.memory[0].saved, '1');
     side(r.memory[1], 'Esc'); assert.equal(r.memory[1].saved, '1');

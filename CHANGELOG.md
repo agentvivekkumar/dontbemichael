@@ -19,6 +19,9 @@ Don't Be Michael keeps its own version line, starting at 0.0.1.
 - **Several jobs in one team member count as several.** The app reads the whole job, so "Sales and Marketing" is asked the company foundations questions of both, not only of Sales.
 - **The box for new offices in Europe is shorter and covers everything.** One tick lets us use your business details and show your business, and any testimonial you give us, on our website. We never sell them, and you can stop in Settings. If you ticked it before, we still ask you before we list you.
 
+### Fixed
+- **Ask for changes and Don't send open their text box again** on email and WhatsApp cards. In 0.7.7 and 0.7.8 the box was there but hidden, so there was no way to say what should change.
+
 ## [0.7.8] (2026-12-31)
 
 ### Added

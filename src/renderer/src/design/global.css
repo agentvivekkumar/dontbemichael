@@ -574,7 +574,8 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
 .cth-sides > [data-side="read"] { overflow-y: auto; padding-block: 18px; padding-inline: 24px 16px; }
 .cth-sides > [data-side="write"] { overflow-y: auto; padding-block: 18px; padding-inline: 32px 24px; border-inline-start: 1px solid var(--cth-line); }
 .cth-sides > [data-side="read"] li { font-size: 13px !important; line-height: 20px !important; }
-[data-side="act"] > :empty { display: none; }
+/* An empty wrapper leaves no gap. Only a div: a text box is :empty until it has words. */
+[data-side="act"] > div:empty { display: none; }
 .cth-sides > [data-side="act"] { grid-column: 1 / -1; gap: 8px; padding: 12px 24px 14px; border-top: 1px solid var(--cth-line); }
 /* The app's smallest window leaves 976 px, so this is a safety net only. */
 .cth-askme-wide { container-type: inline-size; }
