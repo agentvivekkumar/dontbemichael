@@ -1,6 +1,6 @@
 # Settings, People: who runs what
 
-Status: built 2026-12-27, hidden in releases like the rest of step 1 of
+Status: built 2026-12-27, in releases since 0.7.8, step 1 of
 [an office for several people](office-for-several-people.md).
 
 The ask (owner, 2026-12-27): "it looks verbose with every area separated when each of it is managed by same person,

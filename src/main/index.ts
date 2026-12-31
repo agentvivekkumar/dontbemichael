@@ -84,6 +84,7 @@ import { kindOf } from '../shared/askFiles';
 import { parseRoleLine, workStyleBody } from '../shared/agentProfile';
 import type { PulseView } from '../shared/pulseView';
 import { DoorDesk, withAnswer } from './doorDesk';
+import { cantHost, type CantHost } from './doorHost';
 import { DoorServer } from './doorServer';
 import { RelayWait } from './relayWire';
 import { localNets } from './doorWire';
@@ -8637,11 +8638,12 @@ ipcMain.handle('door:state', (evt): DoorState => {
   if (!fromAppPage(evt) || !peopleOn()) return none;
   try { const o = doorDesk.others(); return { doors: doorDesk.doors().map((d) => (relayUrl() ? d : { ...d, outside: null })), joining: doorDesk.joining(), others: o.people, elsewhere: o.hidden.question }; } catch (e) { console.error('[door] state', e); return none; }
 });
-ipcMain.handle('door:invite', async (evt, personId: unknown): Promise<{ ok: true; code: string } | { ok: false; why: 'network' | 'windows' | 'failed' }> => {
+ipcMain.handle('door:invite', async (evt, personId: unknown): Promise<{ ok: true; code: string } | { ok: false; why: 'network' | CantHost | 'failed' }> => {
   if (!fromAppPage(evt) || !peopleOn() || typeof personId !== 'string') return { ok: false, why: 'failed' };
   try {
-    // Areas can't be kept apart there yet (no sandbox for the agents' commands).
-    if (process.platform === 'win32') return { ok: false, why: 'windows' };
+    // Areas can't be kept apart without a sandbox for the agents' commands.
+    const cant = await cantHost({ platform: process.platform });
+    if (cant) return { ok: false, why: cant };
     if (!localNets().length && !(relayUrl() && doorDesk.room(personId))) return { ok: false, why: 'network' };
     // Its key can't be read here, as after a move to another computer: a new
     // one, so everybody joins again. Never for a passing failure.

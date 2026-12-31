@@ -4157,7 +4157,7 @@
     "door": {
       "invite": "Invite",
       "inviteOf": "Invite {{name}}",
-      "tip": "They join from their own computer. This computer has to be on and the app open while they work.",
+      "tip": "They join from their own computer. This computer has to be on and the app open while they work. Invite only people you trust.",
       "codeHow": "Send this code to {{name}}. In the app on their computer, they choose Join an office and paste it.",
       "codeOnce": "Works once, until {{until}}.",
       "copy": "Copy code",
@@ -4176,14 +4176,15 @@
       "problem": {
         "network": "This computer isn't on a network, so nobody could reach it. Connect it and try again.",
         "failed": "That didn't work. Try again.",
-        "windows": "People can't join an office on a Windows computer yet."
+        "windows": "People can't join an office on a Windows computer yet.",
+        "linux": "On Linux, agents can't be kept apart until bubblewrap and socat are installed and allowed to run. Install them and try again."
       },
       "codeDay": "Works once, for a day.",
       "outside": "From outside the office",
       "outsideOf": "{{name}} can work from outside the office",
       "outsideTip": "Lets them connect from home or on the road, through a relay on the internet. The relay sees when both computers connect, never what they send. When it is off, they can only connect on the same network as this computer. If they joined in the office, it starts to work after they have connected there once more.",
       "outsideNew": "Make a new code to send: the last one only works in the office.",
-      "tipHere": "They join from their own computer, on the same network as this one. This computer has to be on and the app open while they work."
+      "tipHere": "They join from their own computer, on the same network as this one. This computer has to be on and the app open while they work. Invite only people you trust."
     }
   },
   "staff": {
