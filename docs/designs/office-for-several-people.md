@@ -1,7 +1,7 @@
 # An office for several people
 
 Status: built, tried, and hidden in releases (2026-12-31). Employees get the owner's own office, limited to what they may see (see
-[The same office for everyone](#the-same-office-for-everyone)). Before a release: the privacy page goes live. People join on the office's own network, or from outside through our
+[The same office for everyone](#the-same-office-for-everyone)). The privacy page is live. People shows in a release when the owner says so. People join on the office's own network, or from outside through our
 relay, which is online (see [From outside the office](#from-outside-the-office)). The packaged app was tried between two real
 Macs and on Windows (see [Two real computers](#two-real-computers)). The owner's direction so far is below; the open
 decisions are near the end.
@@ -904,8 +904,10 @@ is then allowed from outside has to connect there once more first.
    floods is on since 2026-12-31. The paid plan waits until it is needed.
 2. Done 2026-12-29: the app moved from Electron 32 to 45, which gets security fixes until about April 27, 2027. Joining
    and working through the relay were tried again on it.
-3. The privacy page says what the relay sees. The words are ready (`docs/website-changes.md`, number 20) and have to be live before the
-   release. Cloudflare keeps records of connections, with internet addresses, for up to 31 days, and the page says so.
+3. Done 2026-12-31: the privacy page says what the relay passes on and what Cloudflare sees, and that this is not in the
+   released app yet. A few lines on the website change with the release that shows People (`docs/website-changes.md`, number 24).
+
+What is left is the owner's go to show People in a release.
 
 No outside security review (owner, 2026-12-29). The three reviews above were done by AI, not by an outside person.
 
