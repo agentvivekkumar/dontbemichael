@@ -54,7 +54,8 @@ import {
   type MailboxRecord,
   type MailServer
 } from '../shared/mailboxes';
-import { hasMailScope } from '../shared/google';
+import { hasMailScope, outsideGuests } from '../shared/google';
+import { heldInEmail, heldKinds, heldWords, blankHeld, quotedFrom, type HeldKind } from '../shared/outgoingSecrets';
 import { REPLY_CHECK } from '../shared/buildFeatures';
 import { addressOf, heldNotice, heldReason } from '../shared/mailHolds';
 import { REPLY_CHECK_MAX, stripQuoted, type AnsweredMessage, type ReplyPart } from '../shared/replyParts';
@@ -66,7 +67,7 @@ import { ATTACHMENT_MAX_BYTES, AttachmentSaveError, saveAttachmentFile } from '.
 
 export { ATTACHMENT_MAX_BYTES };
 import { emailLabel, emailLinkFor, readEmailLink, type OriginalEmail } from '../shared/emailLink';
-import { OWN_SENDS_ONLY, GROUP_BODY_MAX, blankProblem, readPeople, approvedFiles, approvedThread, readPromises, proposalSendProblem, standingProblem, standingTooLong, threadFrom, STANDING_KIND_MAX, addressKey, addressesIn, leftOutOf, type CardEmail, type GroupPerson, type LeftOut, type MailPeople, type MailPerson, type MailProposal, type SendRecord, type StandingApproval, type StandingCheckEmail, type ThreadHeaders } from '../shared/mailProposals';
+import { OWN_SENDS_ONLY, GROUP_BODY_MAX, blankProblem, fillBlanks, readPeople, approvedFiles, approvedThread, readPromises, proposalSendProblem, standingProblem, standingTooLong, threadFrom, STANDING_KIND_MAX, addressKey, addressesIn, leftOutOf, type CardEmail, type GroupPerson, type LeftOut, type MailPeople, type MailPerson, type MailProposal, type SendRecord, type StandingApproval, type StandingCheckEmail, type ThreadHeaders } from '../shared/mailProposals';
 import { unfoundedMoneyReason } from '../shared/standingFacts';
 import { resolve as resolvePath } from 'node:path';
 import { OUTGOING_HELD_MAX, OutgoingFileError, contentTypeOf, parseAttachPaths, type OutgoingFile, type OutgoingFiles } from './outgoingFiles';
@@ -2333,7 +2334,7 @@ export type StandingFitCheck = (kind: string, email: StandingCheckEmail) => Prom
 /** What each Sending choice lets the agent do, for list_mailboxes. The Sending
  *  changed notice says the same in shared/mailProposals.ts SENDING_CHANGE; change both. */
 const SENDING_HOW: Record<SendingMode, string> = {
-  send: 'send goes out at once. propose is refused: nothing goes on Needs you, so you decide. When house rule 13 stops you (the email clashes with your notes or a teammate\'s records, or asks for something unlike this work has done before), check with the teammate who keeps the fact and then Michael before you write it. A send about an email that had lines aimed at an AI is held until Michael releases it.',
+  send: 'send goes out at once. propose is refused: nothing goes on Needs you, so you decide. When house rule 13 stops you (the email clashes with your notes or a teammate\'s records, or asks for something unlike this work has done before), check with the teammate who keeps the fact and then Michael before you write it. A send about an email that had lines aimed at an AI is held until Michael releases it. An email to someone outside the business that holds a password or key, a card number, a government ID number or an access code is not sent: the app puts it on Needs you for the owner to decide.',
   approval: 'propose puts the email on Needs you for the owner; when they approve it you get a message, then call send with its proposal id. For a kind listed in standing_approvals, call send with the full email and that standing id instead. When your memory notes show the owner approving one kind of email unchanged again and again, offer it with offer_standing on your next proposal. The same new email to several people (an intro to each lead, say) is one proposal with "people" instead of "to": the owner approves it once, then you send each person\'s email with its own id.',
   draft: 'draft saves the email in the mailbox\'s Drafts for the owner to send; send and propose are refused.'
 };
@@ -2410,6 +2411,13 @@ async function keptRefs(svc: MailService, mailbox: string, input: ComposeInput):
   const attachFrom: MailRef[] = [];
   for (const r of input.attachFrom ?? []) attachFrom.push(await keep(r));
   return { forward: input.forward && await keep(input.forward), attachFrom: input.attachFrom && attachFrom };
+}
+
+/** Whether an email reaches anyone outside the business. A line the app can't
+ *  read whole counts as outside. */
+function goesOutside(cfg: MailAccessConfig, line: string): boolean {
+  const found = line.match(/[^\s<>,;"'()]+@[^\s<>,;"'()]+/g) ?? [];
+  return !found.length || (line.match(/@/g) ?? []).length !== found.length || outsideGuests(cfg, found).length > 0;
 }
 
 type MailRequestDeps = Pick<MailDeps, 'getConfig' | 'log'> & { outgoing?: Pick<OutgoingFiles, 'read' | 'keep' | 'settled' | 'drop' | 'load'>; memberFolder?: (agentId: string) => string | undefined; documentText?: (path: string) => Promise<string | null>; audit?: (event: Record<string, unknown>) => void; organized?: (moved: OrganizedMove) => void; proposals?: ProposalStore; fitCheck?: StandingFitCheck; replyCheck?: Pick<ReplyChecker, 'check'>; present?: (agentId: string) => boolean; tellMichael?: (subject: string, body: string) => void;
@@ -2644,7 +2652,7 @@ async function runMailRequest(
   const recordGrantSend = (out: { messageId?: unknown }, email: ComposeInput): void => {
     if (!underGrant || !out?.messageId) return;
     try {
-      deps.proposals?.recordSend({ agentId, mailbox: mailbox!, messageId: String(out.messageId), references: email.thread ? [...email.thread.references] : [], to: email.to.slice(0, COMPOSE_MAX.recipients), subject: email.subject.slice(0, COMPOSE_MAX.subject), sentAt: Date.now() });
+      deps.proposals?.recordSend({ agentId, mailbox: mailbox!, messageId: String(out.messageId), references: email.thread ? [...email.thread.references] : [], to: email.to.slice(0, COMPOSE_MAX.recipients), subject: blankHeld(email.subject).slice(0, COMPOSE_MAX.subject), sentAt: Date.now() });
     } catch (e) { console.error('[mail] send record not kept:', agentId, mailbox, String(out.messageId), e); }
   };
   // Replies that cover every part (docs/designs/mixed-topic-messages.md): a
@@ -2702,6 +2710,22 @@ async function runMailRequest(
   const partsOf = (out: Awaited<ReturnType<typeof checkParts>>): { parts?: ReplyPart[]; partsUnchecked?: boolean } =>
     !out ? {} : !out.go ? (out.forOwner ? { parts: out.parts } : {}) : out.unchecked ? { partsUnchecked: true } : out.parts?.length ? { parts: out.parts } : {};
   const grantFlag = underGrant ? { grant: true } : {};
+  // What must not leave the business without the owner's yes, whatever the
+  // member's Sending says (docs/designs/outgoing-secrets.md, owner
+  // 2026-12-31). A value in quoted lines is let go only when it really stands
+  // in the email being answered and everyone on this reply was on that email;
+  // one that can't be read leaves it held.
+  const heldIn = async (): Promise<HeldKind[]> => {
+    const { kinds, onlyQuoted } = heldInEmail(input.subject, input.body);
+    if (!kinds.length || !goesOutside(cfg, `${input.to},${input.cc ?? ''}`)) return [];
+    if (!onlyQuoted || !input.replyTo) return kinds;
+    try {
+      const parent = await svc.read(mailbox!, input.replyTo.id);
+      const on = new Set(addressesIn(`${parent.from},${parent.to},${parent.cc}`));
+      const added = outsideGuests(cfg, addressesIn(`${input.to},${input.cc ?? ''}`)).some((a) => !on.has(a.toLowerCase()));
+      return !added && quotedFrom(input.subject, input.body, `${parent.subject}\n${parent.text}`) ? [] : kinds;
+    } catch { return kinds; }
+  };
   // Files from the member's own folder (agent-attach-files.md). An approved
   // send carries the copies kept with its card, never the call's. None under a
   // grant: its sent mail sits in a mailbox another member reads.
@@ -2715,6 +2739,7 @@ async function runMailRequest(
   const attachments = (files: OutgoingFile[]) => files.map((f) => ({ filename: f.name, content: f.bytes, contentType: contentTypeOf(f.kind) }));
 
   try {
+    let holds: HeldKind[] = op === 'propose' || (op === 'send' && !proposalId) ? await heldIn() : [];
     // Send on approval: the approved version the app kept goes out, never text
     // from the call, so nothing changes between the owner's yes and the send.
     if (op === 'send' && proposalId) {
@@ -2796,8 +2821,9 @@ async function runMailRequest(
     }
     // A standing approval: fixed facts first, then the separate check. An email
     // that does not plainly fit goes to the owner on Ask me instead, so a
-    // generous reading never sends it.
-    if (op === 'send' && standingId && !canSend) {
+    // generous reading never sends it. One that holds a secret is never the
+    // approved kind: it goes on Needs you below.
+    if (op === 'send' && standingId && !canSend && !holds.length) {
       if (!deps.proposals) return { status: 503, body: { error: 'Approvals are not available right now. Tell Michael.' } };
       const rule = deps.proposals.getStanding(standingId);
       const problem = standingProblem(rule, agentId, mailbox!, { ...input, files: attachPaths });
@@ -3015,16 +3041,20 @@ async function runMailRequest(
       if (partsOut && !partsOut.go) return { status: 409, body: { error: partsOut.error.replace(/^Not sent/, 'Not saved') } };
       return { status: 200, body: await svc.draft(mailbox!, read.length ? { ...input, files: attachments(read) } : input) };
     }
-    if (op === 'propose') {
+    // A send that holds a secret is filed for the owner the way a proposal is,
+    // from Can send too: the one card Can send puts on Needs you.
+    if (op === 'propose' || holds.length) {
       if (!deps.proposals) return { status: 503, body: { error: 'Approvals are not available right now. Tell Michael.' } };
-      if (!input.body.trim()) return { status: 400, body: { error: 'propose needs a "body".' } };
+      if (!input.body.trim()) return { status: 400, body: { error: `${op} needs a "body".` } };
+      if (people && !holds.length) holds = heldKinds([input.subject, ...people.flatMap((x) => [fillBlanks(input.subject, x), fillBlanks(input.body, x)])].join('\n'));
       // Checked before anything is kept: a reply that skips a part is not
       // filed, and the member hears which part (S11). The second time it is
       // filed with that part marked, for the owner to judge (D1).
       const partsOut = people ? null : await checkParts('card', input);
       const marked = partsOut && !partsOut.go && partsOut.forOwner ? partsOut : null;
-      if (partsOut && !partsOut.go && !marked) return { status: 409, body: { error: partsOut.error.replace(/^Not sent/, 'Not proposed') } };
-      const offer = str(body.offer_standing, STANDING_KIND_MAX)?.replace(/\s+/g, ' ').trim();
+      if (partsOut && !partsOut.go && !marked) return { status: 409, body: { error: op === 'send' ? partsOut.error : partsOut.error.replace(/^Not sent/, 'Not proposed') } };
+      // Never offered as a kind to send without asking: it would be held each time.
+      const offer = holds.length ? undefined : str(body.offer_standing, STANDING_KIND_MAX)?.replace(/\s+/g, ' ').trim();
       // A reply's thread is read now and kept on the card: an id that names
       // nothing fails here, while the agent can still search again, instead of
       // after the owner has approved an email that can't go out. A server that
@@ -3053,11 +3083,16 @@ async function runMailRequest(
       }
       let p: MailProposal;
       try {
-        p = deps.proposals.file({ agentId, mailbox: mailbox!, to: input.to, cc: input.cc, subject: input.subject, body: input.body, replyTo: input.replyTo, forward: kept.forward, attachFrom: kept.attachFrom, ...(people ? { people } : {}), ...(files ? { files } : {}), ...(thread ? { thread } : {}), ...(answersLink ? { answers: answersLink } : {}), ...onCard, ...(offer ? { offerStanding: offer } : {}), ...(promises.length ? { promises } : {}), ...(body.offers_times === true ? { offersTimes: true } : {}), ...partsOf(partsOut) });
+        p = deps.proposals.file({ agentId, mailbox: mailbox!, to: input.to, cc: input.cc, subject: input.subject, body: input.body, replyTo: input.replyTo, forward: kept.forward, attachFrom: kept.attachFrom, ...(people ? { people } : {}), ...(files ? { files } : {}), ...(thread ? { thread } : {}), ...(answersLink ? { answers: answersLink } : {}), ...onCard, ...(offer ? { offerStanding: offer } : {}), ...(promises.length ? { promises } : {}), ...(body.offers_times === true ? { offersTimes: true } : {}), ...(holds.length ? { holds } : {}), ...partsOf(partsOut) });
       } catch (e) {
         if (files) deps.outgoing!.drop(files.key);
         throw e;
       } finally { if (files) deps.outgoing!.settled(files.key); }
+      if (op === 'send') {
+        // By kind only, never the value: the office log is committed to git.
+        try { deps.audit?.({ kind: 'mail-held-secret', agentId, mailbox, proposal: p.id, holds }); } catch { /* the filing stands */ }
+        return { status: 200, body: { sent: false, proposal: p.id, state: 'waiting for the owner on Needs you', why: `Not sent: it holds ${heldWords(holds)}, so the owner decides.`, next: `It is on Needs you now. You will get a message when the owner decides; if they approve it, send it with this proposal id. Do not send it another way, and do not repeat what it holds in a message or a note.${marked ? ` ${marked.note}` : ''}` } };
+      }
       return { status: 200, body: { proposal: p.id, state: 'waiting for the owner on Needs you', ...(p.replaces ? { replaced: p.replaces, note: `This replaces your earlier proposal ${p.replaces} for the same email; that id no longer works.` } : {}), next: `Nothing is sent yet. You will get a message when the owner decides: approved (then call send with this proposal id), changes asked, or not sent. Do not send it another way.${marked ? ` ${marked.note}` : ''}` } };
     }
     // A reply goes out only once the check finds every part covered, or after

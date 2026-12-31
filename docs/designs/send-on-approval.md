@@ -49,6 +49,9 @@ with no `sending` reads `send ? 'send' : 'draft'`.
   sends the approved version it stored, never text from the call, so nothing can
   change between the owner's yes and the send.
 - Draft only refuses both and says where the switch is.
+- In every mode an email to someone outside that holds a password or key, a card number, a
+  government ID number or an access code goes on Needs you, Can send included
+  ([outgoing-secrets.md](outgoing-secrets.md), owner 2026-12-31).
 - A `standing` id counts only under Send on approval. Under Can send the email
   goes out as any other send, never checked and never put on Ask me.
 

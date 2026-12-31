@@ -10,6 +10,7 @@
  *
  * Shared by the main process and the renderer: no node or electron imports.
  */
+import type { HeldKind } from './outgoingSecrets';
 import { RESEARCH_ID } from './research';
 import { sendingMode, type SendingMode } from './mailboxes';
 
@@ -219,8 +220,8 @@ export const isPublicMailDomain = (domain: string): boolean => PUBLIC_MAIL.has(d
 
 /** The guests in `emails` who are outside the business: not one of its own
  *  Google accounts or mailboxes, and not at a business domain one of those uses. */
-export function outsideGuests(cfg: Pick<GoogleAccessConfig, 'google' | 'mailboxes'>, emails: readonly string[]): string[] {
-  const own = [...(cfg.google ?? []).map((a) => a.email), ...(cfg.mailboxes ?? []).map((m) => m.address)].filter((e) => typeof e === 'string' && e.includes('@')).map((e) => e.toLowerCase());
+export function outsideGuests(cfg: { google?: ReadonlyArray<{ email?: string }>; mailboxes?: GoogleAccessConfig['mailboxes'] }, emails: readonly string[]): string[] {
+  const own = [...(cfg.google ?? []).map((a) => a.email), ...(cfg.mailboxes ?? []).map((m) => m.address)].filter((e): e is string => typeof e === 'string' && e.includes('@')).map((e) => e.toLowerCase());
   const ownSet = new Set(own);
   const domains = new Set(own.map(domainOf).filter((d) => !isPublicMailDomain(d)));
   return [...new Set(emails.map((e) => e.trim()).filter(Boolean))].filter((e) => !ownSet.has(e.toLowerCase()) && !domains.has(domainOf(e)));
@@ -277,6 +278,11 @@ export interface HeldCalendarChange {
   };
   /** Google emails the guests about it. */
   notify: boolean;
+  /** What the event holds that outside guests get only with the owner's yes
+   *  (outgoingSecrets.ts), by kind and never the value: held on Can send too. */
+  holds?: HeldKind[];
+  /** The event's own words that hold it, when "what" does not show them. */
+  says?: string;
   /** For change: the fields sent to Google on Approve. */
   patch?: Record<string, unknown>;
   /** making while the app makes it, so a second press does nothing. */

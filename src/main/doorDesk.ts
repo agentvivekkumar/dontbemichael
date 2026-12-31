@@ -321,9 +321,10 @@ export class DoorDesk {
       const files = p.files?.items.map((f) => f.name) ?? [];
       const people = (p.people ?? []).flatMap((x) => [x.name, x.line ?? '']);
       const says = [p.subject, p.body, p.approved?.subject, p.approved?.body, p.to, p.cc, ...files, ...people, ...(p.promises ?? [])];
+      // One held for a password, card, ID or code is the owner's to decide.
       // An email it passes on, or files it takes from the mailbox, hold words
       // nobody here has read.
-      add(p.agentId, !!p.forward || !!p.attachFrom?.length || aboutMoney(...says) || looksSuspicious(...says) || this.deps.suspectMail(p), () => mailNeed(p, files));
+      add(p.agentId, !!p.holds?.length || !!p.forward || !!p.attachFrom?.length || aboutMoney(...says) || looksSuspicious(...says) || this.deps.suspectMail(p), () => mailNeed(p, files));
     }
     for (const h of this.deps.github()) {
       const input = textIn(h.input);
@@ -338,7 +339,7 @@ export class DoorDesk {
     }
     for (const h of this.deps.calendar()) {
       const says = [h.title, h.what.title, h.what.description, h.what.location];
-      add(h.agentId, aboutMoney(...says) || looksSuspicious(...says), () => calendarNeed(h));
+      add(h.agentId, !!h.holds?.length || aboutMoney(...says) || looksSuspicious(...says), () => calendarNeed(h));
     }
     for (const a of this.deps.commands()) {
       // Outside an agent's own limits it could reach other areas.

@@ -172,7 +172,12 @@ moving, and brings you only the decisions that need you.
   encrypted port to use instead.
 - Give each team member the one mailbox that fits its job: the Admin watches the CEO's inbox,
   Support answers support@, Sales follows up from sales@. One team member per mailbox.
-- Choose Can send, Send on approval or Draft only for each one; a newly added mailbox starts on Send on approval. Send on approval puts each email on Needs you to edit and approve; the team member then sends exactly what you approved. Can send never puts an email on Needs you, and moving a team member to it hands back the emails still waiting there, unless it sends only from a mailbox nobody on the team watches right now. A team member can't reach a mailbox you didn't give it.
+- Choose Can send, Send on approval or Draft only for each one; a newly added mailbox starts on Send on approval. Send on approval puts each email on Needs you to edit and approve; the team member then sends exactly what you approved. Can send puts no email on Needs you, except one that holds a secret (below), and moving a team member to it hands back the emails still waiting there, unless it sends only from a mailbox nobody on the team watches right now. A team member can't reach a mailbox you didn't give it.
+- Secrets don't leave by email on their own. An email, reply or invite to someone outside the
+  business that holds a password or key, a card number, a government ID number or an access code
+  waits on Needs you, whatever the team member's Sending says, and the card says what it holds.
+  Invoices with your bank details, ordinary links and a meeting's own passcode go as before.
+  Attachments and forwarded originals are not read.
 - The same new email to several people, such as an intro to each lead, comes as one card. You
   edit the text once, take off anyone it should not go to, preview it for any one person, and
   approve it once. Each person then gets their own email with their name and their own line.
@@ -347,7 +352,8 @@ moving, and brings you only the decisions that need you.
   a copy over a minute old. Otherwise read on your computer about every 15 minutes, never stored,
   never counted in Needs you.
 - Calendar guests outside the business follow the member's email Sending choice, since guests see
-  an event's title, place and notes. Can send invites them as asked. Send on approval makes the
+  an event's title, place and notes. Can send invites them as asked, unless the event holds a
+  password, card, ID or access code, which waits for you. Send on approval makes the
   event without them and holds the invite for you on Needs you; Draft only, or no email,
   makes it without them and the member tells Michael. Changing what outside guests see,
   emailing them about an event or cancelling it with a notice waits the same way. The card shows

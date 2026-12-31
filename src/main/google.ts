@@ -16,6 +16,7 @@ import {
   GOOGLE_SERVICES, GOOGLE_TOOLS, googleAccess, guestSending, outsideGuests, googleToolsJustAttached, secretRefForGoogle, servicesFromScopes, withoutAccount,
   type GoogleAccessConfig, type GoogleAccount, type GoogleLevel, type GoogleService, type HeldCalendarChange, type HeldEventNow
 } from '../shared/google';
+import { heldKinds, heldWords, newHeldKinds, type HeldKind } from '../shared/outgoingSecrets';
 import { FLAGGED_NOTE, UNTRUSTED_NOTE, flagInstructionLike } from '../shared/untrustedText';
 import { GoogleAuthError, type GoogleTokens } from './googleAuth';
 import { randomUUID } from 'node:crypto';
@@ -251,6 +252,17 @@ function seriesBody(p: Record<string, unknown>, b: Record<string, unknown>, cur:
   return undefined;
 }
 
+/** What a guest reads on an event: its title, place and notes. */
+type EventWords = Pick<GEvent, 'summary' | 'location' | 'description'>;
+const wordsOf = (e: EventWords | undefined): string => [e?.summary, e?.location, e?.description].filter(Boolean).join('\n');
+
+/** The event's own place and notes for a card whose title and "what" don't
+ *  show what it holds: the owner reads what the guests would. */
+function heldWordsShown(e: EventWords, title: string, shown: HeldCalendarChange['what']): string | undefined {
+  if (!newHeldKinds(wordsOf(e), [title, shown.title, shown.location, shown.description].filter(Boolean).join('\n')).length) return undefined;
+  return [shown.location === undefined && e.location, shown.description === undefined && e.description].filter(Boolean).join('\n') || undefined;
+}
+
 /** Google mail goes to attendees only when the member asks for it. */
 const sendUpdates = (b: Record<string, unknown>): string => (b.notify_attendees === true ? 'all' : 'none');
 
@@ -356,7 +368,12 @@ export async function handleGoogleRequest(deps: GoogleRequestDeps, agentId: stri
           if (e.error) return { status: 400, body: { error: e.error } };
           const asked = ((e.body!.attendees as Array<{ email: string }> | undefined) ?? []).map((a) => a.email);
           const mode = guestSending(cfg, agentId);
-          const held = mode === 'send' ? [] : outsideGuests(cfg, asked);
+          const outside = outsideGuests(cfg, asked);
+          // A password, card, ID or code in it needs the owner's yes before
+          // outside guests see it, on Can send too (outgoing-secrets.md).
+          const words = e.body as EventWords;
+          const holds = outside.length ? heldKinds(wordsOf(words)) : [];
+          const held = mode === 'send' && !holds.length ? [] : outside;
           if (held.length) {
             const kept = asked.filter((x) => !held.includes(x));
             if (kept.length) e.body!.attendees = kept.map((email) => ({ email })); else delete e.body!.attendees;
@@ -366,11 +383,13 @@ export async function handleGoogleRequest(deps: GoogleRequestDeps, agentId: stri
           const out: Record<string, unknown> = { account: acct.email, created: { id: r?.id, link: r?.htmlLink, ...(e.body!.recurrence ? { whole_series: true, recurrence: r?.recurrence ?? e.body!.recurrence } : {}), ...meetOf(r, body.add_meet_link === true) }, attendees_told: toldSome };
           if (held.length) {
             out.guests_not_invited = held;
-            if (mode === 'approval') {
-              const kept = !!r?.id && hold(deps, { agentId, accountId: acct.id, account: acct.email, calendarId: calRaw, eventId: r.id, title: String(e.body!.summary ?? ''), ...(r.htmlLink ? { link: r.htmlLink } : {}), event: eventNow({ start: e.body!.start as GEvent['start'], end: e.body!.end as GEvent['end'], location: e.body!.location as string | undefined, recurrence: e.body!.recurrence as string[] | undefined, ...r }), kind: 'invite', what: { invite: held }, notify: sendUpdates(body) === 'all' });
+            if (mode !== 'draft') {
+              const says = holds.length ? heldWordsShown(words, words.summary ?? '', {}) : undefined;
+              const kept = !!r?.id && hold(deps, { agentId, accountId: acct.id, account: acct.email, calendarId: calRaw, eventId: r.id, title: String(e.body!.summary ?? ''), ...(r.htmlLink ? { link: r.htmlLink } : {}), event: eventNow({ start: e.body!.start as GEvent['start'], end: e.body!.end as GEvent['end'], location: e.body!.location as string | undefined, recurrence: e.body!.recurrence as string[] | undefined, ...r }), kind: 'invite', what: { invite: held }, notify: sendUpdates(body) === 'all', ...(holds.length ? { holds } : {}), ...(says ? { says } : {}) });
+              const cause = holds.length ? `The event holds ${heldWords(holds)}` : 'Your email is set to Send on approval';
               out.why = kept
-                ? 'Your email is set to Send on approval, so people outside the business were not invited yet. The owner has the invite on Needs you; if they approve, the app invites them and tells you. Do not invite them another way.'
-                : 'Your email is set to Send on approval, so people outside the business were not invited. Tell Michael who should be invited; the card for the owner could not be made, so do not invite them another way.';
+                ? `${cause}, so people outside the business were not invited yet. The owner has the invite on Needs you; if they approve, the app invites them and tells you. Do not invite them another way.`
+                : `${cause}, so people outside the business were not invited. Tell Michael who should be invited; the card for the owner could not be made, so do not invite them another way.`;
             } else out.why = 'Your email is set to Draft only, so people outside the business were not invited. Tell Michael who should be invited; do not invite them another way.';
           }
           return { status: 200, body: out };
@@ -388,7 +407,8 @@ export async function handleGoogleRequest(deps: GoogleRequestDeps, agentId: stri
           const no = seriesBody(e.body!, body, cur, on.slot);
           if (no) return { status: 400, body: { error: no } };
           const wording = e.body!.summary !== undefined || e.body!.description !== undefined || e.body!.location !== undefined || e.body!.recurrence !== undefined;
-          if (mode !== 'send' && (e.body!.attendees || wording || sendUpdates(body) === 'all')) {
+          const holds = heldForGuests(cfg, cur, e.body!);
+          if ((mode !== 'send' || holds.length) && (e.body!.attendees || wording || sendUpdates(body) === 'all')) {
             // Guests see the event's words on their own calendars: a change that
             // adds outside guests, rewrites what they see or emails them is sending.
             const had = (cur?.attendees ?? []).map((a) => a.email ?? '').filter(Boolean);
@@ -396,8 +416,8 @@ export async function handleGoogleRequest(deps: GoogleRequestDeps, agentId: stri
             const added = outsideGuests(cfg, after.filter((x) => !had.some((h) => h.toLowerCase() === x.toLowerCase())));
             const outsideAfter = outsideGuests(cfg, after);
             const removedOutside = outsideGuests(cfg, had.filter((h) => !after.some((x) => x.toLowerCase() === h.toLowerCase())));
-            if (added.length || (outsideAfter.length && (wording || sendUpdates(body) === 'all')) || (removedOutside.length && sendUpdates(body) === 'all')) {
-              if (mode === 'approval') {
+            if (holds.length || added.length || (outsideAfter.length && (wording || sendUpdates(body) === 'all')) || (removedOutside.length && sendUpdates(body) === 'all')) {
+              if (mode !== 'draft') {
                 const p = e.body!;
                 const addedAll = after.filter((x) => !had.some((h) => h.toLowerCase() === x.toLowerCase()));
                 const removedAll = had.filter((h) => !after.some((x) => x.toLowerCase() === h.toLowerCase()));
@@ -409,8 +429,9 @@ export async function handleGoogleRequest(deps: GoogleRequestDeps, agentId: stri
                   ...(addedAll.length ? { invite: addedAll } : {}), ...(removedAll.length ? { remove: removedAll } : {}), ...(p.conferenceData ? { meet: true } : {}),
                   ...(p.recurrence ? { recurrence: p.recurrence as string[] } : {})
                 };
-                if (!hold(deps, { agentId, accountId: acct.id, account: acct.email, calendarId: calRaw, eventId: target, title: String(cur?.summary ?? ''), ...(cur?.htmlLink ? { link: cur.htmlLink } : {}), event: eventNow(cur), kind: 'change', what, notify: sendUpdates(body) === 'all', patch: p })) return { status: 409, body: { error: 'This change reaches people outside the business and needs the owner, but the card could not be made. Nothing was changed. Tell Michael what should change.' } };
-                return { status: 200, body: { account: acct.email, changed: false, waiting_for_owner: true, why: 'This event has or would get guests outside the business, and your email is set to Send on approval, so nothing was changed yet. The owner has this exact change on Needs you; if they approve, the app makes it and tells you. Do not make the change another way.' } };
+                const says = holds.length ? heldWordsShown({ ...cur, ...(p as EventWords) }, cur?.summary ?? '', what) : undefined;
+                if (!hold(deps, { agentId, accountId: acct.id, account: acct.email, calendarId: calRaw, eventId: target, title: String(cur?.summary ?? ''), ...(cur?.htmlLink ? { link: cur.htmlLink } : {}), event: eventNow(cur), kind: 'change', what, notify: sendUpdates(body) === 'all', ...(holds.length ? { holds } : {}), ...(says ? { says } : {}), patch: p })) return { status: 409, body: { error: 'This change reaches people outside the business and needs the owner, but the card could not be made. Nothing was changed. Tell Michael what should change.' } };
+                return { status: 200, body: { account: acct.email, changed: false, waiting_for_owner: true, why: `This event has or would get guests outside the business, and ${holds.length ? `it holds ${heldWords(holds)}` : 'your email is set to Send on approval'}, so nothing was changed yet. The owner has this exact change on Needs you; if they approve, the app makes it and tells you. Do not make the change another way.` } };
               }
               return { status: 403, body: { error: 'This event has or would get guests outside the business, and your email is set to Draft only, so you cannot change what they see or invite them. Nothing was changed. Tell Michael what should change.' } };
             }
@@ -518,6 +539,17 @@ export async function handleGoogleRequest(deps: GoogleRequestDeps, agentId: stri
   }
 }
 
+/** What a change would show guests outside the business for the first time: a
+ *  new guest sees the whole event, one already on it sees the changed words. */
+function heldForGuests(cfg: GoogleAccessConfig, cur: GEvent | undefined, p: Record<string, unknown>): HeldKind[] {
+  const had = (cur?.attendees ?? []).map((a) => (a.email ?? '').toLowerCase()).filter(Boolean);
+  const after = p.attendees ? (p.attendees as Array<{ email: string }>).map((a) => a.email) : had;
+  const outside = outsideGuests(cfg, after);
+  if (!outside.length) return [];
+  const then = wordsOf({ ...cur, ...(p as EventWords) });
+  return outside.some((a) => !had.includes(a.toLowerCase())) ? heldKinds(then) : newHeldKinds(then, wordsOf(cur));
+}
+
 /** Holds a calendar change for the owner; false when it could not be kept. */
 function hold(deps: GoogleRequestDeps, h: Omit<HeldCalendarChange, 'id' | 'state' | 'created'>): boolean {
   try { return deps.hold?.(h) === true; } catch { return false; }
@@ -558,6 +590,13 @@ export async function makeHeldCalendarChange(deps: GoogleRequestDeps, h: HeldCal
       try { cur = await api(deps, h.accountId, at) as GEvent; } catch (e) { if (!(h.kind === 'cancel' && e instanceof GoogleApiError && (e.status === 404 || e.status === 410))) throw e; }
       if (h.kind !== 'cancel' && cur?.status === 'cancelled') return { ok: false, reason: 'This event has been cancelled since this card came up, so nothing was sent. You can close the card.' };
       const now = eventNow(cur);
+      // Its words can have changed since too: guests never get a password,
+      // card, ID or code the card did not show.
+      if (h.kind !== 'cancel' && cur) {
+        const shown = [h.title, h.what.title, h.what.location, h.what.description, h.says, h.event?.location].filter(Boolean).join('\n');
+        const unseen = h.what.invite?.length ? newHeldKinds(wordsOf({ ...cur, ...(h.patch as EventWords | undefined) }), shown) : [];
+        if (unseen.length) return { ok: false, reason: `The event now holds ${heldWords(unseen)} that this card does not show, so nothing was sent. Choose Don't change, or Ask for changes.` };
+      }
       if (h.event?.start && now.start && cur?.status !== 'cancelled' && !sameTime(h.event, now)) return { ok: false, reason: 'The event moved after this card came up. The card now shows its new time. Check it and approve again.', event: now };
     }
     if (h.kind === 'cancel') {

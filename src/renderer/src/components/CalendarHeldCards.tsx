@@ -8,6 +8,8 @@ import type { MemberLook } from './askMeFilter';
 import { DeptTag } from './MemberDept';
 import { ALWAYS_OPEN, FoldBody, FoldHeader, foldCardClass, foldCardStyle, type FoldControl } from './AskCardFold';
 import { GrowingTextarea } from './GrowingTextarea';
+import { HoldsLine } from './HoldsLine';
+import { blankHeld } from '@shared/outgoingSecrets';
 import { PixelButton } from './PixelButton';
 
 /**
@@ -157,6 +159,7 @@ function HeldCard({ h, refresh, look: lk, hide, fold: f }: { h: HeldCalendarChan
     ...(w.title !== undefined ? [[t('calendarHeld.title'), w.title] as [string, string]] : []),
     ...(w.location !== undefined ? [[t('calendarHeld.place'), w.location] as [string, string]] : []),
     ...(w.description !== undefined ? [[t('calendarHeld.notes'), w.description] as [string, string]] : []),
+    ...(h.says ? [[t('calendarHeld.says'), h.says] as [string, string]] : []),
     ...(w.invite?.length ? [[t('calendarHeld.invite'), w.invite.join(', ')] as [string, string]] : []),
     ...(w.remove?.length ? [[t('calendarHeld.remove'), w.remove.join(', ')] as [string, string]] : [])
   ];
@@ -176,13 +179,14 @@ function HeldCard({ h, refresh, look: lk, hide, fold: f }: { h: HeldCalendarChan
       className={foldCardClass(f.open)}
       style={foldCardStyle(f.open, hide)}
     >
-      <FoldHeader open={f.open} toggle={f.toggle} summary={<>{isolate(h.title || h.account)}{when ? <><br />{when}</> : null}</>} title={
+      <FoldHeader open={f.open} toggle={f.toggle} summary={<>{isolate(blankHeld(h.title) || h.account)}{when ? <><br />{when}</> : null}</>} title={
         <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12.5, fontWeight: 600, lineHeight: '17px', color: 'var(--cth-ink)' }}>
           <AgentAvatar id={h.agentId} name={name} size={17} />
           <span>{title}<DeptTag dept={lk?.dept} /></span>
         </div>
       } />
       <FoldBody open={f.open} pin={f.pin}>
+        <HoldsLine words="calendarHeld.holds" kinds={h.holds} />
         <div style={meta}>
           <span style={label}>{t('calendarHeld.event')}</span>
           <span style={{ ...value, fontWeight: 600, color: 'var(--cth-ink)' }} dir="auto">{h.title}</span>
