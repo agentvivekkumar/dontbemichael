@@ -127,12 +127,15 @@ export class Kpis {
         else wrong.push(`${w.why}.`);
       }
       for (const id of remove) if (typeof id === 'string') for (const t of ['kpi_facts', 'kpi_readings']) o.db.prepare(`DELETE FROM ${t} WHERE office = ? AND keeper = ? AND rid = ?`).run(o.office, from, id.trim());
+      // Two sent together under two ids are two: only what an earlier message
+      // brought can be the same one again, and each of those only once.
+      const spoken = new Set(facts.map((raw) => String((raw as { id?: unknown } | null)?.id ?? '').trim()));
       facts.forEach((raw, i) => {
         const r = readFact(raw, by, this.today());
         if (!r.ok) { wrong.push(`Fact ${this.which(raw, i)}: ${r.why}.`); return; }
         const fact = this.kindFor(o, r.value, from, fresh);
-        const same = this.sameOne(o, from, fact);
-        if (same) { known.set(fact.id, same); fact.id = same; }
+        const same = this.sameOne(o, from, fact, spoken);
+        if (same) { spoken.add(same); known.set(fact.id, same); fact.id = same; }
         const twin = (raw as { new?: unknown }).new === true ? null : this.twin(o, from, fact);
         if (twin && this.d.personOf(twin.keeper) === this.d.personOf(from) && this.keeps(from, fact.kind) && !this.keeps(twin.keeper, fact.kind)) {
           // Whoever does this work keeps it: a sale Finance wrote down gives way
@@ -222,10 +225,11 @@ export class Kpis {
   /** The id a member's email, meeting or invitation already has here, when it
    *  comes under another one: the same day and name, or for answered ones sent
    *  together, the same two days. */
-  private sameOne(o: { db: Database.Database; office: string }, from: string, f: Fact): string | null {
+  private sameOne(o: { db: Database.Database; office: string }, from: string, f: Fact, spoken: ReadonlySet<string>): string | null {
     if (!NO_ROW_KINDS.has(f.kind) || this.fact(o, from, f.id)) return null;
     const rows = o.db.prepare('SELECT * FROM kpi_facts WHERE office = ? AND keeper = ? AND kind = ? AND day = ?').all(o.office, from, f.kind, f.on) as FactRow[];
-    return rows.find((r) => (f.who ? !!r.who && nameKey(r.who) === nameKey(f.who) : !r.who && r.ended === (f.end ?? null) && r.qty !== null && f.count !== undefined))?.rid ?? null;
+    const same = rows.filter((r) => !spoken.has(r.rid) && (f.who ? !!r.who && nameKey(r.who) === nameKey(f.who) : !r.who && r.ended === (f.end ?? null) && r.qty !== null && f.count !== undefined));
+    return (same.find((r) => r.what && f.what && nameKey(r.what) === nameKey(f.what)) ?? same[0])?.rid ?? null;
   }
   /** The last day whose answered emails it sent as counts. */
   private answeredTo(id: string): string | null {

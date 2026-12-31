@@ -47,6 +47,7 @@ test('the notes the app writes carry the rule themselves, for members started be
 test('what to follow comes from the member\'s own job, and a mailbox or calendar is no reason to send nothing', () => {
   const b = R.watchNote(['front-desk'], 'Michael').body;
   for (const re of [/your own job description/, /not by your title/, /no reason to send nothing/, /a start, not a limit/, /"email" \(front-desk\)/, /"meeting" \(front-desk\)/, /"watch": \[\]/]) assert.match(b, re);
+  assert.match(b, /never counting one you sent by name/); assert.match(R.weeklyNote(['front-desk'], [], 'Michael', null, ['email'], [], '2026-12-30').body, /leave it out of the counts/);
   assert.match(R.watchNote(['finance'], 'Michael').body, /cash in the bank/); assert.doesNotMatch(b, /cash in the bank/);
   assert.match(R.kpiMemberRule('Michael'), /An email from a person that has to wait for your answer/);
 });

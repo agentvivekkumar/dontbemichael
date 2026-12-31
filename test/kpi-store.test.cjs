@@ -279,6 +279,20 @@ test('an email or a meeting sent again under another id is the same one, and wha
   assert.equal(kpis.page('ben', 'quarter').sections[0].cards.find((c) => c.shape === 'total').value, 2);
 });
 
+test('two emails from one person on one day are two, also when both come again under other ids', (t) => {
+  const { s, kpis } = setup(t);
+  s.team.ada = ['front-desk'];
+  const mail = (id, what, more = {}) => ({ id, kind: 'email', on: '2026-12-24', who: 'Brad Hay', what, state: 'open', ...more });
+  const n = () => kpis.page('ada', 'quarter').sections[0].cards.find((c) => c.shape === 'open' && c.kind === 'email')?.n;
+  kpis.handle('ada', { facts: [mail('a', 'partner offer'), mail('b', 'outreach offer')] });
+  assert.equal(n(), 2);
+  kpis.handle('ada', { facts: [mail('x', 'outreach offer'), mail('y', 'partner offer')] });
+  assert.equal(n(), 2);
+  kpis.handle('ada', { facts: [mail('z', 'outreach offer', { state: 'done', end: '2026-12-31' })] });
+  assert.equal(n(), 1);
+  assert.equal(kpis.page('ada', 'quarter').sections[0].cards.find((c) => c.shape === 'open').rows[0].more, 'partner offer');
+});
+
 test('a fact sent through the hive reaches the writer, never the mail, and only a problem is answered', async (t) => {
   const { HiveManager } = loadTs('src/main/hive.ts');
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'md-kpi-hive-'));

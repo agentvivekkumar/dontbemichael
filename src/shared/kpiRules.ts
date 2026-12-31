@@ -79,7 +79,7 @@ export function weeklyNote(works: readonly Work[], systems: readonly string[], m
       'The weekly update of the KPIs tab. The app still has everything you sent "kpi" before, so never send it all again: send only what is new, changed or was left out' + (heard ? ` since ${heard}, the day it last heard from you` : ' since the last time') + ', with the same ids.',
       ...(watch.length ? [`You follow: ${watch.join(', ')}. Look at each one where its facts are, your own record, the mailbox, the calendar or a connected system: close what is no longer open, and add what opened or lies ahead. When one of them no longer fits your work, or another matters more, send the whole "watch" list again.`] : []),
       ...stillOpen(open),
-      ...(answeredTo ? [`The app has the answered emails, as counts, up to ${answeredTo}. Send the ones answered after that day only, and never the earlier ones again.`] : []),
+      ...(answeredTo ? [`The app has the answered emails, as counts, up to ${answeredTo}. Send the ones answered after that day only, and never the earlier ones again. One you sent by name, such as an open one you close now, is already counted: leave it out of the counts.`] : []),
       ...(systems.length ? [`Read ${systems.join(' and ')} again and send new readings for this month and the last one, totals only.`] : []),
       'Then look at your facts of the last weeks. If they show something new that the owner would want to know, send one learned note; if there is one thing the owner could do about it, one tip. Rest each on the facts behind it. Send none when there is nothing new: that is the usual answer.',
       HOW(works),
