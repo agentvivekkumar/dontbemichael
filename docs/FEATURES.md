@@ -495,6 +495,8 @@ moving, and brings you only the decisions that need you.
     something you can do, and what the team learned. A chart that adds nothing is left out. Hide any
     KPI. An office with less than three months to show gets its growth week by week, new customers
     included. It only shows: no cards, no alerts, and nobody asks you for a missing number.
+  - While a member's earlier work is not in yet, the page says so. Members are asked one after another,
+    the one whose page is open first.
   - The app keeps it up to date once a week ("Update the KPIs" in Schedules, on by default), and
     each member decides once, from its own job, what is worth following, then sends what it already
     has. New hires do the same, and so does anyone whose work changes. A member's page says what it

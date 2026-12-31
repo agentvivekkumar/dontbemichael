@@ -19,7 +19,7 @@ export interface StoredReading extends Reading { keeper: string; at: number }
 export interface StoredNote { id: number; keeper: string; type: 'learned' | 'tip'; work: Work; title: string; text: string; at: number; /** Names behind it. */ behind: string[] }
 
 export interface Money { amount: number; currency: string }
-export interface Row { name: string; more?: string; days?: number; money?: Money; day?: string; to?: string; late?: boolean }
+export interface Row { name: string; more?: string; /** How many it stands for, when more than one. */ n?: number; days?: number; money?: Money; day?: string; to?: string; late?: boolean }
 
 interface Base {
   /** What Hide remembers: the kind and the question. */
@@ -33,8 +33,8 @@ interface Base {
 /** `weekly` beside them: weeks, because there are too few months yet. */
 export type Columns = Array<Span & { value: number | null; hot: boolean }>;
 export type KpiCard = Base & (
-  | { shape: 'total'; unit: 'money' | 'count'; value: number; currency?: string; also?: number; before?: number; span?: Span; columns?: Columns; weekly?: boolean; /** Of one. */ average?: number; second?: { kind: string; value: number; currency: string } }
-  | { shape: 'open'; n: number; money?: Money; late: number; rows: Row[] }
+  | { shape: 'total'; unit: 'money' | 'count'; value: number; currency?: string; also?: number; before?: number; span?: Span; /** The first day there is anything for, when that is well into the period and no columns show it. */ since?: string; columns?: Columns; weekly?: boolean; /** Of one. */ average?: number; second?: { kind: string; value: number; currency: string } }
+  | { shape: 'open'; n: number; /** Those without a row here. */ more: number; money?: Money; late: number; rows: Row[] }
   | { shape: 'outcome'; yes: number; no: number; yesMoney?: Money; noMoney?: Money; yesNames: string[]; noNames: string[] }
   | { shape: 'top'; parts: Array<{ name: string; value: number }>; others: { n: number; value: number }; unit: 'money' | 'count'; currency?: string; total: number }
   | { shape: 'rhythm'; late: number; rows: Array<{ name: string; usual: number; since: number; late: boolean }> }
@@ -55,7 +55,7 @@ export type KpiShape = KpiCard['shape'];
 export interface KpiNeed { kind: string; field: 'who' | 'what' | 'why' | 'due' | 'end' | 'amount'; n: number; of: number }
 export interface KpiSection { work: Work; cards: KpiCard[]; learned: StoredNote[]; tips: StoredNote[] }
 export interface KpiSources { told: boolean; toldBy: string[]; work: boolean; systems: Array<{ name: string; day: string }> }
-export interface KpiPage { period: KpiPeriod; span: Span; sections: KpiSection[]; needs: KpiNeed[]; hidden: Array<{ id: string; kind: string; shape: KpiShape }>; sources: KpiSources; updatedAt: number | null; /** Something is recorded, only not in this period. */ elsewhere: boolean; /** What this member follows and has nothing recorded for yet. */ watching?: string[]; /** Someone who only looks: no "Update now". */ readOnly?: true }
+export interface KpiPage { /** Members whose earlier work is not in yet: their numbers are not whole. */ collecting?: string[]; period: KpiPeriod; span: Span; sections: KpiSection[]; needs: KpiNeed[]; hidden: Array<{ id: string; kind: string; shape: KpiShape }>; sources: KpiSources; updatedAt: number | null; /** Something is recorded, only not in this period. */ elsewhere: boolean; /** What this member follows and has nothing recorded for yet. */ watching?: string[]; /** Someone who only looks: no "Update now". */ readOnly?: true }
 
 export interface CountInput {
   facts: readonly StoredFact[];
@@ -92,6 +92,7 @@ const byName = <T extends { name: string }>(rows: Array<T & { value: number }>):
 /** One kind, in one kind of work, as the counting needs it. */
 class Kind {
   constructor(readonly kind: string, readonly work: Work, readonly facts: StoredFact[], readonly readings: StoredReading[], private readonly i: Required<Pick<CountInput, 'today' | 'period' | 'yearStarts'>> & { currency?: string }) {}
+  of(facts: StoredFact[]): Kind { return new Kind(this.kind, this.work, facts, this.readings, this.i); }
   get today(): string { return this.i.today; }
   get period(): KpiPeriod { return this.i.period; }
   span(back = 0): Span { return kpiSpan(this.i.period, this.i.today, this.i.yearStarts, back); }
@@ -187,15 +188,20 @@ const total = (k: Kind): Made => {
   const before = k.span(1);
   // Only when the records go back to its start: half a quarter would look like a jump.
   const was = !span && daysBetween(before.from, first) <= 7 ? pick(before) : null;
+  const cols = span ? {} : columns(k, pick), from = k.span().from;
   return {
     ...base(k, 'total', used.facts.length + used.readings.length, used.money.slice(1)), shape: 'total', unit, value,
     ...(currency !== undefined ? { currency } : {}), ...(unit === 'money' && used.count !== null && used.count > 1 ? { also: used.count } : {}),
     ...(k.kind === 'sale' && unit === 'money' && (used.count ?? 0) >= 5 ? { average: Math.round((value / used.count!) * 100) / 100 } : {}),
-    ...(was !== null ? { before: was } : {}), ...(span ? { span } : columns(k, pick))
+    ...(was !== null ? { before: was } : {}), ...(span ? { span } : cols),
+    ...(!span && !cols.columns && k.period !== 'week' && daysBetween(from, first) > 7 && first <= k.today ? { since: first } : {})
   };
 };
 
 const row = (k: Kind, f: StoredFact, days: number, late: boolean): Row => ({ name: label(f), days, late, ...(f.who && (f.what ?? f.why) ? { more: f.what ?? f.why } : {}), ...(f.amount !== undefined ? { money: { amount: f.amount, currency: k.cur(f) } } : {}), ...(f.due ? { day: f.due } : {}) });
+
+/** One fact may stand for several of the same. */
+const many = (fs: readonly StoredFact[]): number => fs.reduce((n, f) => n + Math.max(1, Math.round(f.count ?? 1)), 0);
 
 /** What waits now, and since when. */
 const open: Maker = (k) => {
@@ -203,9 +209,10 @@ const open: Maker = (k) => {
   if (!rows.length) return null;
   const late = (f: StoredFact): boolean => !!f.due && f.due < k.today;
   const money = k.money(rows);
-  const all = rows.map((f) => row(k, f, daysBetween(late(f) ? f.due! : f.on, k.today), late(f))).filter((r) => r.name)
-    .sort((a, b) => Number(b.late) - Number(a.late) || (b.days ?? 0) - (a.days ?? 0));
-  return { ...base(k, 'open', rows.length, money.slice(1)), shape: 'open', n: rows.length, ...(money[0] ? { money: money[0] } : {}), late: rows.filter(late).length, rows: all.slice(0, ROWS) };
+  const all = rows.map((f) => ({ f, r: { ...row(k, f, daysBetween(late(f) ? f.due! : f.on, k.today), late(f)), ...(many([f]) > 1 ? { n: many([f]) } : {}) } })).filter((x) => x.r.name)
+    .sort((a, b) => Number(b.r.late) - Number(a.r.late) || (b.r.days ?? 0) - (a.r.days ?? 0));
+  const shown = all.slice(0, ROWS);
+  return { ...base(k, 'open', rows.length, money.slice(1)), shape: 'open', n: many(rows), more: many(rows) - many(shown.map((x) => x.f)), ...(money[0] ? { money: money[0] } : {}), late: rows.filter(late).length, rows: shown.map((x) => x.r) };
 };
 
 const names = (fs: StoredFact[]): string[] => [...new Map(fs.map(label).filter(Boolean).map((n) => [nameKey(n), n])).values()].slice(0, 8);
@@ -360,6 +367,10 @@ const again: Maker = (k) => {
   return rows.length ? { ...base(k, 'again', rows.reduce((a, r) => a + r.n, 0)), shape: 'again', rows: rows.slice(0, ROWS).map((r) => ({ name: r.name, n: r.n })) } : null;
 };
 
+/** How many checks took place. Not how many things were looked at: only some
+ *  reports say, and adding those to rounds of one would mean nothing. */
+const looked: Maker = (k) => total(k.of(k.facts.filter((f) => f.state !== 'lost').map(({ count: _count, ...f }) => f)));
+
 /** The questions each kind answers, the first as its main number when it can be. */
 const LIST: Record<string, Maker[]> = {
   sale: [total, rhythm, returning, top('who'), top('what')],
@@ -367,6 +378,8 @@ const LIST: Record<string, Maker[]> = {
   deal: [open, outcome('won', 'lost'), by('why', 3, (f) => f.state === 'lost'), time],
   plan: [running],
   lead: [total, by('what', 4), outcome('won', 'lost')],
+  post: [total, by('what'), dates('on')],
+  draft: [open, time],
   campaign: [by('what', 2)],
   'money in': [total, top('who')],
   'money out': [total, top('what')],
@@ -376,6 +389,7 @@ const LIST: Record<string, Maker[]> = {
   request: [open, by('what'), time, total],
   complaint: [], praise: [],
   customer: [running, by('why', 3, (f) => !!f.end)],
+  project: [open, onTime, dates('due')],
   'customer at risk': [open, by('why', 3)],
   contact: [since],
   email: [open, time],
@@ -384,9 +398,12 @@ const LIST: Record<string, Maker[]> = {
   booking: [total, dates('on'), kept],
   'time off': [away],
   'job opening': [open, time],
+  'job application': [open, total, by('what'), time],
   leaver: [total],
   'open shift': [dates('on')],
   problem: [open, again, time, total],
+  improvement: [total],
+  'security risk': [open, total, by('what'), time],
   'two step login': [share], 'computer up to date': [share],
   'backup test': [latest],
   'access review': [latest],
@@ -397,6 +414,8 @@ const LIST: Record<string, Maker[]> = {
   delivery: [onTime, dates('due')],
   waste: [total, by('why', 4)],
   redo: [total, by('why', 4), again],
+  mistake: [total, open, by('what'), time],
+  'quality check': [looked, kept],
   'safety check': [kept],
   'price change': [total, top('who')],
   renewal: [dates('due')], license: [dates('due')], duty: [dates('due')],

@@ -123,7 +123,7 @@ that, and what a KPI is about never matters (R10). There is no new setting.
 | B2 | Michael | Hands on news for someone's record from members | Also hands on facts the owner mentions in passing, such as a sale, without being asked. The same for an employee, about an area they run: he treats their message as work for the member who keeps that record, and the app hands it over in their own words. Their word is enough, and the fact says who told it |
 | B3 | Michael, when nobody's role covers it | Raises a card: hire, or extend a role | For a plain fact, sends it to the app himself and raises no card. Real work nobody covers still gets the card |
 | B4 | Every member that keeps such facts | Nothing | Once a week: checks its facts against its record, reads its connected systems again, and writes learned lines and a tip if there is one |
-| B5 | Every member except Research, once, a new hire from its second day, and again when the work it handles changes | Nothing | Decides from its own job description and what it really does which things the owner would ask about, and tells the app. Then sends what already exists: from its record, and from the mailbox, calendar or connected system it works in every day |
+| B5 | Every member except Research, once, a new hire from its second day, and again when the work it handles changes | Nothing | Decides from its own job description and what it really does which things the owner would ask about, and tells the app. Then sends what already exists: from its record, and from the mailbox, calendar or connected system it works in every day. After its first answer the app shows it what arrived, by month, and asks once whether that is everything. It opens the months it left out, sends what is missing, and then says it is whole. Until then the page says the numbers are not complete |
 | B8 | Members that work in a mailbox or a calendar | Tell the app nothing about them | Send one small fact for an email that waits for an answer, a meeting ahead and an invitation with no answer: who, a few words, the day, never the text. What is past goes as counts |
 | B6 | Members with several jobs | Asked the foundations questions of one job | Asked those of every job they do |
 | B7 | Everyone | | Nobody ever asks the owner or an employee for a KPI fact. A gap shows only on the tab |
@@ -147,7 +147,10 @@ say so.
 - The weekly note names what the member follows and what the app still holds as open, with the ids, so it is
   closed under the same id. An email, meeting or invitation sent again under another id is the same one:
   they have no row with an id of their own.
-- One member is asked every ten minutes, never all at once. A job edited twice in a day is asked about once.
+- One member is asked at a time: the next one a minute after the one before has answered, or after ten minutes without an answer. The time is counted from what the app kept, so closing and opening the office never starts it over. The member whose page the owner has open goes first. One that never says what it follows is asked three times, a day apart.
+- Tried on 2026-12-31 with real agents: asked once, a member with 52 check reports opened a handful and counted the rest by their names (4 entries). Shown its own counts by month, it read all of them (45 or more). The two rounds cost about 25 to 85 cents for a member with many records, 10 to 20 for one with few, once.
+- How many mistakes one report stands for is the member's own reading: repeated runs gave different totals for the same reports, the same months and checks.
+- Until a member has said what it follows and that everything is in, its page and the whole company page say that its earlier work is still being collected. A number whose first record is well inside the period says since when. Without this, one new fact sent on the day of the update passed for a whole year (seen 2026-12-31: "7 this year" for a member with 51 earlier check reports). A job edited twice in a day is asked about once.
 - A level (cash in the bank, days of stock) needs no connected system.
 
 **What it costs:** B1 adds a few lines to work already being done. B4 is one short turn a week for each
@@ -229,7 +232,8 @@ Facts stay on the office computer. An employee's app shows only what it is sent.
 - Alerts of any kind (R6).
 - Averages from other businesses.
 - Customer success, appointments and donations were not researched. They use the general shapes and a few plain KPIs until an office needs more.
-- **Researched, but with no card of their own:** customers buying more or less, requests that came back, time to the first answer on a request, orders sent complete, share spent with one supplier, unused seats, equipment not returned, oldest stock counts, work not yet reviewed, mistakes caught, urgent fixes after a release, customers who may be named. A member that finds one worth following can send it under a plain name, and it gets the general cards.
+- **Added after use (owner, 2026-12-31):** what a job brings about counts too, not only what waits or goes wrong. Published work and what is planned, drafts that wait, mistakes found by a check and how many are put right, rounds of checking, projects under way, applicants, improvements put live and security risks. This reverses the research's advice to leave out published posts. Likes and followers are still left out of the list.
+- **Researched, but with no card of their own:** customers buying more or less, requests that came back, time to the first answer on a request, orders sent complete, share spent with one supplier, unused seats, equipment not returned, oldest stock counts, work not yet reviewed, urgent fixes after a release, customers who may be named. A member that finds one worth following can send it under a plain name, and it gets the general cards.
 - **Left out on purpose:** what waits on the owner. Needs you shows that.
 
 ## For the builder

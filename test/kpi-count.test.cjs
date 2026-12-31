@@ -242,6 +242,24 @@ test('every kind the instructions name can show something', () => {
   }
 });
 
+test('a check of the records: what it found, what is left and what it was, each as many as it stands for', () => {
+  const p = page([f('mistake', '2026-10-05', { what: 'Missing name', count: 12, state: 'open' }), f('mistake', '2026-11-11', { what: 'Wrong type', count: 9, state: 'done', end: '2026-11-11' }), ...times(5, (i) => f('mistake', `2026-12-0${i + 1}`, { what: 'Wrong type', count: 4, state: 'done', end: `2026-12-0${i + 1}` })),
+    f('quality check', '2026-12-01', { what: 'Customer list', count: 300, state: 'done' }), f('quality check', '2026-12-08', { what: 'Customer list', count: 200, state: 'lost' })]);
+  assert.equal(card(p, 'total', 'mistake').value, 41);
+  const o = card(p, 'open', 'mistake'); assert.deepEqual([o.n, o.more, o.rows[0].n], [12, 0, 12]);
+  assert.deepEqual(card(p, 'by', 'mistake').rows[0], { name: 'Wrong type', n: 29 });
+  assert.equal(card(p, 'time', 'mistake').days, 0);
+  assert.equal(card(p, 'total', 'quality check').value, 1, 'rounds that took place, not things looked at');
+});
+
+test('published work: how much, where, and what is planned; a draft is not published', () => {
+  const p = page([...times(6, (i) => f('post', P.addDays('2026-10-05', i * 14), { who: `Post ${i}`, what: i % 3 ? 'LinkedIn' : 'Blog' })), f('post', '2027-01-05', { who: 'New Year', what: 'LinkedIn' }), f('draft', '2026-12-20', { what: 'After go live', state: 'open' })]);
+  assert.equal(card(p, 'total', 'post').value, 6);
+  assert.deepEqual(card(p, 'by', 'post').rows[0].name, 'LinkedIn');
+  assert.equal(card(p, 'dates', 'post').rows.length, 1);
+  assert.equal(card(p, 'open', 'draft').n, 1);
+});
+
 test('email: who waits and how fast it is answered; meetings and invitations beside it', () => {
   const p = page([f('email', '2026-12-26', { who: 'Ana', what: 'price list', state: 'open' }), f('email', '2026-12-30', { who: 'Bo', state: 'open' }), ...times(5, (i) => f('email', `2026-12-1${i}`, { who: `P${i}`, state: 'done', end: `2026-12-1${i + (i > 3 ? 1 : 0)}` })),
     f('meeting', '2027-01-05', { who: 'Cy', state: 'open' }), f('invitation', '2026-12-29', { who: 'Di', state: 'open' })]);

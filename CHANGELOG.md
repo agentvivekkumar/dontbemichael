@@ -11,7 +11,7 @@ Don't Be Michael keeps its own version line, starting at 0.0.1.
 ## [0.7.8] (2026-12-31)
 
 ### Added
-- **KPIs, a new tab that shows how the business is doing.** Pick a department, or one agent in it, and see the work they handle: sales, who owes you, quotes waiting, unhappy customers, emails that wait for an answer, stock and more. The first page is the whole company. There is nothing to set up, and no CRM, email or target is needed: tell Michael "Lee paid 1,200" and it counts.
+- **KPIs, a new tab that shows how the business is doing.** Pick a department, or one agent in it, and see the work they handle: sales, who owes you, quotes waiting, unhappy customers, emails that wait for an answer, published posts, mistakes found and fixed, stock and more. The first page is the whole company. There is nothing to set up, and no CRM, email or target is needed: tell Michael "Lee paid 1,200" and it counts.
 - **Each team member decides what is worth following in its job,** sends the app small dated facts, and checks them once a week ("Update the KPIs" in Schedules, on by default). The app does every sum. The tab only shows: no cards, no alerts, and nobody asks you for a missing number.
 - **A secret never leaves by email without your yes.** An email or calendar invite to someone outside the business that holds a password or key, a card number, a government ID number or an access code waits on Needs you, whatever the team member's Sending says. The card says what it holds.
 

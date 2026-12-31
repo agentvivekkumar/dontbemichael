@@ -72,6 +72,8 @@ export const KNOWN_KINDS: Record<string, { work: Work; is: string }> = {
   deal: { work: 'sales', is: 'a longer sale with stages: the same as a quote' },
   plan: { work: 'sales', is: 'a customer paying every month: monthly amount, who, on the start day, end when it stops' },
   lead: { work: 'marketing', is: 'a new enquiry: who, what is where it came from, won when they bought' },
+  post: { work: 'marketing', is: 'something published, such as a post, an article, a page or a newsletter: who is its title in a few words ("Conference leads"), what is only where it went out ("Blog", "LinkedIn"), on the day it went out, or a day ahead when it is planned, never one that nothing says went out' },
+  draft: { work: 'marketing', is: 'something written that someone still means to send out: who is its title, what is only where it will go, the same as a post, on the day it was ready, open, done with end when it went out or was dropped. One that already went out is only a post' },
   campaign: { work: 'marketing', is: 'something sent or run: what, count of orders or replies it brought' },
   'money in': { work: 'finance', is: 'money received: amount, who' },
   'money out': { work: 'finance', is: 'money paid: amount, what it was for in one or two words' },
@@ -82,6 +84,7 @@ export const KNOWN_KINDS: Record<string, { work: Work; is: string }> = {
   complaint: { work: 'support', is: 'an unhappy customer: who, why' },
   praise: { work: 'support', is: 'a happy customer: who' },
   customer: { work: 'support', is: 'a customer of the business: who, on the day they started, end and why when they left' },
+  project: { work: 'support', is: 'work under way for a customer: who, what, on the day it began, due, open, done with end when it was handed over' },
   'customer at risk': { work: 'support', is: 'a customer who may leave: who, why, open, done when they are fine again' },
   contact: { work: 'support', is: 'a talk with a customer: who' },
   email: { work: 'front-desk', is: 'an email from a person that needs an answer from the business: who, what in two or three words, never its text, on the day it came, open while it waits, done with end once answered. The answered ones of the last 30 days, also those answered at once, go together: one fact for each day they came and day they were answered, with count and no who, never counting one you sent by name' },
@@ -90,9 +93,12 @@ export const KNOWN_KINDS: Record<string, { work: Work; is: string }> = {
   booking: { work: 'front-desk', is: 'what customers book with this business as its trade, such as a table, a visit or an appointment, never a meeting or call (that is meeting): who, on its day, open, done, or lost when they did not come' },
   'time off': { work: 'people', is: 'someone away: who, on the first day, end the last day, never why' },
   'job opening': { work: 'people', is: 'a job to fill: what, open or done, end when filled' },
+  'job application': { work: 'people', is: 'someone who applied: who, what is the job, on the day they applied, open while they wait for an answer, done with end when they have one' },
   leaver: { work: 'people', is: 'someone who left: who' },
   'open shift': { work: 'people', is: 'a shift with nobody: on its day, what, open or done' },
   problem: { work: 'it', is: 'something that stopped working: what, open or done, end when it worked again' },
+  improvement: { work: 'it', is: 'something new or better put in place, such as a release, a repair to the code or a setup: what, on the day it went live' },
+  'security risk': { work: 'it', is: 'a weak spot or a suspicious message that was found: what is the kind of risk, on the day it was found, open until it is dealt with, done with end' },
   'two step login': { work: 'it', is: 'one account: what or who, done when it is on, open when it is not' },
   'computer up to date': { work: 'it', is: 'one computer: what, done when it is, open when it is not' },
   'backup test': { work: 'it', is: 'a backup that was opened and worked: on, what' },
@@ -104,6 +110,8 @@ export const KNOWN_KINDS: Record<string, { work: Work; is: string }> = {
   delivery: { work: 'operations', is: 'goods ordered from a supplier: who, due, open or done, end when it came' },
   waste: { work: 'operations', is: 'something thrown away: amount, what, why' },
   redo: { work: 'operations', is: 'work done again, or a return: what, who, why' },
+  mistake: { work: 'operations', is: 'something wrong that a check found, in goods, work or records: what is the kind of mistake in two or three words, count is how many of that kind, on the day it was found, open until it is put right, done with end. One that the check put right itself counts too, with end the same day' },
+  'quality check': { work: 'operations', is: 'one round of checking goods, work or records: what, on its day, done, or lost when it was due and nobody did it' },
   'safety check': { work: 'operations', is: 'a check that was due: what, done, or lost when it was missed' },
   'price change': { work: 'operations', is: 'a supplier changed a price: what, who' },
   renewal: { work: 'contracts', is: 'something that renews or ends: what, amount, due is the last day to act, open or done' },
@@ -130,7 +138,10 @@ const SAME_KIND: Record<string, string> = {
   order: 'sale', 'new order': 'sale', payment: 'money in', 'payment received': 'money in', expense: 'money out', cost: 'money out',
   estimate: 'quote', proposal: 'quote', ticket: 'request', 'support request': 'request', issue: 'request', appointment: 'booking',
   'unanswered email': 'email', 'email waiting': 'email', 'email to answer': 'email', invite: 'invitation', 'meeting request': 'invitation', 'at risk customer': 'customer at risk', 'unbilled job': 'job to invoice', 'low on stock': 'low stock', shipment: 'order to ship',
-  permit: 'license', licence: 'license', insurance: 'license', incident: 'problem', outage: 'problem', return: 'redo', callback: 'redo', subscription: 'plan'
+  permit: 'license', licence: 'license', insurance: 'license', incident: 'problem', outage: 'problem', return: 'redo', callback: 'redo', subscription: 'plan',
+  'blog post': 'post', 'social post': 'post', article: 'post', 'content published': 'post', 'post published': 'post', 'draft waiting': 'draft', 'content draft': 'draft',
+  error: 'mistake', defect: 'mistake', correction: 'mistake', 'data error': 'mistake', 'mistake found': 'mistake', inspection: 'quality check', 'data check': 'quality check',
+  applicant: 'job application', application: 'job application', bug: 'problem', release: 'improvement', vulnerability: 'security risk', 'suspicious email': 'security risk', 'phishing email': 'security risk'
 };
 
 const plain = (v: unknown, max: number): string | undefined => {
@@ -195,7 +206,7 @@ export function readFact(raw: unknown, by: Sender, today: string): Read<Fact> {
   const currency = o.currency === undefined || o.currency === null ? undefined : text(o, 'currency', 12)?.toUpperCase();
   if (o.currency !== undefined && o.currency !== null && !/^[A-Z]{3}$/.test(currency ?? '')) return bad('"currency" is three letters, like USD');
   // Only what can lie ahead may be dated later than today.
-  const ahead = state === 'open' || kind === 'booking' || kind === 'meeting' || kind === 'time off' || kind === 'open shift' || kind === 'plan' || kind === 'customer';
+  const ahead = state === 'open' || kind === 'booking' || kind === 'meeting' || kind === 'time off' || kind === 'open shift' || kind === 'post' || kind === 'plan' || kind === 'customer';
   if (!ahead && o.on > today) return bad('"on" is in the future: send it once it has happened, or as "state": "open" with "due"');
   const work = workFor(o.work, kind, by);
   if (!work) return bad(`"work" is missing: one of ${FOUNDATION_JOBS.join(', ')}`);

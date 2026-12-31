@@ -183,6 +183,7 @@ function Body({ card: c, period, w, lead }: CardProps) {
             <div style={beside}>
               {c.second && <Fact v={w.money({ amount: c.second.value, currency: c.second.currency })}>{w.kind(c.second.kind).toLocaleLowerCase()}</Fact>}
               {c.average !== undefined && <span style={{ color: 'var(--cth-ink-2)' }}>{t('kpis.average')} <b style={{ ...nums, fontWeight: 600, color: 'var(--cth-ink)' }}>{fmt(c.average)}</b></span>}
+              {c.since && <span style={{ color: 'var(--cth-ink-2)' }}>{t('kpis.sinceDay', { day: w.day(c.since) })}</span>}
               {c.before !== undefined && <span style={{ color: 'var(--cth-ink-2)' }}>{t(`kpis.before.${period}`)} <b style={{ ...nums, fontWeight: 600, color: 'var(--cth-ink)' }}>{fmt(c.before)}</b></span>}
               {c.also !== undefined && <span style={{ color: 'var(--cth-ink-2)' }}>{t([`kpis.also.${c.kind}`, 'kpis.also.any'], { count: c.also, n: w.number(c.also) })}</span>}
             </div>
@@ -194,8 +195,8 @@ function Body({ card: c, period, w, lead }: CardProps) {
     }
     case 'open': return (
       <>
-        <Bars rows={c.rows.map((r) => ({ name: r.name, sub: [r.more, r.money ? w.money(r.money) : ''].filter(Boolean).join(', ') || undefined, value: r.days ?? 0, text: r.days ? t('kpis.daysAgo', { count: r.days }) : t('kpis.today'), strong: c.late ? !!r.late : r === c.rows[0] }))} />
-        {(c.late > 0 || c.n > c.rows.length) && <span style={sub}>{[c.late ? t('kpis.late', { count: c.late }) : '', c.n > c.rows.length ? t('kpis.moreDates', { count: c.n - c.rows.length }) : ''].filter(Boolean).join('. ')}</span>}
+        <Bars rows={c.rows.map((r) => ({ name: r.name, sub: [r.n ? w.number(r.n) : '', r.more, r.money ? w.money(r.money) : ''].filter(Boolean).join(', ') || undefined, value: r.days ?? 0, text: r.days ? t('kpis.daysAgo', { count: r.days }) : t('kpis.today'), strong: c.late ? !!r.late : r === c.rows[0] }))} />
+        {(c.late > 0 || c.more > 0) && <span style={sub}>{[c.late ? t('kpis.late', { count: c.late }) : '', c.more > 0 ? t('kpis.moreDates', { count: c.more }) : ''].filter(Boolean).join('. ')}</span>}
         <Apart list={c.apart} w={w} />
       </>
     );

@@ -1186,7 +1186,7 @@ const kpis: Kpis = new Kpis({
   },
   changed: () => { try { liveWebContents()?.send('kpis:updated'); } catch { /* window gone */ } }
 });
-let kpiFirstAt = 0;
+let kpiLookAt = 0;
 /** App upkeep replies a member sends Michael, never a report (eng review,
  *  outside voice 3): closing time and the like. */
 const UPKEEP_SUBJECT = /^(?:CLOSING-TIME|Re:\s*(?:Heartbeat|Circuit breaker|Company foundations|Office open))/i;
@@ -9260,10 +9260,10 @@ function armAlwaysOnBeats(): void {
     try { foundations.checkExpiry(); } catch (e) { console.error('[foundations] expiry', e); }
     // Yesterday's held dictionary candidates and its one time asks (office-ontology.md).
     try { ontology.tick(); } catch (e) { console.error('[ontology] tick', e); }
-    // One member at a time, ten minutes apart, so a large office never catches up all at once (B5).
-    if (hive.enabled() && Date.now() - kpiFirstAt > 10 * 60_000) {
-      kpiFirstAt = Date.now();
-      try { kpis.askWhatToFollow(); } catch (e) { console.error('[kpis] what to follow', e); }
+    // One member at a time, the next once the one before has answered (B5).
+    if (hive.enabled() && Date.now() - kpiLookAt > 30_000) {
+      kpiLookAt = Date.now();
+      try { kpis.askNext(); } catch (e) { console.error('[kpis] what to follow', e); }
     }
     try { if (hive.enabled()) hive.refreshOwnerRequests(); } catch (e) { console.error('[owner requests]', e); }
     ownerAnswerRetry.tick(Date.now());

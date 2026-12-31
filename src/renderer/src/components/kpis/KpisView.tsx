@@ -169,20 +169,23 @@ export function KpisView() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--cth-ink-2)' }}>{avatar(shownWho)}<span dir="auto"><b style={{ fontWeight: 600, color: 'var(--cth-ink)' }}>{shownWho.name}</b>, {roleOf(shownWho)}</span></div>
       )}
       {failed && <div role="alert" style={{ color: 'var(--cth-ink-2)' }}>{t('kpis.failed')} <PixelButton variant="secondary" size="sm" onClick={() => void load()}>{t('kpis.retry')}</PixelButton></div>}
-      {nothing && !page.hidden.length && (
+      {!!page?.collecting?.length && (
+        <p role="status" dir="auto" className="cth-kpi-collecting">{nothing && page.collecting.length <= 3 ? t('kpis.collectingNone', { names: w.list(page.collecting) }) : page.collecting.length > 3 ? t('kpis.collectingMany', { count: page.collecting.length }) : t('kpis.collecting', { names: w.list(page.collecting) })}</p>
+      )}
+      {nothing && !page.hidden.length && !page.collecting?.length && (
         <p dir="auto" style={{ marginBlock: 24, fontSize: 14, lineHeight: '22px', color: 'var(--cth-ink-2)' }}>
           {page.elsewhere ? t('kpis.emptyPeriod') : dept ? t('kpis.emptyMember', { name: shownWho?.name ?? t(`studio.dept.${dept.dept}`) }) : page.readOnly ? t('kpis.emptyView') : t('kpis.empty', { god })}
         </p>
       )}
       {page && ownFirst(page.sections, dept?.dept ?? null).map((s) => <Section key={`${key}${s.work}`} s={s} page={page} w={w} dark={dark} onHide={(id) => hide(id, true)} />)}
-      {page && (from || page.hidden.length > 0 || !!page.watching?.length) && (
+      {page && (from || page.hidden.length > 0 || !!page.watching?.length || !!page.collecting?.length) && (
         <footer style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 18px', fontSize: 12, lineHeight: '18px', color: 'var(--cth-ink-3)' }}>
           {from && <span dir="auto">{from}</span>}
           {updated && <span>{updated}</span>}
           {!!page.watching?.length && <span dir="auto">{t('kpis.watching', { kinds: w.list(page.watching.map((k) => w.kind(k).toLocaleLowerCase())) })}</span>}
           {page.needs.length > 0 && <span dir="auto">{t('kpis.needs')} {page.needs.map((n) => needLine(n, t, w)).join('; ')}</span>}
           {page.hidden.length > 0 && <button type="button" className="cth-kpi-link" aria-expanded={hiddenOpen} onClick={() => setHiddenOpen(!hiddenOpen)}>{t('kpis.hidden', { count: page.hidden.length })}</button>}
-          {(from || !!page.watching?.length) && !page.readOnly && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => void update()}>{t('kpis.update')}</PixelButton><InfoTip text={t('kpis.updateTip')} align="end" /></span>}
+          {(from || !!page.watching?.length || !!page.collecting?.length) && !page.readOnly && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => void update()}>{t('kpis.update')}</PixelButton><InfoTip text={t('kpis.updateTip')} align="end" /></span>}
           <span role="status">{notice}</span>
           {hiddenOpen && (
             <div role="group" aria-label={t('kpis.hiddenList')} style={{ flexBasis: '100%', display: 'flex', flexWrap: 'wrap', gap: 8 }}>

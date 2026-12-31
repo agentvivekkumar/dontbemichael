@@ -3251,8 +3251,13 @@
       "lead": "Did not buy"
     },
     "none": {
-      "what": { "lead": "No source noted", "any": "Nothing noted" },
-      "why": { "any": "No reason noted" }
+      "what": {
+        "lead": "No source noted",
+        "any": "Nothing noted"
+      },
+      "why": {
+        "any": "No reason noted"
+      }
     },
     "missing": {
       "sale": "First time: {{names}}",
@@ -3315,7 +3320,15 @@
       "renewal": "Renewals",
       "license": "Licenses and permits",
       "duty": "Duties",
-      "agreement": "Agreements"
+      "agreement": "Agreements",
+      "post": "Published",
+      "draft": "Drafts",
+      "project": "Projects",
+      "job application": "Job applications",
+      "improvement": "Improvements",
+      "security risk": "Security risks",
+      "mistake": "Mistakes found",
+      "quality check": "Checks done"
     },
     "shape": {
       "total": "total",
@@ -3376,7 +3389,17 @@
         "out of stock_other": "{{count}} items are out of stock",
         "agreement_one": "{{count}} agreement waits to be signed",
         "agreement_other": "{{count}} agreements wait to be signed",
-        "any": "{{kind}}: {{count}} open"
+        "any": "{{kind}}: {{count}} open",
+        "draft_one": "{{count}} draft waits to go out",
+        "draft_other": "{{count}} drafts wait to go out",
+        "project_one": "{{count}} project is under way",
+        "project_other": "{{count}} projects are under way",
+        "job application_one": "{{count}} applicant waits for an answer",
+        "job application_other": "{{count}} applicants wait for an answer",
+        "security risk_one": "{{count}} security risk is still open",
+        "security risk_other": "{{count}} security risks are still open",
+        "mistake_one": "{{count}} mistake is not put right yet",
+        "mistake_other": "{{count}} mistakes are not put right yet"
       },
       "openMoney": {
         "job to invoice_one": "{{count}} finished job worth {{money}} has no invoice yet",
@@ -3433,7 +3456,11 @@
         "open shift_other": "{{count}} shifts with nobody on them",
         "delivery_one": "{{count}} delivery on its way",
         "delivery_other": "{{count}} deliveries on their way",
-        "any": "{{kind}}: {{count}} in the next {{days}} days"
+        "any": "{{kind}}: {{count}} in the next {{days}} days",
+        "post_one": "{{count}} planned to go out in the next {{days}} days",
+        "post_other": "{{count}} planned to go out in the next {{days}} days",
+        "project_one": "{{count}} project due in the next {{days}} days",
+        "project_other": "{{count}} projects due in the next {{days}} days"
       },
       "datesPast_one": "{{kind}}: {{count}} past its date",
       "datesPast_other": "{{kind}}: {{count}} past their date",
@@ -3441,7 +3468,11 @@
         "lead": "{{name}} brought {{n}} of {{total}} enquiries",
         "campaign": "{{name}} brought {{n}} of {{total}} replies and orders",
         "request": "Customers ask about {{name}} most, {{n}} of {{total}}",
-        "any": "{{kind}}: {{name}} most, {{n}} of {{total}}"
+        "any": "{{kind}}: {{name}} most, {{n}} of {{total}}",
+        "post": "Most went out on {{name}}, {{n}} of {{total}}",
+        "job application": "Most applied for {{name}}, {{n}} of {{total}}",
+        "security risk": "{{name}} is the most common risk, {{n}} of {{total}}",
+        "mistake": "{{name}} is the most common mistake, {{n}} of {{total}}"
       },
       "byWhy": {
         "customer at risk": "Customers may leave over {{name}} most, {{n}} of {{total}}",
@@ -3468,7 +3499,15 @@
         "problem_one": "Problems are usually fixed in {{count}} day",
         "problem_other": "Problems are usually fixed in {{count}} days",
         "any_one": "{{kind}} usually take {{count}} day",
-        "any_other": "{{kind}} usually take {{count}} days"
+        "any_other": "{{kind}} usually take {{count}} days",
+        "draft_one": "Drafts usually go out in {{count}} day",
+        "draft_other": "Drafts usually go out in {{count}} days",
+        "job application_one": "Applicants usually get an answer in {{count}} day",
+        "job application_other": "Applicants usually get an answer in {{count}} days",
+        "security risk_one": "Security risks are usually dealt with in {{count}} day",
+        "security risk_other": "Security risks are usually dealt with in {{count}} days",
+        "mistake_one": "Mistakes are usually put right in {{count}} day",
+        "mistake_other": "Mistakes are usually put right in {{count}} days"
       },
       "timeSame": {
         "email": "Emails are usually answered the same day",
@@ -3478,7 +3517,11 @@
         "request": "Requests are usually solved the same day",
         "job opening": "Jobs are usually filled the same day",
         "problem": "Problems are usually fixed the same day",
-        "any": "{{kind}} usually take less than a day"
+        "any": "{{kind}} usually take less than a day",
+        "draft": "Drafts usually go out the same day",
+        "job application": "Applicants usually get an answer the same day",
+        "security risk": "Security risks are usually dealt with the same day",
+        "mistake": "Mistakes are usually put right the same day"
       },
       "share": {
         "sale": "{{count}} of {{total}} customers had bought before",
@@ -3489,7 +3532,9 @@
         "delivery": "{{count}} of {{total}} deliveries came on time",
         "booking": "{{count}} of {{total}} bookings were kept",
         "safety check": "{{count}} of {{total}} safety checks were done",
-        "any": "{{kind}}: {{count}} of {{total}}"
+        "any": "{{kind}}: {{count}} of {{total}}",
+        "project": "{{count}} of {{total}} projects were done on time",
+        "quality check": "{{count}} of {{total}} checks were done"
       },
       "latest": {
         "access review_one": "Who can sign in was last checked {{count}} day ago",
@@ -3529,7 +3574,9 @@
       }
     },
     "howOf": {
-      "share": { "sale": "Customers of this period who had also bought before it began." }
+      "share": {
+        "sale": "Customers of this period who had also bought before it began."
+      }
     },
     "how": {
       "from_one": "Counted from {{count}} record.",
@@ -3566,7 +3613,12 @@
       "toldBy": "what {{names}} told {{god}}",
       "work": "the team's own work",
       "system": "{{name}}, read {{day}}"
-    }
+    },
+    "sinceDay": "since {{day}}",
+    "collecting": "Earlier work from {{names}} is still being collected, so these numbers are not complete yet.",
+    "collectingMany_one": "Earlier work from {{count}} member is still being collected, so these numbers are not complete yet.",
+    "collectingMany_other": "Earlier work from {{count}} members is still being collected, so these numbers are not complete yet.",
+    "collectingNone": "Earlier work from {{names}} is still being collected. It shows here as it comes in."
   },
   "foundations": {
     "q": {
