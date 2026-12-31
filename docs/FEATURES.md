@@ -480,6 +480,22 @@ moving, and brings you only the decisions that need you.
   and turn on Compare to see each figure next to the same days of the day, week or month
   before. It fills in the weeks before it started from what the office already keeps, so it
   never starts at zero.
+- KPIs shows how the business is doing, by team member, on its own tab beside Pulse
+  ([plan](designs/role-kpis.md)). Pick a member and see the work they handle: sales this quarter by
+  month, who is late to reorder, quotes waiting, who owes you, bills and renewals by their date, open
+  requests, unhappy customers, stock, problems and more. Michael's page is the whole company. Pick
+  this week, month, quarter or year.
+  - What shows depends on the work a member really does (Sales and Marketing in one member shows
+    both), your business and the facts your office has. No CRM, email or target is needed: tell
+    Michael "Lee paid 1,200" and it counts. A number your office thinks of itself, such as cakes
+    ordered, shows too.
+  - Members send the app small dated facts and the app does every sum. A connected system's rows are
+    never copied, only what they add up to. The last line says where the numbers came from.
+  - Big numbers and charts in each kind of work's own color, a tip when your own facts point to
+    something you can do, and what the team learned. A chart that adds nothing is left out. Hide any
+    KPI. It only shows: no cards, no alerts, and nobody asks you for a missing number.
+  - The app keeps it up to date once a week ("Update the KPIs" in Schedules, on by default), and
+    each member sends what it already had once, so it doesn't start empty.
 - Pulse says how long the office ran in the period and how much of that you were away. Time the
   computer slept or the office was stopped (plan limit, no credit, sign in failed) doesn't count.
 - Costs are worked out at each Claude model's own list price: each Opus, Sonnet and Haiku has its

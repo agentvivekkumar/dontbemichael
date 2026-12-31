@@ -450,7 +450,7 @@ One window, four regions. Nothing else is permanent.
 | Region | Size | Holds |
 |---|---|---|
 | Top bar | 56 px, ground `chrome` under `card` at 70% | §7.1 |
-| Stage | Fills | The current view (§7.2): Office (studio, §8), Tasks (§7.20), Pulse (§7.27); Who talks to whom (§7.22) is hidden |
+| Stage | Fills | The current view (§7.2): Office (studio, §8), Tasks (§7.20), Pulse (§7.27), KPIs (§7.27d); Who talks to whom (§7.22) is hidden |
 | Right column | 420 px default, 320 min, 1200 max and never closer than 360 px to the window's left edge, drag to resize (SidebarSplitter, double click resets to 420; its grip shows only on hover); a person's or Michael's panel can also open wide in the center (§7.6) | Closed by default: while nothing waits and nobody is open the column is not there and the office takes the window (`bleed` 0, no splitter). Otherwise the Needs you board, the selected person's panel or Michael's panel (§7.6). Work tab widens it to 480. It has no ground of its own (owner, 2026-09-30: a panel behind cards is a layer too many): the Needs you heading and cards, and the person and Michael panels (cards themselves), sit straight on the stage, which runs on underneath (`StudioStage` `bleed`); the scene still fits the space left of it |
 | Bottom bar | 50 px tall, floats 24 px left, 22 px right and 26 px above the stage's bottom edge | Talk to Michael composer, next job chip and Hire (§7.19) |
 
@@ -529,7 +529,7 @@ layer, so the update badge's cards keep competing at 400.
 
 ### 7.2 View tabs (TopBar)
 
-Office, Tasks, Pulse (§7.27), then any **file tabs** (docs/designs/open-file-tab.md). Who talks to whom
+Office, Tasks, Pulse (§7.27), KPIs (§7.27d), then any **file tabs** (docs/designs/open-file-tab.md). Who talks to whom
 (§7.22) is hidden (owner, 2026-12-23): `SHOW_WHO_TALKS` in `src/shared/buildFeatures.ts`.
 Tab: `t-ui` 500, `ink-2`, padding 7 × 13, `r-md`.
 Active: `ink` fill, white text (dark mode: `ink` fill `#ECEAF4`, text `#14131C`). No tab
@@ -1939,6 +1939,30 @@ count over a `line` rule. The meaning opens in the panel's place.
 Words typed in an entry's form stay until Save or Cancel. A click on another entry, filter or marked
 word leaves the form open, with "Save or cancel your changes first." under it in `coral-text`; an
 untouched form lets go.
+
+### 7.27d KPIs (KpisView)
+
+How the business is doing, by team member (docs/designs/role-kpis.md; mockup role-kpis-mockup.html,
+owner 2026-12-31). A view of its own beside Pulse: Pulse is about the team, this is about the business.
+
+- Header: "KPIs" 20/600, a period select (week, month, quarter, year; quarter by default), the picked
+  member's role in `ink-3`. Under it a row of 40 px pills with each face, Michael first as "Whole
+  company" ("Your areas" for an employee, with no face). The picked one has a 2 px `indigo` ring.
+  With Michael alone there is no row. Content is at most 1160 px wide.
+- One section for each kind of work, its color from `family()`: `acc` strong, `m` light, `wash` behind
+  the big number. **Strong means look here first, never good or bad.** Coral stays with Needs you.
+- The first card is the big number (52/680) on the wash, with columns by month when there are three
+  months or more: the picked period strong, the rest light, one value written, a table under "See the
+  numbers". Without columns it takes 5 of 12 and shares its row. Then up to three cards and "Show N more".
+- Every card's title is a fixed sentence with the number in it ("3 customers are past the time they
+  usually order"), an (i) that says how it is counted, and Hide on hover or focus.
+- Pictures: bars with a tick for the usual time; one split bar (blue, amber, violet, others neutral) when
+  the biggest names matter; blocks for "3 of 4"; a line with one thing that happened marked on it; dates
+  along a line from today, a list when they are too crowded. **One bar is no chart: a single row is
+  words.** Under 20 a share is "2 of 7", never a percent. Never a zero for what nobody recorded.
+- Tip: `amber-soft` card with a bulb, two at most, naming what it rests on. Learned: a plain card.
+- Last line in `ink-3` 12: where the numbers came from, when, "Needs data" when part of the facts
+  exist, what is hidden, and Update now with an (i) that says it uses AI.
 
 ## 8. The studio illustration [Both]
 
@@ -3426,6 +3450,7 @@ Needs you rework on `design/studio-v2`, through 2026-10-01). Each row is **Fix**
 | 2026-12-28 | Michael's walls: counts take the room they need and never touch, the clock moves to the right wall and the board is wider (§8.4). |
 
 ---
+| 2026-12-31 | KPIs: a new view beside Pulse, how the business is doing by team member, in each kind of work's color (§7.27d). |
 
 ## 19. Open decisions
 

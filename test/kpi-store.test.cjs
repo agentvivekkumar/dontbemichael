@@ -63,6 +63,19 @@ test('the same id replaces, remove takes back, and what is wrong is named while 
   assert.equal(total(kpis.page('ada', 'quarter')).value, 250);
 });
 
+test('a row sent again from the record keeps who told it, and changes nothing', (t) => {
+  const { s, kpis, db } = setup(t);
+  kpis.handle('ada', { facts: [sale('1', { source: 'told', from: 'Dana' })] });
+  const row = () => db.prepare("SELECT source, origin, at, was FROM kpi_facts WHERE rid = '1'").get(), before = row();
+  s.now += DAY;
+  kpis.handle('ada', { facts: [sale('1')] });
+  assert.deepEqual(row(), before);
+  kpis.handle('ada', { facts: [sale('1', { amount: 120 })] });
+  assert.equal(row().source, 'work', 'a change is the member\'s own');
+  kpis.update(['ada']);
+  assert.match(s.told.at(-1).body, /never send it all again.* since 2027-01-01/s);
+});
+
 test('a message with nothing to read gets the format, three times a day at most', (t) => {
   const { s, kpis } = setup(t);
   for (let i = 0; i < 3; i++) assert.match(kpis.handle('ada', undefined), /"to": "kpi"/);

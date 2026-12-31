@@ -72,17 +72,18 @@ function Bars({ rows }: { rows: Array<{ name: string; value: number; text: strin
   );
 }
 
+const PART = ['var(--cth-kpi-1)', 'var(--cth-kpi-2)', 'var(--cth-kpi-3)'];
 /** One bar split into what makes it up. The colors tell parts apart, no more. */
 function Split({ parts, whole }: { parts: Array<{ name: string; value: number; text: string; rest?: boolean }>; whole: number }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div role="img" aria-label={parts.map((p) => `${p.name} ${p.text}`).join(', ')} style={{ display: 'flex', gap: 2, height: 56 }}>
-        {parts.map((p, i) => <span key={p.name} data-kpi-tip={`${p.name}: ${p.text}`} style={{ width: `${(p.value / whole) * 100}%`, minWidth: 4, borderRadius: 6, background: p.rest ? 'var(--cth-line-2)' : `var(--cth-kpi-${i + 1})` }} />)}
+        {parts.map((p, i) => <span key={p.name} data-kpi-tip={`${p.name}: ${p.text}`} style={{ width: `${(p.value / whole) * 100}%`, minWidth: 4, borderRadius: 6, background: p.rest ? 'var(--cth-line-2)' : PART[i] }} />)}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr) auto', gap: '6px 10px', alignItems: 'center', maxWidth: 420 }}>
         {parts.map((p, i) => (
           <span key={p.name} style={{ display: 'contents' }}>
-            <i aria-hidden style={{ width: 10, height: 10, borderRadius: 3, background: p.rest ? 'var(--cth-line-2)' : `var(--cth-kpi-${i + 1})` }} />
+            <i aria-hidden style={{ width: 10, height: 10, borderRadius: 3, background: p.rest ? 'var(--cth-line-2)' : PART[i] }} />
             <span dir="auto" style={{ overflowWrap: 'anywhere' }}>{p.name}</span>
             <span style={{ ...nums, fontWeight: 600, textAlign: 'end' }}>{p.text}</span>
           </span>

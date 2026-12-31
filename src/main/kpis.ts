@@ -218,8 +218,10 @@ export class Kpis {
   }
   private put(o: { db: Database.Database; office: string }, keeper: string, f: Fact, held: string | null): void {
     const old = this.fact(o, keeper, f.id);
-    // The same again changes nothing, so a tip that rests on it stays.
-    if (old && sameFact(factOf(old), f)) return;
+    // The same again changes nothing, so a tip that rests on it stays; nor does
+    // it hide that someone told it when it now comes from the member's record.
+    const had = old && factOf(old);
+    if (had && sameFact(had, f.source === 'work' ? { ...f, source: had.source, ...(had.from ? { from: had.from } : {}) } : f)) return;
     const { was: _was, held: _held, ...before } = old ?? {} as Partial<FactRow>;
     const was = old ? JSON.stringify([...(old.was ? JSON.parse(old.was) as unknown[] : []), { ...before, until: this.now() }].slice(-WAS_MAX)) : null;
     o.db.prepare(`INSERT OR REPLACE INTO kpi_facts (office, keeper, rid, kind, work, day, state, amount, currency, qty, who, what, why, due, ended, source, origin, at, was, held)
@@ -325,7 +327,7 @@ export class Kpis {
       if (!only && !k.systems.length && this.d.daysWorked?.(k.heard, k.id) === 0) continue;
       if (only && this.now() - (this.updated.get(k.id) ?? 0) < UPDATE_GAP_MS) continue;
       this.updated.set(k.id, this.now());
-      const note = weeklyNote(this.d.sender(k.id)?.work ?? [], k.systems, this.d.nameOf(this.d.godId()));
+      const note = weeklyNote(this.d.sender(k.id)?.work ?? [], k.systems, this.d.nameOf(this.d.godId()), k.heard ? dayKey(k.heard) : null);
       this.d.tell(k.id, note.subject, note.body);
       n++;
     }

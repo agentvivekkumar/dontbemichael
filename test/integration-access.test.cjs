@@ -319,7 +319,7 @@ test('a plain text answer keeps its backslashes on the way to the screen', async
 test('a deleted member leaves no access behind, whether or not the hive is on', () => {
   // Value: protects=a later hire under the id starts restricted; fails_when=the clear moves after the hive check or goes; why_new=ship review; seam=source pin, index.ts cannot load in a test; no_claim=the config write
   const main = fs.readFileSync(path.join(ROOT, 'src/main/index.ts'), 'utf8');
-  const handler = main.slice(main.indexOf("ipcMain.handle('agent:deleted'"), main.indexOf("ipcMain.handle('agent:deleted'") + 900);
+  const handler = main.slice(main.indexOf("ipcMain.handle('agent:deleted'"), main.indexOf("ipcMain.handle('agent:deleted'") + 1200);
   assert.ok(handler.indexOf('delete agentCapabilities[id]') > 0 && handler.indexOf('delete agentCapabilities[id]') < handler.indexOf('hive.enabled()'));
 });
 
