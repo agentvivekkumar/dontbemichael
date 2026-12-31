@@ -72,6 +72,7 @@ export function TopBar({ onOpenSettings }: { onOpenSettings: () => void }) {
         </span>
         <DictionaryLookup />
         </>}
+        {EMPLOYEE && <ReportProblemButton />}
         <IconButton label={theme === 'dark' ? t('shell.themeLight') : t('shell.themeDark')} onClick={toggleTheme}>
           {theme === 'dark' ? <SunGlyph /> : <MoonGlyph />}
         </IconButton>
@@ -88,7 +89,7 @@ export function TopBar({ onOpenSettings }: { onOpenSettings: () => void }) {
 
 function OfficeName() {
   const { view } = useEmployeeOffice();
-  return <span dir="auto" style={{ minWidth: 0, maxWidth: 220, marginInlineStart: 6, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'var(--cth-font-ui)', fontSize: 13, fontWeight: 600, color: 'var(--cth-ink)' }}>{view?.me.business}</span>;
+  return <span dir="auto" style={{ minWidth: 0, maxWidth: 'clamp(130px, calc(40vw - 280px), 220px)', marginInlineStart: 6, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'var(--cth-font-ui)', fontSize: 13, fontWeight: 600, color: 'var(--cth-ink)' }}>{view?.me.business}</span>;
 }
 
 /** Where the owner closes the office: who they are here, and whether the
@@ -100,7 +101,7 @@ function Me({ onOpen }: { onOpen: () => void }) {
   if (!view) return null;
   return (
     <button type="button" className="cth-titlebar-nodrag" onClick={onOpen} style={{
-      display: 'inline-flex', alignItems: 'center', gap: 8, height: 32, maxWidth: 240, padding: '0 12px', border: 'none', borderRadius: 'var(--cth-r-pill)', cursor: 'pointer',
+      display: 'inline-flex', alignItems: 'center', gap: 8, height: 32, maxWidth: 'clamp(104px, calc(40vw - 306px), 240px)', padding: '0 12px', border: 'none', borderRadius: 'var(--cth-r-pill)', cursor: 'pointer',
       background: 'transparent', boxShadow: 'inset 0 0 0 1px var(--cth-line)', fontFamily: 'var(--cth-font-ui)', fontSize: 12.5, color: 'var(--cth-ink-2)'
     }}>
       <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', flexShrink: 0, background: here ? 'var(--cth-green)' : 'var(--cth-amber)' }} />
@@ -470,7 +471,7 @@ export function NeedsYouStrip() {
  * aria-description, so the public warning reaches keyboard and screen reader
  * users too. Main opens the report and saves a picture of the window.
  */
-function ReportProblemButton() {
+export function ReportProblemButton() {
   const { t } = useTranslation();
   const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle');
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);

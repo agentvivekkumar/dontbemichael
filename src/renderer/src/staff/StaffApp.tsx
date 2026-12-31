@@ -7,6 +7,7 @@ import { InfoTip } from '@/components/InfoTip';
 import { useAppTheme } from '@/design/theme';
 import { onEmployeeOffice, setEmployeeOffice, useEmployeeOffice } from '@/shell/employee';
 import { LeaveOffice } from '@/shell/LeaveOffice';
+import { ReportProblemButton } from '@/shell/TopBar';
 import { Office } from './Office';
 import { showOffice } from './showOffice';
 import { box, hint, problem } from './parts';
@@ -50,6 +51,7 @@ function Crashed() {
       {t('crash.line')}
       <PixelButton onClick={() => window.location.reload()}>{t('crash.reload')}</PixelButton>
       <button type="button" className="cth-link" onClick={() => void window.staff.leave().then(() => window.location.reload())} style={link}>{t('staff.leave')}</button>
+      <ReportProblemButton />
     </div>
   );
 }
@@ -108,6 +110,7 @@ function Door({ state, mark }: { state: StaffState; mark: string }) {
   return (
     <main style={{ height: '100%', overflow: 'auto', display: 'grid', placeItems: 'center', background: 'var(--cth-bg)' }}>
       <div style={{ ...drag, position: 'fixed', insetInline: 0, top: 0, height: 44 }} />
+      <div style={{ position: 'fixed', top: 14, insetInlineEnd: 16 }}><ReportProblemButton /></div>
       <div style={{ width: 380, maxWidth: 'calc(100% - 40px)', boxSizing: 'border-box', padding: 26, background: 'var(--cth-card)', borderRadius: 'var(--cth-r-2xl)', boxShadow: 'inset 0 0 0 1px var(--cth-line), var(--cth-shadow-lg)' }}>
         <img src={mark} alt="" style={{ height: 34, display: 'block', marginBottom: 18 }} />
         {body}

@@ -978,6 +978,7 @@ The picture was made before building, from the app's own screens on made up data
 | Next on the schedule | Only their agents'. A click opens that agent |
 | Pulse | What their agents got done and how long they worked. No costs, no recommendations, nothing about the owner |
 | Settings | Their name and agents, light or dark, the connection, and Leave this office |
+| Report a problem (owner, 2026-12-31) | The same button, also before they are in, while the office can't be reached and after a crash. It opens the public form on their own computer with a picture of their window to check first. It adds only the version, the system and that it is an employee's window |
 | Hire, Close office, business menu, updates of the office | Hidden. Their name and connection show where Close office is |
 
 Michael's desk shows counts for the whole office on its wall. An employee's floor counts only what they may see.
@@ -1078,7 +1079,8 @@ The same run passed on one Mac, with the packaged app as both the office and the
 
 **The first try on the second Mac, 2026-12-30.** The app bounced in the Dock and never opened. A waiting keychain question does
 exactly that, seen here with a throwaway keychain: the app unlocked its key before showing a window. A replaced test copy
-brings that question up, since macOS takes it for another app. Now the window opens first. Not yet confirmed on that Mac.
+brings that question up, since macOS takes it for another app. Now the window opens first. With that copy the second Mac
+joined at 12:17 AM on 2026-12-31. The rest of the trial goes on.
 
 ### Why the bar is high
 

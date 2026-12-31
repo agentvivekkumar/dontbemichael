@@ -228,3 +228,9 @@ test('quotes and lists thousands deep are plain text, and ordinary ones are not'
   }
   for (const text of ['> > > quoted three times', '- a\n  - b\n    - c', '-'.repeat(300), '* * *', '='.repeat(500), '1. one\n2. two']) assert.equal(tooDeep(text), false, text);
 });
+
+test('Report a problem is asked of this computer, never of the office', async () => {
+  globalThis.staff.report = async () => ({ ok: true });
+  assert.deepEqual(await cth.reportProblem(), { ok: true });
+  assert.deepEqual(sent, []);
+});

@@ -1976,9 +1976,12 @@ function elsewhere(kind: OfficeNeed['kind'], id: string): boolean {
   if (!peopleOn()) return false;
   try { return doorDesk.others().hidden[kind].includes(id); } catch (e) { console.error('[door] others', e); return false; }
 }
+/** This computer shows an office on another one: a report says so. */
+let staffWindow = false;
 /** The app as an employee's window (main/staffApp.ts). */
 function openStaff(): void {
   installAppMenu(true);
+  staffWindow = true;
   openStaffApp({
     title: APP_NAME, preload: join(__dirname, '../preload/staff.js'),
     page: { file: join(__dirname, '../renderer/staff.html'), ...(isDev && process.env.ELECTRON_RENDERER_URL ? { url: `${process.env.ELECTRON_RENDERER_URL}/staff.html` } : {}) },
@@ -4355,7 +4358,7 @@ const reporter = createReporter<BrowserWindow>({
     appVersion: app.getVersion(), platform: process.platform, arch: process.arch,
     osVersion: typeof process.getSystemVersion === 'function' ? process.getSystemVersion() : '',
     fingerprints: failures.recentFingerprints(),
-    memory: memorySampler.line()
+    memory: memorySampler.line(), employee: staffWindow
   }),
   warn: (step, error) => console.warn(`[report] ${step} failed:`, error)
 });
