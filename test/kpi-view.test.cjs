@@ -49,6 +49,7 @@ test('a kind the office named itself is said for one and for many', async () => 
   assert.equal(say('subscriber', 15), 'Subscribers this year'); assert.equal(say('subscriber', 1), 'Subscriber this year');
   assert.equal(say('sales enquiry', 3), 'Sales enquiries this year'); assert.equal(say('site visit', 2), 'Site visits this year');
   assert.equal(say('delivery box', 2), 'Delivery boxes this year'); assert.equal(say('home inquiry', 2), 'Home inquiries this year');
+  assert.equal(m.manyOf('website form sent'), 'website forms sent'); assert.equal(m.manyOf('deal lost'), 'deals lost');
   for (const same of ['cakes ordered', 'subscribers', 'cash in the bank', 'feedback', 'overtime', 'staff training']) assert.equal(m.manyOf(same), same);
 });
 

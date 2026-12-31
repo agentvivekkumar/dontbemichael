@@ -47,6 +47,8 @@ export function kpiWords(t: TFunction, lang: string): Words {
  *  "feedback" stay as they are. */
 export function manyOf(kind: string): string {
   const words = kind.split(' '), last = words[words.length - 1];
+  // "website form sent": it is the forms that are more than one.
+  if (words.length > 1 && /^(sent|left|lost|won|sold|paid|done|made|held|built|kept|met|given|written|bought|brought|shipped|open|late)$/.test(last)) return `${manyOf(words.slice(0, -1).join(' '))} ${last}`;
   if (/[^s]s$/.test(last) || words.some((x) => /^(in|of|on|for|from|per|to|with|at|by|and)$/.test(x)) || !/[a-z]$/.test(last) || /(ing|ed|time|feedback|traffic|work|staff|stock|people|news|ware|ness)$/.test(last)) return kind;
   return [...words.slice(0, -1), /[^aeiou]y$/.test(last) ? `${last.slice(0, -1)}ies` : /(s|x|z|ch|sh)$/.test(last) ? `${last}es` : `${last}s`].join(' ');
 }
