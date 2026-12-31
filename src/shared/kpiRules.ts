@@ -25,7 +25,7 @@ ${FACT_EXAMPLE}
 - **The same thing keeps the same \`id\`.** When it changes, send the whole fact again with that id and it takes the old one's place. \`"remove": ["<id>"]\` takes back one that was wrong.
 - **\`source\`** is \`told\` (the owner said it, through Michael; when it was someone else, \`from\` is their name), \`work\` (your own work showed it) or \`system\` (read in a connected system, \`from\` is its name).
 - **One thing can be more than one fact**, each with its own id: a job finished or an order is a \`sale\`, what is still owed on it an \`invoice\`, and the payment \`money in\`. Send only those your own record keeps: whoever handles sales sends the sale, whoever handles the money the invoice and the payment, and someone who does both sends them all.
-- **Kinds the app knows** are below. For anything else worth following, such as cakes ordered, use your own short plain name, the same one every time.
+- **Kinds the app knows** are below. For anything else worth following, such as cakes ordered, use your own short plain name, the same one every time. Give \`state\` only to what can end: someone on a list is not "open". Say for a \`lead\` what brought them in \`what\`, when your record has it.
 ${kindLines()}
 
 **Readings** are for a connected system that keeps the records itself, such as the books or the till. Send what it adds up to, never its rows: \`"readings": [ ${READING_EXAMPLE} ]\`. \`parts\` holds at most ${PARTS_MAX} of the biggest; \`on\` is that one's latest day (not the last row's) and \`every\` its usual days between two. For a level on one day, such as cash in the bank, give \`on\`, \`value\` and \`unit\` (money, percent or number) in place of the span and the amount. Do not send facts for what you send as a reading.

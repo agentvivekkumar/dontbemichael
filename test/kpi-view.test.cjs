@@ -43,6 +43,15 @@ test('every kind and shape has a sentence, a name and a way of counting', async 
   assert.equal(w.kind('cakes ordered'), 'Cakes ordered', 'a kind the office thought of shows under its own name');
 });
 
+test('a kind the office named itself is said for one and for many', async () => {
+  const m = await load(), w = m.kpiWords(m.t, 'en');
+  const say = (kind, value) => m.headline({ id: 'x', from: 1, shape: 'total', unit: 'count', kind, value }, m.t, w, 'year');
+  assert.equal(say('subscriber', 15), 'Subscribers this year'); assert.equal(say('subscriber', 1), 'Subscriber this year');
+  assert.equal(say('sales enquiry', 3), 'Sales enquiries this year'); assert.equal(say('site visit', 2), 'Site visits this year');
+  assert.equal(say('delivery box', 2), 'Delivery boxes this year'); assert.equal(say('home inquiry', 2), 'Home inquiries this year');
+  for (const same of ['cakes ordered', 'subscribers', 'cash in the bank', 'feedback', 'overtime', 'staff training']) assert.equal(m.manyOf(same), same);
+});
+
 test('money: cents only where they matter, currencies by their own sign', async () => {
   const m = await load(), w = m.kpiWords(m.t, 'en');
   assert.equal(w.money({ amount: 40.5, currency: 'USD' }), '$40.50');

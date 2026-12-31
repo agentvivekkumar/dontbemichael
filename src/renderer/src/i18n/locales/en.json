@@ -3242,6 +3242,10 @@
       "deal": "Lost",
       "lead": "Did not buy"
     },
+    "none": {
+      "what": { "lead": "No source noted", "any": "Nothing noted" },
+      "why": { "any": "No reason noted" }
+    },
     "missing": {
       "any": "Not yet: {{names}}",
       "delivery": "Late: {{names}}",
@@ -3488,7 +3492,7 @@
       "top": "The three biggest, against everything in this period.",
       "rhythm": "Each customer against their own usual time between orders, once there are four orders to tell.",
       "dates": "Everything still open with a date in the next 90 days.",
-      "by": "What was written down for each one in this period.",
+      "by": "What was written down for each one in this period. Ones with nothing noted are counted too.",
       "time": "The middle one of all that ended in this period, from start to end.",
       "share": "The ones in order, against all of them.",
       "latest": "The newest one recorded.",

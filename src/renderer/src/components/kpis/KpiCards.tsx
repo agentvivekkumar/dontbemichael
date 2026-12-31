@@ -55,7 +55,7 @@ function Columns({ cols, fmt, w, week }: { cols: NonNullable<Extract<KpiCard, { 
 }
 
 /** Names with a bar and a figure at the end. */
-function Bars({ rows }: { rows: Array<{ name: string; value: number; text: string; sub?: string; strong?: boolean; tip?: string }> }) {
+function Bars({ rows }: { rows: Array<{ name: string; value: number; text: string; sub?: string; strong?: boolean; /** Nothing known about these. */ faint?: boolean; tip?: string }> }) {
   // One bar has nothing to be longer than.
   if (rows.length === 1) return <Names rows={[[rows[0].name, [rows[0].sub, rows[0].text].filter(Boolean).join(', ')]]} />;
   const max = Math.max(...rows.map((r) => r.value), 1);
@@ -64,7 +64,7 @@ function Bars({ rows }: { rows: Array<{ name: string; value: number; text: strin
       {rows.map((r, i) => (
         <div key={`${r.name}${i}`} className="cth-kpi-row" data-kpi-tip={r.tip ?? `${r.name}: ${r.text}`}>
           <span dir="auto" style={{ overflowWrap: 'anywhere' }}>{r.name}{r.sub && <span style={{ ...sub, display: 'block' }}>{r.sub}</span>}</span>
-          <span aria-hidden style={{ height: 16 }}><span className="cth-kpi-bar" style={{ display: 'block', height: '100%', width: `${Math.max(2, (r.value / max) * 100)}%`, background: r.strong === false ? 'var(--km)' : 'var(--k)', borderRadius: 4 }} /></span>
+          <span aria-hidden style={{ height: 16 }}><span className="cth-kpi-bar" style={{ display: 'block', height: '100%', width: `${Math.max(2, (r.value / max) * 100)}%`, background: r.faint ? 'var(--cth-line)' : r.strong === false ? 'var(--km)' : 'var(--k)', borderRadius: 4 }} /></span>
           <span style={{ ...nums, fontSize: 12, textAlign: 'end', color: 'var(--cth-ink-2)' }}>{r.text}</span>
         </div>
       ))}
@@ -243,7 +243,7 @@ function Body({ card: c, period, w, lead }: CardProps) {
         </>
       );
     }
-    case 'by': return <Bars rows={[...c.rows.map((r, i) => ({ name: r.name, value: r.n, text: w.number(r.n), strong: i === 0 })), ...(c.others > 0 ? [{ name: t('kpis.others', { count: c.others }), value: c.others, text: w.number(c.others), strong: false }] : [])]} />;
+    case 'by': return <Bars rows={[...c.rows.map((r, i) => ({ name: r.name, value: r.n, text: w.number(r.n), strong: i === 0 })), ...(c.others > 0 ? [{ name: t('kpis.others', { count: c.others }), value: c.others, text: w.number(c.others), strong: false }] : []), ...(c.none ? [{ name: t([`kpis.none.${c.field}.${c.kind}`, `kpis.none.${c.field}.any`]), value: c.none, text: w.number(c.none), faint: true }] : [])]} />;
     case 'time': return c.before === undefined ? null : <span style={{ color: 'var(--cth-ink-2)' }}>{t(`kpis.before.${period}`)} <b style={{ fontWeight: 600, color: 'var(--cth-ink)' }}>{t('kpis.daysAgo', { count: Math.round(c.before) })}</b></span>;
     case 'share': return (
       <>

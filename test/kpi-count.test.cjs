@@ -89,6 +89,7 @@ test('who brings in most needs four names and most of the money named', () => {
   assert.deepEqual(c.others, { n: 1, value: 5 });
   assert.equal(card(page(some.slice(0, 3)), 'top'), undefined);
   assert.equal(card(page([...some, f('sale', '2026-12-02', { amount: 900 })]), 'top'), undefined, 'mostly unnamed');
+  assert.equal(card(page(times(6, (i) => f('sale', '2026-12-02', { who: `C${i}`, amount: 50 }))), 'top'), undefined, 'nobody stands out');
 });
 
 test('quotes: waiting, won and lost, why; a shop with none sees none of it', () => {
@@ -182,4 +183,18 @@ test('at most two tips, none older than two weeks', () => {
   const note = (o) => ({ id: ++n, keeper: 'm', type: 'tip', work: 'sales', title: 't', text: '', at, behind: [], ...o });
   const p = page([], { notes: [note({}), note({ at: at - 1 }), note({ at: at - 2, work: 'finance' }), note({ at: at - 20 * 86400000 }), note({ type: 'learned', at: at - 60 * 86400000 })] });
   assert.deepEqual(p.sections.map((s) => [s.work, s.tips.length, s.learned.length]), [['sales', 2, 1]]);
+});
+
+test('the ones with no source are counted and said, never left out', () => {
+  const p = page([...times(21, () => f('lead', '2026-12-01', { what: 'the Chamber' })), ...times(13, () => f('lead', '2026-12-02', { what: 'website sign up' })), ...times(19, () => f('lead', '2026-12-03'))]);
+  const c = card(p, 'by');
+  assert.deepEqual([card(p, 'total').value, c.total, c.rows[0].n, c.none, c.from], [53, 53, 21, 19, 53]);
+  assert.equal(card(page([...times(4, () => f('lead', '2026-12-01', { what: 'a' })), ...times(3, () => f('lead', '2026-12-01', { what: 'b' }))]), 'by').none, undefined);
+});
+
+test('a kind nobody listed is only waiting when it can end or fall due', () => {
+  const people = times(15, (i) => f('subscriber', '2026-12-09', { state: 'open', who: `P${i}` }));
+  assert.deepEqual(cards(page(people)).map((c) => c.shape), ['total']);
+  assert.ok(card(page([...people, f('subscriber', '2026-12-09', { state: 'done', who: 'Q' })]), 'open'), 'one has ended');
+  assert.ok(card(page([f('site visit', '2026-12-09', { state: 'open', who: 'Lee', due: '2027-01-05' })]), 'open'), 'one has a date');
 });

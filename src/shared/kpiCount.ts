@@ -37,7 +37,7 @@ export type KpiCard = Base & (
   | { shape: 'top'; parts: Array<{ name: string; value: number }>; others: { n: number; value: number }; unit: 'money' | 'count'; currency?: string; total: number }
   | { shape: 'rhythm'; late: number; rows: Array<{ name: string; usual: number; since: number; late: boolean }> }
   | { shape: 'dates'; days: number; past: number; rows: Row[]; more: number }
-  | { shape: 'by'; field: 'what' | 'why'; rows: Array<{ name: string; n: number }>; total: number; others: number }
+  | { shape: 'by'; field: 'what' | 'why'; rows: Array<{ name: string; n: number }>; /** All of them, those with nothing noted too. */ total: number; others: number; /** With nothing noted. */ none?: number }
   | { shape: 'time'; days: number; n: number; before?: number }
   | { shape: 'share'; done: number; total: number; missing: string[] }
   | { shape: 'latest'; day: string; days: number; what?: string }
@@ -209,8 +209,9 @@ const top = (field: 'who' | 'what'): Maker => (k) => {
   const all = byName([...facts.filter((f) => f[field]).map((f) => ({ name: f[field]!, value: money ? f.amount! : f.count ?? 1 })), ...parts]).filter((r) => r.value > 0);
   const whole = money ? t.money.find((m) => m.currency === currency)?.amount ?? 0 : t.count ?? 0;
   const named = sum(all.map((r) => r.value));
-  // Mostly unnamed, or too few names to say anything.
-  if (all.length < 4 || whole <= 0 || named < whole * 0.6 || named > whole * 1.001) return null;
+  // Mostly unnamed, too few names to say anything, or nobody stands out: a
+  // list of people, each there once, has no biggest three.
+  if (all.length < 4 || all[0].value === all[TOP].value || whole <= 0 || named < whole * 0.6 || named > whole * 1.001) return null;
   const shown = all.slice(0, TOP), rest = sum([whole, -sum(shown.map((r) => r.value))]);
   return { ...base(k, `top-${field}`, facts.length + parts.length), shape: 'top', unit: money ? 'money' : 'count', ...(money ? { currency } : {}), total: whole, parts: shown.map(({ name, value }) => ({ name, value })), others: { n: all.length - shown.length, value: rest } };
 };
@@ -250,15 +251,16 @@ const dates = (field: 'due' | 'on'): Maker => (k) => {
   return { ...base(k, 'dates', near.length), shape: 'dates', days: AHEAD_DAYS, past: all.filter((r) => r.late).length, rows: all.slice(0, 8), more: Math.max(0, all.length - 8) };
 };
 
-/** What they were about, or why. */
+/** What they were about, or why. The ones with nothing noted are counted and
+ *  said: "21 of 34" beside a total of 53 would hide 19. */
 const by = (field: 'what' | 'why', min = 5, pick: (f: StoredFact) => boolean = () => true): Maker => (k) => {
   const s = k.span();
   const all = k.facts.filter((f) => pick(f) && inSpan(f.on > k.today ? f.on : field === 'why' ? f.end ?? f.on : f.on, s));
   const named = all.filter((f) => f[field]);
   const rows = byName(named.map((f) => ({ name: f[field]!, value: f.count ?? 1 })));
   if (named.length < min || named.length < all.length * 0.6 || rows.length < 2 || rows[0].value < 2) return null;
-  const n = rows.reduce((a, r) => a + r.value, 0), shown = rows.slice(0, ROWS);
-  return { ...base(k, `by-${field}`, named.length), shape: 'by', field, rows: shown.map((r) => ({ name: r.name, n: r.value })), total: n, others: n - shown.reduce((a, r) => a + r.value, 0) };
+  const n = rows.reduce((a, r) => a + r.value, 0), shown = rows.slice(0, ROWS), none = all.filter((f) => !f[field]).reduce((a, f) => a + (f.count ?? 1), 0);
+  return { ...base(k, `by-${field}`, all.length), shape: 'by', field, rows: shown.map((r) => ({ name: r.name, n: r.value })), total: n + none, others: n - shown.reduce((a, r) => a + r.value, 0), ...(none ? { none } : {}) };
 };
 
 /** How long one usually takes. */
@@ -352,8 +354,11 @@ const LIST: Record<string, Maker[]> = {
   renewal: [dates('due')], license: [dates('due')], duty: [dates('due')],
   agreement: [open]
 };
+/** Open says something only of a kind that can end or fall due. Someone on an
+ *  email list is "open" for good, and waits for nothing. */
+const waiting: Maker = (k) => (k.facts.some((f) => f.due || f.end || (f.state && f.state !== 'open')) ? open(k) : null);
 /** A kind nobody listed, such as cakes ordered: whatever its facts can say (R7). */
-const ANY: Maker[] = [total, open, dates('due'), top('what'), top('who')];
+const ANY: Maker[] = [total, waiting, dates('due'), top('what'), top('who')];
 
 /** Which card leads: money and counts that a period adds up. */
 const LEADS = new Set<KpiShape>(['total', 'running']);

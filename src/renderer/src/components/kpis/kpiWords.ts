@@ -42,12 +42,22 @@ export function kpiWords(t: TFunction, lang: string): Words {
   };
 }
 
+/** A kind the office named itself, for more than one: "Subscribers this year".
+ *  Only a plain name of a thing: "cakes ordered", "cash in the bank" and
+ *  "feedback" stay as they are. */
+export function manyOf(kind: string): string {
+  const words = kind.split(' '), last = words[words.length - 1];
+  if (/[^s]s$/.test(last) || words.some((x) => /^(in|of|on|for|from|per|to|with|at|by|and)$/.test(x)) || !/[a-z]$/.test(last) || /(ing|ed|time|feedback|traffic|work|staff|stock|people|news|ware|ness)$/.test(last)) return kind;
+  return [...words.slice(0, -1), /[^aeiou]y$/.test(last) ? `${last.slice(0, -1)}ies` : /(s|x|z|ch|sh)$/.test(last) ? `${last}es` : `${last}s`].join(' ');
+}
+
 /** `kpis.head.<shape>.<kind>`, or the sentence that fits any kind. */
 const head = (t: TFunction, shape: string, kind: string, values: Record<string, unknown>): string =>
   t([...(isKnownKind(kind) ? [`kpis.head.${shape}.${kind}`] : []), `kpis.head.${shape}.any`], values as never) as unknown as string;
 
 export function headline(c: KpiCard, t: TFunction, w: Words, period: KpiPeriod): string {
-  const kind = w.kind(c.kind);
+  const many = !isKnownKind(c.kind) && ((c.shape === 'total' && c.unit === 'count' && c.value !== 1) || (c.shape === 'open' && c.n !== 1));
+  const kind = w.kind(many ? manyOf(c.kind) : c.kind);
   switch (c.shape) {
     case 'total': return c.span ? t('kpis.head.span', { kind, from: w.day(c.span.from), to: w.day(c.span.to) }) : t(`kpis.head.total.${period}`, { kind });
     case 'open': return head(t, c.money ? 'openMoney' : 'open', c.kind, { count: c.n, kind, money: c.money ? w.money(c.money) : '' });
