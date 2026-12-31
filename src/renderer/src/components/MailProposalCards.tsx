@@ -11,6 +11,8 @@ import { ALWAYS_OPEN, CardPart, CardSide, FoldBody, FoldHeader, foldCardClass, f
 import { WideGone, WideSlot, useGoneLine, useKeepWide } from '@/shell/wideCard';
 import { goneReason } from '@/shell/wideCenter';
 import { GrowingTextarea } from './GrowingTextarea';
+import { HoldsLine } from './HoldsLine';
+import { blankHeld, heldKinds } from '@shared/outgoingSecrets';
 import { WordsHere } from './DictionaryLookup';
 import { PixelButton } from './PixelButton';
 import { emailHref, parseEmailHref } from '@shared/emailLink';
@@ -203,7 +205,7 @@ function ProposalCard({ p, all, refresh, look: lk, hide, fold: f, gone = false }
       style={foldCardStyle(f.open, hide, wide, true)}
     >
       {/* Folded: who it goes to and the subject as it stands (owner, 2026-11-05). */}
-      <FoldHeader open={f.open} toggle={f.toggle} wide={f.wide} sides head={{ photo: <AgentAvatar id={p.agentId} name={name} size={28} />, title, line: wideLine(name, lk?.dept, p.createdAt) }} summary={<>{toWords}<br />{subject}{kept.length > 0 && <><br />{t('askMe.mailFilesCount', { count: kept.length })}</>}</>} title={
+      <FoldHeader open={f.open} toggle={f.toggle} wide={f.wide} sides head={{ photo: <AgentAvatar id={p.agentId} name={name} size={28} />, title, line: wideLine(name, lk?.dept, p.createdAt) }} summary={<>{toWords}<br />{blankHeld(subject)}{kept.length > 0 && <><br />{t('askMe.mailFilesCount', { count: kept.length })}</>}</>} title={
         <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap', fontSize: 12.5, fontWeight: 600, lineHeight: '17px', color: 'var(--cth-ink)' }}>
           <AgentAvatar id={p.agentId} name={name} size={17} />
           <span>{title}<DeptTag dept={lk?.dept} /></span>
@@ -214,6 +216,8 @@ function ProposalCard({ p, all, refresh, look: lk, hide, fold: f, gone = false }
           (open-wide-everywhere.md, D3); in the column, one list by part. */}
       <CardSide side="read" wide={wide} label={t('askMe.sideAbout')}>
       <CardPart n={0}>
+      {/* What it holds, while the email still holds it: gone once the owner edits it out. */}
+      <HoldsLine words="askMe.mailHolds" kinds={group ? p.holds : p.holds?.filter((k) => heldKinds(`${subject}\n${body}`).includes(k))} />
       <div style={wide ? metaWide : meta}>
         {/* Addresses isolated, so they read left to right inside an Arabic line. */}
         <div>{t('askMe.mailFrom', { from: isolate(from) })}</div>
@@ -279,7 +283,7 @@ function ProposalCard({ p, all, refresh, look: lk, hide, fold: f, gone = false }
                   </div>
                   {/* No {line} here: the preview below shows each person's email filled in. */}
                   {/* Warnings are coral lines, never a tint (house pattern). */}
-                  {also !== undefined && <span role="note" style={{ fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>⚠ {t('askMe.mailPersonOverlap', { subject: isolate(also) })}</span>}
+                  {also !== undefined && <span role="note" style={{ fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>⚠ {t('askMe.mailPersonOverlap', { subject: isolate(blankHeld(also)) })}</span>}
                   {before.has(person.email.toLowerCase()) && <span role="note" style={{ fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>⚠ {t('askMe.mailPersonRemovedBefore')}</span>}
                 </li>
               );

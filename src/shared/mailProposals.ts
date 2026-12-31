@@ -9,6 +9,7 @@
  *
  * Pure: no fs, no electron. Main stores the list and sends the messages.
  */
+import type { HeldKind } from './outgoingSecrets';
 import type { ReplyPart } from './replyParts';
 import type { SendingMode } from './mailboxes';
 import { officeTime } from './officeTime';
@@ -361,6 +362,10 @@ export interface MailProposal {
   /** The email offers the recipient times to meet: its card shows Find
    *  earlier times (owner, 2026-12-11). */
   offersTimes?: boolean;
+  /** What it holds that never leaves the business without the owner's yes
+   *  (outgoingSecrets.ts), by kind and never the value. A card with this stays
+   *  on Needs you even for a member on Can send (owner, 2026-12-31). */
+  holds?: HeldKind[];
   /** The parts of the messages this reply answers, as the app's check found
    *  them, for the owner's card (docs/designs/mixed-topic-messages.md). */
   parts?: ReplyPart[];
@@ -687,6 +692,10 @@ const quote = (s: string): string => `"${s.replace(/\s+/g, ' ').trim().slice(0, 
 /** Said in place of a field the owner cleared before Ask for changes. */
 const CLEARED = '(the owner cleared this on the card: write it anew as the note asks)';
 
+/** After Ask for changes on an email held for what it holds: its member may be
+ *  on Can send, where propose is refused. */
+const REWRITE_HELD = 'Write a new version and send or propose it as your Sending setting says.';
+
 /** The message the agent gets for the owner's decision. Approve and Ask for
  *  changes need the agent to act, so they are requests. */
 export function decisionMessage(p: MailProposal, decision: ProposalDecision, edits: string, note: string, standing?: StandingApproval, removed: string[] = [], edited?: { subject: string; body: string; cleared?: readonly ('subject' | 'body')[] }, group?: { children: MailProposal[]; removedPeople: GroupPerson[] }): { act: 'request' | 'inform'; subject: string; body: string } {
@@ -741,7 +750,7 @@ export function decisionMessage(p: MailProposal, decision: ProposalDecision, edi
         ] : []),
         ...(removed.length ? [`The owner took ${removed.length === 1 ? 'this file' : 'these files'} off the email: ${removed.map((n) => quote(n)).join(', ')}. Leave ${removed.length === 1 ? 'it' : 'them'} off unless the note says otherwise.`] : []),
         ...(gone ? [`${gone} Leave them off the new version unless the note says otherwise.`] : []),
-        `Write a new version and propose it again. Nothing was sent. The note${edited ? ' and the owner\'s edits are' : ' is'} in your memory notes.`
+        `${p.holds?.length ? REWRITE_HELD : 'Write a new version and propose it again.'} Nothing was sent. The note${edited ? ' and the owner\'s edits are' : ' is'} in your memory notes.`
       ].join('\n')
     };
   }
@@ -753,7 +762,7 @@ export function decisionMessage(p: MailProposal, decision: ProposalDecision, edi
       `Subject: ${p.subject}`,
       'Body:',
       p.body
-    ], 'propose it again');
+    ], p.holds?.length ? 'write it again and send or propose it as your Sending setting says' : 'propose it again');
   }
   return {
     act: 'inform',
@@ -810,7 +819,7 @@ export function proposalSendProblem(p: MailProposal | undefined, agentId: string
 /** What each Sending choice means, in the words the agent is told and keeps.
  *  list_mailboxes says the same per mode in mail.ts SENDING_HOW; change both. */
 const SENDING_CHANGE: Record<SendingMode, string> = {
-  send: 'Send each email yourself with send; propose is refused and nothing goes on Needs you. When house rule 13 stops you, check with the teammate who keeps the fact and then Michael first; a send about an email with lines aimed at an AI waits for Michael\'s release.',
+  send: 'Send each email yourself with send; propose is refused and nothing goes on Needs you. One exception: an email to someone outside the business that holds a password or key, a card number, a government ID number or an access code is not sent: the app puts it on Needs you for the owner to decide. When house rule 13 stops you, check with the teammate who keeps the fact and then Michael first; a send about an email with lines aimed at an AI waits for Michael\'s release.',
   approval: 'Propose each email; it goes out only after the owner approves it on Needs you, then you send it with its proposal id. A kind the owner let you send without approval still goes with its standing id (list_mailboxes lists them). The same new email to several people is one proposal with "people", approved once.',
   draft: 'Save each email as a draft for the owner to send; send and propose are refused.'
 };

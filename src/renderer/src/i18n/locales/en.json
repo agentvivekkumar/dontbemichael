@@ -155,6 +155,13 @@
     "waTip": "Send goes out from the office through Bird, for about half a cent. Copy to WhatsApp puts the reply on your clipboard and opens the chat, so you send it from your phone or WhatsApp on this computer. The card closes when your reply shows up.",
     "mailFrom": "From: {{from}}",
     "mailTo": "To: {{to}}",
+    "mailHolds": "This email holds {{what}}, so it goes out only if you approve it.",
+    "holds": {
+      "secrets": "a password or key",
+      "card": "a card number",
+      "id": "a government ID number",
+      "code": "an access code"
+    },
     "mailCc": "Cc: {{cc}}",
     "mailForwards": "Forwards an email, with the full email attached.",
     "mailForwardsLead": "Forwards",
@@ -2278,6 +2285,8 @@
     "title": "New title",
     "place": "New place",
     "notes": "New notes",
+    "says": "Event text",
+    "holds": "This event holds {{what}}, so guests outside see it only if you approve.",
     "invite": "Invite",
     "remove": "Remove",
     "meet": "Adds a Meet link",

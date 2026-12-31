@@ -160,13 +160,27 @@ test('only the value is taken out of what the app keeps; other text comes back e
 test('the never sent shapes stay quick on the longest text the check reads', () => {
   // Value: protects=the main process never stalls; fails_when=a shape backtracks; why_new=new patterns; seam=none
   const n = 60_000;
-  for (const [name, text] of Object.entries({ digits: '1'.repeat(n), letters: 'aB1'.repeat(n / 3), url: `https://a.example/${'a1/'.repeat(n / 3)}`, params: `https://a.example/?${'token=a&'.repeat(n / 8)}`, words: 'account to '.repeat(n / 11), dots: `https://a.example/${'.'.repeat(1900)}a `.repeat(30), signin: 'sign in and '.repeat(n / 12), groups: '1234 '.repeat(n / 5) })) {
+  for (const [name, text] of Object.entries({ digits: '1'.repeat(n), letters: 'aB1'.repeat(n / 3), url: `https://a.example/${'a1/'.repeat(n / 3)}`, params: `https://a.example/?${'token=a&'.repeat(n / 8)}`, words: 'account to '.repeat(n / 11), dots: `https://a.example/${'.'.repeat(1900)}a `.repeat(30), signin: 'sign in and '.repeat(n / 12), groups: '1234 '.repeat(n / 5),
+    again: 'password='.repeat(n / 9), headers: 'api-key:'.repeat(n / 8), refs: 'token=${{'.repeat(n / 9), logins: 'ab://a:'.repeat(n / 7), curl: 'curl -u a:'.repeat(n / 10), names: 'a_password'.repeat(n / 10), labels: 'password: '.repeat(n / 10), quoted: '"password": "'.repeat(n / 13), standin: `password=${'your_'.repeat(n / 5)}`, pem: ('-----BEGIN ' + 'PRIVATE KEY-----a').repeat(n / 28), ibans: 'mt11a '.repeat(n / 6) })) {
+    // Processor time, so a busy computer running other tests can't fail it.
     const start = process.cpuUsage();
     dc.blankFixed(text);
-    const ms = process.cpuUsage(start).user / 1000; // its own work, not the time a busy machine gave to others
+    dc.patternHits(text);
+    const used = process.cpuUsage(start);
+    const ms = (used.user + used.system) / 1000;
     // gstack-timing-ok: far above the few ms these take, far below a backtracking pattern.
     assert.ok(ms < 400, `${name}: ${Math.round(ms)} ms`);
   }
+});
+
+test('a value longer than the part it is judged by is still taken out whole', () => {
+  // Value: protects=no tail of a long key stays in the history; fails_when=the bound that keeps the search quick also cuts what is removed; why_new=the search was slow on repeated labels; seam=none
+  const long = 'aB3' + 'x7Q'.repeat(700);
+  for (const [text, clean] of [[`password=${long} ok`, '[removed] ok'], [`Authorization: Bearer ${long} ok`, 'Authorization: Bearer [removed] ok']]) {
+    assert.equal(dc.fixedHit(text), 'secrets');
+    assert.equal(dc.blankFixed(text), clean);
+  }
+  assert.ok(!dc.blankFixed(`the wifi password is ${long} ok`).includes('x7Q'));
 });
 
 test('a bank number is found whatever is written right after it', () => {
@@ -179,6 +193,77 @@ test('a bank number is found whatever is written right after it', () => {
     ['REF AB12 CDEF GHIJ BE68 5390 0754 7034', 'REF AB12 CDEF GHIJ [removed]']
   ]) { assert.equal(dc.fixedHit(text), 'bank', text); assert.equal(dc.blankFixed(text), clean); }
   assert.equal(dc.fixedHit('Track RR123456789DE TODAY PLEASE AND THANKS'), null);
+});
+
+// Made up values. Those that look like a real maker's key are joined at run
+// time so the repository's secret scan stays quiet.
+const R = 'Zk83hd92' + 'Qp10xV7a';
+const JWT = ['eyJ' + 'hbGciOiJIUzI1NiJ9', 'eyJ' + 'zdWIiOiJtYWRlLXVwIn0', 'bWFkZS11cC1zaWc'].join('.');
+const PEM = ['-----BEGIN ', 'PRIVATE KEY-----\nTUFERSBVUCBLRVk\nTk9UIFJFQUw\n-----END ', 'PRIVATE KEY-----'].join('');
+
+test('a secret is found by its own shape, and only it is taken out', () => {
+  // Value: protects=login tokens, makers' keys, passwords in links, commands and settings files stop before any model reads them; fails_when=a shape is dropped or reads past its value; why_new=the patterns caught 11 of 31 keys, 7 of 21 passwords and 5 of 15 login tokens (2026-12-31); seam=none
+  for (const [before, value, after] of [
+    ['I pasted this from the network tab: ', JWT, ' is it expired?'], ['Cookie: theme=dark; session=', JWT, '; lang=en'],
+    ['unsigned ', JWT.replace(/[^.]+$/, ''), ' token'],
+    ['DATABASE_URL=postgres://billing:', 'Kestrel-4471', '@db.example:5432/ledger'], ['redis://:', 'quartz-77-Drift', '@cache.example:6379/0'],
+    ['smtp://bob%40a.example:', 'p@ss1word', '@mail.example'], ['ftp://ann:', 'swordfish', '@files.example'],
+    ['curl -u jenkins:', 'b4dger!Tunnel', ' https://ci.example/build'], ["curl -s https://a.example --user 'ann:", 'river92', "'"],
+    ['POSTGRES_PASSWORD=', 'sable.River9', ''], ['export DB_PASSWORD="', 'swordfish', '"'], ['DB_PASS=', '91827364', ''],
+    ['{"username":"svc","passwd":"', 't4pe-Rotation', '"}'], ['{"client_secret": "', 'Zx81.pQ-vault', '"}'],
+    ['refresh ok api_token=', 'warehouse-6c2e91', ' ttl=900'], ['aws_secret_access_key = ', 'made/up+value/for7tests', ''], ['{"X-Api-Key":"', 'ingest-9b2e41', '"}'], ["clientSecret: '", 'made2up4now', "'"],
+    ['stripe ', 'sk_' + 'live_' + R, ''], ['stripe ', 'rk_' + 'live_' + R, ''], ['mail ', 'SG' + '.' + R + 'ab.' + R + R, ''], ['model ', 'hf' + '_' + 'abcdefghijKLMNOPqrstuvwxyzABCDEFgh', ''],
+    ['ci ', 'glpat' + '-' + R + 'abcd', ''], ['git ', 'github' + '_pat_' + R + R, ''], ['pub ', 'npm' + '_' + R + R + 'abcd', ''],
+    ['post to ', 'https://hooks.' + 'slack.com/services/T0MADEUP1/B0MADEUP2/' + R, ' please'],
+    ['our key:\n', PEM, '\nadd it to the box'], ['password: password: ', 'Hunter22x', '']
+  ]) {
+    const text = before + value + after;
+    assert.equal(dc.fixedHit(text), 'secrets', text);
+    const kept = dc.blankFixed(text);
+    assert.ok(!kept.includes(value), kept);
+    assert.ok(kept.endsWith(after), kept);
+    assert.ok(dc.patternHits(text).some((h) => h.classId === 'secrets'), `GitHub's warning reads the same list: ${text}`);
+  }
+});
+
+test('what stands in for a secret is not one, and neither is talk or code about it', () => {
+  // Value: protects=a how to question with a placeholder goes to the check, and GitHub's warning means something; fails_when=a stand in is read as a secret; why_new=password=<your-password> was stopped with no way to say yes; seam=none
+  const text = [
+    'password=<your-password>', 'API_KEY=${API_KEY}', 'export API_KEY=${API_KEY:?set this first}', 'api_key: YOUR_API_KEY_HERE', 'client = Client(api_key="<YOUR_API_KEY>")', 'token: [REDACTED]', 'password: ********',
+    'DB_PASSWORD=$DB_PASSWORD', 'DB_PASSWORD=changeme', 'GH_TOKEN=${{ secrets.GH_TOKEN }}', 'const token = process.env.GITHUB_TOKEN;', "password = os.getenv('DB_PASSWORD')", 'secret: config.secret', 'let password: string;', 'token: getToken()',
+    'postgres://user:password' + '@localhost:5432/db', 'redis://user:pass' + '@localhost', 'postgres://postgres:postgres' + '@localhost/db', 'postgres://app:${DB_PASSWORD}@db.example/app', 'curl -u user:password https://a.example', 'curl -u "$USER:$PASS" https://a.example',
+    '{"token_type":"Bearer","expires_in":3600}', 'max_tokens: 128000', '{"next_page_token":"CAUQAA12345"}', 'password_policy: min12chars', '"confirm_password": "Passwords must match!"', 'user_password = hash(x1)', 'WORK_PWD=/srv/app/data', '{"pageToken":"CAUQAA12345"}',
+    'https://shop.example:8080/@ann', 'ssh://git@github.com:acme/site', 'https://a.example:443?mail=ann' + '@b.example', 'https://hooks.slack.com/services/...', 'What does eyJhbGciOi... mean?', 'a JWT looks like header.payload.signature', 'hf_hub_download fails', 'sk_live_ or sk_test_ for Stripe?', 'npm_config_registry'
+  ];
+  for (const t of text) {
+    assert.equal(dc.fixedHit(t), null, t);
+    assert.equal(dc.blankFixed(t), t);
+    assert.equal(dc.patternHits(t).some((h) => h.classId === 'secrets'), false, t);
+  }
+  // A stand in never hides the real value beside it, or inside it.
+  for (const t of ['API_KEY=${API_KEY:-abc12345}', 'token=${X}&password=Maple92', 'password=<Maple92>', 'password=<your-password> then password=Maple92x', 'password: my-dog-rex']) assert.equal(dc.fixedHit(t), 'secrets', t);
+});
+
+test('cards with dots, IBANs in small letters or with hyphens, and ID numbers of more countries are found', () => {
+  // Value: protects=these stop before any model reads them; fails_when=a separator, a letter case or a country is dropped; why_new=the patterns caught 7 of 17 ID numbers and 15 of 17 IBANs (2026-12-31); seam=none
+  for (const [text, kind, clean] of [
+    ['card 4111.1111.1111.1111.', 'card', 'card [removed].'], ['amex 3782.822463.10005 ok', 'card', 'amex [removed] ok'],
+    ['refund to gb82 west 1234 5698 7654 32, thanks', 'bank', 'refund to [removed], thanks'], ['be68539007547034 bic', 'bank', '[removed] bic'], ['GB82-WEST-1234-5698-7654-32', 'bank', '[removed]'],
+    ['NI number JK 48 21 07 C is missing', 'id', 'NI number [removed] is missing'], ['nino: jk482107c', 'id', 'nino: [removed]'],
+    ['titular con DNI 12345678Z, Valencia', 'id', 'titular con DNI [removed], Valencia'], ['NIF: 12.345.678-Z', 'id', 'NIF: [removed]'], ['NIE X1234567L', 'id', 'NIE [removed]'],
+    ['di RSSMRA85T10A562S, Roma', 'id', 'di [removed], Roma'], ['Codice fiscale: BNCLRA85D52F205X', 'id', 'Codice fiscale: [removed]'],
+    ['cliente 529.982.247-25', 'id', 'cliente [removed]'], ['CPF do cliente: 483.920.175-79', 'id', 'CPF do cliente: [removed]'],
+    ['SIN=046 454 286 province=ON', 'id', 'SIN=[removed] province=ON'], ['social insurance number 046-454-286', 'id', 'social insurance number [removed]'], ['{"sin":"046454286"}', 'id', '{"sin":"[removed]"}']
+  ]) { assert.equal(dc.fixedHit(text), kind, text); assert.equal(dc.blankFixed(text), clean); }
+});
+
+test('a number that only looks like one of those still goes', () => {
+  // Value: protects=part, order and version numbers are never stopped: nobody can say yes to a fixed stop; fails_when=a check digit or a label is no longer needed; why_new=new shapes; seam=none
+  for (const t of [
+    'order 4111.1111.1111.1112', 'version 4111.1111.1111.1111.2', 'gb83 west 1234 5698 7654 32', 'zz82 west 1234 5698 7654 32', 'part gb82 west 1234 5698 7654 3277', 'in 20 days we ship to de12 and other places',
+    'part AB123456C', 'NI number format?', 'model 12345678Z', 'DNI 12345678A', 'What is a DNI? 8 digits and a letter', 'RSSMRA85T10A562T', 'part 529.982.247-26', '111.111.111-11', 'CPF 000.000.000-00',
+    'sin 046 454 286 palabras', 'SIN 046 454 287', 'SINGLE 046 454 286', 'The blank tax form prints 000-00-0000', '1.234.567.890 units'
+  ]) assert.equal(dc.fixedHit(t), null, t);
 });
 
 test('digits beside a word for a lock are pointed out to the check, ordinary numbers are not', () => {

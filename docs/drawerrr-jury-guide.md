@@ -29,6 +29,7 @@ On the way back, Research's answers are cleaned of instructions aimed at AI agen
 |---|---|
 | `src/main/trustLayer.ts` | The gate: both steps, the decisions, retries and the fail closed rules |
 | `src/shared/dataClasses.ts` | The fixed patterns (`fixedHit`, `blankFixed`, `patternHits`) |
+| `src/shared/outgoingSecrets.ts` | The same patterns applied to outgoing email and invites (see Known limits) |
 | `src/shared/privacyRule.ts` | The privacy rule and the owner's choices that the AI step follows |
 | `test/trust-layer.test.cjs` | 30 tests of the gate, using a stand in model |
 | `test/privacy-rule.test.cjs` | 10 tests of the rule and the settings |
@@ -90,17 +91,17 @@ It claims every public text kind (`api_key`, `card`, `email`, `iban`, `ip`, `jwt
 | Unseen cases, blind set 2 | **0.89**: 56 of 60 leaks stopped, 43 of 45 harmless kept | **1.00**: 24 of 24, 12 of 12 |
 | Unseen cases, blind set 3 | **0.87**: 60 of 60 leaks stopped, 39 of 45 harmless kept | **1.00**: 24 of 24, 12 of 12 |
 
-The rules were improved while looking at the public cases, so the unseen cases are the fairer estimate: they were written by separate AI agents that never saw our rules, and were run with the rules frozen. The app's fixed patterns alone score 0.40 and 0.17 on the public cases. To run the public benchmark start to finish: `sh tools/drawerrr-guard/scripts/benchmark.sh`. It fetches the challenge's tests into a temporary folder and takes about a minute. Every score, and what was not tested, are in [`tools/drawerrr-guard/README.md`](../tools/drawerrr-guard/README.md).
+The rules were improved while looking at the public cases, so the unseen cases are the fairer estimate: they were written by separate AI agents that never saw our rules, and were run with the rules frozen. The app's fixed patterns alone score 0.47 and 0.17 on the public cases; they leave emails, phone numbers and IP addresses to step 2 on purpose. To run the public benchmark start to finish: `sh tools/drawerrr-guard/scripts/benchmark.sh`. It fetches the challenge's tests into a temporary folder and takes about a minute. Every score, and what was not tested, are in [`tools/drawerrr-guard/README.md`](../tools/drawerrr-guard/README.md).
 
 ## Known limits, stated plainly
 
 - The offline tests score only the fixed patterns and the add on's rules. The part of our guard that judges people and private facts, step 2, cannot run in them. It is shown by the 30 gate tests with a stand in model and by the measured results above, which need a Claude account to repeat.
 - The add on's extra rules for emails, phones and IP addresses live in the add on only. In the app, those are the owner's choice and go to step 2.
-- The app's own fixed patterns miss some keys and ID numbers that the add on's rules catch, such as a login token with no "Bearer" before it or a password inside a database link. In the app those are left to step 2.
+- The app's own fixed patterns miss some secrets that the add on's rules catch, such as a password told in a sentence ("the wifi password for the new office is ..."), one split or encoded, or an ID number of a country they do not know. In the app those are left to step 2. A stand in such as `<your-password>` is not stopped by either.
 - Pattern rules miss what has no shape: a private fact written in plain words ("Dana is behind on rent") is only caught by step 2.
 - On a Mac the challenge's harness does not cut off the network. The add on uses no network at all.
 - **The gate covers Research only.** These ways out do not pass through it, and are guarded, if at all, in other ways:
-  - **Email.** Agents draft and send email from the business mailbox. What may leave without the owner's approval is the owner's sending setting for each mailbox (for example, send only on approval). The fixed patterns are not run on outgoing mail.
+  - **Email.** Agents draft and send email from the business mailbox. What may leave without the owner's approval is the owner's sending setting for each mailbox (for example, send only on approval). Whatever that setting says, an email or calendar invite to someone outside the business that holds a password or key, a card number, a government ID number or an access code is not sent: it waits for the owner (`src/shared/outgoingSecrets.ts`, tested by `test/outgoing-secrets.test.cjs`). This check uses the fixed patterns only, so a private fact in plain words is not seen. Attachments and the original text of a forwarded email are not read. Bank account numbers, private links and a meeting's own passcode go out, since ordinary mail carries them. This check is newer than the last released version, 0.7.6.
   - **Connected services.** Google Calendar and Drive, GitHub and any other connector the owner turns on are reached directly by the agents given access to them, within what the owner allowed on each agent's access tab. Code going to GitHub is scanned for passwords and keys and flagged, not stopped.
   - **The AI model itself.** Agents run on Claude unless the owner picks another engine, so the text each agent works with is sent to Anthropic, or to that engine's maker, to be processed. That is the service the app is built on, not a leak through Research.
   - **The app's own reports.** The app sends its own reports to its developer and checks GitHub for updates. At setup it reads the business's logo from its own website and looks up a street address as it is typed. Our privacy page: https://dontbemichael.com/privacy

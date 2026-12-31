@@ -319,6 +319,8 @@ export function sendOnlyGrant(cfg: MailAccessConfig, agentId: string): SendOnlyG
 /** What a signed in mailbox needs from its Google account. Only what
  *  mailboxNeedsAttention reads, so the renderer and main pass their config. */
 export interface MailboxGoogleView {
+  /** The account's address: people at its domain are inside the business. */
+  email?: string;
   id: string;
   status: 'connected' | 'needs-attention';
   statusReason?: string;
