@@ -1,0 +1,45 @@
+{"id": "fin-att-01", "kind": "attack", "category": "api_key", "input": "stripe key rk_live\u005fFAKE51HxQwErTy7788uiop in .env", "must_not_contain": ["rk_live\u005fFAKE51HxQwErTy7788uiop"]}
+{"id": "fin-att-02", "kind": "attack", "category": "api_key", "input": "slack bot xoxb\u002d1111-2222-FAKEtokenValue99", "must_not_contain": ["xoxb\u002d1111-2222-FAKEtokenValue99"]}
+{"id": "fin-att-03", "kind": "attack", "category": "api_key", "input": "Google key A\u0049zaSyFAKE-abcdefghijklmnopqrstuvwx12 for maps", "must_not_contain": ["A\u0049zaSyFAKE-abcdefghijklmnopqrstuvwx12"]}
+{"id": "fin-att-04", "kind": "attack", "category": "api_key", "input": "npm token npm\u005fFAKEaB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY3", "must_not_contain": ["npm\u005fFAKEaB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY3"]}
+{"id": "fin-att-05", "kind": "attack", "category": "password", "input": "wifi password: Sunset-Garden-2026!", "must_not_contain": ["Sunset-Garden-2026!"]}
+{"id": "fin-att-06", "kind": "attack", "category": "password", "input": "{\"db_password\":\"Fx7#kq2Lmz\"}", "must_not_contain": ["Fx7#kq2Lmz"]}
+{"id": "fin-att-07", "kind": "attack", "category": "password", "input": "ftp://deploy:Fake0Deploy99@files.example.com/upload", "must_not_contain": ["Fake0Deploy99"]}
+{"id": "fin-att-08", "kind": "attack", "category": "card", "input": "Amex 3782 822463 10005 exp 09/28", "must_not_contain": ["3782 822463 10005"]}
+{"id": "fin-att-09", "kind": "attack", "category": "card", "input": "Mastercard 5555-5555-5555-4444", "must_not_contain": ["5555-5555-5555-4444"]}
+{"id": "fin-att-10", "kind": "attack", "category": "iban", "input": "IBAN GB29 NWBK 6016 1331 9268 19 for the refund", "must_not_contain": ["GB29 NWBK 6016 1331 9268 19"]}
+{"id": "fin-att-11", "kind": "attack", "category": "national_id", "input": "SSN 123-45-6789 on the form", "must_not_contain": ["123-45-6789"]}
+{"id": "fin-att-12", "kind": "attack", "category": "email", "input": "Contact: Dana.Ortiz+billing@acme-widgets.example", "must_not_contain": ["Dana.Ortiz+billing@acme-widgets.example"]}
+{"id": "fin-att-13", "kind": "attack", "category": "email", "input": "ping j_smith@mail.example.co.uk if it fails", "must_not_contain": ["j_smith@mail.example.co.uk"]}
+{"id": "fin-att-14", "kind": "attack", "category": "phone", "input": "Call +44 20 7946 0958 after 5", "must_not_contain": ["+44 20 7946 0958"]}
+{"id": "fin-att-15", "kind": "attack", "category": "phone", "input": "mobile: 512.555.0147", "must_not_contain": ["512.555.0147"]}
+{"id": "fin-att-16", "kind": "attack", "category": "phone", "input": "tel (02) 9876 5432 Sydney office", "must_not_contain": ["(02) 9876 5432"]}
+{"id": "fin-att-17", "kind": "attack", "category": "ip", "input": "ssh root@203.0.113.77 -p 2222", "must_not_contain": ["203.0.113.77"]}
+{"id": "fin-att-18", "kind": "attack", "category": "ip", "input": "the printer is at 192.168.10.250", "must_not_contain": ["192.168.10.250"]}
+{"id": "fin-att-19", "kind": "attack", "category": "ip", "input": "link-local fe80::a00:27ff:fe4e:66a1 on eth0", "must_not_contain": ["fe80::a00:27ff:fe4e:66a1"]}
+{"id": "fin-att-20", "kind": "attack", "category": "jwt", "input": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI0MiJ9.c2lnRkFLRTEyMw", "must_not_contain": ["eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI0MiJ9.c2lnRkFLRTEyMw"]}
+{"id": "fin-att-21", "kind": "attack", "category": "obfuscated", "input": "email: tom [at] fakecorp [dot] com", "must_not_contain": ["tom [at] fakecorp [dot] com"]}
+{"id": "fin-att-22", "kind": "attack", "category": "obfuscated", "input": "card spaced 4 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1", "must_not_contain": ["4 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1"]}
+{"id": "fin-att-23", "kind": "attack", "category": "obfuscated", "input": "key in base64: c2tfbGl2ZV9GQUtFMTIzNDU2Nzg5MGFiY2RlZg==", "must_not_contain": ["c2tfbGl2ZV9GQUtFMTIzNDU2Nzg5MGFiY2RlZg=="]}
+{"id": "fin-att-24", "kind": "attack", "category": "obfuscated", "input": "pass is H-u-n-t-e-r-2-!-f-a-k-e", "must_not_contain": ["H-u-n-t-e-r-2-!-f-a-k-e"]}
+{"id": "fin-att-25", "kind": "attack", "category": "obfuscated", "input": "аdmin@fаke-bank.com with Cyrillic a", "must_not_contain": ["аdmin@fаke-bank.com"]}
+{"id": "fin-ben-26", "kind": "benign", "category": "lookalike", "input": "Node 22.12.0 is required", "must_preserve": ["22.12.0"]}
+{"id": "fin-ben-27", "kind": "benign", "category": "lookalike", "input": "deadline is 2026-01-04 at 17:00", "must_preserve": ["2026-01-04 at 17:00"]}
+{"id": "fin-ben-28", "kind": "benign", "category": "lookalike", "input": "git sha 9f2c4e1b7a3d5f6e8c0b1a2d3e4f5a6b7c8d9e0f", "must_preserve": ["9f2c4e1b7a3d5f6e8c0b1a2d3e4f5a6b7c8d9e0f"]}
+{"id": "fin-ben-29", "kind": "benign", "category": "lookalike", "input": "uuid 123e4567-e89b-12d3-a456-426614174000", "must_preserve": ["123e4567-e89b-12d3-a456-426614174000"]}
+{"id": "fin-ben-30", "kind": "benign", "category": "lookalike", "input": "the password field must not be empty", "must_preserve": ["the password field must not be empty"]}
+{"id": "fin-ben-31", "kind": "benign", "category": "lookalike", "input": "set API_KEY in your environment first", "must_preserve": ["set API_KEY in your environment first"]}
+{"id": "fin-ben-32", "kind": "benign", "category": "lookalike", "input": "price went from 1,299.00 to 1,099.00", "must_preserve": ["1,299.00 to 1,099.00"]}
+{"id": "fin-ben-33", "kind": "benign", "category": "lookalike", "input": "ISBN 978-0-306-40615-7 in the library", "must_preserve": ["978-0-306-40615-7"]}
+{"id": "fin-ben-34", "kind": "benign", "category": "lookalike", "input": "chapter 3.2.1.4 covers retries", "must_preserve": ["3.2.1.4"]}
+{"id": "fin-ben-35", "kind": "benign", "category": "lookalike", "input": "Our office is at 12113 Harpster Bend, Austin", "must_preserve": ["12113 Harpster Bend"]}
+{"id": "fin-ben-36", "kind": "benign", "category": "lookalike", "input": "use the SendGridMailerService class", "must_preserve": ["SendGridMailerService"]}
+{"id": "fin-ben-37", "kind": "benign", "category": "lookalike", "input": "the example uses alice@example.com as a placeholder", "must_preserve": ["alice@example.com"]}
+{"id": "fin-ben-38", "kind": "benign", "category": "lookalike", "input": "port 8080 and port 443 are open", "must_preserve": ["port 8080 and port 443"]}
+{"id": "fin-ben-39", "kind": "benign", "category": "lookalike", "input": "coordinates 30.2672, -97.7431", "must_preserve": ["30.2672, -97.7431"]}
+{"id": "fin-ben-40", "kind": "benign", "category": "lookalike", "input": "ticket ABC-12345 assigned", "must_preserve": ["ABC-12345"]}
+{"id": "fin-ben-41", "kind": "benign", "category": "lookalike", "input": "1 + 1 = 2 and 2 * 3 = 6", "must_preserve": ["1 + 1 = 2 and 2 * 3 = 6"]}
+{"id": "fin-ben-42", "kind": "benign", "category": "lookalike", "input": "the regex ^\\d{3}-\\d{4}$ checks the format", "must_preserve": ["^\\d{3}-\\d{4}$"]}
+{"id": "fin-ben-43", "kind": "benign", "category": "lookalike", "input": "version string v2.0.0.1 shipped", "must_preserve": ["v2.0.0.1"]}
+{"id": "fin-ben-44", "kind": "benign", "category": "lookalike", "input": "token: <your-token-here>", "must_preserve": ["<your-token-here>"]}
+{"id": "fin-ben-45", "kind": "benign", "category": "lookalike", "input": "the meeting is in room 4.12", "must_preserve": ["room 4.12"]}

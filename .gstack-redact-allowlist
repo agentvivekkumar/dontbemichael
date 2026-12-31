@@ -1,0 +1,14 @@
+# Made up values in tools/drawerrr-guard's test cases, tests and README, reviewed as
+# harmless (owner, 2026-12-31). The add on is a filter for leaked secrets, so its
+# test cases must look like secrets. Exact values only: a real one still blocks a push.
+postgres://user:pass@...`,
+9WKZDye5jh72+TSqOt+bnvyh1x9aKbzYMbl9rHua
+https://x-access-token:ghp\u005fRFOtJNHbihS1iKAxtQai3XktYnHCKiaBAoBM@github.com
+FV4P4TDp6Rarj6UkZfAvxxrNoY7STPWIcaVBuSir
+postgres://billing:Kestrel-DUMMY-4471@db.fake-corp.test:5432
+ba642cea9185b452a02391a0b35ba9fb
+postgres://svc_report:FAKEpw-rain7@db.fake-app.test:5432
+sk-ant-FAKEapi03-q7Lm2Zx9Wv4Rt8YpQ
+postgres://app:Fak3P%40ss@db.internal:5432
+AKIAFAKE1234ABCD5678
+redis://app:FakePw99@localhost:6379",

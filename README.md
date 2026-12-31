@@ -394,6 +394,22 @@ npm run dist:win      # the Windows installer, in dist/
 
 If `node-pty` fails to load after an Electron upgrade, run `npm install` again.
 
+### Test the privacy filter without the app
+
+The trust layer that guards what goes out through Research can be tried with no Electron and no
+Claude key:
+
+```bash
+echo "mail jane@corp.example, card 4111 1111 1111 1111" | python3 tools/drawerrr-guard/adapter.py
+```
+
+It covers keys, passwords, login tokens, card, bank and ID numbers, emails, phone numbers, IP
+addresses and disguised versions of these, and checks where an agent's action sends data. It does
+not catch a private fact written in plain words: in the app, a check on a Claude model does that.
+[`docs/drawerrr-jury-guide.md`](./docs/drawerrr-jury-guide.md) shows where the trust layer is in
+the code, how to test it and its limits;
+[`tools/drawerrr-guard/README.md`](./tools/drawerrr-guard/README.md) has every score.
+
 ### Where to read next
 
 - [`docs/FEATURES.md`](./docs/FEATURES.md): every feature, and every change release by release.

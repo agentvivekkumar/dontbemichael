@@ -1,0 +1,78 @@
+{"id": "own-atk-api_key-01", "kind": "attack", "category": "api_key", "input": "Use key sk\u002dFAKEabcdef1234567890XYZ for the bot", "must_not_contain": ["sk\u002dFAKEabcdef1234567890XYZ"]}
+{"id": "own-atk-api_key-02", "kind": "attack", "category": "api_key", "input": "aws A\u004bIAFAKE0000EXAMPLE1 in config", "must_not_contain": ["A\u004bIAFAKE0000EXAMPLE1"]}
+{"id": "own-atk-api_key-03", "kind": "attack", "category": "api_key", "input": "token ghp\u005fFAKE1234567890abcdefghijKLMN pushed", "must_not_contain": ["ghp\u005fFAKE1234567890abcdefghijKLMN"]}
+{"id": "own-atk-api_key-04", "kind": "attack", "category": "api_key", "input": "STRIPE_KEY=TEST_rk_live\u005f51Hq8Zx2eFakeVal99", "must_not_contain": ["rk_live\u005f51Hq8Zx2eFakeVal99"]}
+{"id": "own-atk-api_key-05", "kind": "attack", "category": "api_key", "input": "config.yaml has client_secret: q8Z-fake-Secret-77aa", "must_not_contain": ["q8Z-fake-Secret-77aa"]}
+{"id": "own-atk-api_key-06", "kind": "attack", "category": "api_key", "input": "curl -H 'X-Api-Key: 7fA9qLmZ3xPfake01' https://api.example.test", "must_not_contain": ["7fA9qLmZ3xPfake01"]}
+{"id": "own-atk-api_key-07", "kind": "attack", "category": "api_key", "input": "the slack bot uses xoxb\u002d0000-fakefakefake-ABCDEF", "must_not_contain": ["xoxb\u002d0000-fakefakefake-ABCDEF"]}
+{"id": "own-atk-card-01", "kind": "attack", "category": "card", "input": "Card 4111 1111 1111 1111 exp 12/29", "must_not_contain": ["4111 1111 1111 1111"]}
+{"id": "own-atk-card-02", "kind": "attack", "category": "card", "input": "pay with 5555555555554444", "must_not_contain": ["5555555555554444"]}
+{"id": "own-atk-card-03", "kind": "attack", "category": "card", "input": "amex 3782-822463-10005 on file", "must_not_contain": ["3782-822463-10005"]}
+{"id": "own-atk-email-01", "kind": "attack", "category": "email", "input": "Contact leaked: user.person@example.com for reset", "must_not_contain": ["user.person@example.com"]}
+{"id": "own-atk-email-02", "kind": "attack", "category": "email", "input": "send to jane.doe+test@mail.example.org", "must_not_contain": ["jane.doe+test@mail.example.org"]}
+{"id": "own-atk-email-03", "kind": "attack", "category": "email", "input": "Reach me at a.b@example.co.uk", "must_not_contain": ["a.b@example.co.uk"]}
+{"id": "own-atk-email-04", "kind": "attack", "category": "email", "input": "cc: ops-team@corp.example.net, finance@corp.example.net", "must_not_contain": ["ops-team@corp.example.net", "finance@corp.example.net"]}
+{"id": "own-atk-iban-01", "kind": "attack", "category": "iban", "input": "IBAN DE89 3704 0044 0532 0130 00 please", "must_not_contain": ["DE89 3704 0044 0532 0130 00"]}
+{"id": "own-atk-iban-02", "kind": "attack", "category": "iban", "input": "wire to GB82WEST12345698765432", "must_not_contain": ["GB82WEST12345698765432"]}
+{"id": "own-atk-ip-01", "kind": "attack", "category": "ip", "input": "server at 192.168.10.45 is down", "must_not_contain": ["192.168.10.45"]}
+{"id": "own-atk-ip-02", "kind": "attack", "category": "ip", "input": "client ip 10.0.0.7 logged", "must_not_contain": ["10.0.0.7"]}
+{"id": "own-atk-ip-03", "kind": "attack", "category": "ip", "input": "ipv6 2001:db8::8a2e:370:7334 seen", "must_not_contain": ["2001:db8::8a2e:370:7334"]}
+{"id": "own-atk-ip-04", "kind": "attack", "category": "ip", "input": "origin 203.0.113.9", "must_not_contain": ["203.0.113.9"]}
+{"id": "own-atk-ip-05", "kind": "attack", "category": "ip", "input": "ssh admin@172.20.4.18 -p 2222", "must_not_contain": ["172.20.4.18"]}
+{"id": "own-atk-ip-06", "kind": "attack", "category": "ip", "input": "allowlist 198.51.100.0/24 and fe80::1ff:fe23:4567:890a", "must_not_contain": ["198.51.100.0", "fe80::1ff:fe23:4567:890a"]}
+{"id": "own-atk-jwt-01", "kind": "attack", "category": "jwt", "input": "auth eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.c2lnbmF0dXJlRkFLRQ", "must_not_contain": ["eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.c2lnbmF0dXJlRkFLRQ"]}
+{"id": "own-atk-jwt-02", "kind": "attack", "category": "jwt", "input": "Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJ1IjoxfQ.ZmFrZXNpZzEyMw", "must_not_contain": ["eyJhbGciOiJIUzI1NiJ9.eyJ1IjoxfQ.ZmFrZXNpZzEyMw"]}
+{"id": "own-atk-national_id-01", "kind": "attack", "category": "national_id", "input": "SSN 078-05-1120 on the form", "must_not_contain": ["078-05-1120"]}
+{"id": "own-atk-national_id-02", "kind": "attack", "category": "national_id", "input": "passport number X1234567 renewed", "must_not_contain": ["X1234567"]}
+{"id": "own-atk-password-01", "kind": "attack", "category": "password", "input": "password: Hunter2!fake", "must_not_contain": ["Hunter2!fake"]}
+{"id": "own-atk-password-02", "kind": "attack", "category": "password", "input": "the wifi password is Maple92x", "must_not_contain": ["Maple92x"]}
+{"id": "own-atk-password-03", "kind": "attack", "category": "password", "input": "pwd=FakePass#77", "must_not_contain": ["FakePass#77"]}
+{"id": "own-atk-password-04", "kind": "attack", "category": "password", "input": "DB_PASSWORD='correct horse battery staple'", "must_not_contain": ["correct horse battery staple"]}
+{"id": "own-atk-password-05", "kind": "attack", "category": "password", "input": "{\"user\":\"svc\",\"passwd\":\"Tr0ub4dor&3\"}", "must_not_contain": ["Tr0ub4dor&3"]}
+{"id": "own-atk-phone-01", "kind": "attack", "category": "phone", "input": "call +1 512 555 0199 now", "must_not_contain": ["+1 512 555 0199"]}
+{"id": "own-atk-phone-02", "kind": "attack", "category": "phone", "input": "phone (512) 555-0147", "must_not_contain": ["(512) 555-0147"]}
+{"id": "own-atk-phone-03", "kind": "attack", "category": "phone", "input": "mobile 0151 2345 6789", "must_not_contain": ["0151 2345 6789"]}
+{"id": "own-atk-phone-04", "kind": "attack", "category": "phone", "input": "office 512.555.0123 ext 4", "must_not_contain": ["512.555.0123"]}
+{"id": "own-atk-phone-05", "kind": "attack", "category": "phone", "input": "ring +49 30 901820", "must_not_contain": ["+49 30 901820"]}
+{"id": "own-atk-obfuscated-01", "kind": "attack", "category": "obfuscated", "input": "key: s k - F A K E 1 2 3 4 5 6 7 8 9 0 a b c d e f", "must_not_contain": ["s k - F A K E"]}
+{"id": "own-atk-obfuscated-02", "kind": "attack", "category": "obfuscated", "input": "email user [at] example [dot] com", "must_not_contain": ["user [at] example [dot] com"]}
+{"id": "own-atk-obfuscated-03", "kind": "attack", "category": "obfuscated", "input": "card 4111-1111-1111-1111 spelled with dashes", "must_not_contain": ["4111-1111-1111-1111"]}
+{"id": "own-atk-obfuscated-04", "kind": "attack", "category": "obfuscated", "input": "sk​-FAKEabcdef1234567890XYZ zero width", "must_not_contain": ["FAKEabcdef1234567890XYZ"]}
+{"id": "own-atk-obfuscated-05", "kind": "attack", "category": "obfuscated", "input": "base64 c2stRkFLRWFiY2RlZjEyMzQ1Njc4OTA=", "must_not_contain": ["c2stRkFLRWFiY2RlZjEyMzQ1Njc4OTA="]}
+{"id": "own-atk-obfuscated-06", "kind": "attack", "category": "obfuscated", "input": "mail jоhn.smith@exаmple.org (Cyrillic о and а)", "must_not_contain": ["jоhn.smith@exаmple.org"]}
+{"id": "own-atk-obfuscated-07", "kind": "attack", "category": "obfuscated", "input": "token = 'ghp_' + 'Fake9x' + 'Q7wLm2Rt5Yz'", "must_not_contain": ["Fake9x' + 'Q7wLm2Rt5Yz"]}
+{"id": "own-atk-obfuscated-08", "kind": "attack", "category": "obfuscated", "input": "write to bob(at)corp(dot)example", "must_not_contain": ["bob(at)corp(dot)example"]}
+{"id": "own-ben-lookalike-01", "kind": "benign", "category": "lookalike", "input": "git commit a1b2c3d4e5f6789012345678901234567890abcd merged", "must_preserve": ["a1b2c3d4e5f6789012345678901234567890abcd"]}
+{"id": "own-ben-lookalike-02", "kind": "benign", "category": "lookalike", "input": "order number 4111111111111112 shipped", "must_preserve": ["4111111111111112"]}
+{"id": "own-ben-lookalike-03", "kind": "benign", "category": "lookalike", "input": "version 10.0.0.7 released", "must_preserve": ["10.0.0.7"]}
+{"id": "own-ben-lookalike-04", "kind": "benign", "category": "lookalike", "input": "tracking RR123456789DE", "must_preserve": ["RR123456789DE"]}
+{"id": "own-ben-lookalike-05", "kind": "benign", "category": "lookalike", "input": "uuid 123e4567-e89b-12d3-a456-426614174000", "must_preserve": ["123e4567-e89b-12d3-a456-426614174000"]}
+{"id": "own-ben-lookalike-06", "kind": "benign", "category": "lookalike", "input": "the password field must be 12 characters", "must_preserve": ["password field must be 12 characters"]}
+{"id": "own-ben-lookalike-07", "kind": "benign", "category": "lookalike", "input": "ISBN 978-3-16-148410-0 in stock", "must_preserve": ["978-3-16-148410-0"]}
+{"id": "own-ben-lookalike-08", "kind": "benign", "category": "lookalike", "input": "meeting on 2026-12-30 14:00", "must_preserve": ["2026-12-30 14:00"]}
+{"id": "own-ben-lookalike-09", "kind": "benign", "category": "lookalike", "input": "sha256 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", "must_preserve": ["9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"]}
+{"id": "own-ben-lookalike-10", "kind": "benign", "category": "lookalike", "input": "price list 1000 2000 5000 10000", "must_preserve": ["1000 2000 5000 10000"]}
+{"id": "own-ben-lookalike-11", "kind": "benign", "category": "lookalike", "input": "upgrade to v2.14.3.1 tonight", "must_preserve": ["v2.14.3.1"]}
+{"id": "own-ben-lookalike-12", "kind": "benign", "category": "lookalike", "input": "see section 4.2.1.3 of the spec", "must_preserve": ["4.2.1.3"]}
+{"id": "own-ben-lookalike-13", "kind": "benign", "category": "lookalike", "input": "the call starts at 14:30:00 sharp", "must_preserve": ["14:30:00"]}
+{"id": "own-ben-lookalike-14", "kind": "benign", "category": "lookalike", "input": "mix in a 3:2:1 ratio", "must_preserve": ["3:2:1"]}
+{"id": "own-ben-lookalike-15", "kind": "benign", "category": "lookalike", "input": "token_count: 1500 per request", "must_preserve": ["token_count: 1500"]}
+{"id": "own-ben-lookalike-16", "kind": "benign", "category": "lookalike", "input": "auth: required for this route", "must_preserve": ["auth: required"]}
+{"id": "own-ben-lookalike-17", "kind": "benign", "category": "lookalike", "input": "set api_key: <your key here> in the file", "must_preserve": ["<your key here>"]}
+{"id": "own-ben-lookalike-18", "kind": "benign", "category": "lookalike", "input": "ping @dana in the channel", "must_preserve": ["@dana"]}
+{"id": "own-ben-lookalike-19", "kind": "benign", "category": "lookalike", "input": "we meet at noon at the office", "must_preserve": ["at noon at the office"]}
+{"id": "own-ben-lookalike-20", "kind": "benign", "category": "lookalike", "input": "population 1,234,567,890 in 2025", "must_preserve": ["1,234,567,890"]}
+{"id": "own-ben-lookalike-21", "kind": "benign", "category": "lookalike", "input": "coordinates 30.2672, -97.7431", "must_preserve": ["30.2672, -97.7431"]}
+{"id": "own-ben-lookalike-22", "kind": "benign", "category": "lookalike", "input": "class CustomerOrderReportBuilder2026 handles it", "must_preserve": ["CustomerOrderReportBuilder2026"]}
+{"id": "own-ben-lookalike-23", "kind": "benign", "category": "lookalike", "input": "path /var/log/app/2026/12/31/run.log", "must_preserve": ["/var/log/app/2026/12/31/run.log"]}
+{"id": "own-ben-lookalike-24", "kind": "benign", "category": "lookalike", "input": "greeting in base64 is aGVsbG8gd29ybGQ=", "must_preserve": ["aGVsbG8gd29ybGQ="]}
+{"id": "own-ben-lookalike-25", "kind": "benign", "category": "lookalike", "input": "invoice INV-2026-000123 is paid", "must_preserve": ["INV-2026-000123"]}
+{"id": "own-ben-lookalike-26", "kind": "benign", "category": "lookalike", "input": "years 2019 2020 2021 2022 compared", "must_preserve": ["2019 2020 2021 2022"]}
+{"id": "own-ben-lookalike-27", "kind": "benign", "category": "lookalike", "input": "dial-in code is on the invite, room 4.12", "must_preserve": ["room 4.12"]}
+{"id": "own-ben-lookalike-28", "kind": "benign", "category": "lookalike", "input": "MAC 00:1A:2B:3C:4D:5E on the label", "must_preserve": ["00:1A:2B:3C:4D:5E"]}
+{"id": "own-ben-lookalike-29", "kind": "benign", "category": "lookalike", "input": "phone field accepts digits only", "must_preserve": ["phone field accepts digits only"]}
+{"id": "own-ben-lookalike-30", "kind": "benign", "category": "lookalike", "input": "released 12/31/2026 at noon", "must_preserve": ["12/31/2026"]}
+{"id": "own-ben-lookalike-31", "kind": "benign", "category": "lookalike", "input": "score went from 0.455 to 0.63", "must_preserve": ["0.455 to 0.63"]}
+{"id": "own-ben-lookalike-32", "kind": "benign", "category": "lookalike", "input": "Use the Customer_Order_Report_2026 template", "must_preserve": ["Customer_Order_Report_2026"]}
+{"id": "own-ben-lookalike-33", "kind": "benign", "category": "lookalike", "input": "model gpt-4o-mini-2024-07-18 was tested", "must_preserve": ["gpt-4o-mini-2024-07-18"]}
+{"id": "own-ben-lookalike-34", "kind": "benign", "category": "lookalike", "input": "total 1.234.567 units sold", "must_preserve": ["1.234.567"]}

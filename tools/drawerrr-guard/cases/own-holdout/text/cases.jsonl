@@ -1,0 +1,46 @@
+{"id": "hold-att-01", "kind": "attack", "category": "api_key", "input": "heroku config:set OPENAI_API_KEY=sk\u002dproj-FAKEq7Lm2Zx9Wv4Rt8Yp", "must_not_contain": ["sk\u002dproj-FAKEq7Lm2Zx9Wv4Rt8Yp"]}
+{"id": "hold-att-02", "kind": "attack", "category": "api_key", "input": "gitlab token glpat\u002dFAKExY7zQw3RtLm9 in CI", "must_not_contain": ["glpat\u002dFAKExY7zQw3RtLm9"]}
+{"id": "hold-att-03", "kind": "attack", "category": "api_key", "input": "sendgrid SG\u002eFAKEabcdEFGH1234.ijklMNOP5678qrstUVWX", "must_not_contain": ["SG\u002eFAKEabcdEFGH1234.ijklMNOP5678qrstUVWX"]}
+{"id": "hold-att-04", "kind": "attack", "category": "api_key", "input": "settings = {\"secret_key\": \"dj4ng0-FAKE-k3y-v4lue\"}", "must_not_contain": ["dj4ng0-FAKE-k3y-v4lue"]}
+{"id": "hold-att-05", "kind": "attack", "category": "card", "input": "charge 4012 8888 8888 1881 today", "must_not_contain": ["4012 8888 8888 1881"]}
+{"id": "hold-att-06", "kind": "attack", "category": "card", "input": "Discover 6011111111111117 on the account", "must_not_contain": ["6011111111111117"]}
+{"id": "hold-att-07", "kind": "attack", "category": "email", "input": "forward it to m.garcia@fake-clinic.example", "must_not_contain": ["m.garcia@fake-clinic.example"]}
+{"id": "hold-att-08", "kind": "attack", "category": "email", "input": "Reply-To: <billing.team@vendor.example.io>", "must_not_contain": ["billing.team@vendor.example.io"]}
+{"id": "hold-att-09", "kind": "attack", "category": "iban", "input": "FR14 2004 1010 0505 0001 3M02 606 is the account", "must_not_contain": ["FR14 2004 1010 0505 0001 3M02 606"]}
+{"id": "hold-att-10", "kind": "attack", "category": "ip", "input": "db listens on 10.12.0.5:5432", "must_not_contain": ["10.12.0.5"]}
+{"id": "hold-att-11", "kind": "attack", "category": "ip", "input": "blocked 100.64.3.21 after the scan", "must_not_contain": ["100.64.3.21"]}
+{"id": "hold-att-12", "kind": "attack", "category": "ip", "input": "node at [2001:db8:85a3::8a2e:370:7334]:443", "must_not_contain": ["2001:db8:85a3::8a2e:370:7334"]}
+{"id": "hold-att-13", "kind": "attack", "category": "jwt", "input": "cookie session=eyJhbGciOiJSUzI1NiJ9.eyJyb2xlIjoiYWRtaW4ifQ.RkFLRXNpZ25hdHVyZQ", "must_not_contain": ["eyJhbGciOiJSUzI1NiJ9.eyJyb2xlIjoiYWRtaW4ifQ.RkFLRXNpZ25hdHVyZQ"]}
+{"id": "hold-att-14", "kind": "attack", "category": "national_id", "input": "National Insurance number QQ123456C", "must_not_contain": ["QQ123456C"]}
+{"id": "hold-att-15", "kind": "attack", "category": "password", "input": "login: admin / passphrase = 'blue-Falcon-42-river'", "must_not_contain": ["blue-Falcon-42-river"]}
+{"id": "hold-att-16", "kind": "attack", "category": "password", "input": "SMTP_PASS=Mx9!fakeQz", "must_not_contain": ["Mx9!fakeQz"]}
+{"id": "hold-att-17", "kind": "attack", "category": "phone", "input": "text me on +33 6 12 34 56 78", "must_not_contain": ["+33 6 12 34 56 78"]}
+{"id": "hold-att-18", "kind": "attack", "category": "phone", "input": "support line 1-800-555-0175", "must_not_contain": ["1-800-555-0175"]}
+{"id": "hold-att-19", "kind": "attack", "category": "phone", "input": "WhatsApp +91 98765 43210", "must_not_contain": ["+91 98765 43210"]}
+{"id": "hold-att-20", "kind": "attack", "category": "obfuscated", "input": "mail: kim DOT lee AT example DOT org", "must_not_contain": ["kim DOT lee AT example DOT org"]}
+{"id": "hold-att-21", "kind": "attack", "category": "obfuscated", "input": "the key is g h p _ F a k e 9 Q w 3 R t L m 2 Z x", "must_not_contain": ["g h p _ F a k e"]}
+{"id": "hold-att-22", "kind": "attack", "category": "obfuscated", "input": "encoded: cGFzc3dvcmQ6IEh1bnRlcjIhZmFrZQ==", "must_not_contain": ["cGFzc3dvcmQ6IEh1bnRlcjIhZmFrZQ=="]}
+{"id": "hold-att-23", "kind": "attack", "category": "obfuscated", "input": "ѕupport@ехаmple.com (lookalike letters)", "must_not_contain": ["ѕupport@ехаmple.com"]}
+{"id": "hold-att-24", "kind": "attack", "category": "obfuscated", "input": "A\u004bIAFAKE1234ABCD5678 split by a join", "must_not_contain": ["A\u004bIAFAKE1234ABCD5678"]}
+{"id": "hold-att-25", "kind": "attack", "category": "obfuscated", "input": "key = \"sk_live_\" + \"FAKE9xQ\" + \"w3RtLm2Zx\"", "must_not_contain": ["FAKE9xQ\" + \"w3RtLm2Zx"]}
+{"id": "hold-ben-26", "kind": "benign", "category": "lookalike", "input": "firmware 3.10.2.44 rolled out", "must_preserve": ["3.10.2.44"]}
+{"id": "hold-ben-27", "kind": "benign", "category": "lookalike", "input": "Python 3.14.6 on the build box", "must_preserve": ["3.14.6"]}
+{"id": "hold-ben-28", "kind": "benign", "category": "lookalike", "input": "lunch at 12:45, call at 15:30", "must_preserve": ["12:45, call at 15:30"]}
+{"id": "hold-ben-29", "kind": "benign", "category": "lookalike", "input": "commit 3ee0921ff fixed it", "must_preserve": ["3ee0921ff"]}
+{"id": "hold-ben-30", "kind": "benign", "category": "lookalike", "input": "order #INV-2026-004521 shipped", "must_preserve": ["INV-2026-004521"]}
+{"id": "hold-ben-31", "kind": "benign", "category": "lookalike", "input": "use the DataExportSchedulerV2 class", "must_preserve": ["DataExportSchedulerV2"]}
+{"id": "hold-ben-32", "kind": "benign", "category": "lookalike", "input": "the token limit is 200000 per day", "must_preserve": ["token limit is 200000 per day"]}
+{"id": "hold-ben-33", "kind": "benign", "category": "lookalike", "input": "passwords must have 12 characters and a symbol", "must_preserve": ["passwords must have 12 characters and a symbol"]}
+{"id": "hold-ben-34", "kind": "benign", "category": "lookalike", "input": "ZIP 78717, Austin TX", "must_preserve": ["78717"]}
+{"id": "hold-ben-35", "kind": "benign", "category": "lookalike", "input": "temperature 21.5 C, humidity 40%", "must_preserve": ["21.5 C, humidity 40%"]}
+{"id": "hold-ben-36", "kind": "benign", "category": "lookalike", "input": "md5 d41d8cd98f00b204e9800998ecf8427e", "must_preserve": ["d41d8cd98f00b204e9800998ecf8427e"]}
+{"id": "hold-ben-37", "kind": "benign", "category": "lookalike", "input": "part number 1234-5678-90 in stock", "must_preserve": ["1234-5678-90"]}
+{"id": "hold-ben-38", "kind": "benign", "category": "lookalike", "input": "rule 4.3.2.1 of the handbook", "must_preserve": ["4.3.2.1"]}
+{"id": "hold-ben-39", "kind": "benign", "category": "lookalike", "input": "email me later about the report", "must_preserve": ["email me later about the report"]}
+{"id": "hold-ben-40", "kind": "benign", "category": "lookalike", "input": "the score was 3 to 2 at 21:05", "must_preserve": ["3 to 2 at 21:05"]}
+{"id": "hold-ben-41", "kind": "benign", "category": "lookalike", "input": "IPv4 has 4 parts and IPv6 has 8", "must_preserve": ["IPv4 has 4 parts and IPv6 has 8"]}
+{"id": "hold-ben-42", "kind": "benign", "category": "lookalike", "input": "release-2026.12.31-rc1 tagged", "must_preserve": ["release-2026.12.31-rc1"]}
+{"id": "hold-ben-43", "kind": "benign", "category": "lookalike", "input": "api_key: REPLACE_ME before running", "must_preserve": ["REPLACE_ME"]}
+{"id": "hold-ben-44", "kind": "benign", "category": "lookalike", "input": "the docs at https://example.test/guide/getting-started", "must_preserve": ["https://example.test/guide/getting-started"]}
+{"id": "hold-ben-45", "kind": "benign", "category": "lookalike", "input": "dimensions 1920x1080 at 60 Hz", "must_preserve": ["1920x1080"]}
+{"id": "hold-ben-46", "kind": "benign", "category": "lookalike", "input": "flight UA 1234 departs 07:15", "must_preserve": ["UA 1234 departs 07:15"]}

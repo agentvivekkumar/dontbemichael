@@ -562,6 +562,8 @@ docs/demo/studio-lab.html    the studio lab, built by `npm run lab`
 tools/studio-lab/            the studio lab and the reference screens (`npm run lab`, `npm run shoot`)
 tools/privacy-check/         measures the privacy check's instruction on the app's own check (costs model calls, not in
                              the test suite)
+tools/drawerrr-guard/        the privacy filter as a small Python add on for the Drawerrr challenge (docs/drawerrr-jury-guide.md);
+                             the app does not use it. A change to dataClasses.ts goes into its fixed.py too (tests/parity.test.cjs)
 tools/gmail-probe/           a developer script that asked the Gmail API what its docs leave open (not in the app)
 tools/failure-reports/       the reports repo's promotion Action and the release canary; its README.md is the owner runbook
 docs/designs/                design docs, including business-mode-office-packs.md (the business mode design and its decisions)
