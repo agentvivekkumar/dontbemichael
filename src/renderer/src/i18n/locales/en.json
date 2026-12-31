@@ -4016,6 +4016,8 @@
     "showDetails": "See details",
     "hideDetails": "Hide details",
     "folder": "Folder",
+    "folderUnknown": "Can't be known before it runs. {{name}} is in {{folder}}",
+    "folderUnknownToo": "Another one can't be known before it runs. {{name}} is in {{folder}}",
     "command": "Command",
     "claudeSays": "Claude's words",
     "why": "Why not? Optional",

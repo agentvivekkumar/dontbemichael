@@ -117,8 +117,8 @@ import { cleanGitHubCapability, githubAccess, githubContext, githubToolName, isG
 import type { GitHubHeldStore } from './githubConnector';
 import type { AskedCall, MemberAskStore } from './memberAsks';
 import * as nodePath from 'node:path';
-import { HELD_TEXT, NEVER_HELD_TOOLS, allowAnswer, denyAnswer, storeFailText, type PermissionAnswer } from '../shared/memberAsks';
-import { SHELL_TOOLS, inside as insidePath, lossOf, type LossPlaces, type LossReading } from '../shared/lossList';
+import { HELD_TEXT, NEVER_HELD_TOOLS, allowAnswer, denyAnswer, elsewhereText, storeFailText, type PermissionAnswer } from '../shared/memberAsks';
+import { SHELL_TOOLS, inside as insidePath, losesTheSameAnywhere, lossOf, type LossPlaces, type LossReading } from '../shared/lossList';
 import { accessLine, unheldMailboxesLine, agentAccessSummary, whatsappLineDelivery, whatsappSetupLine, type WhatsAppLineDelivered } from '../shared/agentAccess';
 import { MAIL_TOOL_OPS, mailAccess } from '../shared/mailboxes';
 import { WHATSAPP_TOOL_OPS, whatsappAccess } from '../shared/whatsapp';
@@ -1425,6 +1425,12 @@ export class HookServer {
     return r;
   }
 
+  /** Whether a call does the same from any folder: a connector, or a command that names all it would lose. */
+  private sameAnywhere(agentId: string, tool: string, command: unknown): boolean {
+    if (isMcpCall(tool)) return true;
+    try { return SHELL_TOOLS.has(tool) && typeof command === 'string' && losesTheSameAnywhere(command, this.lossPlaces(agentId), tool); } catch { return false; }
+  }
+
   private noteUnread(agentId: string): void {
     try { this.hive.appendLog({ kind: 'loss-unread', agentId }); } catch { /* best effort */ }
   }
@@ -1435,19 +1441,21 @@ export class HookServer {
     if (!store) return null;
     const tool = p.tool_name ?? '';
     const cwd = typeof p.cwd === 'string' ? p.cwd : '';
-    const r = this.readLoss(agentId, tool, (p.tool_input as { command?: unknown } | undefined)?.command, cwd);
+    const command = (p.tool_input as { command?: unknown } | undefined)?.command;
+    const r = this.readLoss(agentId, tool, command, cwd);
     if (!r.losses.length) {
       if (r.unread) this.noteUnread(agentId);
       return null;
     }
-    return this.holdCall({ agentId, tool, input: p.tool_input, cwd, losses: r.losses, useId: p.tool_use_id });
+    return this.holdCall({ agentId, tool, input: p.tool_input, cwd, losses: r.losses, anywhere: this.sameAnywhere(agentId, tool, command), useId: p.tool_use_id });
   }
 
   /** Runs on the owner's yes (null), or holds it on a card. A store that can't
    *  save refuses: never a run by accident. */
   private holdCall(call: AskedCall): string | null {
     try {
-      return this.memberAsks!.answer(call).kind === 'allow' ? null : HELD_TEXT;
+      const v = this.memberAsks!.answer(call);
+      return v.kind === 'allow' ? null : v.kind === 'elsewhere' ? elsewhereText(v.cwd, call.cwd) : HELD_TEXT;
     } catch (e) {
       try { this.hive.appendLog({ kind: 'member-ask-failed', agentId: call.agentId, reason: 'store-unsaved' }); } catch { /* best effort */ }
       try { this.onAskFailed?.(call.agentId); } catch { /* the member is still refused */ }
@@ -1492,7 +1500,7 @@ export class HookServer {
     const shell = SHELL_TOOLS.has(tool);
     const losses = shell ? this.readLoss(agentId, tool, i.command, cwd).losses : [];
     if (shell && !losses.length && i.dangerouslyDisableSandbox !== true) return this.ranUnasked(agentId, tool);
-    const call: AskedCall = { agentId, tool, input, cwd, losses };
+    const call: AskedCall = { agentId, tool, input, cwd, losses, anywhere: this.sameAnywhere(agentId, tool, i.command) };
     if (losses.length && store.hasPassed(call)) return allowAnswer();
     const held = this.holdCall(call);
     return held ? denyAnswer(held) : allowAnswer();

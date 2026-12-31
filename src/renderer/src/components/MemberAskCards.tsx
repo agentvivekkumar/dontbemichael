@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { toolLabel, type MemberAsk } from '@shared/memberAsks';
+import { lossFolders, toolLabel, type MemberAsk } from '@shared/memberAsks';
 import { SHELL_TOOLS, type Loss } from '@shared/lossList';
 import { useStore } from '@/store/store';
 import { AgentAvatar } from './AgentAvatar';
@@ -45,6 +45,13 @@ function lossLines(losses: readonly Loss[], t: (key: string, opts?: Record<strin
     const known = names.every((n) => !!n);
     return t(known ? `memberAsk.lose.${kind}` : `memberAsk.loseUnnamed.${kind}`, { folder: list(names.filter((n): n is string => !!n)), count: names.length });
   }));
+}
+
+/** The Folder line under See details: every folder in full, or that one can't be known yet. */
+export function folderText(a: Pick<MemberAsk, 'losses' | 'cwd'>, name: string, t: (key: string, opts?: Record<string, unknown>) => string): string {
+  const { known, unknown } = lossFolders(a.losses);
+  if (unknown) return [...known, t(known.length ? 'memberAsk.folderUnknownToo' : 'memberAsk.folderUnknown', { name, folder: a.cwd })].join('\n');
+  return known.length ? known.join('\n') : a.cwd;
 }
 
 function AskCard({ a, refresh, look: lk, hide, fold: f }: { a: MemberAsk; refresh: () => void; look?: MemberLook; hide: boolean; fold: FoldControl }) {
@@ -109,7 +116,7 @@ function AskCard({ a, refresh, look: lk, hide, fold: f }: { a: MemberAsk; refres
           {details && (
             <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '2px 10px', marginTop: 6, fontSize: 11.5, lineHeight: '17px', color: 'var(--cth-ink-2)' }}>
               <span style={{ color: 'var(--cth-ink-3)' }}>{t('memberAsk.folder')}</span>
-              <span style={{ ...mono, whiteSpace: 'normal' }} dir="ltr">{a.losses?.[0]?.where ?? a.cwd}</span>
+              <span style={mono} dir="ltr">{folderText(a, name, t)}</span>
               <span style={{ color: 'var(--cth-ink-3)' }}>{t('memberAsk.command')}</span>
               <span style={mono} dir="ltr">{a.command}</span>
               {a.says && !a.says.startsWith('Use ') && a.says !== words && (

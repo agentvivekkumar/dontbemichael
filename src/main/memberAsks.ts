@@ -30,7 +30,9 @@ export interface MemberAskDeps {
 }
 
 /** What the hook does with one call. */
-export type AskVerdict = { kind: 'allow' } | { kind: 'held'; ask: MemberAsk; fresh: boolean };
+export type AskVerdict = { kind: 'allow' } | { kind: 'held'; ask: MemberAsk; fresh: boolean }
+  /** The owner's yes for the same command counts in this other folder. */
+  | { kind: 'elsewhere'; cwd: string };
 
 export interface AskedCall {
   agentId: string;
@@ -38,6 +40,8 @@ export interface AskedCall {
   input: unknown;
   cwd: string;
   losses: readonly Loss[];
+  /** It does the same from any folder: a yes for it is not tied to one. */
+  anywhere?: boolean;
   /** The call's id, when the event carries one. */
   useId?: string;
 }
@@ -49,6 +53,8 @@ export class MemberAskStore {
   private asks: MemberAsk[] = [];
   /** In memory only: after a restart a loss is simply held again. */
   private readonly passed = new Map<string, Passed>();
+  /** Yes and folder pairs a member was already sent back over. In memory: after a restart it is told once more. */
+  private readonly sentBack = new Set<string>();
   private loaded = false;
   constructor(private readonly deps: MemberAskDeps) {}
 
@@ -97,20 +103,34 @@ export class MemberAskStore {
     return this.asks.filter((a) => a.state === 'waiting').map((a) => ({ ...a }));
   }
 
-  private keyOf(c: AskedCall): string {
-    return createHash('sha256').update(keyText(c.agentId, c.cwd, c.tool, c.input)).digest('hex');
+  private keyOf(c: AskedCall, cwd = c.anywhere ? '' : c.cwd): string {
+    return createHash('sha256').update(keyText(c.agentId, cwd, c.tool, c.input)).digest('hex');
+  }
+
+  /** A yes for this same command that counts in another folder, named once per
+   *  folder: a member that runs it here again means this one, and asks. */
+  private elsewhere(c: AskedCall): MemberAsk | undefined {
+    if (c.anywhere || !c.cwd) return undefined;
+    const a = this.asks.filter((x) => x.state === 'approved' && !x.anywhere && x.cwd && x.cwd !== c.cwd && x.agentId === c.agentId && x.key === this.keyOf(c, x.cwd)).pop();
+    const pair = a && `${a.id}\n${c.cwd}`;
+    if (!pair || this.sentBack.has(pair)) return undefined;
+    this.sentBack.add(pair);
+    return a;
   }
 
   /**
    * One call that must have the owner's yes: run it on an unspent one (spent at
    * once, and given back when the call never ran), or hold it on a card (the
-   * same card when that exact call already waits).
+   * same card when that exact call already waits). A yes that counts in another
+   * folder is kept, and the member is told where (issue 895).
    */
   answer(c: AskedCall): AskVerdict {
     this.load();
     this.expire();
     const key = this.keyOf(c);
-    const mine = this.asks.filter((a) => a.agentId === c.agentId && a.key === key);
+    // An ask from before issue 895 keeps its folder in the key.
+    const keys = [key, this.keyOf(c, c.cwd)];
+    const mine = this.asks.filter((a) => a.agentId === c.agentId && keys.includes(a.key));
     const approved = mine.find((a) => a.state === 'approved');
     if (approved) {
       const decided = approved.decided;
@@ -122,6 +142,8 @@ export class MemberAskStore {
     }
     const waiting = mine.find((a) => a.state === 'waiting');
     if (waiting) return { kind: 'held', ask: { ...waiting }, fresh: false };
+    const there = this.elsewhere(c);
+    if (there) return { kind: 'elsewhere', cwd: there.cwd };
     return { kind: 'held', ask: this.file(c, key), fresh: true };
   }
 
@@ -135,6 +157,7 @@ export class MemberAskStore {
       says: saysText(tool, input),
       outside: SHELL_TOOLS.has(tool) && (input as { dangerouslyDisableSandbox?: unknown } | undefined)?.dangerouslyDisableSandbox === true,
       ...(c.losses.length ? { losses: [...c.losses] } : {}),
+      ...(c.anywhere ? { anywhere: true } : {}),
       ...(similar ? { similar: { command: similar.command, at: similar.decided ?? similar.created } } : {}),
       state: 'waiting',
       created: this.now()

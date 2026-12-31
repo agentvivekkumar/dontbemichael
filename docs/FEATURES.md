@@ -310,7 +310,9 @@ moving, and brings you only the decisions that need you.
   good: throwing away unsaved changes, deleting a folder or many files, wiping a database or erasing
   saved history. The card on Needs you says in plain words what you would lose; the folder and the
   exact command are under See details. Allow, or Don't allow with your reason if you like. The team
-  member carries on with other work meanwhile, and its own notes and scratch files never ask.
+  member carries on with other work meanwhile, and its own notes and scratch files never ask. One yes
+  counts once, for a day at most, even if the member has moved to another folder since, as long as the
+  same thing would be lost. When that depends on the folder, the yes stays with the folder you saw.
 - When you ask for changes to an email, a post or a quote, you see the changed version before it
   goes. The choice reads "Change it, show me again", and a yes covers only the version you saw.
   Michael rewords any choice that would send your changes without showing you again.
