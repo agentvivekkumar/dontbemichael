@@ -33,7 +33,7 @@ interface Base {
 /** `weekly` beside them: weeks, because there are too few months yet. */
 export type Columns = Array<Span & { value: number | null; hot: boolean }>;
 export type KpiCard = Base & (
-  | { shape: 'total'; unit: 'money' | 'count'; value: number; currency?: string; also?: number; before?: number; span?: Span; columns?: Columns; weekly?: boolean; second?: { kind: string; value: number; currency: string } }
+  | { shape: 'total'; unit: 'money' | 'count'; value: number; currency?: string; also?: number; before?: number; span?: Span; columns?: Columns; weekly?: boolean; /** Of one. */ average?: number; second?: { kind: string; value: number; currency: string } }
   | { shape: 'open'; n: number; money?: Money; late: number; rows: Row[] }
   | { shape: 'outcome'; yes: number; no: number; yesMoney?: Money; noMoney?: Money; yesNames: string[]; noNames: string[] }
   | { shape: 'top'; parts: Array<{ name: string; value: number }>; others: { n: number; value: number }; unit: 'money' | 'count'; currency?: string; total: number }
@@ -55,7 +55,7 @@ export type KpiShape = KpiCard['shape'];
 export interface KpiNeed { kind: string; field: 'who' | 'what' | 'why' | 'due' | 'end' | 'amount'; n: number; of: number }
 export interface KpiSection { work: Work; cards: KpiCard[]; learned: StoredNote[]; tips: StoredNote[] }
 export interface KpiSources { told: boolean; toldBy: string[]; work: boolean; systems: Array<{ name: string; day: string }> }
-export interface KpiPage { period: KpiPeriod; span: Span; sections: KpiSection[]; needs: KpiNeed[]; hidden: Array<{ id: string; kind: string; shape: KpiShape }>; sources: KpiSources; updatedAt: number | null; /** Something is recorded, only not in this period. */ elsewhere: boolean; /** Someone who only looks: no "Update now". */ readOnly?: true }
+export interface KpiPage { period: KpiPeriod; span: Span; sections: KpiSection[]; needs: KpiNeed[]; hidden: Array<{ id: string; kind: string; shape: KpiShape }>; sources: KpiSources; updatedAt: number | null; /** Something is recorded, only not in this period. */ elsewhere: boolean; /** What this member follows and has nothing recorded for yet. */ watching?: string[]; /** Someone who only looks: no "Update now". */ readOnly?: true }
 
 export interface CountInput {
   facts: readonly StoredFact[];
@@ -190,11 +190,12 @@ const total = (k: Kind): Made => {
   return {
     ...base(k, 'total', used.facts.length + used.readings.length, used.money.slice(1)), shape: 'total', unit, value,
     ...(currency !== undefined ? { currency } : {}), ...(unit === 'money' && used.count !== null && used.count > 1 ? { also: used.count } : {}),
+    ...(k.kind === 'sale' && unit === 'money' && (used.count ?? 0) >= 5 ? { average: Math.round((value / used.count!) * 100) / 100 } : {}),
     ...(was !== null ? { before: was } : {}), ...(span ? { span } : columns(k, pick))
   };
 };
 
-const row = (k: Kind, f: StoredFact, days: number, late: boolean): Row => ({ name: label(f), days, late, ...(f.who && f.what ? { more: f.what } : {}), ...(f.amount !== undefined ? { money: { amount: f.amount, currency: k.cur(f) } } : {}), ...(f.due ? { day: f.due } : {}) });
+const row = (k: Kind, f: StoredFact, days: number, late: boolean): Row => ({ name: label(f), days, late, ...(f.who && (f.what ?? f.why) ? { more: f.what ?? f.why } : {}), ...(f.amount !== undefined ? { money: { amount: f.amount, currency: k.cur(f) } } : {}), ...(f.due ? { day: f.due } : {}) });
 
 /** What waits now, and since when. */
 const open: Maker = (k) => {
@@ -263,7 +264,9 @@ const rhythm: Maker = (k) => {
 /** What comes next, by its day. */
 const dates = (field: 'due' | 'on'): Maker => (k) => {
   const day = (f: StoredFact): string | undefined => f[field];
-  const rows = k.facts.filter((f) => (f.state === 'open' || (f.state === undefined && (day(f) ?? '') >= k.today)) && day(f) && label(f));
+  const rows = k.facts.filter((f) => (f.state === 'open' || (f.state === undefined && (day(f) ?? '') >= k.today)) && day(f) && label(f)
+    // A month's count sent as one fact is no date ahead.
+    && (f.who || (f.count ?? 1) <= 1));
   const until = addDays(k.today, AHEAD_DAYS);
   const near = rows.filter((f) => day(f)! <= until && (field === 'due' || day(f)! >= k.today)).sort((a, b) => day(a)!.localeCompare(day(b)!));
   if (!near.length) return null;
@@ -285,7 +288,8 @@ const by = (field: 'what' | 'why', min = 5, pick: (f: StoredFact) => boolean = (
 
 /** How long one usually takes. */
 const time: Maker = (k) => {
-  const took = (s: Span): number[] => k.closed(s, 'done', 'won').filter((f) => f.end).map((f) => daysBetween(f.on, f.end!));
+  // One fact may stand for several that began and ended on the same days.
+  const took = (s: Span): number[] => k.closed(s, 'done', 'won').filter((f) => f.end).flatMap((f) => Array<number>(Math.min(1000, Math.max(1, Math.round(f.count ?? 1)))).fill(daysBetween(f.on, f.end!)));
   const now = took(k.span()), was = took(k.span(1));
   return now.length >= 5 ? { ...base(k, 'time', now.length), shape: 'time', days: median(now), n: now.length, ...(was.length >= 5 ? { before: median(was) } : {}) } : null;
 };
@@ -299,6 +303,15 @@ const share: Maker = (k) => {
 const kept: Maker = (k) => {
   const yes = k.closed(k.span(), 'done'), no = k.closed(k.span(), 'lost');
   return yes.length + no.length >= 5 ? { ...base(k, 'kept', yes.length + no.length), shape: 'share', done: yes.length, total: yes.length + no.length, missing: names(no) } : null;
+};
+/** Customers of this period who had bought before it began: only by name, and
+ *  only when the records go back far enough to know. */
+const returning: Maker = (k) => {
+  const s = k.span(), now = k.facts.filter((f) => inSpan(f.on, s) && f.on <= k.today), named = now.filter((f) => f.who), first = k.first();
+  if (!first || daysBetween(first, s.from) < 60 || named.length < now.length * 0.6) return null;
+  const before = new Set(k.facts.filter((f) => f.who && f.on < s.from).map((f) => nameKey(f.who!)));
+  const who = perName(named), back = who.filter((f) => before.has(nameKey(f.who!)));
+  return who.length >= 5 ? { ...base(k, 'returning', named.length), shape: 'share', done: back.length, total: who.length, missing: names(who.filter((f) => !back.includes(f))) } : null;
 };
 /** Came by the day they were due, of those that have come. */
 const onTime: Maker = (k) => {
@@ -343,20 +356,25 @@ const again: Maker = (k) => {
 
 /** The questions each kind answers, the first as its main number when it can be. */
 const LIST: Record<string, Maker[]> = {
-  sale: [total, rhythm, top('who'), top('what')],
+  sale: [total, rhythm, returning, top('who'), top('what')],
   quote: [open, outcome('won', 'lost'), by('why', 3, (f) => f.state === 'lost'), time],
   deal: [open, outcome('won', 'lost'), by('why', 3, (f) => f.state === 'lost'), time],
   plan: [running],
   lead: [total, by('what', 4), outcome('won', 'lost')],
-  campaign: [top('what')],
+  campaign: [by('what', 2)],
   'money in': [total, top('who')],
   'money out': [total, top('what')],
   invoice: [open, time],
+  'job to invoice': [open],
   bill: [dates('due'), open],
   request: [open, by('what'), time, total],
   complaint: [], praise: [],
   customer: [running, by('why', 3, (f) => !!f.end)],
+  'customer at risk': [open, by('why', 3)],
   contact: [since],
+  email: [open, time],
+  meeting: [total, dates('on'), kept],
+  invitation: [open],
   booking: [total, dates('on'), kept],
   'time off': [away],
   'job opening': [open, time],
@@ -365,13 +383,16 @@ const LIST: Record<string, Maker[]> = {
   problem: [open, again, time, total],
   'two step login': [share], 'computer up to date': [share],
   'backup test': [latest],
+  'access review': [latest],
   'access left open': [open],
   'out of stock': [open],
+  'low stock': [open],
+  'order to ship': [open, onTime],
   delivery: [onTime, dates('due')],
   waste: [total, by('why', 4)],
   redo: [total, by('why', 4), again],
   'safety check': [kept],
-  'price change': [],
+  'price change': [total, top('who')],
   renewal: [dates('due')], license: [dates('due')], duty: [dates('due')],
   agreement: [open]
 };
@@ -379,7 +400,7 @@ const LIST: Record<string, Maker[]> = {
  *  email list is "open" for good, and waits for nothing. */
 const waiting: Maker = (k) => (k.facts.some((f) => f.due || f.end || (f.state && f.state !== 'open')) ? open(k) : null);
 /** A kind nobody listed, such as cakes ordered: whatever its facts can say (R7). */
-const ANY: Maker[] = [total, waiting, dates('due'), top('what'), top('who')];
+const ANY: Maker[] = [total, waiting, outcome('won', 'lost'), time, dates('due'), top('what'), top('who')];
 
 /** Which card leads: money and counts that a period adds up. */
 /** For the whole company: the big number and one more, with one set of columns
@@ -471,8 +492,8 @@ export function countPage(i: CountInput): KpiPage {
   if (!i.brief) out.needs = needsOf(i.facts, i.today);
   const told = i.facts.filter((f) => f.source === 'told');
   out.sources = {
-    told: told.some((f) => !f.from), toldBy: [...new Set(told.flatMap((f) => (f.from ? [f.from] : [])))].slice(0, 4), work: i.facts.some((f) => f.source === 'work'),
-    systems: [...[...i.readings.map((r) => ({ name: r.system, day: r.read })), ...i.facts.filter((f) => f.source === 'system' && f.from).map((f) => ({ name: f.from!, day: f.on > i.today ? i.today : f.on }))]
+    told: told.some((f) => !f.from), toldBy: [...new Set(told.flatMap((f) => (f.from ? [f.from] : [])))].slice(0, 4), work: i.facts.some((f) => f.source === 'work') || i.readings.some((r) => !r.system),
+    systems: [...[...i.readings.filter((r) => r.system).map((r) => ({ name: r.system, day: r.read })), ...i.facts.filter((f) => f.source === 'system' && f.from).map((f) => ({ name: f.from!, day: f.on > i.today ? i.today : f.on }))]
       .reduce((m, s) => { const had = m.get(nameKey(s.name)); if (!had || s.day > had.day) m.set(nameKey(s.name), s); return m; }, new Map<string, { name: string; day: string }>()).values()].slice(0, 4)
   };
   const at = [...i.facts, ...i.readings].reduce((m, x) => Math.max(m, x.at), 0);

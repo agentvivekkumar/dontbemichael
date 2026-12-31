@@ -203,11 +203,10 @@ test('two offices in one database never mix', (t) => {
   assert.deepEqual(kpis.keepers(), []);
 });
 
-test('who keeps facts, where they read them, and who was asked', (t) => {
+test('who keeps facts, and where they read them', (t) => {
   const { s, kpis } = setup(t);
   kpis.handle('ben', { readings: [{ kind: 'sale', system: 'the books', from: '2026-12-01', to: '2026-12-31', amount: 41200, count: 90 }] });
   assert.deepEqual(kpis.keepers(), [{ id: 'ben', systems: ['the books'], heard: s.now }]);
-  kpis.markAsked(['ada']); assert.deepEqual(kpis.asked(), { ada: s.now });
 });
 
 test('the weekly job leaves out who has nothing new, by hand it does not, and never twice in ten minutes', (t) => {
@@ -223,22 +222,61 @@ test('the weekly job leaves out who has nothing new, by hand it does not, and ne
   assert.equal(kpis.update(['ada', 'cat']), 2);
 });
 
-test('the first catch up asks each member with work from before the tab once, one at a time', (t) => {
+test('each member is asked what to follow in its own job once, a new hire too, and again when its work changes', (t) => {
   const { s, kpis } = setup(t);
-  // Days each one worked before the tab came, and since.
-  const before = { ada: 5, ben: 5, cat: 1, god: 9 }, since = { ada: 0, ben: 0, cat: 0, god: 0 };
-  const came = s.now;
-  kpis.d.daysWorked = (from, id) => since[id] + (from < came ? before[id] : 0);
-  // Told the rule on a restart, it sends its first fact at once: its history is still asked for.
+  const days = { ada: 5, ben: 5, cat: 0, god: 9 };
+  kpis.d.daysWorked = (_from, id) => days[id];
   kpis.handle('ada', { facts: [sale('1')] });
-  assert.equal(kpis.firstCatchUp(), 'ada'); assert.equal(kpis.firstCatchUp(), 'ben'); assert.equal(kpis.firstCatchUp(), null);
-  assert.equal(s.told.length, 2);
-  assert.match(s.told[1].body, /last 12 months/); assert.match(s.told[1].body, /"invoice"/);
-  // Weeks later: who came after the tab has sent all along, and a restart asks nobody again.
-  s.now += 30 * DAY; since.cat = 20;
-  assert.equal(kpis.firstCatchUp(), null);
+  assert.equal(kpis.askWhatToFollow(), 'ada'); assert.equal(kpis.askWhatToFollow(), 'ben'); assert.equal(kpis.askWhatToFollow(), null, 'who was hired just now settles in first');
+  assert.match(s.told[0].body, /do not send that again/); assert.doesNotMatch(s.told[1].body, /do not send that again/);
+  assert.match(s.told[1].body, /your own job description/); assert.match(s.told[1].body, /"invoice"/);
+  s.now += 30 * DAY; days.cat = 1;
+  assert.equal(kpis.askWhatToFollow(), 'cat'); assert.equal(kpis.askWhatToFollow(), null);
+  s.now += 2 * DAY; s.team.ben = [...s.team.ben, 'contracts'];
+  assert.equal(kpis.askWhatToFollow(), 'ben'); assert.match(s.told.at(-1).body, /has changed, so decide again/); assert.match(s.told.at(-1).body, /"renewal"/);
+  s.team.ben = ['contracts'];
+  assert.equal(kpis.askWhatToFollow(), null, 'a job edited twice in a day is asked about once');
+  s.now += 2 * DAY; assert.equal(kpis.askWhatToFollow(), 'ben');
   s.team = { god: [] };
-  assert.equal(kpis.firstCatchUp(), 'god', 'Michael keeps records only when he is alone');
+  assert.equal(kpis.askWhatToFollow(), 'god', 'Michael keeps records only when he is alone');
+});
+
+test('one asked before the app kept what for is asked again', (t) => {
+  const { s, kpis } = setup(t);
+  kpis.setKv('kpi:asked:', { ada: s.now });
+  assert.equal(kpis.askWhatToFollow(), 'ada');
+});
+
+test('what a member follows with nothing recorded is said on its page, and it gets the weekly note', (t) => {
+  const { s, kpis } = setup(t);
+  assert.equal(kpis.handle('ada', { watch: ['quote', 'Sales', 'site visits'] }), null);
+  assert.deepEqual(kpis.page('ada', 'quarter').watching, ['quote', 'sale', 'site visits']);
+  assert.deepEqual(kpis.keepers().map((k) => k.id), ['ada']);
+  assert.equal(kpis.update(['ada']), 1); assert.match(s.told[0].body, /You follow: quote, sale, site visits\./);
+  kpis.handle('ada', { facts: [sale('1'), { id: 'v', kind: 'site visit', on: '2026-12-01', work: 'sales' }] });
+  assert.deepEqual(kpis.page('ada', 'quarter').watching, ['quote']);
+  assert.equal(kpis.page(null, 'quarter').watching, undefined);
+  assert.match(kpis.handle('ada', { watch: 'quote' }), /"watch" is a list/); assert.match(kpis.handle('ada', { watch: Array.from({ length: 9 }, (_, i) => `k${i}`) }), /at most 8/);
+  assert.equal(kpis.handle('ada', { watch: [] }), null);
+  assert.equal(kpis.page('ada', 'quarter').watching, undefined);
+});
+
+test('an email or a meeting sent again under another id is the same one, and what is open is named with its id', (t) => {
+  const { s, kpis } = setup(t);
+  s.team.ada = ['front-desk'];
+  kpis.handle('ada', { facts: [{ id: 'a', kind: 'email', on: '2026-12-28', who: 'Ana Ruiz', what: 'price list', state: 'open' }, { id: 'b', kind: 'email', on: '2026-12-30', who: 'Tom Beck', state: 'open' }, { id: 'g', kind: 'email', on: '2026-12-30', state: 'done', end: '2026-12-30', count: 2 }, { id: 'm', kind: 'meeting', on: '2027-01-05', who: 'Hospital' }] });
+  assert.equal(kpis.handle('ada', { facts: [{ id: 'mail-tom', kind: 'email', on: '2026-12-30', who: 'tom beck', state: 'open' }, { id: 'x', kind: 'email', on: '2026-12-30', state: 'done', end: '2026-12-30', count: 3 }, { id: 'y', kind: 'email', on: '2026-12-30', state: 'done', end: '2026-12-31', count: 1 }], notes: [{ type: 'learned', title: 'Saturday', text: 'Tom asks again.', facts: ['mail-tom'] }] }), null);
+  const of = (shape) => kpis.page('ada', 'quarter').sections[0].cards.find((c) => c.shape === shape && c.kind === 'email');
+  assert.equal(of('open').n, 2); assert.equal(kpis.page('ada', 'quarter').sections[0].learned.length, 1);
+  s.now += 11 * 60_000;
+  assert.equal(kpis.update(['ada']), 1);
+  assert.match(s.told[0].body, /"a": email, Ana Ruiz, price list, 2026-12-28/); assert.match(s.told[0].body, /"m": meeting, Hospital, 2027-01-05/); assert.doesNotMatch(s.told[0].body, /"g":/); assert.match(s.told[0].body, /answered emails, as counts, up to 2026-12-31/);
+  assert.match(kpis.handle('ada', { facts: [{ id: 'z', kind: 'email', on: '2026-12-30', state: 'done', count: 2 }] }), /"end" is missing/);
+  kpis.handle('ada', { facts: [{ id: 'a', kind: 'email', on: '2026-12-28', who: 'Ana Ruiz', state: 'done', end: '2026-12-31' }] });
+  assert.equal(of('open').n, 1); assert.equal(of('time').n, 5);
+  // Another kind keeps its own rows: a shop sells twice to one person in a day.
+  kpis.handle('ben', { facts: [sale('1', { kind: 'lead', amount: undefined }), sale('2', { kind: 'lead', amount: undefined })] });
+  assert.equal(kpis.page('ben', 'quarter').sections[0].cards.find((c) => c.shape === 'total').value, 2);
 });
 
 test('a fact sent through the hive reaches the writer, never the mail, and only a problem is answered', async (t) => {

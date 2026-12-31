@@ -9261,7 +9261,7 @@ function armAlwaysOnBeats(): void {
     // One member at a time, ten minutes apart, so a large office never catches up all at once (B5).
     if (hive.enabled() && Date.now() - kpiFirstAt > 10 * 60_000) {
       kpiFirstAt = Date.now();
-      try { kpis.firstCatchUp(); } catch (e) { console.error('[kpis] first catch up', e); }
+      try { kpis.askWhatToFollow(); } catch (e) { console.error('[kpis] what to follow', e); }
     }
     try { if (hive.enabled()) hive.refreshOwnerRequests(); } catch (e) { console.error('[owner requests]', e); }
     ownerAnswerRetry.tick(Date.now());

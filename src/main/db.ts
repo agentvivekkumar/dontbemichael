@@ -322,7 +322,7 @@ export const OFFICE_TABLES = [
  *  run comparison's suggestions, the KPIs an owner hid and when each member
  *  was last heard and asked). pulse-office-id.test.cjs fails when a new
  *  one is not listed. */
-export const OFFICE_KV_PREFIXES = ['cost-ledger:import:', 'pulse:backfill:', 'pulse:state:', 'pulse:cards:', 'run-compare:', 'kpi:hidden:', 'kpi:heard:', 'kpi:asked:', 'kpi:start:'] as const;
+export const OFFICE_KV_PREFIXES = ['cost-ledger:import:', 'pulse:backfill:', 'pulse:state:', 'pulse:cards:', 'run-compare:', 'kpi:hidden:', 'kpi:heard:', 'kpi:asked:', 'kpi:watch:'] as const;
 
 /** The kv key that marks an office's rows as moved from its folder to its id. */
 const relabelledKey = (id: string): string => `office:relabelled:${id}`;

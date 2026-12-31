@@ -58,6 +58,7 @@ export interface Reading {
   value?: number;
   unit?: LevelUnit;
   parts: Part[];
+  /** Empty for a level nobody read in a system. */
   system: string;
 }
 
@@ -75,12 +76,17 @@ export const KNOWN_KINDS: Record<string, { work: Work; is: string }> = {
   'money in': { work: 'finance', is: 'money received: amount, who' },
   'money out': { work: 'finance', is: 'money paid: amount, what it was for in one or two words' },
   invoice: { work: 'finance', is: 'money owed to the business: amount, who, due, open or done, end when paid' },
+  'job to invoice': { work: 'finance', is: 'finished work with no invoice yet: who, what, amount, on the day it was finished, open, done with end when invoiced' },
   bill: { work: 'finance', is: 'money the business owes: amount, who, due, open or done, end when paid' },
   request: { work: 'support', is: 'a customer question or problem: who, what it is about, open or done, end when solved' },
   complaint: { work: 'support', is: 'an unhappy customer: who, why' },
   praise: { work: 'support', is: 'a happy customer: who' },
   customer: { work: 'support', is: 'a customer of the business: who, on the day they started, end and why when they left' },
+  'customer at risk': { work: 'support', is: 'a customer who may leave: who, why, open, done when they are fine again' },
   contact: { work: 'support', is: 'a talk with a customer: who' },
+  email: { work: 'front-desk', is: 'an email from a person that needs an answer from the business: who, what in two or three words, never its text, on the day it came, open while it waits, done with end once answered. The answered ones of the last 30 days, also those answered at once, go together: one fact for each day they came and day they were answered, with count for that whole day and no who' },
+  meeting: { work: 'front-desk', is: 'a meeting with someone outside: who, on its day, open, done, or lost when they did not come' },
+  invitation: { work: 'front-desk', is: 'someone asked to pick a time or confirm: who, what, on the day they were asked, open, done with end when they answered' },
   booking: { work: 'front-desk', is: 'an appointment or booking: who, on its day, open, done, or lost when they did not come' },
   'time off': { work: 'people', is: 'someone away: who, on the first day, end the last day, never why' },
   'job opening': { work: 'people', is: 'a job to fill: what, open or done, end when filled' },
@@ -90,8 +96,11 @@ export const KNOWN_KINDS: Record<string, { work: Work; is: string }> = {
   'two step login': { work: 'it', is: 'one account: what or who, done when it is on, open when it is not' },
   'computer up to date': { work: 'it', is: 'one computer: what, done when it is, open when it is not' },
   'backup test': { work: 'it', is: 'a backup that was opened and worked: on, what' },
+  'access review': { work: 'it', is: 'a check of who can sign in to what: on, what' },
   'access left open': { work: 'it', is: 'someone who left and can still sign in: who, what, open or done' },
   'out of stock': { work: 'operations', is: 'an item at zero that people still buy: what, open or done' },
+  'low stock': { work: 'operations', is: 'an item at or under the level it is reordered at, but not at zero (that is out of stock): what, open, done when it is back' },
+  'order to ship': { work: 'operations', is: 'an order to send to a customer: who, due is the day promised, open, done with end when it left' },
   delivery: { work: 'operations', is: 'goods ordered from a supplier: who, due, open or done, end when it came' },
   waste: { work: 'operations', is: 'something thrown away: amount, what, why' },
   redo: { work: 'operations', is: 'work done again, or a return: what, who, why' },
@@ -103,10 +112,24 @@ export const KNOWN_KINDS: Record<string, { work: Work; is: string }> = {
   agreement: { work: 'contracts', is: 'an agreement waiting to be signed: who, what, on the day it was sent, open or done' }
 };
 
+/** Seen in a mailbox or a calendar, where the member keeps no row with an id:
+ *  the same kind, day and name is the same one, whatever id it comes with. */
+export const NO_ROW_KINDS: ReadonlySet<string> = new Set(['email', 'meeting', 'invitation']);
+
+/** Levels worth following when a member can know them: one number on one day. */
+export const LEVELS: Partial<Record<Work, string>> = {
+  support: 'the average review rating',
+  marketing: 'visitors to the website, the share of them who buy, what one new customer costs in ads',
+  finance: 'cash in the bank, gross margin, food or labor cost as a percent of sales, the share of hours that is billed',
+  it: 'how much of the time the website or product was up',
+  operations: 'days of stock left'
+};
+
 /** Other words members use for the same thing. */
 const SAME_KIND: Record<string, string> = {
   order: 'sale', 'new order': 'sale', payment: 'money in', 'payment received': 'money in', expense: 'money out', cost: 'money out',
   estimate: 'quote', proposal: 'quote', ticket: 'request', 'support request': 'request', issue: 'request', appointment: 'booking',
+  'unanswered email': 'email', 'email waiting': 'email', 'email to answer': 'email', invite: 'invitation', 'meeting request': 'invitation', 'at risk customer': 'customer at risk', 'unbilled job': 'job to invoice', 'low on stock': 'low stock', shipment: 'order to ship',
   permit: 'license', licence: 'license', insurance: 'license', incident: 'problem', outage: 'problem', return: 'redo', callback: 'redo', subscription: 'plan'
 };
 
@@ -172,7 +195,7 @@ export function readFact(raw: unknown, by: Sender, today: string): Read<Fact> {
   const currency = o.currency === undefined || o.currency === null ? undefined : text(o, 'currency', 12)?.toUpperCase();
   if (o.currency !== undefined && o.currency !== null && !/^[A-Z]{3}$/.test(currency ?? '')) return bad('"currency" is three letters, like USD');
   // Only what can lie ahead may be dated later than today.
-  const ahead = state === 'open' || kind === 'booking' || kind === 'time off' || kind === 'open shift' || kind === 'plan' || kind === 'customer';
+  const ahead = state === 'open' || kind === 'booking' || kind === 'meeting' || kind === 'time off' || kind === 'open shift' || kind === 'plan' || kind === 'customer';
   if (!ahead && o.on > today) return bad('"on" is in the future: send it once it has happened, or as "state": "open" with "due"');
   const work = workFor(o.work, kind, by);
   if (!work) return bad(`"work" is missing: one of ${FOUNDATION_JOBS.join(', ')}`);
@@ -180,6 +203,7 @@ export function readFact(raw: unknown, by: Sender, today: string): Read<Fact> {
   const who = text(o, 'who', 60) ?? text(o, 'customer', 60) ?? text(o, 'supplier', 60);
   const source = (['told', 'work', 'system'] as const).find((s) => s === o.source) ?? 'work';
   const end = isDay(o.end) ? o.end : undefined;
+  if (kind === 'email' && state === 'done' && !end) return bad('"end" is missing: the day it was answered');
   if (end && end < o.on) return bad('"end" is before "on"');
   return {
     ok: true,
@@ -199,12 +223,13 @@ export function readReading(raw: unknown, by: Sender, today: string): Read<Readi
   const o = raw as Record<string, unknown>;
   const kind = kindName(o.kind), system = text(o, 'system', 40);
   if (!kind) return bad('"kind" is missing');
-  if (!system) return bad('"system" is missing: name the connected system it was read in');
   const value = num(o.value), amount = num(o.amount), count = num(o.count);
   for (const k of ['value', 'amount', 'count'] as const) if (o[k] !== undefined && o[k] !== null && num(o[k]) === undefined) return bad(`"${k}" must be a plain number`);
   const from = isDay(o.from) ? o.from : isDay(o.on) ? o.on : undefined, to = isDay(o.to) ? o.to : isDay(o.on) ? o.on : undefined;
   if (!from || !to || to < from) return bad('it needs "from" and "to", the first and last day it covers (or "on" for a level on one day)');
   if (value === undefined && amount === undefined && count === undefined) return bad('it needs "amount" or "count" for a total, or "value" for a level');
+  // A level someone told or counted has no system; a total has facts instead.
+  if (!system && value === undefined) return bad('"system" is missing: name the connected system it was read in. What your own record keeps is sent as facts');
   if (value !== undefined && from !== to) return bad('a level is for one day: give "on" and "value"');
   const unit = (['money', 'percent', 'number'] as const).find((u) => u === o.unit) ?? (value !== undefined ? 'number' : undefined);
   const currency = text(o, 'currency', 12)?.toUpperCase();
@@ -224,10 +249,19 @@ export function readReading(raw: unknown, by: Sender, today: string): Read<Readi
   return {
     ok: true,
     value: {
-      id: text(o, 'id', 80) ?? `${system}: ${kind} ${from} ${to}`, kind, work, from, to, read, system, parts,
+      id: text(o, 'id', 80) ?? `${system ?? 'level'}: ${kind} ${from} ${to}`, kind, work, from, to, read, system: system ?? '', parts,
       ...(value !== undefined ? { value, unit } : { ...(amount !== undefined ? { amount } : {}), ...(count !== undefined ? { count } : {}) }), ...(currency ? { currency } : {})
     }
   };
+}
+
+export const WATCH_MAX = 8;
+/** What a member says is worth following in its work: kinds, by name. */
+export function readWatch(raw: unknown): Read<string[]> {
+  if (!Array.isArray(raw)) return bad('"watch" is a list of kinds');
+  if (raw.length > WATCH_MAX) return bad(`"watch" takes at most ${WATCH_MAX}: the ones that matter most`);
+  const kinds = raw.map(kindName);
+  return kinds.some((k) => !k) ? bad('every kind in "watch" is a short plain name') : { ok: true, value: [...new Set(kinds as string[])] };
 }
 
 /** A link in any dress: a tip never sends the owner anywhere. */

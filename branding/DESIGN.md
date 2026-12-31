@@ -1954,7 +1954,7 @@ owner 2026-12-31). A view of its own beside Pulse: Pulse is about the team, this
 - The first card is the big number (52/680) on the wash, with columns by month when there are three
   months or more: the picked period strong, the rest light, one value written, a table under "See the
   numbers". With fewer months, weeks take their place under a small "Week by week"; customers and
-  plans say "New each week" or "New each month". The company page draws columns once per section. Without columns it takes 5 of 12 and shares its row. Then up to three cards and "Show N more".
+  plans say "New each week" or "New each month". The company page draws columns once per section. Without columns it takes 5 of 12 and shares its row. Then up to three cards and "Show N more", which is never "Show 1 more": a fourth card is simply shown.
 - Every card's title is a fixed sentence with the number in it ("3 customers are past the time they
   usually order"), an (i) that says how it is counted, and Hide on hover or focus.
 - Pictures: bars with a tick for the usual time; one split bar (blue, amber, violet, others neutral) when
@@ -1963,7 +1963,7 @@ owner 2026-12-31). A view of its own beside Pulse: Pulse is about the team, this
   words.** Under 20 a share is "2 of 7", never a percent. Never a zero for what nobody recorded.
 - Tip: `amber-soft` card with a bulb, two at most, naming what it rests on. Learned: a plain card.
 - Last line in `ink-3` 12: where the numbers came from, when, "Needs data" when part of the facts
-  exist, what is hidden, and Update now with an (i) that says it uses AI.
+  exist, "Nothing recorded yet for" what the member follows and has nothing for, what is hidden, and Update now with an (i) that says it uses AI.
 
 ## 8. The studio illustration [Both]
 

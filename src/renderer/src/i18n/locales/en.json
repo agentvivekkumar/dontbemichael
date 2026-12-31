@@ -3202,6 +3202,8 @@
     "show": "Show again",
     "hidden": "Hidden: {{count}}",
     "hiddenList": "Hidden KPIs",
+    "watching": "Nothing recorded yet for {{kinds}}",
+    "average": "average",
     "needs": "Needs data:",
     "learned": "What the team learned",
     "behind": "From {{names}}",
@@ -3251,6 +3253,9 @@
       "why": { "any": "No reason noted" }
     },
     "missing": {
+      "sale": "First time: {{names}}",
+      "meeting": "Missed: {{names}}",
+      "order to ship": "Late: {{names}}",
       "any": "Not yet: {{names}}",
       "delivery": "Late: {{names}}",
       "booking": "Missed: {{names}}",
@@ -3266,6 +3271,14 @@
     "fromTo": "{{from}} to {{to}}",
     "from1": "from {{day}}",
     "kind": {
+      "email": "Emails to answer",
+      "meeting": "Meetings",
+      "invitation": "Invitations",
+      "customer at risk": "Customers who may leave",
+      "job to invoice": "Jobs to invoice",
+      "access review": "Access reviews",
+      "low stock": "Items running low",
+      "order to ship": "Orders to send",
       "sale": "Sales",
       "quote": "Quotes",
       "deal": "Deals",
@@ -3329,6 +3342,18 @@
         "year": "{{kind}} this year"
       },
       "open": {
+        "email_one": "{{count}} email waits for an answer",
+        "email_other": "{{count}} emails wait for an answer",
+        "invitation_one": "{{count}} person has not picked a time yet",
+        "invitation_other": "{{count}} people have not picked a time yet",
+        "customer at risk_one": "{{count}} customer may leave",
+        "customer at risk_other": "{{count}} customers may leave",
+        "job to invoice_one": "{{count}} finished job has no invoice yet",
+        "job to invoice_other": "{{count}} finished jobs have no invoice yet",
+        "low stock_one": "{{count}} item is running low",
+        "low stock_other": "{{count}} items are running low",
+        "order to ship_one": "{{count}} order still has to leave",
+        "order to ship_other": "{{count}} orders still have to leave",
         "quote_one": "{{count}} quote waits for an answer",
         "quote_other": "{{count}} quotes wait for an answer",
         "deal_one": "{{count}} deal is open",
@@ -3352,6 +3377,8 @@
         "any": "{{kind}}: {{count}} open"
       },
       "openMoney": {
+        "job to invoice_one": "{{count}} finished job worth {{money}} has no invoice yet",
+        "job to invoice_other": "{{count}} finished jobs worth {{money}} have no invoice yet",
         "quote_one": "{{count}} quote worth {{money}} waits for an answer",
         "quote_other": "{{count}} quotes worth {{money}} wait for an answer",
         "deal_one": "{{count}} open deal worth {{money}}",
@@ -3388,6 +3415,8 @@
         "any_other": "{{count}} customers are past the time they usually order"
       },
       "dates": {
+        "meeting_one": "{{count}} meeting in the next {{days}} days",
+        "meeting_other": "{{count}} meetings in the next {{days}} days",
         "bill_one": "{{count}} bill due in the next {{days}} days",
         "bill_other": "{{count}} bills due in the next {{days}} days",
         "renewal_one": "{{count}} renewal in the next {{days}} days",
@@ -3408,10 +3437,12 @@
       "datesPast_other": "{{kind}}: {{count}} past their date",
       "byWhat": {
         "lead": "{{name}} brought {{n}} of {{total}} enquiries",
+        "campaign": "{{name}} brought {{n}} of {{total}} replies and orders",
         "request": "Customers ask about {{name}} most, {{n}} of {{total}}",
         "any": "{{kind}}: {{name}} most, {{n}} of {{total}}"
       },
       "byWhy": {
+        "customer at risk": "Customers may leave over {{name}} most, {{n}} of {{total}}",
         "quote": "Quotes are lost over {{name}} most, {{n}} of {{total}}",
         "deal": "Deals are lost over {{name}} most, {{n}} of {{total}}",
         "customer": "Customers leave over {{name}} most, {{n}} of {{total}}",
@@ -3420,6 +3451,8 @@
         "any": "{{kind}}: {{name}} most, {{n}} of {{total}}"
       },
       "time": {
+        "email_one": "Emails are usually answered in {{count}} day",
+        "email_other": "Emails are usually answered in {{count}} days",
         "quote_one": "A quote is usually won in {{count}} day",
         "quote_other": "A quote is usually won in {{count}} days",
         "deal_one": "A deal is usually won in {{count}} day",
@@ -3436,6 +3469,7 @@
         "any_other": "{{kind}} usually take {{count}} days"
       },
       "timeSame": {
+        "email": "Emails are usually answered the same day",
         "quote": "Quotes are usually won the same day",
         "deal": "Deals are usually won the same day",
         "invoice": "Invoices are usually paid the same day",
@@ -3445,6 +3479,9 @@
         "any": "{{kind}} usually take less than a day"
       },
       "share": {
+        "sale": "{{count}} of {{total}} customers had bought before",
+        "meeting": "{{count}} of {{total}} meetings took place",
+        "order to ship": "{{count}} of {{total}} orders left on time",
         "two step login": "{{count}} of {{total}} accounts have two step login",
         "computer up to date": "{{count}} of {{total}} computers are up to date",
         "delivery": "{{count}} of {{total}} deliveries came on time",
@@ -3453,6 +3490,8 @@
         "any": "{{kind}}: {{count}} of {{total}}"
       },
       "latest": {
+        "access review_one": "Who can sign in was last checked {{count}} day ago",
+        "access review_other": "Who can sign in was last checked {{count}} days ago",
         "backup test_one": "A backup was last tested {{count}} day ago",
         "backup test_other": "A backup was last tested {{count}} days ago",
         "any_one": "{{kind}}: last one {{count}} day ago",
@@ -3487,6 +3526,9 @@
         "any": "{{kind}}: {{count}} came back in 90 days"
       }
     },
+    "howOf": {
+      "share": { "sale": "Customers of this period who had also bought before it began." }
+    },
     "how": {
       "from_one": "Counted from {{count}} record.",
       "from_other": "Counted from {{count}} records.",
@@ -3500,7 +3542,7 @@
       "time": "The middle one of all that ended in this period, from start to end.",
       "share": "The ones in order, against all of them.",
       "latest": "The newest one recorded.",
-      "level": "Read from a connected system, up to the last 12 times.",
+      "level": "Each time it was read or written down, up to the last 12.",
       "running": "Everyone recorded as a customer now. New and left are for this period.",
       "mood": "Customers recorded as happy or unhappy in this period.",
       "since": "Days since the last talk that was recorded.",

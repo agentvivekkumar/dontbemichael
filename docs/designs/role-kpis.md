@@ -122,13 +122,32 @@ that, and what a KPI is about never matters (R10). There is no new setting.
 | B2 | Michael | Hands on news for someone's record from members | Also hands on facts the owner mentions in passing, such as a sale, without being asked. The same for an employee, about an area they run: he treats their message as work for the member who keeps that record, and the app hands it over in their own words. Their word is enough, and the fact says who told it |
 | B3 | Michael, when nobody's role covers it | Raises a card: hire, or extend a role | For a plain fact, sends it to the app himself and raises no card. Real work nobody covers still gets the card |
 | B4 | Every member that keeps such facts | Nothing | Once a week: checks its facts against its record, reads its connected systems again, and writes learned lines and a tip if there is one |
-| B5 | Every member that keeps a record, once | Nothing | After the update, sends the dated facts it already has, so the view does not start empty. Only members with at least 3 days of work from before the tab came |
+| B5 | Every member except Research, once, a new hire from its second day, and again when the work it handles changes | Nothing | Decides from its own job description and what it really does which things the owner would ask about, and tells the app. Then sends what already exists: from its record, and from the mailbox, calendar or connected system it works in every day |
+| B8 | Members that work in a mailbox or a calendar | Tell the app nothing about them | Send one small fact for an email that waits for an answer, a meeting ahead and an invitation with no answer: who, a few words, the day, never the text. What is past goes as counts |
 | B6 | Members with several jobs | Asked the foundations questions of one job | Asked those of every job they do |
 | B7 | Everyone | | Nobody ever asks the owner or an employee for a KPI fact. A gap shows only on the tab |
 
 **B4 is an ordinary job in Schedules**, "Update the KPIs", Friday afternoon, on by default. The owner can
 move it or turn it off. The app sends each member its own note, so Michael spends no turn on it. A member
 with nothing new since last time and no connected system is skipped, and the job says so.
+
+### What a member follows
+
+Added 2026-12-31, after the owner asked why an executive admin's page was empty: "why the system is not
+generic to figure out kpi as researched for each job description? why i had to observe and ask for this
+case?" Until then the app carried a list of kinds and members sent only rows of their own records. A job
+nobody thought of, or one that lives in a mailbox and a calendar, had nothing to send, and the page did not
+say so.
+
+- The member decides, in B5, from its own job. The app's list of kinds is a start, not a limit. It sends
+  `"watch": ["email", "meeting"]`, at most 8, and may send the whole list again when its work changes.
+- **Its page names what it follows and has nothing for:** "Nothing recorded yet for emails to answer and
+  meetings". A gap is seen by the owner without looking for it. The company page leaves this out.
+- The weekly note names what the member follows and what the app still holds as open, with the ids, so it is
+  closed under the same id. An email, meeting or invitation sent again under another id is the same one:
+  they have no row with an id of their own.
+- One member is asked every ten minutes, never all at once. A job edited twice in a day is asked about once.
+- A level (cash in the bank, days of stock) needs no connected system.
 
 **What it costs:** B1 adds a few lines to work already being done. B4 is one short turn a week for each
 member that keeps facts. B5 is one turn each, once. Measured 2026-12-31, see What the tries showed.
@@ -145,7 +164,7 @@ On the running branch, one commit or more for each step, tests with each.
 | 4 | **The counting.** The KPI list and the sums, as plain functions | Every KPI in the list has a test with facts that show it and facts that must not |
 | 5 | **The tab,** with Sales and Finance, light, dark and narrow | Matches the mockup; a new office shows one quiet line |
 | 6 | **The instructions,** B1 to B3 and B7 | Real model checks pass (see Checks) |
-| 7 | **The weekly job and the first catch up,** B4 and B5 | Shown in Schedules; runs once for an old office, not again after a restart |
+| 7 | **The weekly job and what to follow,** B4 and B5 | Shown in Schedules; each member is asked once, not again after a restart |
 | 8 | **The rest of the KPI list,** all nine kinds of work | Same tests as step 4 |
 | 9 | **Employees.** The tab in their app, limited by the office computer | Someone who runs Finance sees all of Finance with its money; asking for any other area's KPIs gets nothing |
 | 10 | **A try in made up offices:** one with nothing connected, one with a sales and marketing member, one with an employee who runs Finance | Every number matches a count by hand; the cost of B4 and B5 is written here |
@@ -167,7 +186,25 @@ run at least three times and every number counted by hand.
 job is a sale even when only the payment was mentioned; names that differ by an ending are joined; a sale
 that both Sales and Finance sent counts once, under Sales.
 
-**Cost, at pay per use prices:** the first catch up 5 to 13 cents for each member, once. The weekly update 4
+**What a member follows, tried the same day** with six made up members who got only the B5 note. Five of the
+jobs had a record or a mailbox to look in, one of them a title nobody listed ("Client Happiness"); the sixth
+had nothing yet.
+
+| Member | What it chose and what showed |
+|---|---|
+| Executive assistant, mailbox and calendar, no record of its own | Emails, meetings, invitations. 2 wait, the oldest 3 days; 1 invitation; 10 meetings from the calendar's totals, 2 ahead; answered the same day. After the weekly update 1 waits. Newsletters and focus time never counted |
+| HR | Time off, job openings, certificates that run out |
+| IT security | Two step login, access left open, last access check, last backup test |
+| Stock and shipping | Out of stock, running low, orders to send, sent by the promised day |
+| Client Happiness | Its own "client plan" or "plan handover", praise and complaints. The choice differs a little between runs |
+| Office assistant with no records | Sends no facts and guesses nothing |
+
+The tries also found: the same email counted twice under two ids, answered emails sent again by the day they
+came and the day they went, and a longer everyday rule that made a member miss a row now and then. All three
+are fixed. With the final everyday rule a bakery member still missed one cake order in 14 tries (none in 13
+with the rule before); the weekly update asks for what was left out.
+
+**Cost, at pay per use prices:** deciding what to follow and the first facts 9 to 13 cents for each member, once. The weekly update 4
 to 6 cents for each member that keeps facts, about 20 to 25 cents a month. These were fresh, short
 conversations; a member in a long one costs more.
 
@@ -191,6 +228,8 @@ Facts stay on the office computer. An employee's app shows only what it is sent.
 - Alerts of any kind (R6).
 - Averages from other businesses.
 - Customer success, appointments and donations were not researched. They use the general shapes and a few plain KPIs until an office needs more.
+- **Researched, but with no card of their own:** customers buying more or less, requests that came back, time to the first answer on a request, orders sent complete, share spent with one supplier, unused seats, equipment not returned, oldest stock counts, work not yet reviewed, mistakes caught, urgent fixes after a release, customers who may be named. A member that finds one worth following can send it under a plain name, and it gets the general cards.
+- **Left out on purpose:** what waits on the owner. Needs you shows that.
 
 ## For the builder
 
@@ -223,7 +262,7 @@ Checked against `mit/remove-dead-bits` at 867d013df.
 **Weekly job**
 - A new `kind` on `ScheduledMission` that the app runs itself, added once to existing offices with a guard like the standup's in `src/main/config.ts`. Do not copy `compact`: that kind is retired and dropped on every read. `heartbeat` is the living example of a job that is not `dispatch`.
 - Anything that is not `dispatch` is left out of Run now, the case study and a member's job list. Run now must work for this one: it is what "Update now" calls. Check `firePayload`, `armPlan`, `canRunNow` in `ScheduleList.tsx` and `isUpkeep`.
-- Members get B1 only when they next start, so the first catch up note must carry the rule itself.
+- Members get B1 only when they next start, so the B5 note must carry the rule itself.
 
 **Checks**
 - Unit: counting, periods over a financial year, two currencies, a reading beside facts, work moved, a member removed, an id used again.

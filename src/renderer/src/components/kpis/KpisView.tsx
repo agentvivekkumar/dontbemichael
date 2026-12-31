@@ -48,7 +48,9 @@ function Section({ s, page, w, dark, onHide }: { s: KpiSection; page: KpiPage; w
   const f = family(s.work, dark);
   const leads = s.cards[0]?.shape === 'total' || s.cards[0]?.shape === 'running';
   const rest = leads ? s.cards.slice(1) : s.cards;
-  const shown = all ? rest : rest.slice(0, SHOWN);
+  // One card more costs no more room than the button that hides it.
+  const folds = rest.length > SHOWN + 1;
+  const shown = all || !folds ? rest : rest.slice(0, SHOWN);
   const learned = s.learned.length > 0;
   // A big number with no picture shares its row. Two in a row, and the last one
   // alone takes the whole row.
@@ -78,7 +80,7 @@ function Section({ s, page, w, dark, onHide }: { s: KpiSection; page: KpiPage; w
         )}
         {s.tips.map((n) => <Tip key={n.id} note={n} w={w} />)}
       </div>
-      {rest.length > SHOWN && <PixelButton variant="ghost" size="sm" style={{ marginTop: 10 }} ariaExpanded={all} onClick={() => setAll(!all)}>{all ? t('kpis.fewer') : t('kpis.more', { count: rest.length - SHOWN })}</PixelButton>}
+      {folds && <PixelButton variant="ghost" size="sm" style={{ marginTop: 10 }} ariaExpanded={all} onClick={() => setAll(!all)}>{all ? t('kpis.fewer') : t('kpis.more', { count: rest.length - SHOWN })}</PixelButton>}
     </section>
   );
 }
@@ -164,13 +166,14 @@ export function KpisView() {
         </p>
       )}
       {page?.sections.map((s) => <Section key={`${key}${s.work}`} s={s} page={page} w={w} dark={dark} onHide={(id) => hide(id, true)} />)}
-      {page && (from || page.hidden.length > 0) && (
+      {page && (from || page.hidden.length > 0 || !!page.watching?.length) && (
         <footer style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 18px', fontSize: 12, lineHeight: '18px', color: 'var(--cth-ink-3)' }}>
           {from && <span dir="auto">{from}</span>}
           {updated && <span>{updated}</span>}
+          {!!page.watching?.length && <span dir="auto">{t('kpis.watching', { kinds: w.list(page.watching.map((k) => w.kind(k).toLocaleLowerCase())) })}</span>}
           {page.needs.length > 0 && <span dir="auto">{t('kpis.needs')} {page.needs.map((n) => needLine(n, t, w)).join('; ')}</span>}
           {page.hidden.length > 0 && <button type="button" className="cth-kpi-link" aria-expanded={hiddenOpen} onClick={() => setHiddenOpen(!hiddenOpen)}>{t('kpis.hidden', { count: page.hidden.length })}</button>}
-          {from && !page.readOnly && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => void update()}>{t('kpis.update')}</PixelButton><InfoTip text={t('kpis.updateTip')} align="end" /></span>}
+          {(from || !!page.watching?.length) && !page.readOnly && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => void update()}>{t('kpis.update')}</PixelButton><InfoTip text={t('kpis.updateTip')} align="end" /></span>}
           <span role="status">{notice}</span>
           {hiddenOpen && (
             <div role="group" aria-label={t('kpis.hiddenList')} style={{ flexBasis: '100%', display: 'flex', flexWrap: 'wrap', gap: 8 }}>

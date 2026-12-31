@@ -38,8 +38,15 @@ test('someone who runs an area can simply tell Michael a fact; someone who only 
 });
 
 test('the notes the app writes carry the rule themselves, for members started before it', () => {
-  const first = R.firstCatchUpNote(['sales'], 'Michael').body, week = R.weeklyNote(['sales'], ['the books'], 'Michael', '2026-12-24').body;
-  assert.match(first, /From now on, do the same for each row/); assert.match(first, /never guess/);
+  const first = R.watchNote(['sales'], 'Michael').body, week = R.weeklyNote(['sales'], ['the books'], 'Michael', '2026-12-24').body;
+  assert.match(first, /From now on, do the same for each of these/); assert.match(first, /never guess/);
   assert.match(week, /since 2026-12-24/); assert.match(week, /Read the books again/); assert.match(week, /Send none when there is nothing new/);
   for (const b of [first, week]) { assert.match(b, /"quote" \(sales\)/); assert.doesNotMatch(b, /"bill" \(/, 'only the kinds of their work'); assert.doesNotMatch(b, /[\u2013\u2014]/); }
+});
+
+test('what to follow comes from the member\'s own job, and a mailbox or calendar is no reason to send nothing', () => {
+  const b = R.watchNote(['front-desk'], 'Michael').body;
+  for (const re of [/your own job description/, /not by your title/, /no reason to send nothing/, /a start, not a limit/, /"email" \(front-desk\)/, /"meeting" \(front-desk\)/, /"watch": \[\]/]) assert.match(b, re);
+  assert.match(R.watchNote(['finance'], 'Michael').body, /cash in the bank/); assert.doesNotMatch(b, /cash in the bank/);
+  assert.match(R.kpiMemberRule('Michael'), /An email from a person that has to wait for your answer/);
 });

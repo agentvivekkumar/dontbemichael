@@ -182,6 +182,7 @@ function Body({ card: c, period, w, lead }: CardProps) {
             <span className={lead ? 'cth-kpi-big' : 'cth-kpi-mid'} style={nums}>{fmt(c.value)}</span>
             <div style={beside}>
               {c.second && <Fact v={w.money({ amount: c.second.value, currency: c.second.currency })}>{w.kind(c.second.kind).toLocaleLowerCase()}</Fact>}
+              {c.average !== undefined && <span style={{ color: 'var(--cth-ink-2)' }}>{t('kpis.average')} <b style={{ ...nums, fontWeight: 600, color: 'var(--cth-ink)' }}>{fmt(c.average)}</b></span>}
               {c.before !== undefined && <span style={{ color: 'var(--cth-ink-2)' }}>{t(`kpis.before.${period}`)} <b style={{ ...nums, fontWeight: 600, color: 'var(--cth-ink)' }}>{fmt(c.before)}</b></span>}
               {c.also !== undefined && <span style={{ color: 'var(--cth-ink-2)' }}>{t([`kpis.also.${c.kind}`, 'kpis.also.any'], { count: c.also, n: w.number(c.also) })}</span>}
             </div>

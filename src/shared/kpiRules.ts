@@ -3,7 +3,7 @@
  * changes B1 to B7): what a member sends, what Michael hands on, and the notes
  * the app writes itself. Pure.
  */
-import { FACTS_MAX, KNOWN_KINDS, PARTS_MAX, type Work } from './kpiFacts';
+import { FACTS_MAX, KNOWN_KINDS, LEVELS, PARTS_MAX, WATCH_MAX, type Work } from './kpiFacts';
 
 const kindLines = (works?: readonly Work[]): string => Object.entries(KNOWN_KINDS)
   .filter(([, k]) => !works?.length || works.includes(k.work)).map(([name, k]) => `- "${name}" (${k.work}): ${k.is}`).join('\n');
@@ -28,41 +28,58 @@ ${FACT_EXAMPLE}
 - **Kinds the app knows** are below. For anything else worth following, such as cakes ordered, use your own short plain name, the same one every time. Give \`state\` only to what can end: someone on a list is not "open". Say for a \`lead\` what brought them in \`what\`, when your record has it.
 ${kindLines()}
 
-**Readings** are for a connected system that keeps the records itself, such as the books or the till. Send what it adds up to, never its rows: \`"readings": [ ${READING_EXAMPLE} ]\`. \`parts\` holds at most ${PARTS_MAX} of the biggest; \`on\` is that one's latest day (not the last row's) and \`every\` its usual days between two. For a level on one day, such as cash in the bank, give \`on\`, \`value\` and \`unit\` (money, percent or number) in place of the span and the amount. Do not send facts for what you send as a reading.
+**Readings** are for a connected system that keeps the records itself, such as the books or the till. Send what it adds up to, never its rows (only what is still open or lies ahead there may be a fact of its own, such as an email that waits for an answer or a meeting next week: who, a few words and the day, never the text): \`"readings": [ ${READING_EXAMPLE} ]\`. \`parts\` holds at most ${PARTS_MAX} of the biggest; \`on\` is that one's latest day (not the last row's) and \`every\` its usual days between two. For a level on one day, such as cash in the bank, give \`on\`, \`value\` and \`unit\` (money, percent or number) in place of the span and the amount; it needs no \`system\` when you or the owner counted it. Do not send facts for what you send as a reading.
+
+**What you follow**: \`"watch": ["email", "meeting"]\`, at most ${WATCH_MAX} kinds, is the list of what is worth following in your work, from your own job. It takes the place of the one before. The owner sees which of them have nothing recorded yet.
 
 **Notes** are what you learned from the facts, or one thing the owner could do about them: \`"notes": [ { "type": "learned", "title": "Four customers asked for recycled paper", "text": "You don't stock it.", "facts": ["<id>", "<id>"] } ]\`. \`type\` is learned or tip. Each rests on facts you already sent, by id. Only what this office's own facts show: no averages from elsewhere, no guess at a cause, no link, no target. Most weeks there is none.
 `;
 
 /** B1 and B7, in every member's instructions. */
 export function kpiMemberRule(michael: string): string {
-  return `KPIs: the owner sees how the business is doing on the KPIs tab, counted by the app from small facts you send. When you add or change a row in your own record that can be counted (something sold, quoted, owed, paid, asked, booked, due, broken or finished in your work, or anything else this business would want to follow), write your record first, then send that row (only what you keep, not what a teammate records) to "kpi": a message with "to": "kpi", "act": "inform" and "kpi": {"facts": [{"id": "<the row's lasting id>", "kind": "<sale, quote, invoice, request...>", "on": "<the day, like 2026-12-31>", ...what else you know}]}. PROTOCOL.md, "KPIs", has every field and kind: read it before your first one. Put several rows of one piece of work in one message. Send it again with the same id when the row changes. What the owner or someone who runs your area tells you happened is enough: write it in your record as told by them, and send it ("source": "told", and "from": their name when it was not the owner), even while you still have to check or match it. From a connected system that keeps the records itself, send only what it adds up to, as a "reading", never its rows. Leave out what you don't know and never guess: never ask the owner, ${michael} or a teammate for a fact only because a KPI is missing it. It needs no reply and no mention in your report.`;
+  return `KPIs: the owner sees how the business is doing on the KPIs tab, counted by the app from small facts you send. When you add or change a row in your own record that can be counted (something sold, quoted, owed, paid, asked, booked, due, broken or finished in your work, or anything else this business would want to follow), write your record first, then send that row (only what you keep, not what a teammate records) to "kpi": a message with "to": "kpi", "act": "inform" and "kpi": {"facts": [{"id": "<the row's lasting id>", "kind": "<sale, quote, invoice, request...>", "on": "<the day, like 2026-12-31>", ...what else you know}]}. PROTOCOL.md, "KPIs", has every field and kind: read it before your first one. Put several rows of one piece of work in one message. Send it again with the same id when the row changes. What the owner or someone who runs your area tells you happened is enough: write it in your record as told by them, and send it ("source": "told", and "from": their name when it was not the owner), even while you still have to check or match it. From a connected system that keeps the records itself, send only what it adds up to, as a "reading", never its rows. Leave out what you don't know and never guess: never ask the owner, ${michael} or a teammate for a fact only because a KPI is missing it. An email from a person that has to wait for your answer, and a meeting once it is set, are such rows too. It needs no reply and no mention in your report.`;
 }
 
 /** B2 and B3, in Michael's. */
 export const KPI_MICHAEL_RULE = 'KPIs: the owner sees how the business is doing on the KPIs tab, counted by the app from facts the team sends to "kpi". When the owner mentions something that happened in the business in passing (a sale, a payment, a new or lost customer, a job finished, a price that changed), hand it to the member whose role keeps that record as an "inform" in the owner\'s own words, with the day, even when the owner asked for nothing: they write it in their record and send the app the fact. When someone who works here and runs an area tells you such a fact about it, choose "work" for that message: the app hands it over in their words. Say to the owner in one short line that it is noted and by whom. When nobody\'s role covers a plain fact like that, or you work alone, keep it in your own notes and send it to "kpi" yourself (PROTOCOL.md, "KPIs", has the format), and neither raise a card nor suggest hiring for it: that is for work nobody covers, not for a fact. Never ask the owner, or anyone, for a fact only because a KPI is missing it: a gap shows on the tab. When the owner says a number there is wrong, tell the member that keeps it what is right; they correct their record and send it again.';
 
-const HOW = (works: readonly Work[]): string => `The format is in PROTOCOL.md, "KPIs". The kinds that fit your work:\n${kindLines(works)}\nAnything else this business would want to follow is welcome under your own short plain name.`;
+const HOW = (works: readonly Work[]): string => {
+  const levels = (works.length ? works : Object.keys(LEVELS) as Work[]).flatMap((x) => LEVELS[x] ?? []);
+  return `The format is in PROTOCOL.md, "KPIs". What owners usually follow in work like yours, by kind:\n${kindLines(works)}${levels.length ? `\nLevels on one day, as a reading with "value", when you can know them: ${levels.join('; ')}.` : ''}\nThis list is a start, not a limit: anything else this business would want to follow is welcome under your own short plain name.`;
+};
 
-/** B5: once for each member, after the update that brings the tab. It carries
- *  the rule itself: a running member has its old instructions until it restarts. */
-export function firstCatchUpNote(works: readonly Work[], michael: string): { subject: string; body: string } {
+/** What the app holds as open, with its ids: a member that no longer remembers
+ *  what it sent would send it under another one, or never close it. */
+const stillOpen = (open: readonly string[] = []): string[] => (open.length ? [`Open or ahead at the app now, from you, by id:\n${open.map((x) => `- ${x}`).join('\n')}\nGo through them: send each that ended, was answered or changed again whole, with exactly this id, "state" and "end". Leave the ones that are still right.`] : []);
+
+/** B5: once for each member, and again when the work it handles changes. The
+ *  member decides from its own job what is worth following: no list the app
+ *  carries knows every job. It carries the rule itself: a running member has
+ *  its old instructions until it restarts. */
+export function watchNote(works: readonly Work[], michael: string, o: { before?: boolean; changed?: boolean; open?: readonly string[] } = {}): { subject: string; body: string } {
   return {
-    subject: 'KPIs: send what you already have, once',
+    subject: 'KPIs: what to follow in your work',
     body: [
-      'The owner now has a KPIs tab that shows how the business is doing, counted by the app from small facts you send. So that it does not start empty, go once through the records you already keep in your folder and your memory, and send "kpi" the rows from the last 12 months that have a day: one fact for each, with the row\'s own lasting id. Rows that are still open count whatever their age.',
+      `The owner has a KPIs tab that shows how the business is doing, counted by the app from small facts you send "kpi". ${o.changed ? 'The work you handle has changed, so decide again' : 'Decide once'} what belongs there from your work, then send what already exists.${o.before ? ' The app still has everything you sent before: do not send that again.' : ''}`,
+      '1. Decide. Go by your own job description and by what you really do here, not by your title. Which three to six things would the owner ask you about to know whether your part is going well and what may be slipping? What waits too long, what is coming up, what was won or lost and what goes wrong say more than how busy you were. Take what fits this business from the list below, leave out what does not, and add what is missing. Tell the app in the same message, by kind: "watch": ["<kind>", "<kind>"]. The owner sees which of them have nothing recorded yet, so name only what you have a way to see and will keep up.',
       HOW(works),
-      `If a connected system keeps the records itself, send what it adds up to for each of the last 12 months as readings, never its rows. Leave out what you don't know: never guess a day or an amount, and never ask the owner, ${michael} or a teammate for one. At most ${FACTS_MAX} facts in a message. If you keep no such record, do nothing.`,
-      'From now on, do the same for each row you add or change, as part of the work that changes it. This needs no reply.'
+      `2. Find the facts, for the last 12 months. Look in the records you keep in your folder and your memory, and just as much in what you work in every day: the mailbox, the calendar, a connected system you may use. That they live there and you keep no list of your own is no reason to send nothing. At most ${FACTS_MAX} facts in a message.\n- From your own record: one fact for each row that has a day, with the row's own lasting id. Rows that are still open count whatever their age.\n- From a mailbox, a calendar or a system, what is still open or lies ahead: one fact each (an email that waits for an answer, a meeting next week).\n- From the same places, what is past: one entry in "readings" for each month, only how many or how much, such as { "kind": "meeting", "system": "calendar", "from": "2026-11-01", "to": "2026-11-30", "count": 4 }.`,
+      ...stillOpen(o.open),
+      `Leave out what you don't know: never guess a day or an amount, and never ask the owner, ${michael} or a teammate for one. Leave a teammate's work to them. When nothing in your work is worth following, send "watch": [] and nothing else.`,
+      'From now on, do the same for each of these that is new or changes, as part of the work that changes it, and note in your memory what you follow. This needs no reply.'
     ].join('\n\n')
   };
 }
 
-/** B4: once a week, for a member that keeps facts here. */
-export function weeklyNote(works: readonly Work[], systems: readonly string[], michael: string, heard: string | null = null): { subject: string; body: string } {
+/** B4: once a week, for a member that keeps or follows something here. */
+export function weeklyNote(works: readonly Work[], systems: readonly string[], michael: string, heard: string | null = null, watch: readonly string[] = [], open: readonly string[] = [], answeredTo: string | null = null): { subject: string; body: string } {
   return {
     subject: 'KPIs: weekly update',
     body: [
-      'The weekly update of the KPIs tab. The app still has everything you sent "kpi" before, so never send it all again: send only the rows of your own record that are new, changed or were left out' + (heard ? ` since ${heard}, the day it last heard from you` : ' since the last time') + ', with the same ids.',
+      'The weekly update of the KPIs tab. The app still has everything you sent "kpi" before, so never send it all again: send only what is new, changed or was left out' + (heard ? ` since ${heard}, the day it last heard from you` : ' since the last time') + ', with the same ids.',
+      ...(watch.length ? [`You follow: ${watch.join(', ')}. Look at each one where its facts are, your own record, the mailbox, the calendar or a connected system: close what is no longer open, and add what opened or lies ahead. When one of them no longer fits your work, or another matters more, send the whole "watch" list again.`] : []),
+      ...stillOpen(open),
+      ...(answeredTo ? [`The app has the answered emails, as counts, up to ${answeredTo}. Send the ones answered after that day only, and never the earlier ones again.`] : []),
       ...(systems.length ? [`Read ${systems.join(' and ')} again and send new readings for this month and the last one, totals only.`] : []),
       'Then look at your facts of the last weeks. If they show something new that the owner would want to know, send one learned note; if there is one thing the owner could do about it, one tip. Rest each on the facts behind it. Send none when there is nothing new: that is the usual answer.',
       HOW(works),

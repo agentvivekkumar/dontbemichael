@@ -483,7 +483,8 @@ moving, and brings you only the decisions that need you.
 - KPIs shows how the business is doing, by team member, on its own tab beside Pulse
   ([plan](designs/role-kpis.md)). Pick a member and see the work they handle: sales this quarter by
   month, who is late to reorder, quotes waiting, who owes you, bills and renewals by their date, open
-  requests, unhappy customers, stock, problems and more. Michael's page is the whole company. Pick
+  requests, unhappy customers, emails that wait for an answer, meetings ahead, stock, problems and
+    more. Michael's page is the whole company. Pick
   this week, month, quarter or year.
   - What shows depends on the work a member really does (Sales and Marketing in one member shows
     both), your business and the facts your office has. No CRM, email or target is needed: tell
@@ -496,7 +497,9 @@ moving, and brings you only the decisions that need you.
     KPI. An office with less than three months to show gets its growth week by week, new customers
     included. It only shows: no cards, no alerts, and nobody asks you for a missing number.
   - The app keeps it up to date once a week ("Update the KPIs" in Schedules, on by default), and
-    each member sends what it already had once, so it doesn't start empty.
+    each member decides once, from its own job, what is worth following, then sends what it already
+    has. New hires do the same, and so does anyone whose work changes. A member's page says what it
+    follows but has nothing for yet.
 - Pulse says how long the office ran in the period and how much of that you were away. Time the
   computer slept or the office was stopped (plan limit, no credit, sign in failed) doesn't count.
 - Costs are worked out at each Claude model's own list price: each Opus, Sonnet and Haiku has its

@@ -90,7 +90,7 @@ export function shortName(kind: string, shape: KpiShape, t: TFunction, w: Words)
 }
 
 export function howCounted(c: KpiCard, t: TFunction): string {
-  return `${t(`kpis.how.${c.shape}`)} ${t('kpis.how.from', { count: c.from })}`;
+  return `${t([`kpis.howOf.${c.shape}.${isKnownKind(c.kind) ? c.kind : 'any'}`, `kpis.how.${c.shape}`])} ${t('kpis.how.from', { count: c.from })}`;
 }
 
 export function needLine(n: KpiNeed, t: TFunction, w: Words): string {
