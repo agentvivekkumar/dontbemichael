@@ -4,12 +4,14 @@ const { app, BrowserWindow } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 app.setPath('userData', path.join(process.argv[2], 'profile'));
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 app.whenReady().then(async () => {
   const win = new BrowserWindow({ width: 800, height: 700, useContentSize: true, show: false, webPreferences: { backgroundThrottling: false } });
   const wc = win.webContents;
   wc.on('console-message', (_e, level, message) => { if (level >= 3) process.stderr.write(`[page] ${message}\n`); });
   const run = (js) => wc.executeJavaScript(js);
+  // On a busy machine the page can be behind: its own turns come after what is due there, the search for typed words included.
+  const wait = async (ms) => { await pause(ms); await run('new Promise((r) => setTimeout(() => setTimeout(() => setTimeout(r)), 20))'); };
   const press = async (key, mods = {}) => {
     for (const type of ['rawKeyDown', 'keyUp']) await wc.debugger.sendCommand('Input.dispatchKeyEvent', { type, key, code: /^[a-z]$/.test(key) ? `Key${key.toUpperCase()}` : key, windowsVirtualKeyCode: { Enter: 13, Escape: 27, f: 70, g: 71 }[key], modifiers: (mods.cmd ? 4 : 0) + (mods.shift ? 8 : 0) });
     await wait(60);
