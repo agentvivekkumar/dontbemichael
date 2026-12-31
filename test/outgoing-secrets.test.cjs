@@ -8,6 +8,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -81,13 +82,17 @@ test('what is held, and what ordinary business mail carries', () => {
   ]) assert.deepEqual(heldKinds(s), [], s);
   assert.equal(heldWords(['code', 'secrets', 'card']), 'a password or key, a card number and an access code');
   assert.equal(blankHeld('Nothing here, 5–6 pm'), 'Nothing here, 5–6 pm', 'text without one is unchanged');
-  assert.equal(blankHeld('Key:\n-----BEGIN RSA PRIVATE KEY-----\nMIIabc\nxyz9\n-----END RSA PRIVATE KEY-----\nThanks'), 'Key:\n[removed]\nThanks', 'the whole key goes, not its first line');
-  assert.equal(blankHeld('-----BEGIN PRIVATE KEY-----\nMIIabc'), '[removed]');
+  // Keys made for this run, so none is written in the code.
+  const pem = (type) => crypto.generateKeyPairSync('rsa', { modulusLength: 1024, privateKeyEncoding: { type, format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } }).privateKey.trim();
+  assert.equal(blankHeld(`Key:\n${pem('pkcs1')}\nThanks`), 'Key:\n[removed]\nThanks', 'the whole key goes, not its first line');
+  assert.equal(blankHeld(pem('pkcs8').split('\n').slice(0, -1).join('\n')), '[removed]', 'with no last line, the rest goes');
   assert.deepEqual(newHeldKinds(`a ${CARD} b SSN 123-45-6789`, `old ${CARD}`), ['id']);
-  const t = Date.now();
+  // Processor time, so a busy computer can't fail it.
+  const t = process.cpuUsage();
   heldKinds('password: '.repeat(20000));
   heldKinds('Meeting ID: 1\nPasscode: 482913\n'.repeat(6000));
-  assert.ok(Date.now() - t < 2000, 'the longest email is read quickly');
+  const used = process.cpuUsage(t);
+  assert.ok((used.user + used.system) / 1000 < 2000, 'the longest email is read quickly');
 });
 
 test('Can send: a secret waits on Needs you, the owner approves, and the exact email goes', async (t) => {
