@@ -85,6 +85,11 @@ export const PRIVATE_ENTRIES = [
   'area-threads.jsonl',
   'person-asks.json',
   'person-allowed.json',
+  // Files people sent with a question, the computers that joined and the
+  // office's own key, and copies being read (doorDesk.ts, steadyFile.ts).
+  'person-files',
+  'door.json',
+  'reading',
   'decisions',
   // Each member's session ids, for Reset memory (reset-agent-memory.md R5).
   'member-sessions.jsonl'

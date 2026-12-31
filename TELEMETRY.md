@@ -29,7 +29,7 @@ show my business and any testimonial I give on their website. My data is never s
 in Settings." Setup goes on with or without a tick.
 
 - With a tick, the record below is sent, marked `agreed`. Our site may show the business by name,
-  place, website and logo, and a testimonial its owner gives us. An owner who ticked the box before 0.7.8,
+  place, website and logo, and a testimonial its owner gives us. An owner who ticked the box before 0.7.9,
   when it did not say this, is still asked by email first.
 - Without one, none of that record is ever sent. We only count that one more office in Europe is
   running (see "The anonymous count" below).
@@ -53,7 +53,7 @@ not recognise as typed: both are counted like every other. The box never affects
 | `owner_name` | CEO or owner in your company profile | Plain text, at most 120 characters. Sent for an office set up since setup says so; an older office is asked once on Needs you, and sends it only after Save |
 | `owner_email` | Public email in your company profile | The same; at most 200 characters, empty when you typed none. Never the address of your Claude or Google sign in, or of a mailbox you connected |
 | `week` | The week of the send, such as `2026-W51` | |
-| `agreed` | The box above | `website` for an office whose owner ticked it, `yes` for one ticked before 0.7.8, when we still ask before showing it on our site |
+| `agreed` | The box above | `website` for an office whose owner ticked it, `yes` for one ticked before 0.7.9, when we still ask before showing it on our site |
 | office id | A hash of your office's own random number | So a renamed business stays one entry; the number itself never leaves |
 
 Nothing else: no other person's name or email, no IP address (the app sends none and our PostHog project

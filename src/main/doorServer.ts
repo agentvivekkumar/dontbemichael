@@ -59,6 +59,8 @@ export interface DoorServerDeps {
   desk: DoorDesk;
   /** The office's own key, kept locked to this computer. Null when it can't be read now. */
   secret: () => Promise<Buffer | null>;
+  /** This computer can keep people apart (doorHost.ts). Asked at every open. */
+  mayHost: () => Promise<boolean>;
   port: () => number | undefined;
   keepPort: (port: number) => void;
   log: (e: Record<string, unknown>) => void;
@@ -95,10 +97,13 @@ export class DoorServer {
   addresses(): string[] { return localNets().map((n) => `${n.address}:${this.port}`); }
   isOpen(): boolean { return !!this.server; }
 
-  /** Listen, unless it already does. */
-  open(): Promise<boolean> {
-    if (this.server) return Promise.resolve(true);
+  /** Listen, unless it already does. Where people can't be kept apart it
+   *  closes instead, whoever joined before. */
+  async open(): Promise<boolean> {
     this.stopped = false;
+    if (!(await this.deps.mayHost())) { await this.close(); return false; }
+    if (this.stopped) return false;
+    if (this.server) return true;
     return (this.starting ??= this.start().catch((e) => { console.error('[door] open', e); return false; }).finally(() => { this.starting = null; }));
   }
   private async start(): Promise<boolean> {

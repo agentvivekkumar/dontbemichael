@@ -1,5 +1,5 @@
 - **KPIs: see how your business is doing, by department.**
+- The whole company on one screen.
 - No setup, CRM or targets needed.
-- A password, card, ID or access code never leaves by email without your yes.
+- People you work with see the KPIs of their own areas.
 - Several jobs in one team member count as several.
-- Checks no longer fail on a busy computer.

@@ -50,3 +50,13 @@ test('money is no reason to keep a KPI from the person whose job it is', () => {
   const src = require('node:fs').readFileSync('src/main/doorDesk.ts', 'utf8');
   assert.doesNotMatch(src.slice(src.indexOf('// — KPIs —'), src.indexOf('// — files —')), /aboutMoney|readMoney|deps\.money/);
 });
+
+test('an app on 0.7.8 and an office with KPIs still work together, both ways', async (t) => {
+  const o = office(t, ['dana']);
+  const D = loadTs('src/shared/officeDoor.ts');
+  assert.equal(D.DOOR_VERSION, 4, '0.7.8 went out with 4: a new action needs no new number, and one locks everyone out until both update');
+  assert.equal((await o.as('dana', 'hello', { v: 4 })).ok, true);
+  const older = await o.as('dana', 'something a later app asks');
+  assert.deepEqual(older, { ok: false, why: 'no' }, 'refused, and nobody is signed out');
+  assert.equal((await o.as('dana', 'hello')).ok, true);
+});

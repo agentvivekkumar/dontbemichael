@@ -9,7 +9,7 @@ Status: built 2026-12-26 (T1 to T5), ships in 0.7.5. Still open: the website's p
 put their name and location or testimonial on the website. the checkbox just need to say in minimal words that allows us to
 use the data. we do not sell stays true."
 
-Replaces rule 10, the words in A2 and the info text below. Ships in 0.7.8.
+Replaces rule 10, the words in A2 and the info text below. Ships in 0.7.9.
 
 - **The box says:** "The makers of this app may use my business details, name and email, and show my business and any testimonial
   I give on their website. My data is never sold. I can stop anytime in Settings." The website is in the visible words, not only
@@ -118,7 +118,7 @@ D6 words and an info icon holding the full list. Next works with or without a ti
    event name keeps the "new customer" email from firing. Never sent by offices that ticked or were never asked: those are in the
    named count. The one exception: an office that ticks later is in both counts for that week. A business moved to another
    computer is counted as new there, because this file stays on the old one.
-10. (Only for a tick from before 0.7.8, see One tick for everything.) An EU, UK or EEA business goes on our website only after we ask it by email and it agrees. This is a rule for us, not app code.
+10. (Only for a tick from before 0.7.9, see One tick for everything.) An EU, UK or EEA business goes on our website only after we ask it by email and it agrees. This is a rule for us, not app code.
 
 ## Decision ledger
 

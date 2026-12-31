@@ -19,8 +19,10 @@ import type { ScheduledMission } from './missions';
 import type { KpiPage } from './kpiCount';
 import type { PulseView } from './pulseView';
 
-/** Raised when either side changes what it sends. */
-export const DOOR_VERSION = 5;
+/** Raised when something both sides already use changes: another number shuts
+ *  everyone out until both apps are updated. A new action needs none: an older
+ *  office answers it with a no, an older app never asks (0.7.9, the KPIs). */
+export const DOOR_VERSION = 4;
 
 /** Files someone sends with a message to Michael: this many, and this much in all. */
 export const ASK_FILES_MAX = 10;

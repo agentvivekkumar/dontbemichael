@@ -55,7 +55,7 @@ async function line(t, relay = null) {
   const o = office(t, []);
   const secret = randomBytes(32);
   let port;
-  const server = new DoorServer({ desk: o.desk, secret: async () => secret, port: () => port, keepPort: (p) => { port = p; }, log: () => undefined });
+  const server = new DoorServer({ desk: o.desk, secret: async () => secret, mayHost: async () => o.mayHost !== false, port: () => port, keepPort: (p) => { port = p; }, log: () => undefined });
   o.changed = () => server.recheck();
   o.port = () => port;
   t.after(() => server.close());

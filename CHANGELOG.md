@@ -8,20 +8,36 @@ Don't Be Michael keeps its own version line, starting at 0.0.1.
 
 ## [Unreleased]
 
-## [0.7.8] (2026-12-31)
+## [0.7.9] (2026-12-31)
 
 ### Added
 - **KPIs, a new tab that shows how the business is doing.** Pick a department, or one agent in it, and see the work they handle: sales, who owes you, quotes waiting, unhappy customers, emails that wait for an answer, published posts, mistakes found and fixed, stock and more. The first page is the whole company on one screen: a row for each department with its main number, its months in color and what is open now. There is nothing to set up, and no CRM, email or target is needed: tell Michael "Lee paid 1,200" and it counts.
 - **Each team member decides what is worth following in its job,** sends the app small dated facts, and checks them once a week ("Update the KPIs" in Schedules, on by default). When its earlier work is in, and then once a week, it may add one lesson and one tip that rest on your own facts, or none. The app does every sum. The tab only shows: no cards, no alerts, and nobody asks you for a missing number.
-- **A secret never leaves by email without your yes.** An email or calendar invite to someone outside the business that holds a password or key, a card number, a government ID number or an access code waits on Needs you, whatever the team member's Sending says. The card says what it holds.
+- **The people you work with see the KPIs of their own areas,** the ones they run and the ones they can view, money included. Both their app and the office's app need 0.7.9 for it; with 0.7.8 on one side, everything else keeps working.
 
 ### Changed
 - **Several jobs in one team member count as several.** The app reads the whole job, so "Sales and Marketing" is asked the company foundations questions of both, not only of Sales.
 - **The box for new offices in Europe is shorter and covers everything.** One tick lets us use your business details and show your business, and any testimonial you give us, on our website. We never sell them, and you can stop in Settings. If you ticked it before, we still ask you before we list you.
-- **More kinds of secrets are recognized.** Login tokens, passwords inside links and commands, and keys saved under a settings name are caught by their shape, before anything is sent.
+
+## [0.7.8] (2026-12-31)
+
+### Added
+- **The people you work with can open your office.** In Settings, People, add someone, pick the areas they run and the ones they can only view, and send them an invite code. They install the app, choose Join an office and see your actual office, with only their part of it: the floor, their cards on Needs you, their tasks, files, schedule and Pulse, and their own conversation with Michael. There is still one office, one team and one Michael, on your computer, which has to be on with the app open. Your computer checks every request, and you can sign anyone out at once.
+- **Each person decides for their own agents.** Once someone has joined, cards from the agents they run wait for them, and you see one line that says how many. Money, anything that looks suspicious, hiring and commands outside an agent's limits stay yours. Settings, People, Decisions lists who decided what.
+- **From outside the office, only if you allow it.** People connect on the office's own network. For each person you can also allow it from home or on the road. That can go through our relay on the internet, which passes on encrypted data it can't read. See [Privacy](https://dontbemichael.com/privacy#outside).
+- **Setup asks which one you are.** A new install starts with Set up my business or Join an office. Someone who joins never sees the business questions.
+
+### Changed
+- **A password or card number written in an email waits for your yes.** An email or calendar invite to someone outside the business that holds a password, a key, a card number, a government ID or an access code, also inside a link, waits on Needs you with the part marked. Bank details go as before. Attached files aren't checked before a send: an agent on Can send sends them at once. When an email with files waits on a card, a file that holds any of these, or a document the app can't read, keeps the card with the owner, whoever runs the agent. Photos aren't read, nor is a PDF past its first 500 pages, or 50 for a scan. Research's privacy filter knows more kinds of keys by their exact shape too.
 
 ### Fixed
 - **A busy computer's checks get time to start.** When Claude needed half a minute to start, the app gave up on its short background checks just before it was ready. A reply then showed "parts not checked" or was held for Michael, and a card that asks to run a command had no plain words. Every check now waits about 50 seconds for Claude to start.
+- **A held invite shows its place once.** A calendar invite waiting for your yes could list its place twice, and asking again now shows what the event holds today.
+- **People move with the office, and go with a reset.** Moving the office folder now brings people, their areas, who joined and who decided what along. A reset erases them all, with the files people sent.
+
+### Good to know
+- The office itself needs a Mac, or a Linux computer with bubblewrap and socat. People can join from Windows, Mac or Linux.
+- Invite only people you trust. The limits stop accidents and curiosity, not someone set on getting in. Company knowledge and the dictionary are open to the whole team's work, so keep private things out of them.
 
 ## [0.7.7] (2026-12-31)
 

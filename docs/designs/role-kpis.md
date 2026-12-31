@@ -1,6 +1,6 @@
 # KPIs: how the business is doing, by department
 
-Status: built 2026-12-31 (owner: "Yes, build it"), ships in 0.7.8.
+Status: built 2026-12-31 (owner: "Yes, build it"), ships in 0.7.9.
 Look: [role-kpis-mockup.html](role-kpis-mockup.html), approved by the owner 2026-12-31 ("Yes, plan it").
 
 ## What the owner gets
@@ -263,7 +263,7 @@ Checked against `mit/remove-dead-bits` at 867d013df.
 - Its own `kpis:updated` event. `pulse:updated` fires only on telemetry.
 
 **Employees** (checked at d1ef5357d)
-- Copy how Pulse does it: a `kpis` action in `DOOR_ACTIONS` with its own `COST`, and raise `DOOR_VERSION` in `src/shared/officeDoor.ts`; `DoorDesk.pulse()` in `src/main/doorDesk.ts` and `pulseFor` in `src/shared/pulseForPerson.ts` are the pattern.
+- Copy how Pulse does it: a `kpis` action in `DOOR_ACTIONS` with its own `COST`. `DOOR_VERSION` stays: 0.7.8 is out with people in it, and another number would shut out everyone who has not updated yet; `DoorDesk.pulse()` in `src/main/doorDesk.ts` and `pulseFor` in `src/shared/pulseForPerson.ts` are the pattern.
 - Add `seeKpis` to `VIEW_ACTIONS` in `src/shared/officePeople.ts` and ask `personMay` for each agent. Update now asks for a run action (`giveWork`).
 - Count from the allowed facts. Never count the whole office and then cut the answer down.
 - Do not run `aboutMoney` on KPIs: it decides whose card something is, nothing else.

@@ -2420,7 +2420,23 @@ function goesOutside(cfg: MailAccessConfig, line: string): boolean {
   return !found.length || (line.match(/@/g) ?? []).length !== found.length || outsideGuests(cfg, found).length > 0;
 }
 
-type MailRequestDeps = Pick<MailDeps, 'getConfig' | 'log'> & { outgoing?: Pick<OutgoingFiles, 'read' | 'keep' | 'settled' | 'drop' | 'load'>; memberFolder?: (agentId: string) => string | undefined; documentText?: (path: string) => Promise<string | null>; audit?: (event: Record<string, unknown>) => void; organized?: (moved: OrganizedMove) => void; proposals?: ProposalStore; fitCheck?: StandingFitCheck; replyCheck?: Pick<ReplyChecker, 'check'>; present?: (agentId: string) => boolean; tellMichael?: (subject: string, body: string) => void;
+/** Whether a file that goes with an email holds what only the owner lets out
+ *  (outgoingSecrets.ts), or is a document that can't be read to know. A photo
+ *  is not read. */
+async function filesForOwner(files: OutgoingFile[], docText: MailRequestDeps['fileText']): Promise<boolean> {
+  const until = Date.now() + FILES_READ_MS;
+  for (const f of files) {
+    const kind = attachmentKind(f.bytes, f.name);
+    if (!kind) return true;
+    let text: string | null = '';
+    if (kind.text) text = f.bytes.toString('utf8');
+    else if (['pdf', 'docx', 'xlsx', 'pptx'].includes(kind.id)) text = Date.now() < until ? await docText?.(f).catch(() => null) ?? null : null;
+    if (text === null || heldKinds(text).length) return true;
+  }
+  return false;
+}
+const FILES_READ_MS = 45_000;
+type MailRequestDeps = Pick<MailDeps, 'getConfig' | 'log'> & { outgoing?: Pick<OutgoingFiles, 'read' | 'keep' | 'settled' | 'drop' | 'load'>; memberFolder?: (agentId: string) => string | undefined; fileText?: (f: OutgoingFile) => Promise<string | null>; documentText?: (path: string) => Promise<string | null>; audit?: (event: Record<string, unknown>) => void; organized?: (moved: OrganizedMove) => void; proposals?: ProposalStore; fitCheck?: StandingFitCheck; replyCheck?: Pick<ReplyChecker, 'check'>; present?: (agentId: string) => boolean; tellMichael?: (subject: string, body: string) => void;
   /** Flagged emails that hold replies (mailHolds.ts); Michael is never held. */
   holds?: Pick<MailHoldStore, 'flagged' | 'check' | 'told'>; isMichael?: (agentId: string) => boolean; michaelName?: () => string; agentName?: (agentId: string) => string };
 
@@ -3081,9 +3097,10 @@ async function runMailRequest(
           throw e;
         }
       }
+      const forOwner = !!read.length && (!!people || goesOutside(cfg, `${input.to},${input.cc ?? ''}`)) && await filesForOwner(read, deps.fileText);
       let p: MailProposal;
       try {
-        p = deps.proposals.file({ agentId, mailbox: mailbox!, to: input.to, cc: input.cc, subject: input.subject, body: input.body, replyTo: input.replyTo, forward: kept.forward, attachFrom: kept.attachFrom, ...(people ? { people } : {}), ...(files ? { files } : {}), ...(thread ? { thread } : {}), ...(answersLink ? { answers: answersLink } : {}), ...onCard, ...(offer ? { offerStanding: offer } : {}), ...(promises.length ? { promises } : {}), ...(body.offers_times === true ? { offersTimes: true } : {}), ...(holds.length ? { holds } : {}), ...partsOf(partsOut) });
+        p = deps.proposals.file({ agentId, mailbox: mailbox!, to: input.to, cc: input.cc, subject: input.subject, body: input.body, replyTo: input.replyTo, forward: kept.forward, attachFrom: kept.attachFrom, ...(people ? { people } : {}), ...(files ? { files } : {}), ...(forOwner ? { filesForOwner: true } : {}), ...(thread ? { thread } : {}), ...(answersLink ? { answers: answersLink } : {}), ...onCard, ...(offer ? { offerStanding: offer } : {}), ...(promises.length ? { promises } : {}), ...(body.offers_times === true ? { offersTimes: true } : {}), ...(holds.length ? { holds } : {}), ...partsOf(partsOut) });
       } catch (e) {
         if (files) deps.outgoing!.drop(files.key);
         throw e;

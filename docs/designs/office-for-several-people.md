@@ -1,7 +1,7 @@
 # An office for several people
 
-Status: built, tried, and hidden in releases (2026-12-31). Employees get the owner's own office, limited to what they may see (see
-[The same office for everyone](#the-same-office-for-everyone)). The privacy page is live. People shows in a release when the owner says so. People join on the office's own network, or from outside through our
+Status: built, tried, and shown in releases since 0.7.8 (owner, 2026-12-31). Employees get the owner's own office, limited to what they may see (see
+[The same office for everyone](#the-same-office-for-everyone)). The privacy page is live. People join on the office's own network, or from outside through our
 relay, which is online (see [From outside the office](#from-outside-the-office)). The packaged app was tried between two real
 Macs and on Windows (see [Two real computers](#two-real-computers)). The owner's direction so far is below; the open
 decisions are near the end.
@@ -361,7 +361,6 @@ Settings, People, under **Decisions**, newest first.
 
 - The record is `private/decisions`, which no agent can open. It is only added to, never changed. A factory reset erases it.
 - A decision that didn't go through isn't recorded, and a fault in the record never stops a decision.
-- Only a dev run keeps it, like the rest of People, until People is shown in releases.
 - Not recorded: edits to an agent's job text, and starting a schedule by hand. Company facts keep their own record.
 - Today the name is always the owner or Michael, since nobody else can connect. Their window brings their own name.
 
@@ -515,7 +514,8 @@ marketing, and Sam, who runs finance.
 
 It can be the owner's own computer, as long as:
 
-1. **It is a Mac or Linux.** Windows can't hold the wall between areas yet (above). Staff can use either.
+1. **It is a Mac, or Linux with bubblewrap and socat.** Windows can't hold the wall between areas yet (above). The app
+   refuses to invite anyone elsewhere. Staff can use either.
 2. **It is on, awake and online.** Closing a laptop's lid usually puts it to sleep, even with the app open.
 3. **Claude is paid for in a way that covers everyone.** Not the owner's Pro or Max plan (above).
 
@@ -667,7 +667,7 @@ This comes before joining from another computer, because who may see what must b
 **Built so far (2026-12-27):** people, areas and Can view, in Settings, People. ([The screen's design](people-settings.md).) Areas come filled in from
 the departments the app already shows (owner, 2026-12-27), so the owner only adds people. A department is a guess from
 words, so it fills only areas nobody else can see; once someone runs or views an area, the owner says yes to each new
-agent. Shown in a dev run only (`SHOW_PEOPLE`,
+agent. Shown in releases since 0.7.8 (`SHOW_PEOPLE`,
 `src/shared/buildFeatures.ts`). `personMay` in `src/shared/officePeople.ts` is the one place that decides who may do what, and
 answers no unless a rule says yes. The record is `private/people.json`, which no agent can open. Deleting an agent takes
 it out of its area, so a later hire with the same id isn't shared by accident. Nothing asks these rules yet, since nobody
@@ -759,7 +759,7 @@ dropped after this, so what this test left out was tried later with our own conn
 
 ### The window and joining
 
-Built 2026-12-28. Hidden in releases like the rest of People.
+Built 2026-12-28. In releases since 0.7.8.
 
 **The connection.** TLS 1.3 from the app's own runtime, with nothing added to the app. Each computer has one key and is known
 by it alone. The employee's app checks the office's key before it sends anything, the invite code included.
@@ -907,7 +907,9 @@ is then allowed from outside has to connect there once more first.
 3. Done 2026-12-31: the privacy page says what the relay passes on and what Cloudflare sees, and that this is not in the
    released app yet. A few lines on the website change with the release that shows People (`docs/website-changes.md`, number 24).
 
-What is left is the owner's go to show People in a release.
+4. Done 2026-12-31: the owner said to release it. Nobody is invited on a computer that can't keep areas apart: Windows, or a
+   Linux computer where bubblewrap and socat are missing or not allowed to run (`src/main/doorHost.ts`). The app says to
+   invite only people you trust.
 
 No outside security review (owner, 2026-12-29). The three reviews above were done by AI, not by an outside person.
 

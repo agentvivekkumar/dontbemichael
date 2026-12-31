@@ -183,3 +183,21 @@ test('a move carries Research\'s stamp key, threads and raw originals, and Pulse
     assert.ok(fs.existsSync(path.join(newHome, 'private', f)), f);
   }
 });
+
+test('everything about people comes along when the office moves', (t) => {
+  // Value: protects=areas, who joined, what waits for them and who decided what after a move; fails_when=a private file about people is erased by a reset but not copied by a move; why_new=0.7.8, people are in a release; seam=none
+  const { PRIVATE_ENTRIES } = loadTs('src/main/factoryReset.ts');
+  const { privateRoot } = loadTs('src/shared/agentPrivatePaths.ts');
+  const about = PRIVATE_ENTRIES.filter((n) => /^(people|person|area|door|decisions)/.test(n));
+  assert.ok(about.length >= 13, about.join(', '));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'md-move-people-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const [from, to] = [path.join(root, 'old'), path.join(root, 'new')];
+  fs.mkdirSync(privateRoot(from), { recursive: true });
+  for (const n of about) {
+    const at = path.join(privateRoot(from), n);
+    if (path.extname(n)) fs.writeFileSync(at, n); else { fs.mkdirSync(at); fs.writeFileSync(path.join(at, 'x'), n); }
+  }
+  copyOfficeData(from, to);
+  for (const n of about) assert.equal(fs.readFileSync(path.join(privateRoot(to), path.extname(n) ? n : path.join(n, 'x')), 'utf8'), n);
+});
