@@ -215,7 +215,7 @@ test('wiring: tabs after Who talks to whom, never saved, Ask me beside a file, w
   assert.match(app, /const columnView = floorView === 'office' \|\| floorView === 'file';\s*const columnShown = columnOpen && columnView;/);
   assert.match(app, /display: columnView && !(minimized|railed) \? 'flex' : 'none'/, 'the column style too, not only columnShown');
   assert.match(app, /\{floorView === 'file' && <FileTabView \/>\}/);
-  assert.match(app, /const barHidden = floorView === 'pulse' \|\| floorView === 'file' \|\| floorView === 'case-study' \|\| floorView === 'dictionary';/, 'no Talk to Michael bar on a file tab, Pulse, the case study or the dictionary (owner, 2026-10-16)');
+  assert.match(app, /const barHidden = floorView === 'pulse' \|\| floorView === 'kpis' \|\| floorView === 'file' \|\| floorView === 'case-study' \|\| floorView === 'dictionary';/, 'no Talk to Michael bar on a file tab, Pulse, the case study or the dictionary (owner, 2026-10-16)');
   assert.match(read('src/renderer/src/components/FileTabView.tsx'), /<div ref=\{scroller\} className="cth-file-tab"/);
   assert.match(read('src/renderer/src/design/global.css'), /\.cth-file-tab \.cth-md-preview \{ max-width: none; \}/, 'a report fills the file tab, no 72ch cap');
   const bar = read('src/renderer/src/shell/TopBar.tsx');

@@ -158,6 +158,7 @@ export function ViewTabs() {
       {tab('tasks', t('floorView.tasks'))}
       {tab('pulse', t('floorView.pulse'))}
       {SHOW_WHO_TALKS && !EMPLOYEE && tab('graph', t('floorView.graph'))}
+      {tab('kpis', t('floorView.kpis'))}
       {/* Files opened from a reply or a card (docs/designs/open-file-tab.md):
           after a hairline, each a select button and a close button side by
           side. They shrink to fit (DD2); the fixed tabs and Needs you never move. */}

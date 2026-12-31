@@ -5,6 +5,7 @@ import { AgentDetailPanel } from '@/components/AgentDetailPanel';
 import { FileTabView } from '@/components/FileTabView';
 import { PixelButton } from '@/components/PixelButton';
 import { PulseView } from '@/components/pulse/PulseView';
+import { KpisView } from '@/components/kpis/KpisView';
 import { SidebarSplitter } from '@/components/SidebarSplitter';
 import { TaskDetailOverlay } from '@/components/TaskDetailOverlay';
 import { TasksKanban } from '@/components/TasksKanban';
@@ -70,7 +71,7 @@ export function Office({ view, state }: { view: OfficeView; state: StaffState })
   const columnOpen = person || (runs && rightColumn !== 'closed');
   const columnView = floorView === 'office' || floorView === 'file';
   const columnShown = columnOpen && columnView;
-  const barHidden = floorView === 'pulse' || floorView === 'file';
+  const barHidden = floorView === 'pulse' || floorView === 'kpis' || floorView === 'file';
   useFindKeys();
   const center = held === 'panel' && !(columnShown && person) ? null : held;
   const wide = center === 'panel';
@@ -99,6 +100,7 @@ export function Office({ view, state }: { view: OfficeView; state: StaffState })
             <div style={{ position: 'absolute', inset: 0, zIndex: 50, display: 'flex', flexDirection: 'column', paddingBottom: view.me.mayAsk && !barHidden ? 96 : 0, background: 'var(--cth-bg)' }}>
               {floorView === 'tasks' && <TasksKanban />}
               {floorView === 'pulse' && <PulseView />}
+              {floorView === 'kpis' && <KpisView />}
               {floorView === 'file' && <FileTabView />}
             </div>
           )}

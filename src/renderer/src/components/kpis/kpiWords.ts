@@ -1,0 +1,99 @@
+/**
+ * The words on a KPI (docs/designs/role-kpis.md): fixed sentences with the
+ * numbers the app counted put in, so no agent words a headline. Pure.
+ */
+import type { TFunction } from 'i18next';
+import type { KpiCard, KpiNeed, KpiShape, KpiSources, Money } from '@shared/kpiCount';
+import { isKnownKind } from '@shared/kpiFacts';
+import type { KpiPeriod } from '@shared/kpiPeriods';
+
+export interface Words {
+  money: (m: Money) => string;
+  number: (n: number) => string;
+  percent: (part: number, whole: number) => string;
+  day: (day: string) => string;
+  month: (day: string) => string;
+  list: (names: string[]) => string;
+  kind: (kind: string) => string;
+}
+
+export function kpiWords(t: TFunction, lang: string): Words {
+  const at = (day: string): Date => new Date(`${day}T12:00:00Z`);
+  const thisYear = new Date().getFullYear();
+  const short = new Intl.DateTimeFormat(lang, { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  const long = new Intl.DateTimeFormat(lang, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+  const month = new Intl.DateTimeFormat(lang, { month: 'short', timeZone: 'UTC' });
+  const plain = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 });
+  return {
+    money: ({ amount, currency }) => {
+      // Cents only where they can matter.
+      const digits = Math.abs(amount) < 1000 && !Number.isInteger(amount) ? 2 : 0;
+      try {
+        if (currency) return new Intl.NumberFormat(lang, { style: 'currency', currency, currencyDisplay: 'narrowSymbol', minimumFractionDigits: digits, maximumFractionDigits: digits }).format(amount);
+      } catch { /* a code the system doesn't know: the number alone */ }
+      return new Intl.NumberFormat(lang, { maximumFractionDigits: digits }).format(amount);
+    },
+    number: (n) => plain.format(n),
+    percent: (part, whole) => new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 0 }).format(whole ? part / whole : 0),
+    day: (d) => (Math.abs(at(d).getUTCFullYear() - thisYear) > 0 && Math.abs(at(d).getTime() - Date.now()) > 120 * 86_400_000 ? long : short).format(at(d)),
+    month: (d) => month.format(at(d)),
+    list: (names) => { try { return new Intl.ListFormat(lang, { type: 'conjunction' }).format(names); } catch { return names.join(', '); } },
+    kind: (kind) => (isKnownKind(kind) ? t(`kpis.kind.${kind}`) : kind.charAt(0).toLocaleUpperCase(lang) + kind.slice(1))
+  };
+}
+
+/** `kpis.head.<shape>.<kind>`, or the sentence that fits any kind. */
+const head = (t: TFunction, shape: string, kind: string, values: Record<string, unknown>): string =>
+  t([...(isKnownKind(kind) ? [`kpis.head.${shape}.${kind}`] : []), `kpis.head.${shape}.any`], values as never) as unknown as string;
+
+export function headline(c: KpiCard, t: TFunction, w: Words, period: KpiPeriod): string {
+  const kind = w.kind(c.kind);
+  switch (c.shape) {
+    case 'total': return c.span ? t('kpis.head.span', { kind, from: w.day(c.span.from), to: w.day(c.span.to) }) : t(`kpis.head.total.${period}`, { kind });
+    case 'open': return head(t, c.money ? 'openMoney' : 'open', c.kind, { count: c.n, kind, money: c.money ? w.money(c.money) : '' });
+    case 'outcome': return head(t, 'outcome', c.kind, { count: c.yes, total: c.yes + c.no, kind });
+    case 'top': {
+      const part = c.parts.reduce((a, p) => a + p.value, 0);
+      return head(t, c.id.endsWith('top-what') ? 'topWhat' : 'topWho', c.kind, { count: c.parts.length, kind, share: c.unit === 'money' ? w.percent(part, c.total) : t('kpis.ofTotal', { part: w.number(part), total: w.number(c.total) }) });
+    }
+    case 'rhythm': return head(t, 'rhythm', c.kind, { count: c.late, kind });
+    case 'dates': {
+      const ahead = c.rows.length + c.more - c.past;
+      return ahead ? head(t, 'dates', c.kind, { count: ahead, days: c.days, kind }) : t('kpis.head.datesPast', { count: c.past, kind });
+    }
+    case 'by': return head(t, c.field === 'why' ? 'byWhy' : 'byWhat', c.kind, { name: c.rows[0].name, n: w.number(c.rows[0].n), total: w.number(c.total), kind });
+    case 'time': return c.days < 1 ? head(t, 'timeSame', c.kind, { kind }) : head(t, 'time', c.kind, { count: Math.round(c.days), kind });
+    case 'share': return head(t, 'share', c.kind, { count: c.done, total: c.total, kind });
+    case 'latest': return head(t, 'latest', c.kind, { count: c.days, kind });
+    case 'level': return kind;
+    case 'running': return head(t, c.money ? 'running' : 'runningNow', c.kind, { count: c.n, kind });
+    case 'mood': return c.unhappy ? t('kpis.head.mood', { count: c.unhappy }) : t('kpis.head.moodHappy', { count: c.happy });
+    case 'since': return t('kpis.head.since');
+    case 'away': { const now = c.rows.filter((r) => r.late).length; return now ? t('kpis.head.away', { count: now }) : t('kpis.head.awaySoon', { count: c.rows.length }); }
+    case 'again': return head(t, 'again', c.kind, { count: c.rows.length, kind });
+  }
+}
+
+/** A hidden one's short name. */
+export function shortName(kind: string, shape: KpiShape, t: TFunction, w: Words): string {
+  return `${w.kind(kind)}, ${t(`kpis.shape.${shape}`)}`;
+}
+
+export function howCounted(c: KpiCard, t: TFunction): string {
+  return `${t(`kpis.how.${c.shape}`)} ${t('kpis.how.from', { count: c.from })}`;
+}
+
+export function needLine(n: KpiNeed, t: TFunction, w: Words): string {
+  return t(`kpis.need.${n.field}`, { n: w.number(n.n), of: w.number(n.of), kind: w.kind(n.kind).toLocaleLowerCase() });
+}
+
+/** Where the numbers came from; null when nothing says. `mine` is the owner looking. */
+export function sourceLine(s: KpiSources, t: TFunction, w: Words, god: string, mine: boolean): string | null {
+  const from = [
+    ...(s.told ? [t(mine ? 'kpis.from.told' : 'kpis.from.toldOwner', { god })] : []),
+    ...(s.toldBy.length ? [t('kpis.from.toldBy', { names: w.list(s.toldBy), god })] : []),
+    ...(s.work ? [t('kpis.from.work')] : []),
+    ...s.systems.map((x) => t('kpis.from.system', { name: x.name, day: w.day(x.day) }))
+  ];
+  return from.length ? t('kpis.from.line', { list: w.list(from) }) : null;
+}

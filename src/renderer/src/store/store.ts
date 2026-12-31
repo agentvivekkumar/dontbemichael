@@ -574,11 +574,11 @@ function officeView(view: FloorView): { floorView?: FloorView } {
 /** 'case-study' is the Case study tab (docs/designs/case-study-tab.md): open
  *  while `caseStudyOpen`, never saved, like a file tab. 'dictionary' is the
  *  business dictionary's, the same way (docs/designs/dictionary-screen.md). */
-export type FloorView = 'office' | 'tasks' | 'pulse' | 'graph' | 'file' | 'case-study' | 'dictionary';
+export type FloorView = 'office' | 'tasks' | 'pulse' | 'kpis' | 'graph' | 'file' | 'case-study' | 'dictionary';
 const initialFloorView: FloorView = (() => {
   try {
     const v = window.localStorage.getItem(LS_FLOOR_VIEW);
-    return v === 'tasks' || (v === 'graph' && SHOW_WHO_TALKS) || v === 'pulse' ? v : 'office';
+    return v === 'tasks' || (v === 'graph' && SHOW_WHO_TALKS) || v === 'pulse' || v === 'kpis' ? v : 'office';
   } catch { return 'office'; }
 })();
 
@@ -1131,7 +1131,7 @@ export const useStore = create<State>((set, get) => ({
   wordPop: null,
   setWordPop: (wordPop) => set({ wordPop }),
   activeFileTab: null,
-  lastFixedView: initialFloorView === 'tasks' || initialFloorView === 'graph' || initialFloorView === 'pulse' ? initialFloorView : 'office',
+  lastFixedView: initialFloorView === 'tasks' || initialFloorView === 'graph' || initialFloorView === 'pulse' || initialFloorView === 'kpis' ? initialFloorView : 'office',
   sidebarWidth: initialSidebarWidth,
   openWide: initialOpenWide,
   // `who`: whose header button it was, so that one takes the center.

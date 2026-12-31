@@ -1,0 +1,204 @@
+/**
+ * KPIs: how the business is doing, by team member (docs/designs/role-kpis.md,
+ * mockup role-kpis-mockup.html). Beside Pulse, which is about the team. Only to
+ * look at: it raises nothing and asks nothing. The app counted every number
+ * (shared/kpiCount.ts); this draws them.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { KpiPage, KpiSection, StoredNote } from '@shared/kpiCount';
+import { KPI_PERIODS, isKpiPeriod, type KpiPeriod } from '@shared/kpiPeriods';
+import { dayKey } from '@shared/teamPerformance';
+import { useStore } from '@/store/store';
+import { useAppTheme } from '@/design/theme';
+import { family } from '@/scene/studio/theme';
+import { roleOf } from '@/scene/studio/layout';
+import { useResolvedGodName } from '@/hooks/useResolvedGodName';
+import { EMPLOYEE } from '@/shell/employee';
+import { AgentAvatar } from '../AgentAvatar';
+import { InfoTip } from '../InfoTip';
+import { PixelButton } from '../PixelButton';
+import { KpiTile } from './KpiCards';
+import { kpiWords, needLine, shortName, sourceLine, type Words } from './kpiWords';
+
+const LS_WHO = 'cth.kpiWho';
+const LS_PERIOD = 'cth.kpiPeriod';
+/** Beside the big number, before "Show more". */
+const SHOWN = 3;
+const saved = (k: string): string | null => { try { return window.localStorage.getItem(k); } catch { return null; } };
+const save = (k: string, v: string): void => { try { window.localStorage.setItem(k, v); } catch { /* per computer nicety */ } };
+
+function Tip({ note, w }: { note: StoredNote; w: Words }) {
+  const { t } = useTranslation();
+  return (
+    <div className="cth-kpi-tip">
+      <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="var(--cth-amber-text)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden style={{ flexShrink: 0 }}><path d="M7.5 15h5M8.5 17.5h3M10 2.5a5 5 0 0 0-3 9c.6.5 1 1 1 1.7V13h4c0-.7.4-1.2 1-1.7a5 5 0 0 0-3-8.8Z" /></svg>
+      <div dir="auto" style={{ minWidth: 0 }}>
+        <b style={{ display: 'block', fontSize: 14, lineHeight: '20px', fontWeight: 600 }}>{note.title}</b>
+        <span style={{ display: 'block', color: 'var(--cth-ink-2)', maxWidth: '78ch' }}>{note.text}</span>
+        {note.behind.length > 0 && <span style={{ fontSize: 12, color: 'var(--cth-ink-3)' }}>{t('kpis.behind', { names: w.list(note.behind) })}</span>}
+      </div>
+    </div>
+  );
+}
+
+function Section({ s, page, w, dark, onHide }: { s: KpiSection; page: KpiPage; w: Words; dark: boolean; onHide: (id: string) => void }) {
+  const { t } = useTranslation();
+  const [all, setAll] = useState(false);
+  const f = family(s.work, dark);
+  const leads = s.cards[0]?.shape === 'total' || s.cards[0]?.shape === 'running';
+  const rest = leads ? s.cards.slice(1) : s.cards;
+  const shown = all ? rest : rest.slice(0, SHOWN);
+  const learned = s.learned.length > 0;
+  // A big number with no picture shares its row. Two in a row, and the last one
+  // alone takes the whole row.
+  const wideLead = leads && s.cards[0].shape === 'total' && !!s.cards[0].columns;
+  const first = leads && !wideLead ? 1 : 0;
+  const tiles = first + shown.length + (learned ? 1 : 0);
+  const span = (i: number): number => (i === tiles - 1 && tiles % 2 ? 12 : (i % 4 === 1 || i % 4 === 2) === !!first ? 7 : 5);
+  return (
+    <section style={{ '--k': f.acc, '--km': f.m, '--kw': f.wash } as CSSProperties}>
+      <h2 style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '0 0 12px', fontSize: 15, lineHeight: '20px', fontWeight: 600 }}>
+        <i aria-hidden style={{ width: 12, height: 12, borderRadius: 4, background: 'var(--k)' }} />{t(`foundations.job.${s.work}`)}
+      </h2>
+      <div className="cth-kpi-grid">
+        {leads && <KpiTile card={s.cards[0]} period={page.period} w={w} lead span={wideLead ? 12 : span(0)} onHide={onHide} />}
+        {shown.map((c, i) => <KpiTile key={c.id} card={c} period={page.period} w={w} span={span(first + i)} onHide={onHide} />)}
+        {learned && (
+          <article className="cth-kpi-card" style={{ '--span': span(first + shown.length) } as CSSProperties}>
+            <h3 style={{ margin: 0, fontSize: 15, lineHeight: '21px', fontWeight: 600 }}>{t('kpis.learned')}</h3>
+            {s.learned.map((n) => (
+              <div key={n.id} dir="auto">
+                <b style={{ fontWeight: 600 }}>{n.title}</b>
+                <span style={{ display: 'block', color: 'var(--cth-ink-2)' }}>{n.text}</span>
+                {n.behind.length > 0 && <span style={{ fontSize: 12, color: 'var(--cth-ink-3)' }}>{t('kpis.behind', { names: w.list(n.behind) })}</span>}
+              </div>
+            ))}
+          </article>
+        )}
+        {s.tips.map((n) => <Tip key={n.id} note={n} w={w} />)}
+      </div>
+      {rest.length > SHOWN && <PixelButton variant="ghost" size="sm" style={{ marginTop: 10 }} ariaExpanded={all} onClick={() => setAll(!all)}>{all ? t('kpis.fewer') : t('kpis.more', { count: rest.length - SHOWN })}</PixelButton>}
+    </section>
+  );
+}
+
+export function KpisView() {
+  const { t, i18n } = useTranslation();
+  const agents = useStore((s) => s.agents);
+  const god = useResolvedGodName();
+  const dark = useAppTheme() === 'dark';
+  const w = useMemo(() => kpiWords(t, i18n.language), [t, i18n.language]);
+  const team = agents.filter((a) => !a.isGod && !a.isAssistant && a.id !== 'research');
+  const lead = agents.find((a) => a.isGod);
+  const [picked, setPicked] = useState<string | null>(() => saved(LS_WHO));
+  // Someone who left, or was never seen from here: the whole page.
+  const who = team.some((a) => a.id === picked) ? picked : null;
+  const [period, setPeriod] = useState<KpiPeriod>(() => { const v = saved(LS_PERIOD); return isKpiPeriod(v) ? v : 'quarter'; });
+  const [got, setGot] = useState<{ key: string; page: KpiPage } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [hiddenOpen, setHiddenOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const key = `${who ?? ''} ${period}`;
+  const wanted = useRef(key);
+  wanted.current = key;
+
+  const load = useCallback(async () => {
+    const mine = `${who ?? ''} ${period}`;
+    try {
+      const page = await window.cth.kpiPage(who, period);
+      // An answer for a page no longer picked is not shown.
+      if (wanted.current === mine) { setGot({ key: mine, page }); setFailed(false); }
+    } catch { if (wanted.current === mine) setFailed(true); }
+  }, [who, period]);
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => window.cth.onKpisUpdated(() => { void load(); }), [load]);
+  useEffect(() => { setNotice(''); setHiddenOpen(false); }, [who]);
+  // "3 days ago" and "this week" move at local midnight, with no message to say so.
+  useEffect(() => {
+    let day = dayKey(Date.now());
+    const timer = setInterval(() => { const now = dayKey(Date.now()); if (now !== day) { day = now; void load(); } }, 60_000);
+    return () => clearInterval(timer);
+  }, [load]);
+
+  const page = got?.key === key ? got.page : null;
+  const hide = (id: string, hidden: boolean): void => { void window.cth.kpiHide(id, hidden).then(load, () => setFailed(true)); };
+  const update = async (): Promise<void> => {
+    setBusy(true);
+    try { const n = await window.cth.kpiUpdate(who); setNotice(n ? t('kpis.updating', { count: n }) : t('kpis.updateNone')); } catch { setFailed(true); }
+    setBusy(false);
+  };
+  const face = (id: string | null, name: string, role: string, avatar: string | undefined) => (
+    <button key={id ?? ''} type="button" className="cth-kpi-face" aria-pressed={who === id} title={role || undefined} onClick={() => { setPicked(id); save(LS_WHO, id ?? ''); }}>
+      {avatar && <AgentAvatar id={avatar} name={name} size={30} />}
+      <span dir="auto" style={{ maxWidth: 150, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>
+    </button>
+  );
+  const shownWho = who ? team.find((a) => a.id === who) : undefined;
+  const nothing = !!page && page.sections.length === 0;
+  const from = page && sourceLine(page.sources, t, w, god, !EMPLOYEE);
+  const updated = page?.updatedAt ? (dayKey(page.updatedAt) === dayKey(Date.now()) ? t('kpis.updatedToday') : t('kpis.updated', { day: w.day(dayKey(page.updatedAt)) })) : null;
+
+  return (
+    <div role="region" aria-label={t('floorView.kpis')} className="cth-kpis">
+      <Hover />
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+        <h1 style={{ margin: 0, fontSize: 20, fontWeight: 600, letterSpacing: '-0.03em' }}>{t('floorView.kpis')}</h1>
+        <select aria-label={t('kpis.period')} value={period} className="cth-input" style={{ height: 30, fontSize: 12, borderRadius: 'var(--cth-r-md)' }}
+          onChange={(e) => { if (isKpiPeriod(e.target.value)) { setPeriod(e.target.value); save(LS_PERIOD, e.target.value); } }}>
+          {KPI_PERIODS.map((p) => <option key={p} value={p}>{t(`kpis.periods.${p}`)}</option>)}
+        </select>
+        {shownWho && <span dir="auto" style={{ fontSize: 13, color: 'var(--cth-ink-3)' }}>{roleOf(shownWho)}</span>}
+      </div>
+      {team.length > 0 && (
+        <div role="group" aria-label={t('kpis.people')} style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          {face(null, t(EMPLOYEE ? 'kpis.areas' : 'kpis.whole'), '', EMPLOYEE ? undefined : lead?.id)}
+          {team.map((a) => face(a.id, a.name, roleOf(a), a.id))}
+        </div>
+      )}
+      {failed && <div role="alert" style={{ color: 'var(--cth-ink-2)' }}>{t('kpis.failed')} <PixelButton variant="secondary" size="sm" onClick={() => void load()}>{t('kpis.retry')}</PixelButton></div>}
+      {nothing && !page.hidden.length && (
+        <p dir="auto" style={{ marginBlock: 24, fontSize: 14, lineHeight: '22px', color: 'var(--cth-ink-2)' }}>
+          {page.elsewhere ? t('kpis.emptyPeriod') : shownWho ? t('kpis.emptyMember', { name: shownWho.name }) : t('kpis.empty', { god })}
+        </p>
+      )}
+      {page?.sections.map((s) => <Section key={`${key}${s.work}`} s={s} page={page} w={w} dark={dark} onHide={(id) => hide(id, true)} />)}
+      {page && (from || page.hidden.length > 0) && (
+        <footer style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 18px', fontSize: 12, lineHeight: '18px', color: 'var(--cth-ink-3)' }}>
+          {from && <span dir="auto">{from}</span>}
+          {updated && <span>{updated}</span>}
+          {page.needs.length > 0 && <span dir="auto">{t('kpis.needs')} {page.needs.map((n) => needLine(n, t, w)).join('; ')}</span>}
+          {page.hidden.length > 0 && <button type="button" className="cth-kpi-link" aria-expanded={hiddenOpen} onClick={() => setHiddenOpen(!hiddenOpen)}>{t('kpis.hidden', { count: page.hidden.length })}</button>}
+          {from && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => void update()}>{t('kpis.update')}</PixelButton><InfoTip text={t('kpis.updateTip')} align="end" /></span>}
+          <span role="status">{notice}</span>
+          {hiddenOpen && (
+            <div role="group" aria-label={t('kpis.hiddenList')} style={{ flexBasis: '100%', display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {page.hidden.map((h) => <span key={h.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>{shortName(h.kind, h.shape, t, w)}<PixelButton variant="ghost" size="sm" onClick={() => hide(h.id, false)}>{t('kpis.show')}</PixelButton></span>)}
+            </div>
+          )}
+        </footer>
+      )}
+    </div>
+  );
+}
+
+/** One bubble that follows the pointer over any mark with something to say. The
+ *  same numbers are in the marks' labels and tables, so nothing is only here. */
+function Hover() {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const move = (e: PointerEvent): void => {
+      const el = box.current, mark = (e.target as Element | null)?.closest?.('[data-kpi-tip]');
+      if (!el) return;
+      el.style.opacity = mark ? '1' : '0';
+      if (!mark) return;
+      el.textContent = mark.getAttribute('data-kpi-tip');
+      el.style.left = `${Math.max(8, Math.min(e.clientX + 12, window.innerWidth - el.offsetWidth - 8))}px`;
+      el.style.top = `${Math.min(e.clientY + 16, window.innerHeight - el.offsetHeight - 8)}px`;
+    };
+    document.addEventListener('pointermove', move);
+    return () => document.removeEventListener('pointermove', move);
+  }, []);
+  return <div ref={box} aria-hidden dir="auto" className="cth-kpi-hover" />;
+}
