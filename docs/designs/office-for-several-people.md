@@ -1076,6 +1076,10 @@ employee, through the online relay. A stand in played Claude, so nobody got a re
 
 The same run passed on one Mac, with the packaged app as both the office and the employee. **Still to do:** the owner's two Macs.
 
+**The first try on the second Mac, 2026-12-30.** The app bounced in the Dock and never opened. A waiting keychain question does
+exactly that, seen here with a throwaway keychain: the app unlocked its key before showing a window. A replaced test copy
+brings that question up, since macOS takes it for another app. Now the window opens first. Not yet confirmed on that Mac.
+
 ### Why the bar is high
 
 Exposed agent servers were attacked in 2026:

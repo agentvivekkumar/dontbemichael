@@ -4,9 +4,9 @@
 
 ### Lock saved passwords the way Electron 46 needs
 
-**What:** move from `safeStorage.encryptString`, `decryptString` and `isEncryptionAvailable` to their `Async` versions in `src/main/integrations.ts`, `src/main/index.ts` and `src/main/staffApp.ts`.
+**What:** move from `safeStorage.encryptString`, `decryptString` and `isEncryptionAvailable` to their `Async` versions in `src/main/integrations.ts` and `src/main/index.ts` (`src/main/staffApp.ts` moved on 2026-12-30).
 
-**Why:** Electron 45 warns about the old ones and 46 removes them, so the app could not read a saved password. Electron 45 stops getting security fixes about 2027-04-27.
+**Why:** Electron 45 warns about the old ones and 46 removes them, so the app could not read a saved password. The old ones also stand still while macOS asks about the keychain: the app then has no window and shows as not responding, seen in an employee's test copy on 2026-12-30. Electron 45 stops getting security fixes about 2027-04-27.
 
 **Context:** the secret store is synchronous and so are its callers. What is already saved still opens with the new ones. Also check in 46: `capturePage()` pictures carry the screen's scale (Report a problem), and Node becomes 26.
 

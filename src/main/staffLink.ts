@@ -21,7 +21,7 @@ export interface StaffLinkDeps {
   /** False when it could not be kept. */
   save: (o: StaffOffice | null) => boolean;
   /** This computer's key for the office; made once for each office. */
-  key: (fresh: boolean) => Buffer | null;
+  key: (fresh: boolean) => Promise<Buffer | null>;
   computer: string;
   /** The relay's address, in the app itself; null while there is none. */
   relay?: string | null;
@@ -61,10 +61,14 @@ export class StaffLink {
     if (o) void this.run(o);
   }
   /** Use an invite: true when it is one, and the way there has begun. */
-  join(text: string): JoinProblem | null {
+  async join(text: string): Promise<JoinProblem | null> {
     const i = readInvite(text);
     if (!i) return 'code';
-    if (!this.deps.key(true)) return 'notSaved';
+    this.stop();
+    const round = this.round;
+    const key = await this.deps.key(true);
+    if (round !== this.round) return null;
+    if (!key) return 'notSaved';
     const o: StaffOffice = { office: i.office, addrs: i.addrs, joined: false, code: i.code, salt: newSalt(), ...(i.room ? { room: i.room } : {}) };
     if (!this.deps.save(o)) return 'notSaved';
     this.view = {};
@@ -93,14 +97,17 @@ export class StaffLink {
     const live = (): boolean => round === this.round;
     let o = first;
     const keep = (patch: Partial<StaffOffice>): void => { o = { ...o, ...patch }; this.deps.save(o); };
-    const secret = this.deps.key(false);
+    // Said first: unlocking the key can wait for the person (macOS keychain).
+    this.say({ status: o.joined ? 'connecting' : 'joining', ...this.named(o) });
+    const secret = await this.deps.key(false);
+    if (!live()) return;
     if (!secret) { this.say({ status: 'ended', problem: 'notSaved', ...this.named(o) }); return; }
     const me = identity(secret);
     const waits = this.deps.waits ?? WAITS;
     let tries = 0;
     const number = (): StaffState => ({ status: 'waiting', check: checkNumber(o.office, me.id, o.salt ?? '', o.ours ?? ''), ...this.named(o) });
     // Started again while the owner had yet to confirm: the same number.
-    if (!o.joined && o.ours) this.state = number();
+    if (!o.joined && o.ours) this.say(number());
     while (live()) {
       this.say(o.joined ? { status: this.view.me ? 'away' : 'connecting', ...this.named(o) } : this.state.status === 'waiting' ? this.state : { status: 'joining', ...this.named(o) });
       const conn = await this.reach(me, o);

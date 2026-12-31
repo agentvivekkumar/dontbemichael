@@ -61,12 +61,14 @@ export function openStaffApp(o: { title: string; preload: string; page: { url?: 
           return true;
         } catch (e) { console.error('[staff] save', e); return false; }
       },
-      key: (fresh) => {
+      // Never the calls that wait: macOS may ask for the keychain password
+      // here, and the app would stand still with no window until it is given.
+      key: async (fresh) => {
         try {
-          if (!safeStorage.isEncryptionAvailable()) return null;
-          if (fresh) { const k = randomBytes(32); rmSync(path(), { force: true }); sealed = safeStorage.encryptString(k.toString('hex')).toString('base64'); return k; }
+          if (!await safeStorage.isAsyncEncryptionAvailable()) return null;
+          if (fresh) { const k = randomBytes(32); const kept = (await safeStorage.encryptStringAsync(k.toString('hex'))).toString('base64'); rmSync(path(), { force: true }); sealed = kept; return k; }
           const kept = read()?.key ?? sealed;
-          return kept ? Buffer.from(safeStorage.decryptString(Buffer.from(kept, 'base64')), 'hex') : null;
+          return kept ? Buffer.from((await safeStorage.decryptStringAsync(Buffer.from(kept, 'base64'))).result, 'hex') : null;
         } catch (e) { console.error('[staff] key', e); return null; }
       },
       relay: o.relay,

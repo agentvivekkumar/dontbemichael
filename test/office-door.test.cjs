@@ -399,8 +399,8 @@ test('joining over the real connection: code, number, let in, live changes, sign
   const { o, server, person, until, invite } = await line(t);
   assert.equal(await server.open(), true);
   const dana = person();
-  assert.equal(dana.link.join('hello'), 'code');
-  assert.equal(dana.link.join(invite('p-dana')), null);
+  assert.equal(await dana.link.join('hello'), 'code');
+  assert.equal(await dana.link.join(invite('p-dana')), null);
   await until('waiting', () => status(dana) === 'waiting');
   const [w] = o.desk.joining();
   assert.equal(dana.link.now().state.check, w.check, 'the same number on both screens');
@@ -436,9 +436,9 @@ test('the office closes and comes back, and a used code brings nobody in', { tim
   await server.open();
   const dana = person(), other = person();
   const code = invite('p-dana');
-  dana.link.join(code);
+  await dana.link.join(code);
   await until('waiting', () => status(dana) === 'waiting');
-  other.link.join(code);
+  await other.link.join(code);
   await until('refused', () => other.link.now().state.problem === 'used');
   assert.equal(other.saved(), null);
   o.desk.letIn(o.desk.joining()[0].id, true);
@@ -465,7 +465,7 @@ test('only the office itself is spoken to, and callers with nothing to show are 
   const fake = require('node:net').createServer((c) => W.greetCaller(fakeId, c, 4, 2000, (conn) => conn.on('stream', (st) => heard.push(st))));
   await new Promise((r) => fake.listen(0, '127.0.0.1', r));
   const dana = person();
-  dana.link.join(o.desk.invite('p-dana', server.officeId(), [`127.0.0.1:${fake.address().port}`]));
+  await dana.link.join(o.desk.invite('p-dana', server.officeId(), [`127.0.0.1:${fake.address().port}`]));
   await until('found the real one by itself', () => status(dana) === 'waiting', 15_000);
   assert.equal(heard.length, 0);
   fake.close();
@@ -481,7 +481,7 @@ test('only the office itself is spoken to, and callers with nothing to show are 
   // So many calls from one address have to wait ten seconds, then it is served again.
   await W.sleep(10_000);
   const again = person();
-  again.link.join(invite('p-lee'));
+  await again.link.join(invite('p-lee'));
   await until('still open to the next', () => status(again) === 'waiting', 10_000);
 });
 
@@ -504,4 +504,36 @@ test('only an app that knows the office finds it on the network', { timeout: 30_
   await server.open();
   assert.ok((await findOffice(server.officeId())).length > 0);
   assert.deepEqual(await findOffice('ab'.repeat(32), 600), []);
+});
+
+test('a keychain that waits for the person: the window says so first, and what they do meanwhile counts', { timeout: 30_000 }, async (t) => {
+  const { StaffLink } = loadTs('src/main/staffLink.ts');
+  const make = (saved) => {
+    const said = []; let give;
+    const p = { said, saved: () => saved, give: (k) => give(k) };
+    p.link = new StaffLink({ load: () => saved, save: (v) => { saved = v; return true; }, key: () => new Promise((r) => { give = r; }), computer: 'Laptop', relay: null, state: (v) => said.push(v.status), parts: () => undefined, waits: [50, 100, 200] });
+    t.after(() => p.link.stop());
+    return p;
+  };
+  const office = { office: 'a'.repeat(64), addrs: [], business: 'Garden', person: 'Dana' };
+  const joined = make({ ...office, joined: true });
+  joined.link.start();
+  assert.deepEqual(joined.said, ['connecting'], 'said before the key is there');
+  joined.give(null);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(joined.link.now().state.problem, 'notSaved');
+  // Opened again before the owner confirmed: the same number, and it is said.
+  const waiting = make({ ...office, joined: false, salt: 'b'.repeat(64), ours: 'c'.repeat(64) });
+  waiting.link.start();
+  waiting.give(Buffer.alloc(32, 1));
+  await new Promise((r) => setImmediate(r));
+  assert.equal(waiting.said.at(-1), 'waiting');
+  // They left while it waited: the late answer brings nothing back.
+  const gone = make({ ...office, joined: true });
+  gone.link.start();
+  await gone.link.leave();
+  gone.give(Buffer.alloc(32, 1));
+  await new Promise((r) => setImmediate(r));
+  assert.equal(gone.link.now().state.status, 'none');
+  assert.equal(gone.saved(), null);
 });
