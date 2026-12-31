@@ -255,11 +255,12 @@ test('a member that sent one new fact but was never asked for the rest is said t
   assert.deepEqual(kpis.page('cat', 'year').collecting, ['CAT'], 'asked is not answered');
   s.now += 60_000; kpis.handle('cat', { watch: ['sale'], facts: [sale('2', { on: '2026-10-02' })] });
   assert.deepEqual(kpis.page('cat', 'year').collecting, ['CAT'], 'a first answer is not yet the whole of it');
+  s.team = { cat: ['sales'], god: [] };
   s.now += 61_000; assert.equal(kpis.askNext(), 'cat');
   assert.match(s.told.at(-1).body, /- sale: 2026-10 1, 2026-11 0, 2026-12 1\n/);
   s.now += 60_000; kpis.handle('cat', { watch: ['sale'] });
   assert.equal(kpis.page('cat', 'year').collecting, undefined);
-  s.now += 61_000; assert.equal(kpis.askNext(), 'ada', 'asked once whether it is whole');
+  s.now += 61_000; assert.equal(kpis.askNext(), null, 'asked once whether it is whole');
 });
 
 test('the next one is asked once the one before has answered, else after ten minutes, and opening the office again does not start over', (t) => {
@@ -268,9 +269,9 @@ test('the next one is asked once the one before has answered, else after ten min
   s.now += 2 * 60_000; assert.equal(kpis.askNext(), null, 'still at it');
   kpis.handle('ada', { watch: ['sale'] }); assert.equal(kpis.askNext(), 'ben', 'answered');
   kpis.handle('ben', { watch: ['invoice'] }); assert.equal(kpis.askNext(), null, 'never two in one minute');
-  s.now += 61_000; assert.equal(kpis.askNext(), 'ada', 'is everything in?'); s.now += 10 * 60_000; assert.equal(kpis.askNext(), 'ben', 'no answer in ten minutes');
-  kpis.handle('ben', { watch: ['invoice'] }); s.now += 61_000; assert.equal(kpis.askNext(), 'cat');
+  s.now += 61_000; assert.equal(kpis.askNext(), 'cat', 'everyone once, before anyone is asked again');
   s.now += 9 * 60_000; assert.equal(new Kpis(kpis.d).askNext(), null, 'counted from what was kept, not from the start of the app');
+  s.now += 2 * 60_000; assert.equal(kpis.askNext(), 'ada', 'no answer in ten minutes: on to who is asked whether everything is in');
 });
 
 test('a name of its own that says the same as a listed one is to be moved, never filled beside it', (t) => {

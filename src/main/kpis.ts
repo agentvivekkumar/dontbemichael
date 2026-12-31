@@ -466,7 +466,8 @@ export class Kpis {
       const gone = this.now() - last.at;
       if (gone >= 0 && gone < ((heard[last.id] ?? 0) >= last.at ? BETWEEN_MS : ANSWER_MS)) return null;
     }
-    return this.askIfWhole(asked, heard) ?? this.askWhatToFollow();
+    // An empty page is worse than one with a gap: first everyone once, then again.
+    return this.askWhatToFollow() ?? this.askIfWhole(asked, heard);
   }
   /** The one that answered sees what arrived, by month, and fills what it left out. */
   private askIfWhole(asked: ReturnType<Kpis['asked']>, heard: Record<string, number>): string | null {
