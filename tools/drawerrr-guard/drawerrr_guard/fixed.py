@@ -154,7 +154,8 @@ def _stand_in(value: str) -> bool:
     return False
 
 
-LABEL = re.compile(r"\b(?:password|passwd|pwd|api[_ -]?key|secret|token)\s*[:=]\s*(\S{6,})", _AI)
+LABEL = re.compile(r"\b(?:password|passwd|pwd|api[_ -]?key|secret|token)\s*[:=]\s*(\S{6,1000})", _AI)
+LABEL_REST = re.compile(r"\S*", _AI)
 PASSWORD_NAME = re.compile(r'''(?<![\w.-])["']?[\w.-]{0,40}?(?:password|passwd|passphrase|pwd|[_-]pass)["']?\s{0,3}(?:=>|:=|=|:)\s{0,3}["'`]?([^\s"'`,;]{6,200})''', _AI)
 KEY_NAME = re.compile(r'''(?<![\w.-])["']?[\w.-]{0,40}?(?:api[_-]?key|(?:access|secret|private|account|signing|encryption|master)[_-]?key|secret|(?:api|access|auth|refresh|bot|id|session|bearer|deploy|user|service|github|gitlab|npm|slack)[_-]?token)["']?\s{0,3}(?:=>|:=|=|:)\s{0,3}["'`]?([^\s"'`,;]{8,200})''', _AI)
 SHELL_SET = re.compile(r'''(?<![\w.-])[A-Z][A-Z0-9_]{0,40}_(?:PASSWORD|PASSWD|PASSPHRASE|PWD|PASS|SECRET|TOKEN)=["']?([^\s"'`,;]{6,200})''', _A)
@@ -164,15 +165,17 @@ LINK_LOGIN = re.compile(r'''\b[a-z][a-z0-9+.-]{1,20}://([^\s:/?#@"'<>`,]{0,64}):
 CURL_LOGIN = re.compile(r'''\bcurl\b[^\n|;]{0,200}?\s(?:-u|--user)[ =]?["']?([^\s:'"]{1,64}):([^\s'"]{3,200})''', _A)
 
 
-def _real_values(t: str, rx: re.Pattern[str], g: int, ok=lambda v, m: True):
-    """The matches of a shape whose value is a real one: (start, value, match)."""
+def _real_values(t: str, rx: re.Pattern[str], g: int, ok=lambda v, m: True, rest: re.Pattern[str] | None = None):
+    """The matches of a shape whose value is a real one: (start, value, match, end).
+    Judged by its first 1,000 characters, then taken whole (rest)."""
     pos = 0
     while m := rx.search(t, pos):
         v = m.group(g)
         start = m.start() + m.group(0).rfind(v)
         if not _stand_in(v) and ok(v, m):
-            yield start, v, m
-            pos = m.end()
+            end = rest.match(t, m.end()).end() if rest else m.end()
+            yield start, v + t[m.end():end], m, end
+            pos = end
         else:
             pos = start
 
@@ -182,8 +185,8 @@ def _secret_spans(t: str):
     for rx in SECRETS:
         for m in rx.finditer(t):
             yield m.start(), m.group(0)
-    for _, _, m in _real_values(t, LABEL, 1):
-        yield m.start(), m.group(0)
+    for _, _, m, end in _real_values(t, LABEL, 1, rest=LABEL_REST):
+        yield m.start(), t[m.start():end]
     for rx, g, ok in (
         (PASSWORD_NAME, 1, lambda v, m: re.search(r"[A-Za-z]", v) and re.search(r"[\d!@#$%^&*~]", v, _A) and not CALL.search(v)),
         (KEY_NAME, 1, lambda v, m: _mixed(v) and not CALL.search(v)),
@@ -191,20 +194,22 @@ def _secret_spans(t: str):
         (LINK_LOGIN, 2, lambda v, m: v != m.group(1)),
         (CURL_LOGIN, 2, lambda v, m: v != m.group(1)),
     ):
-        for start, v, _ in _real_values(t, rx, g, ok):
+        for start, v, _, _ in _real_values(t, rx, g, ok):
             yield start, v
 
 
 PREFIXED_KEY = re.compile(r"\b[a-z]{2,8}_(?=[A-Za-z0-9]{0,40}\d)(?=[A-Za-z0-9]{0,40}[A-Z])[A-Za-z0-9]{16,}", _A)
 HEADER_KEY = re.compile(
-    r"\b(?:x-[a-z-]{0,20}(?:auth|key|token)[a-z-]{0,20}|authorization|api-key)\s{0,3}:\s{0,3}(?:(?:bearer|basic|token)\s{1,3})?([^\s\"']{8,})",
+    r"\b(?:x-[a-z-]{0,20}(?:auth|key|token)[a-z-]{0,20}|authorization|api-key)\s{0,3}:\s{0,3}(?:(?:bearer|basic|token)\s{1,3})?([^\s\"']{8,1000})",
     _AI,
 )
+HEADER_REST = re.compile(r"[^\s\"']*", _AI)
 BEARER = re.compile(r"\bbearer\s{1,3}([A-Za-z0-9._~+/=-]{16,})", _AI)
 PASSWORD_IS = re.compile(
-    "\\b(?:pass ?word|passwd|passphrase|pass ?code|wi-?fi key|contraseña|passwort|kennwort|mot de passe)\\s{0,3}(?:is|was|:|=|es|ist|est|lautet)\\s{0,3}[\"'\u201c\u2018]?([^\\s\"'\u201d\u2019]{4,})",
+    "\\b(?:pass ?word|passwd|passphrase|pass ?code|wi-?fi key|contraseña|passwort|kennwort|mot de passe)\\s{0,3}(?:is|was|:|=|es|ist|est|lautet)\\s{0,3}[\"'\u201c\u2018]?([^\\s\"'\u201d\u2019]{4,1000})",
     _AI,
 )
+PASSWORD_REST = re.compile("[^\\s\"'\u201d\u2019]*", _AI)
 SIGN_IN_WITH = re.compile(
     "\\b(?:sign(?:ing|ed)?|log(?:ging|ged)?)[ -]?in\\b[^\\n.]{0,60}?\\b(?:with|using|and)\\s{1,3}[\"'\u201c\u2018]?((?=[^\\s]{0,40}\\d)(?=[^\\s]{0,40}[A-Za-z])(?=[^\\s]{0,40}[!#$%^&*])[^\\s\"'\u201d\u2019]{6,40})",
     _AI,
@@ -364,10 +369,10 @@ def fixed_spans(t: str) -> list[tuple[str, int, int]]:
     for start, v in _secret_spans(t):
         add("secrets", start, v)
     group("secrets", PREFIXED_KEY)
-    for start, v, _ in _real_values(t, HEADER_KEY, 1, lambda v, m: re.search(r"\d", v, _A)):
+    for start, v, _, _ in _real_values(t, HEADER_KEY, 1, lambda v, m: re.search(r"\d", v, _A), HEADER_REST):
         add("secrets", start, v)
     group("secrets", BEARER, _mixed)
-    for start, v, _ in _real_values(t, PASSWORD_IS, 1, lambda v, m: re.search(r"[\d!@#$%^&*_]", v[:-1], _A)):
+    for start, v, _, _ in _real_values(t, PASSWORD_IS, 1, lambda v, m: re.search(r"[\d!@#$%^&*_]", v[:-1], _A), PASSWORD_REST):
         add("secrets", start, v)
     group("secrets", SIGN_IN_WITH)
     group("code", CODE_IS)

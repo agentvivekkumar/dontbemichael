@@ -161,7 +161,7 @@ test('the never sent shapes stay quick on the longest text the check reads', () 
   // Value: protects=the main process never stalls; fails_when=a shape backtracks; why_new=new patterns; seam=none
   const n = 60_000;
   for (const [name, text] of Object.entries({ digits: '1'.repeat(n), letters: 'aB1'.repeat(n / 3), url: `https://a.example/${'a1/'.repeat(n / 3)}`, params: `https://a.example/?${'token=a&'.repeat(n / 8)}`, words: 'account to '.repeat(n / 11), dots: `https://a.example/${'.'.repeat(1900)}a `.repeat(30), signin: 'sign in and '.repeat(n / 12), groups: '1234 '.repeat(n / 5),
-    logins: 'ab://a:'.repeat(n / 7), curl: 'curl -u a:'.repeat(n / 10), names: 'a_password'.repeat(n / 10), labels: 'password: '.repeat(n / 10), quoted: '"password": "'.repeat(n / 13), standin: `password=${'your_'.repeat(n / 5)}`, pem: ('-----BEGIN ' + 'PRIVATE KEY-----a').repeat(n / 28), ibans: 'mt11a '.repeat(n / 6) })) {
+    again: 'password='.repeat(n / 9), headers: 'api-key:'.repeat(n / 8), refs: 'token=${{'.repeat(n / 9), logins: 'ab://a:'.repeat(n / 7), curl: 'curl -u a:'.repeat(n / 10), names: 'a_password'.repeat(n / 10), labels: 'password: '.repeat(n / 10), quoted: '"password": "'.repeat(n / 13), standin: `password=${'your_'.repeat(n / 5)}`, pem: ('-----BEGIN ' + 'PRIVATE KEY-----a').repeat(n / 28), ibans: 'mt11a '.repeat(n / 6) })) {
     const start = process.hrtime.bigint();
     dc.blankFixed(text);
     dc.patternHits(text);
@@ -169,6 +169,16 @@ test('the never sent shapes stay quick on the longest text the check reads', () 
     // gstack-timing-ok: far above the few ms these take, far below a backtracking pattern.
     assert.ok(ms < 400, `${name}: ${Math.round(ms)} ms`);
   }
+});
+
+test('a value longer than the part it is judged by is still taken out whole', () => {
+  // Value: protects=no tail of a long key stays in the history; fails_when=the bound that keeps the search quick also cuts what is removed; why_new=the search was slow on repeated labels; seam=none
+  const long = 'aB3' + 'x7Q'.repeat(700);
+  for (const [text, clean] of [[`password=${long} ok`, '[removed] ok'], [`Authorization: Bearer ${long} ok`, 'Authorization: Bearer [removed] ok']]) {
+    assert.equal(dc.fixedHit(text), 'secrets');
+    assert.equal(dc.blankFixed(text), clean);
+  }
+  assert.ok(!dc.blankFixed(`the wifi password is ${long} ok`).includes('x7Q'));
 });
 
 test('a bank number is found whatever is written right after it', () => {

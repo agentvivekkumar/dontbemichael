@@ -124,7 +124,11 @@ function standIn(value: string): boolean {
 }
 
 const mixed = (v: string): boolean => /\d/.test(v) && /[A-Za-z]/.test(v);
-const LABEL = /\b(?:password|passwd|pwd|api[_ -]?key|secret|token)\s*[:=]\s*(\S{6,})/gi;
+// A value is judged by its first 1,000 characters and then taken whole (the REST
+// of it). Read to its end each time, "password=password=..." over a long text was
+// scanned again from every one of them.
+const LABEL = /\b(?:password|passwd|pwd|api[_ -]?key|secret|token)\s*[:=]\s*(\S{6,1000})/gi;
+const LABEL_REST = /\S*/y;
 // The same under the longer names settings files give it: DB_PASSWORD=...,
 // "client_secret": "...", api_token: ... The name must end there, so
 // "token_type" and "password_policy" are not read, and nor is a "next_page_token".
@@ -143,19 +147,22 @@ const CURL_LOGIN = /\bcurl\b[^\n|;]{0,200}?\s(?:-u|--user)[ =]?["']?([^\s:'"]{1,
 
 /** The matches of a shape whose value is a real one. After any other the search
  *  goes on from its value, which may name the next: "password: password: Maple92". */
-function* realValues(t: string, re: RegExp, g: number, ok: (v: string, m: RegExpExecArray) => boolean = () => true): Generator<{ start: number; value: string; whole: string; from: number }> {
+function* realValues(t: string, re: RegExp, g: number, ok: (v: string, m: RegExpExecArray) => boolean = () => true, rest?: RegExp): Generator<{ start: number; value: string; whole: string; from: number }> {
   const r = new RegExp(re.source, re.flags);
   for (let m = r.exec(t); m; m = r.exec(t)) {
     const start = m.index + m[0].lastIndexOf(m[g]);
-    if (!standIn(m[g]) && ok(m[g], m)) yield { start, value: m[g], whole: m[0], from: m.index };
-    else r.lastIndex = start;
+    if (!standIn(m[g]) && ok(m[g], m)) {
+      let more = '';
+      if (rest) { rest.lastIndex = r.lastIndex; more = rest.exec(t)?.[0] ?? ''; r.lastIndex += more.length; }
+      yield { start, value: m[g] + more, whole: m[0] + more, from: m.index };
+    } else r.lastIndex = start;
   }
 }
 
 /** The keys and passwords the text spells out, each at the place of its value. */
 function* secretSpans(t: string): Generator<{ start: number; value: string }> {
   for (const re of SECRETS) for (const m of t.matchAll(new RegExp(re.source, 'g'))) yield { start: m.index!, value: m[0] };
-  for (const m of realValues(t, LABEL, 1)) yield { start: m.from, value: m.whole };
+  for (const m of realValues(t, LABEL, 1, undefined, LABEL_REST)) yield { start: m.from, value: m.whole };
   yield* realValues(t, PASSWORD_NAME, 1, (v) => /[A-Za-z]/.test(v) && /[\d!@#$%^&*~]/.test(v) && !CALL.test(v));
   yield* realValues(t, KEY_NAME, 1, (v) => mixed(v) && !CALL.test(v));
   yield* realValues(t, SHELL_SET, 1, (v, m) => !A_PATH.test(v) && (/[A-Za-z]/.test(v) || !m[0].includes('_TOKEN=')));
@@ -288,10 +295,12 @@ function realIban(raw: string): boolean {
 // A key by its make: a short prefix, then a long run with capitals and digits.
 const PREFIXED_KEY = /\b[a-z]{2,8}_(?=[A-Za-z0-9]{0,40}\d)(?=[A-Za-z0-9]{0,40}[A-Z])[A-Za-z0-9]{16,}/g;
 // A key in a request header: "X-Auth: ...", "Authorization: Bearer ...".
-const HEADER_KEY = /\b(?:x-[a-z-]{0,20}(?:auth|key|token)[a-z-]{0,20}|authorization|api-key)\s{0,3}:\s{0,3}(?:(?:bearer|basic|token)\s{1,3})?([^\s"']{8,})/gi;
+const HEADER_KEY = /\b(?:x-[a-z-]{0,20}(?:auth|key|token)[a-z-]{0,20}|authorization|api-key)\s{0,3}:\s{0,3}(?:(?:bearer|basic|token)\s{1,3})?([^\s"']{8,1000})/gi;
+const HEADER_REST = /[^\s"']*/y;
 const BEARER = /\bbearer\s{1,3}([A-Za-z0-9._~+/=-]{16,})/gi;
 // "the wifi password is Maple92", "passphrase: ...": a value with a digit or a sign in it.
-const PASSWORD_IS = /\b(?:pass ?word|passwd|passphrase|pass ?code|wi-?fi key|contraseña|passwort|kennwort|mot de passe)\s{0,3}(?:is|was|:|=|es|ist|est|lautet)\s{0,3}["'“‘]?([^\s"'”’]{4,})/gi;
+const PASSWORD_IS = /\b(?:pass ?word|passwd|passphrase|pass ?code|wi-?fi key|contraseña|passwort|kennwort|mot de passe)\s{0,3}(?:is|was|:|=|es|ist|est|lautet)\s{0,3}["'“‘]?([^\s"'”’]{4,1000})/gi;
+const PASSWORD_REST = /[^\s"'”’]*/y;
 // "I sign in as frontdesk with ...": letters, digits and a sign in one word.
 const SIGN_IN_WITH = /\b(?:sign(?:ing|ed)?|log(?:ging|ged)?)[ -]?in\b[^\n.]{0,60}?\b(?:with|using|and)\s{1,3}["'“‘]?((?=[^\s]{0,40}\d)(?=[^\s]{0,40}[A-Za-z])(?=[^\s]{0,40}[!#$%^&*])[^\s"'”’]{6,40})/gi;
 // "PIN 4471", "the alarm code is 4471". "PIN code 560001" is an Indian postcode,
@@ -402,9 +411,9 @@ export function fixedSpans(t: string): FixedSpan[] {
   };
   for (const s of secretSpans(t)) add('secrets', s.start, s.value);
   group('secrets', PREFIXED_KEY);
-  for (const s of realValues(t, HEADER_KEY, 1, (v) => /\d/.test(v))) add('secrets', s.start, s.value);
+  for (const s of realValues(t, HEADER_KEY, 1, (v) => /\d/.test(v), HEADER_REST)) add('secrets', s.start, s.value);
   group('secrets', BEARER, mixed);
-  for (const s of realValues(t, PASSWORD_IS, 1, (v) => /[\d!@#$%^&*_]/.test(v.slice(0, -1)))) add('secrets', s.start, s.value);
+  for (const s of realValues(t, PASSWORD_IS, 1, (v) => /[\d!@#$%^&*_]/.test(v.slice(0, -1)), PASSWORD_REST)) add('secrets', s.start, s.value);
   group('secrets', SIGN_IN_WITH);
   group('code', CODE_IS);
   for (const u of t.matchAll(URL_RE)) {
