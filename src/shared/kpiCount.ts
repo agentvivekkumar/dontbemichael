@@ -353,7 +353,7 @@ const LIST: Record<string, Maker[]> = {
   agreement: [open]
 };
 /** A kind nobody listed, such as cakes ordered: whatever its facts can say (R7). */
-const ANY: Maker[] = [open, total, dates('due'), top('what'), top('who')];
+const ANY: Maker[] = [total, open, dates('due'), top('what'), top('who')];
 
 /** Which card leads: money and counts that a period adds up. */
 const LEADS = new Set<KpiShape>(['total', 'running']);

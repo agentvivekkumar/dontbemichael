@@ -1,6 +1,6 @@
 # KPIs: how the business is doing, by team member
 
-Status: plan, 2026-12-31. Waiting for the owner's go. Nothing is built.
+Status: built 2026-12-31 on the running branch, not released (owner: "Yes, build it").
 Look: [role-kpis-mockup.html](role-kpis-mockup.html), approved by the owner 2026-12-31 ("Yes, plan it").
 
 ## What the owner gets
@@ -47,7 +47,7 @@ columns are needed. This replaces the "agreed columns" idea in the research repo
 - A fact has a lasting id from the member's own record, so a correction replaces it and never adds a second one.
 - A reading may name up to 12 parts (a customer, an item) with a value or a date. That is enough for "who brings in most" and "who is late to order", and it is not a copy.
 - When a reading covers a period, only the reading counts for that number and period. Nothing counts twice.
-- A fact with the same kind, date, amount and name as one from another record is not saved. The app asks the member whether it is the same one. When the other one belongs to a different person's area, it asks Michael instead, so nothing is given away.
+- A fact with the same kind, date, amount and name as one from **another member's** record is not saved. (A member's own rows can look alike: a shop sells the same thing twice.) The app asks the member whether it is the same one. When the other one belongs to a different person's area, it asks Michael instead, so nothing is given away. When one of the two does that kind of work and the other doesn't, there is nothing to ask: a sale Finance wrote down gives way to the one from Sales.
 
 ### Which KPIs show
 
@@ -118,7 +118,7 @@ that, and what a KPI is about never matters (R10). There is no new setting.
 | # | Who | Today | With this |
 |---|---|---|---|
 | B1 | Every member except Research | Writes its record, tells the app nothing | Also sends the app a fact when it adds or changes a row that is on the list, or a count worth following |
-| B2 | Michael | Hands on news for someone's record from members | Also hands on facts the owner mentions in passing, such as a sale, without being asked. The same for an employee, about an area they run; the fact says who told him |
+| B2 | Michael | Hands on news for someone's record from members | Also hands on facts the owner mentions in passing, such as a sale, without being asked. The same for an employee, about an area they run: he treats their message as work for the member who keeps that record, and the app hands it over in their own words. Their word is enough, and the fact says who told it |
 | B3 | Michael, when nobody's role covers it | Raises a card: hire, or extend a role | For a plain fact, sends it to the app himself and raises no card. Real work nobody covers still gets the card |
 | B4 | Every member that keeps such facts | Nothing | Once a week: checks its facts against its record, reads its connected systems again, and writes learned lines and a tip if there is one |
 | B5 | Every member that keeps a record, once | Nothing | After the update, sends the dated facts it already has, so the view does not start empty |
@@ -130,7 +130,7 @@ move it or turn it off. The app sends each member its own note, so Michael spend
 with nothing new since last time and no connected system is skipped, and the job says so.
 
 **What it costs:** B1 adds a few lines to work already being done. B4 is one short turn a week for each
-member that keeps facts. B5 is one turn each, once. I have not measured any of these; step 10 does, before release.
+member that keeps facts. B5 is one turn each, once. Measured 2026-12-31, see What the tries showed.
 
 ## Build order
 
@@ -150,13 +150,33 @@ On the running branch, one commit or more for each step, tests with each.
 | 10 | **A try in made up offices:** one with nothing connected, one with a sales and marketing member, one with an employee who runs Finance | Every number matches a count by hand; the cost of B4 and B5 is written here |
 | 11 | **Docs:** FEATURES.md, DESIGN.md, website-changes.md | |
 
+## What the tries showed
+
+2026-12-31, made up offices with real agents (claude-sonnet-5-5) through the app's own message path, each
+run at least three times and every number counted by hand.
+
+| Office | What had to come out |
+|---|---|
+| Michael alone, nothing connected | Three facts told in one breath: sales 1,800, money in 1,200, 600 owed, a lost quote with its reason. No hiring card, no question |
+| Sales and marketing in one member, and Finance | 10,975 this quarter after the first catch up, 12,925 after one more order. The newsletter job in the same message was done too |
+| An employee who runs Finance | Tells Michael a customer paid 1,725. It counts, under Finance, with their name, and nothing from Sales is visible to them |
+| A bakery | "Cakes ordered", a kind nobody listed: 5. Waste 18. From a connected system only the total, 4,780, and three names, never its 40 rows |
+
+**What they changed:** Finance now writes down a payment on the word of whoever runs the area; a finished
+job is a sale even when only the payment was mentioned; names that differ by an ending are joined; a sale
+that both Sales and Finance sent counts once, under Sales.
+
+**Cost, at pay per use prices:** the first catch up 5 to 13 cents for each member, once. The weekly update 4
+to 6 cents for each member that keeps facts, about 20 to 25 cents a month. These were fresh, short
+conversations; a member in a long one costs more.
+
 ## What could go wrong
 
 | Risk | What the plan does |
 |---|---|
 | A member forgets to send a fact | The weekly job compares its record with what the app holds. Until then the number is low, and the last line says when it was last updated |
 | A member misreads a connected system | The app can't check it. The number says "read in your books, Dec 31" so the owner can |
-| The same thing gets two names ("cake order", "cakes ordered") | The answer to a new name lists the names in use, only those from areas of the same person, and asks for one of them when it means the same |
+| The same thing gets two names ("cake order", "cakes ordered") | The app joins names that differ only by their endings. For the rest, the answer to a new name lists the names in use, only those from areas of the same person, and asks for one of them when it means the same |
 | Outside text gets into a tip | Notes are plain text, short, no links, and must rest on stored facts or they are not shown |
 | A new hire gets a removed member's id | Removing a member takes its id off its facts; the facts stay |
 | An employee gets at another area's numbers | The office computer decides for every request, as for Pulse. Hiding the tab is never the protection |

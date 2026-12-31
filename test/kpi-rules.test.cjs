@@ -18,8 +18,9 @@ const { askWorkOrder } = loadTs('src/shared/personAsk.ts');
 
 test('a member sends rows, never sums or a system\'s rows, and asks nobody', () => {
   const rule = R.kpiMemberRule('Michael');
-  for (const re of [/write your record first/, /same id when the row changes/, /even while you still have to check/, /never its rows/, /never ask the owner, Michael or a teammate/, /no mention in your report/]) assert.match(rule, re);
+  for (const re of [/write your record first/, /same id when the row changes/, /is enough: write it in your record as told by them/, /even while you still have to check/, /never its rows/, /never ask the owner, Michael or a teammate/, /no mention in your report/]) assert.match(rule, re);
   assert.match(R.KPI_PROTOCOL, /One thing can be more than one fact/);
+  assert.match(R.KPI_PROTOCOL, /Send only those your own record keeps/);
   for (const k of Object.keys(KNOWN_KINDS)) assert.ok(R.KPI_PROTOCOL.includes(`"${k}"`), k);
 });
 

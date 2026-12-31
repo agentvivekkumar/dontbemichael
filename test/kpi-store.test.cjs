@@ -97,6 +97,23 @@ test('the same fact from two members is asked about, once, and a member\'s own t
   assert.equal(total(kpis.page(null, 'quarter')).value, 500);
 });
 
+test('whoever does the work keeps the fact: the sale Finance wrote down, twice, gives way to the one from Sales', (t) => {
+  const { kpis } = setup(t);
+  const lee = { who: 'Lee', source: 'told' };
+  kpis.handle('ben', { facts: [sale('order-lee', lee)] });
+  const said = kpis.handle('ben', { facts: [sale('O-8', lee), { id: 'I-8', kind: 'invoice', on: '2026-12-10', amount: 100, who: 'Lee', state: 'open' }] });
+  assert.match(said, /Saved, but "O-8" looks the same as your "order-lee"/, 'one thing under two ids is pointed out');
+  assert.equal(kpis.handle('ada', { facts: [sale('O-8', lee)] }), null);
+  const cards = kpis.page(null, 'quarter').sections.flatMap((x) => x.cards);
+  assert.deepEqual(cards.filter((c) => c.kind === 'sale' && c.shape === 'total').map((c) => c.value), [100]);
+  assert.ok(cards.some((c) => c.kind === 'invoice'), 'what Finance does keep stays');
+  assert.match(kpis.handle('ben', { facts: [sale('O-8', lee)] }), /from ADA/, 'and it does not come back');
+  // What Michael kept while alone goes to the member hired for it.
+  kpis.handle('god', { facts: [sale('told-1', { who: 'Ann' })] });
+  assert.equal(kpis.handle('ada', { facts: [sale('9', { who: 'Ann' })] }), null);
+  assert.equal(total(kpis.page(null, 'quarter')).value, 200);
+});
+
 test('across two people the members learn nothing, and Michael decides', (t) => {
   const { s, kpis } = setup(t, { now: new Date(2026, 11, 20, 10).getTime(), person: { ada: 'p1', cat: 'p2', ben: null } });
   kpis.handle('ada', { facts: [sale('1', { who: 'Lee' })] });

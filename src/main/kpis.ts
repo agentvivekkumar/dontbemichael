@@ -12,7 +12,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import type Database from 'better-sqlite3';
-import { FACTS_MAX, isKnownKind, kindName, kindStem, nameKey, readFact, readNote, readReading, type Fact, type Part, type Reading, type Sender, type Work } from '../shared/kpiFacts';
+import { FACTS_MAX, isKnownKind, KNOWN_KINDS, kindName, kindStem, nameKey, readFact, readNote, readReading, type Fact, type Part, type Reading, type Sender, type Work } from '../shared/kpiFacts';
 import { countPage, LEARNED_DAYS, type KpiPage, type StoredFact, type StoredNote, type StoredReading } from '../shared/kpiCount';
 import { addDays, type KpiPeriod } from '../shared/kpiPeriods';
 import { dayKey } from '../shared/teamPerformance';
@@ -109,10 +109,11 @@ export class Kpis {
     if (facts.length > FACTS_MAX || readings.length > READINGS_MAX || notes.length > NOTES_MAX) return `Nothing saved: one message takes at most ${FACTS_MAX} facts, ${READINGS_MAX} readings and ${NOTES_MAX} notes. Send the rest in the next one.`;
     const n = (o.db.prepare('SELECT COUNT(*) AS n FROM kpi_facts WHERE office = ?').get(o.office) as { n: number }).n;
     if (facts.length && n + facts.length > ROWS_MAX) return 'Nothing saved: the office holds as many facts as the app keeps. Send totals instead of single sales.';
-    const wrong: string[] = [], fresh = new Set<string>(), asks: Array<{ id: string; other: string; line: string }> = [];
+    const wrong: string[] = [], fresh = new Set<string>(), asks: Array<{ id: string; other: string; line: string }> = [], again: string[] = [];
+    const sent = new Set(facts.map((f) => (typeof (f as { id?: unknown } | null)?.id === 'string' ? (f as { id: string }).id.trim() : '')));
     let twins: Array<() => void> = [];
     o.db.transaction(() => {
-      twins = [];
+      twins = []; again.length = 0;
       if (p.rename) { const said = this.rename(o, from, p.rename); if (said) wrong.push(said); }
       for (const id of remove) if (typeof id === 'string') for (const t of ['kpi_facts', 'kpi_readings']) o.db.prepare(`DELETE FROM ${t} WHERE office = ? AND keeper = ? AND rid = ?`).run(o.office, from, id.trim());
       facts.forEach((raw, i) => {
@@ -120,8 +121,17 @@ export class Kpis {
         if (!r.ok) { wrong.push(`Fact ${this.which(raw, i)}: ${r.why}.`); return; }
         const fact = this.kindFor(o, r.value, from, fresh);
         const twin = (raw as { new?: unknown }).new === true ? null : this.twin(o, from, fact);
+        if (twin && this.d.personOf(twin.keeper) === this.d.personOf(from) && this.keeps(from, fact.kind) && !this.keeps(twin.keeper, fact.kind)) {
+          // Whoever does this work keeps it: a sale Finance wrote down gives way
+          // to the one from Sales, under however many ids it was sent.
+          for (const r of this.alike(o, fact)) if (r.keeper !== from && this.d.personOf(r.keeper) === this.d.personOf(from) && !this.keeps(r.keeper, fact.kind)) o.db.prepare('DELETE FROM kpi_facts WHERE office = ? AND keeper = ? AND rid = ?').run(o.office, r.keeper, r.rid);
+          this.put(o, from, fact, null);
+          return;
+        }
         if (twin && this.d.personOf(twin.keeper) === this.d.personOf(from)) { asks.push({ id: fact.id, other: twin.keeper, line: this.line(fact) }); return; }
         // In someone else's area: the member hears nothing, Michael decides.
+        const own = (raw as { new?: unknown }).new === true || this.fact(o, from, fact.id) ? undefined : this.alike(o, fact).find((r) => r.keeper === from && !sent.has(r.rid));
+        if (own) again.push(`"${fact.id}" looks the same as your "${own.rid}" (${this.line(fact)})`);
         const held = twin ? randomBytes(4).toString('hex') : null;
         this.put(o, from, fact, held);
         if (held && twin) twins.push(() => this.askMichael(held, from, twin.keeper, fact));
@@ -146,6 +156,7 @@ export class Kpis {
     const out: string[] = [];
     if (wrong.length) out.push(`Not saved, the rest was: ${wrong.slice(0, 8).join(' ')}${wrong.length > 8 ? ` And ${wrong.length - 8} more like these.` : ''}`);
     if (asks.length) out.push(`Not saved, because a teammate already recorded one with the same kind, day, name and amount: ${asks.slice(0, 8).map((a) => `"${a.id}" (${a.line}, from ${this.d.nameOf(a.other)})`).join('; ')}. If it is the same one, leave it. If it is a different one, send it again with "new": true.`);
+    if (again.length) out.push(`Saved, but ${again.slice(0, 8).join('; ')}. If it is one and the same, send { "remove": ["<the older id>"] }. If not, there is nothing to do.`);
     if (fresh.size) {
       const used = this.kindsNear(o, from).filter((k) => !fresh.has(k));
       if (used.length) out.push(`Saved under ${fresh.size === 1 ? 'a new name' : 'new names'}: ${[...fresh].map((k) => `"${k}"`).join(', ')}. Names already in use: ${used.map((k) => `"${k}"`).join(', ')}. If one of them means the same, send { "rename": { "from": "<new name>", "to": "<name in use>" } } and use that name from now on. If not, there is nothing to do.`);
@@ -193,8 +204,17 @@ export class Kpis {
    *  member's own rows are its own business: a shop sells the same thing twice. */
   private twin(o: { db: Database.Database; office: string }, from: string, f: Fact): FactRow | null {
     if (!f.who || f.amount === undefined || this.fact(o, from, f.id)) return null;
-    const rows = o.db.prepare('SELECT * FROM kpi_facts WHERE office = ? AND kind = ? AND day = ? AND amount = ? AND keeper <> ?').all(o.office, f.kind, f.on, f.amount, from) as FactRow[];
-    return rows.find((r) => !isGone(r.keeper) && !!r.who && nameKey(r.who) === nameKey(f.who!) && (r.currency ?? '') === (f.currency ?? '')) ?? null;
+    return this.alike(o, f).find((r) => r.keeper !== from) ?? null;
+  }
+  /** Every fact with the same kind, day, name and amount, its sender's too. */
+  private alike(o: { db: Database.Database; office: string }, f: Fact): FactRow[] {
+    if (!f.who || f.amount === undefined) return [];
+    const rows = o.db.prepare('SELECT * FROM kpi_facts WHERE office = ? AND kind = ? AND day = ? AND amount = ?').all(o.office, f.kind, f.on, f.amount) as FactRow[];
+    return rows.filter((r) => !isGone(r.keeper) && !!r.who && nameKey(r.who) === nameKey(f.who!) && (r.currency ?? '') === (f.currency ?? ''));
+  }
+  /** The kind belongs to work this member does. */
+  private keeps(id: string, kind: string): boolean {
+    return isKnownKind(kind) && !!this.d.sender(id)?.work.includes(KNOWN_KINDS[kind].work);
   }
   private askMichael(token: string, from: string, other: string, f: Fact): void {
     this.d.tell(this.d.godId(), 'KPIs: is this the same one?', `${this.d.nameOf(from)} and ${this.d.nameOf(other)} work for different people, and each recorded this: ${this.line(f)}. Is it one and the same? Decide from what you know and the board, and answer the app, not them: { "to": "kpi", "act": "inform", "subject": "same", "body": "same", "kpi": { "same": "${token}", "yes": true } }, or "yes": false when they are two. Tell neither of them what the other recorded.`);

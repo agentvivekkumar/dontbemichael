@@ -63,3 +63,12 @@ test('a note rests on facts and never carries a link', () => {
   assert.match(why(note({ facts: [] })), /"facts"/);
   assert.match(why(note({ type: 'alert' })), /"type"/);
 });
+
+test('near names meet, and a name under the word a record uses is kept', () => {
+  const K = require('./load-ts.cjs')('src/shared/kpiFacts.ts');
+  assert.equal(K.kindStem('cake order'), K.kindStem('cakes ordered'));
+  assert.notEqual(K.kindStem('site visit'), K.kindStem('site plan'));
+  const by = { work: ['finance'], any: false }, f = { id: '1', kind: 'payment', on: '2026-12-31', amount: 5 };
+  assert.equal(K.readFact({ ...f, customer: 'Harbor Print' }, by, '2026-12-31').value.who, 'Harbor Print');
+  assert.equal(K.readFact({ ...f, customer: 'A', who: 'B' }, by, '2026-12-31').value.who, 'B');
+});

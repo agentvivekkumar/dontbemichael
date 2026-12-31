@@ -136,8 +136,9 @@ export function kindName(v: unknown): string | undefined {
 }
 export const isKnownKind = (kind: string): boolean => Object.hasOwn(KNOWN_KINDS, kind);
 
-/** Two names for one new kind that differ only by a plural. */
-export const kindStem = (kind: string): string => kind.split(' ').map((w) => w.replace(/s$/, '')).join(' ');
+/** Two names for one new kind that differ only by their endings: "cake order"
+ *  and "cakes ordered". */
+export const kindStem = (kind: string): string => kind.split(' ').map((w) => w.replace(/s$/, '').replace(/(?<=[a-z]{4})ed$/, '')).join(' ');
 
 export interface Sender { work: readonly Work[]; /** Michael may keep a fact of any kind of work. */ any: boolean }
 
@@ -175,6 +176,8 @@ export function readFact(raw: unknown, by: Sender, today: string): Read<Fact> {
   if (!ahead && o.on > today) return bad('"on" is in the future: send it once it has happened, or as "state": "open" with "due"');
   const work = workFor(o.work, kind, by);
   if (!work) return bad(`"work" is missing: one of ${FOUNDATION_JOBS.join(', ')}`);
+  // A name under the word a record would use is still a name.
+  const who = text(o, 'who', 60) ?? text(o, 'customer', 60) ?? text(o, 'supplier', 60);
   const source = (['told', 'work', 'system'] as const).find((s) => s === o.source) ?? 'work';
   const end = isDay(o.end) ? o.end : undefined;
   if (end && end < o.on) return bad('"end" is before "on"');
@@ -183,7 +186,7 @@ export function readFact(raw: unknown, by: Sender, today: string): Read<Fact> {
     value: {
       id, kind, work, on: o.on, source,
       ...(state ? { state } : {}), ...(num(o.amount) !== undefined ? { amount: num(o.amount) } : {}), ...(currency ? { currency } : {}), ...(count !== undefined ? { count } : {}),
-      ...(text(o, 'who', 60) ? { who: text(o, 'who', 60) } : {}), ...(text(o, 'what', 60) ? { what: text(o, 'what', 60) } : {}),
+      ...(who ? { who } : {}), ...(text(o, 'what', 60) ? { what: text(o, 'what', 60) } : {}),
       // Someone's reason to be away is never kept (assumption 10).
       ...(kind !== 'time off' && text(o, 'why', 80) ? { why: text(o, 'why', 80) } : {}),
       ...(isDay(o.due) ? { due: o.due } : {}), ...(end ? { end } : {}), ...(text(o, 'from', 40) ? { from: text(o, 'from', 40) } : {})
