@@ -47,7 +47,7 @@ export const ENGINES = ['claude', 'codex', 'gemini', 'antigravity'] as const;
  *  `reason`, so the class comes from that text (eng E-R1). */
 export const HIDDEN_CALL_KINDS = [
   'hire-check-fallback', 'work-style-fallback', 'work-style-revise-failed', 'focus-check-skipped',
-  'standing-check-unread', 'foundation-file-check-unread', 'run-compare-failed',
+  'standing-check-unread', 'work-check-unread', 'foundation-file-check-unread', 'run-compare-failed',
   // The reply parts check (docs/designs/mixed-topic-messages.md).
   'reply-check-unread',
   // The plain words on a member's ask (docs/designs/member-asks-to-run.md).

@@ -1,0 +1,212 @@
+# KPIs: how the business is doing, by team member
+
+Status: plan, 2026-12-31. Waiting for the owner's go. Nothing is built.
+Look: [role-kpis-mockup.html](role-kpis-mockup.html), approved by the owner 2026-12-31 ("Yes, plan it").
+
+## What the owner gets
+
+A new tab, **KPIs**, beside Pulse. Pulse shows how the team works. KPIs shows how the business is doing.
+Pick a team member and see the work they handle: a big number, a chart only where it shows something the
+number can't, a tip when there is something to do, and what the team learned. Pick Michael and see the
+whole company. Nothing to set up, no targets, no connected system needed.
+
+## Rules from the owner
+
+| # | Rule | Said |
+|---|---|---|
+| R1 | A KPI depends on the work, the type of business and the facts that office really has | 2026-12-31 |
+| R2 | No CRM or email is assumed. The owner telling Michael is a full source | 2026-12-31 |
+| R3 | No target, comparison or setup is ever needed. The office makes the numbers itself | 2026-12-31 |
+| R4 | One member may do several jobs. KPIs follow the work, not the title | 2026-12-31 |
+| R5 | Never copy a connected system. Keep our own data points and summaries | 2026-12-31 |
+| R6 | Only to look at: no cards, no alerts | 2026-12-31 |
+| R7 | A number the office thinks of shows on its own, says how it is counted, and can be hidden | 2026-12-31 |
+| R8 | Its own view beside Pulse | 2026-12-31 |
+| R9 | Vibrant charts, numbers and color, never a grid of numbers. No chart for its own sake. Tips welcome | 2026-12-31 |
+| R10 | An employee sees the KPIs of the work their job covers, money included. A finance person sees the finance KPIs | 2026-12-31 |
+
+## How it works
+
+1. The owner tells Michael "the Lee job is done, they paid 1,200".
+2. Michael hands it to whoever handles Finance, as he does today. If he is alone, he keeps it.
+3. That member writes it in its own record, as today, and sends the app one small **fact**: payment, 1,200, Lee, Dec 12, from the owner.
+4. The app stores the fact and counts. **The app does the sums, never an AI.**
+5. The KPIs tab redraws at once.
+
+The app does not read members' record files. They stay in any format the member likes, so no agreed
+columns are needed. This replaces the "agreed columns" idea in the research report.
+
+### Three kinds of message
+
+| Kind | For | Example |
+|---|---|---|
+| Fact | One thing that happened, or one thing still open | Quote sent to Patel, 3,400, Dec 10, waiting |
+| Reading | A total a member read in a connected system. Never the rows behind it | Sales in December 41,200, top 3 customers, read in the books Dec 31 |
+| Note | Something learned, or a tip, with the facts it rests on | "Four customers asked for recycled paper" |
+
+- A fact has a lasting id from the member's own record, so a correction replaces it and never adds a second one.
+- A reading may name up to 12 parts (a customer, an item) with a value or a date. That is enough for "who brings in most" and "who is late to order", and it is not a copy.
+- When a reading covers a period, only the reading counts for that number and period. Nothing counts twice.
+- A fact with the same kind, date, amount and name as one from another record is not saved. The app asks the member whether it is the same one. When the other one belongs to a different person's area, it asks Michael instead, so nothing is given away.
+
+### Which KPIs show
+
+A list in the app holds the KPIs from the research. Each says which facts it needs, how many before it
+means something, which picture fits, and its headline. A KPI shows when its facts exist, are recent and
+are enough. That one test covers R1 and R3: a shop never sees deal length because it never records deals.
+
+- **A kind of fact the list doesn't know**, such as cakes ordered, shows by itself as a count or a total over time (R7).
+- **Too few to mean much:** names or "2 of 7", never a percent under 20.
+- **Nothing recorded** is never drawn as zero.
+- **Headlines are fixed sentences** the app fills in. AI writes only learned lines and tips.
+
+### Whose page a KPI is on
+
+Every fact has a kind of work: sales, marketing, finance, support, front desk, people, IT, operations or
+contracts. Customer success counts as support, so it needs no tenth kind.
+
+- A member's page shows the facts it keeps, for all the work it handles, one section for each kind.
+- When the work moves to someone else, or the member leaves, its facts and their history show under whoever handles that work now. If nobody does, they show only on Michael's page. Employees see less of this: see What employees see.
+- When two members share a kind of work, each sees its own part. Michael's page counts each fact once.
+
+**The one job problem gets fixed first.** Today the app gives each member one department from its title or
+hiring card, so "Sales and Marketing" is read as Sales only. A quick background check will read the whole
+job text and save the list of work, and run again only when the job text changes. If it fails, the last
+list stays, or the one department used today. Company foundations will use the same list. Seating and
+colors on the floor keep the single department.
+
+## The screen
+
+| Part | What it does |
+|---|---|
+| Faces at the top | Michael first ("Whole company"), then each member. Research is not there |
+| Period | This week, month, quarter, year. Quarter and year follow the financial year in the company profile, or the calendar year |
+| One section for each kind of work | Its own color. One big number, then up to 3 charts or lists |
+| Tip | At most 2 on a page, naming the facts behind it. It goes away after 14 days, or when a fact behind it changes |
+| Learned | Up to 3 lines, each with the names or records behind it |
+| Last line | Where the numbers came from and when. "Needs data" sits here only when part of the facts for a KPI exist, and names the missing one |
+| Menu on each KPI | How it is counted, Hide. Hidden ones can be shown again from the last line |
+| Update now | Asks members to catch up at once. It uses AI, and says so |
+
+**Michael's page** shows the big number and at most one chart from each kind of work, then the 2 newest tips.
+**A page with nothing yet** has one quiet line and no empty charts.
+**Pictures:** columns, one bar per customer against their usual time, one bar split into parts, a line with an event on it, dates along a line, or the number alone.
+Color says which work it is and where to look first, never good or bad. Coral stays with Needs you.
+Different currencies are shown apart, never added.
+
+## What employees see
+
+An employee's job is already in the app: the **areas** the owner gave them in Settings, People. KPIs follow
+that, and what a KPI is about never matters (R10). There is no new setting.
+
+| In an area they | KPIs |
+|---|---|
+| Run | Everything on the pages of its agents, money, tips and learned lines included. They can hide a KPI for themselves and press Update now |
+| Can view | The same pages, to look at only. The line the owner reads when ticking Can view says so |
+| Neither | Nothing, and nothing says it exists |
+
+- **It is the same tab.** The faces are their own agents. In place of "Whole company", the first page is "Your areas", counted only from those agents.
+- **An agent with several jobs** is in one area, so whoever runs that area sees all of its work.
+- **When an area gets a new person,** they see its history, and the one before no longer does.
+- **When work moves between areas,** earlier facts stay with the area that kept them, and with the owner. The list of work comes from job text, which an employee can edit, so it never opens another area's facts.
+- **Facts Michael keeps himself** are for the owner only.
+- **A tip or learned line** shows only to someone who may see every fact behind it.
+- **Seeing is not approving.** Cards about money still wait for the owner (owner, 2026-12-28). That rule is about approvals, and an earlier version of this plan wrongly used it to hide KPIs.
+
+## Behavior changes
+
+| # | Who | Today | With this |
+|---|---|---|---|
+| B1 | Every member except Research | Writes its record, tells the app nothing | Also sends the app a fact when it adds or changes a row that is on the list, or a count worth following |
+| B2 | Michael | Hands on news for someone's record from members | Also hands on facts the owner mentions in passing, such as a sale, without being asked. The same for an employee, about an area they run; the fact says who told him |
+| B3 | Michael, when nobody's role covers it | Raises a card: hire, or extend a role | For a plain fact, sends it to the app himself and raises no card. Real work nobody covers still gets the card |
+| B4 | Every member that keeps such facts | Nothing | Once a week: checks its facts against its record, reads its connected systems again, and writes learned lines and a tip if there is one |
+| B5 | Every member that keeps a record, once | Nothing | After the update, sends the dated facts it already has, so the view does not start empty |
+| B6 | Members with several jobs | Asked the foundations questions of one job | Asked those of every job they do |
+| B7 | Everyone | | Nobody ever asks the owner or an employee for a KPI fact. A gap shows only on the tab |
+
+**B4 is an ordinary job in Schedules**, "Update the KPIs", Friday afternoon, on by default. The owner can
+move it or turn it off. The app sends each member its own note, so Michael spends no turn on it. A member
+with nothing new since last time and no connected system is skipped, and the job says so.
+
+**What it costs:** B1 adds a few lines to work already being done. B4 is one short turn a week for each
+member that keeps facts. B5 is one turn each, once. I have not measured any of these; step 10 does, before release.
+
+## Build order
+
+On the running branch, one commit or more for each step, tests with each.
+
+| # | Step | Done when |
+|---|---|---|
+| 1 | **All the work a member handles.** The background check, saved list, used by Company foundations | "Sales and Marketing" gives both; Support changed to Sales gives Sales; a failed check changes nothing |
+| 2 | **The store.** Facts, readings and notes in the app database | Reset, backup, restore and a moved office folder all carry them |
+| 3 | **The message.** `kpi` as an app address, checked, with a plain answer when it can't be read | A bad one is answered, never dropped; sending twice adds nothing |
+| 4 | **The counting.** The KPI list and the sums, as plain functions | Every KPI in the list has a test with facts that show it and facts that must not |
+| 5 | **The tab,** with Sales and Finance, light, dark and narrow | Matches the mockup; a new office shows one quiet line |
+| 6 | **The instructions,** B1 to B3 and B7 | Real model checks pass (see Checks) |
+| 7 | **The weekly job and the first catch up,** B4 and B5 | Shown in Schedules; runs once for an old office, not again after a restart |
+| 8 | **The rest of the KPI list,** all nine kinds of work | Same tests as step 4 |
+| 9 | **Employees.** The tab in their app, limited by the office computer | Someone who runs Finance sees all of Finance with its money; asking for any other area's KPIs gets nothing |
+| 10 | **A try in made up offices:** one with nothing connected, one with a sales and marketing member, one with an employee who runs Finance | Every number matches a count by hand; the cost of B4 and B5 is written here |
+| 11 | **Docs:** FEATURES.md, DESIGN.md, website-changes.md | |
+
+## What could go wrong
+
+| Risk | What the plan does |
+|---|---|
+| A member forgets to send a fact | The weekly job compares its record with what the app holds. Until then the number is low, and the last line says when it was last updated |
+| A member misreads a connected system | The app can't check it. The number says "read in your books, Dec 31" so the owner can |
+| The same thing gets two names ("cake order", "cakes ordered") | The answer to a new name lists the names in use, only those from areas of the same person, and asks for one of them when it means the same |
+| Outside text gets into a tip | Notes are plain text, short, no links, and must rest on stored facts or they are not shown |
+| A new hire gets a removed member's id | Removing a member takes its id off its facts; the facts stay |
+| An employee gets at another area's numbers | The office computer decides for every request, as for Pulse. Hiding the tab is never the protection |
+| A wrong number | The owner tells Michael, the member corrects the record and sends the fact again |
+
+Facts stay on the office computer. An employee's app shows only what it is sent. Facts are not in the weekly count, error reports or anything sent to us.
+
+## Not in this version
+
+- Sharing, printing or exporting the page.
+- Alerts of any kind (R6).
+- Averages from other businesses.
+- Customer success, appointments and donations were not researched. They use the general shapes and a few plain KPIs until an office needs more.
+
+## For the builder
+
+Checked against `mit/remove-dead-bits` at 867d013df.
+
+**Reuse**
+- Message path: the `ontology` branch in `routeOnce()` in `src/main/hive.ts`, with its handled twice guard and its answer to an unreadable entry. Add `kpi` to **both** lists of app senders in that file (replies to them are dropped, for members and for Research) and to "Messages the app answers" in PROTOCOL.md, which says "Two ids". Research is refused, as for `ontology`.
+- Background check: `quickCheckOptions` in `src/main/standingCheck.ts` with an `answerReady` parser. Key the saved answer by a hash of the job text and check it on `roster:write`; there is no job changed event.
+- `foundationsTeam()` in `src/main/index.ts` already hands on arrays. Leave `departmentOf` alone: seating, Ask me colors and People areas need one value.
+- Period helpers in `src/shared/teamPerformance.ts` stop at month. Add quarter and year beside them with the month the financial year starts.
+- Pulse's `Section`, `StatTile`, `Stack` and `Legend` are private to `PulseView.tsx`, and its `money` is dollars only. Move out what both views use; write a currency format for KPIs. No chart library.
+
+**Store**
+- One new migration (10) in `src/main/db.ts`: `kpi_facts`, `kpi_readings`, `kpi_notes`, each with `office` and a keeper that can be empty. Add all three to `OFFICE_TABLES`. Hidden KPIs go in a kv key listed in `OFFICE_KV_PREFIXES`.
+- Unique key: office, keeper, record id. A change keeps the earlier version with the time it was replaced.
+- Text fields are cut to a fixed length. At most 200 facts in one message; the first catch up sends several.
+- Clear the keeper in the `agent:deleted` handler in `src/main/index.ts`, beside `officePeople.dropMember`. Stopping or archiving a member is not removing it.
+
+**View**
+- `FloorView`, its two saved view lists, the tab after `graph` in `TopBar.tsx` (a test pins tasks, pulse and graph together), the mount and `barHidden` in `App.tsx`, `floorView.kpis` in `en.json`.
+- Its own `kpis:updated` event. `pulse:updated` fires only on telemetry.
+
+**Employees** (checked at d1ef5357d)
+- Copy how Pulse does it: a `kpis` action in `DOOR_ACTIONS` with its own `COST`, and raise `DOOR_VERSION` in `src/shared/officeDoor.ts`; `DoorDesk.pulse()` in `src/main/doorDesk.ts` and `pulseFor` in `src/shared/pulseForPerson.ts` are the pattern.
+- Add `seeKpis` to `VIEW_ACTIONS` in `src/shared/officePeople.ts` and ask `personMay` for each agent. Update now asks for a run action (`giveWork`).
+- Count from the allowed facts. Never count the whole office and then cut the answer down.
+- Do not run `aboutMoney` on KPIs: it decides whose card something is, nothing else.
+- When a member is removed, keep its area on its facts. When an area is removed, its facts are the owner's.
+
+**Weekly job**
+- A new `kind` on `ScheduledMission` that the app runs itself, added once to existing offices with a guard like the standup's in `src/main/config.ts`. Do not copy `compact`: that kind is retired and dropped on every read. `heartbeat` is the living example of a job that is not `dispatch`.
+- Anything that is not `dispatch` is left out of Run now, the case study and a member's job list. Run now must work for this one: it is what "Update now" calls. Check `firePayload`, `armPlan`, `canRunNow` in `ScheduleList.tsx` and `isUpkeep`.
+- Members get B1 only when they next start, so the first catch up note must carry the rule itself.
+
+**Checks**
+- Unit: counting, periods over a financial year, two currencies, a reading beside facts, work moved, a member removed, an id used again.
+- Unit, for employees: runs, can view, neither, two areas, an area handed on, work moved between areas, an employee adding "finance" to an agent's job text, a tip resting on a fact from another area.
+- Existing tests to update: the two that expect database version 9, and the ones that pin `barHidden`.
+- Real model, 3 runs each: the owner mentions a sale in passing and it is stored with nobody asking anything; Michael alone keeps it with no hiring card; a member with a connected system sends a total and never its rows; "cakes ordered" is not sent under two names; no member asks the owner for a KPI fact.
+- Never with a packaged build on the owner's Mac, and check a test copy for the developer key first.

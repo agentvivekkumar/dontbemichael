@@ -29,8 +29,9 @@ import { Foundations, publishCopy } from './foundations';
 import { Ontology, publishOntologyCopy } from './ontology';
 import { handbookHtml, readHandbook } from '../shared/ontologyPlain';
 import { KnowledgeEdits } from './knowledgeEdits';
-import { FOUNDATION_JOBS, FOUNDATION_QUESTIONS, holdsSystem, isFoundationId, jobOf, jobsAsking, knowledgeNoticeDue, michaelFoundations, namedFolders, readFoldersFor, sectionFor, settledAnswers, type FoundationId, type FoundationJob } from '../shared/foundations';
-import type { DepartmentSource } from '../shared/officeRoles';
+import { FOUNDATION_JOBS, FOUNDATION_QUESTIONS, holdsSystem, isFoundationId, jobsAsking, knowledgeNoticeDue, michaelFoundations, namedFolders, readFoldersFor, sectionFor, settledAnswers, type FoundationId, type FoundationJob } from '../shared/foundations';
+import type { JobSource } from '../shared/memberWork';
+import { MemberWork, workCheck } from './memberWork';
 import {
   antigravityNoSandboxScript, apiKeyShapeOk, checkAnthropicKey, claudeInstallScript, claudeMissingScript, ENGINE_INSTALL_PTY, ENGINE_SIGNIN_PTY,
   claudeAuthStatusCommand, findClaudeFast, isEngineSetupPty, makeClaudeAuthReader, makeNoticeCoalescer, readEngineSetupStatus,
@@ -1065,19 +1066,25 @@ const pulseProcessor = new TelemetryProcessor(() => persist.database(), pulseTel
 const ownerNotes = new OwnerNotes(() => persist.database(), pulseOffice);
 hive.setOwnerNotes(ownerNotes);
 
+/** The members who do the business's own work: never Michael, Research or the
+ *  assistant. From the roster, which holds each one's whole job. */
+function workingMembers(reg = hive.registry()): JobSource[] {
+  return (roster.read()?.agents ?? []).filter((e): e is JobSource & { isGod?: boolean } => {
+    if (!e || typeof e !== 'object' || typeof (e as { id?: unknown }).id !== 'string') return false;
+    const { id, isGod } = e as { id: string; isGod?: boolean };
+    const meta = reg.agents?.[id];
+    return !(isGod || id === RESEARCH_ID || meta?.isGod || meta?.isAssistant || meta?.isResearch || id === reg.godId);
+  });
+}
 /** The team as Company foundations reads it, from one read of the registry
- *  and the roster (the hook asks on every prompt): each member's job (read
- *  like its studio department; Michael, Research and assistants have none),
+ *  and the roster (the hook asks on every prompt): all the work
+ *  each member handles (Michael, Research and assistants have none),
  *  the jobs the office has, and names. */
 function foundationsTeam(): { jobs: Record<string, FoundationJob[]>; office: FoundationJob[]; nameOf: (id: string) => string; godId: string | null } {
   const reg = hive.registry();
   const jobs: Record<string, FoundationJob[]> = {};
-  const entries = (roster.read()?.agents ?? []).filter((e): e is DepartmentSource & { isGod?: boolean } => !!e && typeof e === 'object' && typeof (e as { id?: unknown }).id === 'string');
-  for (const e of entries) {
-    const meta = reg.agents?.[e.id];
-    if (e.isGod || e.id === RESEARCH_ID || meta?.isGod || meta?.isAssistant || meta?.isResearch || e.id === reg.godId) continue;
-    const job = jobOf(e);
-    jobs[e.id] = job ? [job] : [];
+  for (const e of workingMembers(reg)) {
+    jobs[e.id] = jobReader.of(e);
   }
   const all = new Set(Object.values(jobs).flat());
   return { jobs, office: FOUNDATION_JOBS.filter((j) => all.has(j)), nameOf: (id) => foundationsNameOf(id, reg), godId: reg.godId ?? null };
@@ -2147,6 +2154,25 @@ const standingFit = standingFitCheck({
   },
   env: () => memory.env(),
   log: (event) => { try { hive.appendLog(event); } catch { /* best-effort */ } }
+});
+/** All the work each member handles, read from its whole job (main/memberWork.ts). */
+const jobReader: MemberWork = new MemberWork({
+  home: () => { const h = readConfig().harnessHome; return h ? expandTilde(h) : null; },
+  members: workingMembers,
+  check: workCheck({
+    // An empty folder only the app writes, as for the checks around it.
+    cwd: () => {
+      const dir = officeDataPath(STANDING_CHECK_DIR);
+      mkdirSync(dir, { recursive: true });
+      try { ensureClaudePermissionsAccepted(dir); } catch { /* the check fails and the last list stays */ }
+      return dir;
+    },
+    command: () => readConfig().defaultCommand ?? 'claude',
+    modelEngine: () => { const cfg = readConfig(); return { engine: cfg.godProvider ?? 'claude', engineModel: cfg.godModel }; },
+    env: () => memory.env(),
+    log: (event) => { try { hive.appendLog(event); } catch { /* best-effort */ } }
+  }),
+  changed: () => { try { liveWebContents()?.send('foundations:changed'); } catch { /* window gone */ } }
 });
 /** Do Michael's words, or a card's, give another area's facts away (main/areaDesk.ts). */
 const areaFit = areaCheck({
@@ -6105,7 +6131,7 @@ ipcMain.handle('git:isRepo', (_evt, cwd: unknown) => {
 ipcMain.on('roster:readSync', (evt) => { evt.returnValue = roster.read(); });
 ipcMain.on('config:homeSync', (evt) => { evt.returnValue = readConfig().harnessHome ?? null; });
 ipcMain.handle('roster:read', () => roster.read());
-ipcMain.handle('roster:write', (_evt, snap: unknown) => roster.write(snap));
+ipcMain.handle('roster:write', (_evt, snap: unknown) => { const r = roster.write(snap); jobReader.poke(); return r; });
 ipcMain.handle('roster:backup', (_evt, reason: unknown) =>
   ({ ok: roster.backupNow(typeof reason === 'string' && /^[a-z0-9-]{1,40}$/.test(reason) ? reason : 'manual') }));
 
@@ -8697,6 +8723,8 @@ ipcMain.handle('agent:deleted', (_evt, id: unknown): { withdrawn: number; cards:
   writeConfig({ agentCapabilities });
   // Nor in an area someone else can already see.
   try { officePeople.dropMember(id); } catch (e) { console.error('[people] drop member', e); }
+  // Nor with the work its last job was read as.
+  try { jobReader.dropMember(id); } catch (e) { console.error('[work] drop member', e); }
   // Its held asks go too (member-asks-to-run.md).
   try { memberAsks.dropMember(id); } catch (e) { console.error('[asks] drop member', e); }
   if (!hive.enabled()) return { withdrawn: 0, cards: 0 };
