@@ -26,6 +26,8 @@ const cases = {
   untouched: ["start('plain', 8)", 'read()', "leave('mine')"],
   sent: ["start('plain', 8)", "type('mine', -1, 'Ask the baker')", "arrive('new')", "watch('Send to Kelly')"],
   folded: ["start('plain', 8)", "fold('mine')", "arrive('new')"],
+  joinMidAnswer: ["start('parts', 8)", "type('mine', 0, 'Ask the baker')", 'join()', "press('new above')"],
+  joinBehindStop: ["start('plain', 3)", 'join()', 'stop()'],
   launch: ['launch()'],
   awayReading: ["start('plain', 8)", "view('tasks')", "arrive('new')", "view('office')"],
   awayTyping: ["start('plain', 8)", "type('mine', -1, 'Ask the baker')", "view('tasks')", "arrive('new')", "view('office')"]

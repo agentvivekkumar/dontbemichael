@@ -64,3 +64,24 @@ test('every background check caller logs the timeout through hiddenFailReason (i
     assert.match(src, /hiddenFailReason\(result\)/, f);
   }
 });
+
+test('how far a timed out answer got is read off the screen in fixed words (issue 896)', () => {
+  // Value: protects=the words a report carries; fails_when=Claude's status line reads as an answer, or a word is refused by the schema; why_new=issue 896; seam=none; no_claim=every Claude Code version's screen
+  const { screenReached } = loadTs('src/main/screenAnswer.ts');
+  assert.equal(screenReached(['> question', '', '\u23fa The job: books']), 'writing');
+  assert.equal(screenReached(['> question', '\u25cf The job: books']), 'writing', 'the mark on Windows');
+  assert.equal(screenReached(['\u2733 Orchestrating\u2026 (12s \u00b7 \u2193 31 tokens)', '\u25cf high \u00b7 /effort']), 'working');
+  assert.equal(screenReached(['\u276f question', '  \u25cf high \u00b7 /effort']), 'nothing');
+  assert.equal(screenReached([]), 'nothing');
+  // The question shown back is ours, whatever marks it holds.
+  const asked = 'Rewrite this:\n\u25cf Books the travel\n* and hotels\u2026\n\u23fa Sends the plan';
+  assert.equal(screenReached(['\u276f Rewrite this:', '  \u25cf Books the travel', '  * and hotels\u2026', '  \u23fa Sends the plan'], asked), 'nothing');
+  assert.equal(screenReached(['\u276f Rewrite this:', '  \u25cf Books the travel', '\u23fa {'], asked), 'writing');
+  for (const kind of ['hidden-call-failed', 'trust-check-failed']) {
+    for (const reached of R.ANSWER_REACHED) assert.deepEqual(R.cleanContext(kind, { reached }), { reached });
+    for (const paused of R.PAUSED) assert.deepEqual(R.cleanContext(kind, { paused }), { paused });
+    assert.deepEqual(R.cleanContext(kind, { reached: 'The job', paused: '7012' }), {});
+  }
+  assert.deepEqual([0, 4999, 5000, 29_999, 30_000].map(R.pausedBucket), ['no', 'no', '5-30s', '5-30s', 'over-30s']);
+  assert.deepEqual(R.hiddenFailContext({ ok: false, exitContext: { launch: 'exe', drew: 'under-5s', reached: 'working', paused: 'no' } }), { launch: 'exe', drew: 'under-5s', reached: 'working', paused: 'no' });
+});

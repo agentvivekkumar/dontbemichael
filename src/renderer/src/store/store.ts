@@ -27,7 +27,7 @@ import { renamePatches, swapName } from '@shared/hireTemplates';
 import type { OntologyDecision } from '@shared/ontology';
 import type { Handoff, JobChangeEntry, JobVersion, PlainWords } from '@shared/jobChange';
 import { canOpen } from '../shell/closingFloor';
-import { cardFileClosedPatch, cardFileShownPatch, fileClosedPatch, fileShownPatch, wideCardStays, type CenterClaim, type WideCard } from '../shell/wideCenter';
+import { cardFileClosedPatch, cardFileShownPatch, centerOf, fileClosedPatch, fileShownPatch, storedWide, viewChangedPatch, wideCardStays, type Aside, type CenterClaim, type CenterState, type WideCard } from '../shell/wideCenter';
 import { closeTab, openTab, retitleTab, type FileTab, type FixedView } from './fileTabs';
 import { afterLeave, attemptLeave } from './leaveGuard';
 import type { StoppedMember } from '@shared/agentExit';
@@ -220,7 +220,8 @@ export interface QueuedMessage {
   compactUsed?: number;
 }
 
-export type SidebarTab = 'profile' | 'capabilities' | 'terminal' | 'messages' | 'memory';
+/** 'files' is an employee's alone (components/SidebarTabs.tsx). */
+export type SidebarTab = 'profile' | 'capabilities' | 'terminal' | 'messages' | 'memory' | 'files';
 
 /** Lifecycle of the god agent ("Michael") bootstrap on launch.
  *  'booting' until his PTY is confirmed live, then 'ready' (or 'failed' if the
@@ -285,36 +286,31 @@ interface State {
   /** The fixed view the owner was on, to go back to when the last file tab closes. */
   lastFixedView: FixedView;
   sidebarWidth: number;
-  /** The person's or Michael's panel opens wide, centered over the office
-   *  (wide panel WD6): the owner's choice, remembered on this computer, never
-   *  set by the window's size. The Needs you board ignores it (WD1). */
-  panelWide: boolean;
-  setPanelWide: (on: boolean) => void;
-  /** Michael's chat opens wide in the center (design review 2026-10-17,
-   *  1A): its own choice, remembered on this computer, set only by its Open
-   *  wide button (7A). */
-  dockWide: boolean;
-  setDockWide: (on: boolean) => void;
-  /** Esc sent Michael's wide chat back to the side for now (6B); cleared on close. */
-  dockSideForNow: boolean;
-  setDockSideForNow: (on: boolean) => void;
-  /** A file shown while Michael's chat was wide sent it to the side, so closing the
-   *  file brings it back (open-file-from-wide-dock.md, decision 2). */
-  dockAsideForFile: boolean;
+  /** People, Edit and the conversation with Michael open wide in the center:
+   *  the owner's one choice for all of them, remembered on this computer and
+   *  set only by the Open wide button (open-wide-everywhere.md, D2). */
+  openWide: boolean;
+  setOpenWide: (on: boolean, who: 'dock' | 'column') => void;
+  /** Sent to the side for now (Esc, a file, another view); the choice stays,
+   *  and the next thing the owner opens is wide again. */
+  sideForNow: boolean;
+  setSideForNow: () => void;
+  /** A file or another view moved it, so leaving that brings it back. */
+  aside: Aside;
   /** The file that just took the center from Michael's wide chat, for its view to
    *  focus its title and say it opened (decision 3). */
   fileOpened: { id: string; seq: number } | null;
   /** The view has focused and announced it: going back to that tab later
    *  says nothing again (decision 3, only when the file takes the center). */
   clearFileOpened: () => void;
-  /** Who opened last, Michael's chat or the right column: that one takes the center
-   *  (8A, shell/wideCenter.ts). Never remembered. */
+  /** Who opened last, Michael's chat or the right column: that one takes the
+   *  center (shell/wideCenter.ts). Never remembered. */
   centerClaim: CenterClaim;
   /** A long Needs you card open wide in the center (needs-you-card-wide.md):
    *  set only by its Open wide button, never remembered (3A). */
   wideCard: WideCard | null;
-  /** `back`: the owner sent it back (Back to the side, the row, Esc, the
-   *  strip), so it opens in the column with focus on it (M7). */
+  /** `back`: the owner sent it back (Back to the side, Esc, the Needs you
+   *  button), so it opens in the column with focus on it (M7). */
   setWideCard: (key: string | null, opts?: { back?: boolean }) => void;
   /** The last card the owner sent back by hand, for its slot to focus it. */
   wideCardBack: { key: string; seq: number } | null;
@@ -555,8 +551,7 @@ function personTab(tab: SidebarTab): { sidebarTab: SidebarTab } {
   try { window.localStorage.setItem(LS_SIDEBAR_TAB, tab); } catch { /* noop */ }
   return { sidebarTab: tab };
 }
-const LS_PANEL_WIDE = 'cth.panelWide';
-const LS_DOCK_WIDE = 'cth.dockWide';
+const LS_OPEN_WIDE = 'cth.openWide';
 const LS_AGENTS = 'cth.agents';
 const LS_ARCHIVED = 'cth.archivedAgents';
 const LS_RESTORABLE = 'cth.restorableAgents';
@@ -981,11 +976,8 @@ const initialSidebarWidth = (() => {
   } catch { /* noop */ }
   return 420;
 })();
-const initialPanelWide = (() => {
-  try { return window.localStorage.getItem(LS_PANEL_WIDE) === '1'; } catch { return false; }
-})();
-const initialDockWide = (() => {
-  try { return window.localStorage.getItem(LS_DOCK_WIDE) === '1'; } catch { return false; }
+const initialOpenWide = (() => {
+  try { return storedWide((key) => window.localStorage.getItem(key)); } catch { return false; }
 })();
 const initialSidebarTab: SidebarTab = (() => {
   try {
@@ -1031,13 +1023,20 @@ function newQueuedId(): string {
   return `q-${Date.now()}-${queuedSeq}`;
 }
 
-/** The store's part of a file taking the center from Michael's wide chat: Michael's chat to
- *  the side, and the file named so its view focuses and says it opened. */
-function fileTakesCenter(s: { dockOpen: boolean; dockWide: boolean; dockSideForNow: boolean; fileOpened: { seq: number } | null; wideCard: WideCard | null }, id: string): Partial<Pick<State, 'dockSideForNow' | 'dockAsideForFile' | 'fileOpened' | 'wideCard'>> {
+/** The store's part of a file taking the center from something wide: that goes
+ *  to the side, and the file is named so its view focuses and says it opened. */
+function fileTakesCenter(s: CenterState & { fileOpened: { seq: number } | null }, id: string): Partial<Pick<State, 'sideForNow' | 'aside' | 'fileOpened' | 'wideCard'>> {
   // A wide Needs you card goes to the side for now too (needs-you-card-wide.md, M6).
   const card = cardFileShownPatch(s.wideCard) ?? {};
-  const patch = fileShownPatch(s);
+  // And so does what waits behind that card, or it would cover the file.
+  const patch = fileShownPatch({ ...s, ...card });
   return patch ? { ...patch, ...card, fileOpened: { id, seq: (s.fileOpened?.seq ?? 0) + 1 } } : card;
+}
+
+/** Opening a person: the column's, and wide again when it was not this
+ *  person's panel already (a panel the owner sent to the side stays there). */
+function personOpens(s: { rightColumn: RightColumn; selectedId: string | null }, id: string | null): Partial<Pick<State, 'centerClaim' | 'columnMinimized' | 'sideForNow' | 'aside'>> {
+  return { centerClaim: 'column', columnMinimized: false, ...(s.rightColumn !== 'person' || s.selectedId !== id ? { sideForNow: false, aside: null } : {}) };
 }
 
 export const useStore = create<State>((set, get) => ({
@@ -1054,12 +1053,12 @@ export const useStore = create<State>((set, get) => ({
   openAgentProfile: (agentId) => { attemptLeave({ selectedId: agentId, rightColumn: 'person' }, () => set((s) => {
     const seq = (s.ccTabRequest?.seq ?? 0) + 1;
     persistAgents(s.agents, agentId);
-    return { selectedId: agentId, ccTabRequest: { tab: 'profile', seq }, ...personTab('profile'), rightColumn: 'person' as const, centerClaim: 'column' as const, columnMinimized: false, ...officeView(s.floorView) };
+    return { selectedId: agentId, ccTabRequest: { tab: 'profile', seq }, ...personTab('profile'), rightColumn: 'person' as const, ...personOpens(s, agentId), ...officeView(s.floorView) };
   })); },
   openAgentWork: (agentId) => { attemptLeave({ selectedId: agentId, rightColumn: 'person' }, () => set((s) => {
     const seq = (s.ccTabRequest?.seq ?? 0) + 1;
     persistAgents(s.agents, agentId);
-    return { selectedId: agentId, ccTabRequest: { tab: 'terminal', seq }, ...personTab('terminal'), rightColumn: 'person' as const, centerClaim: 'column' as const, columnMinimized: false, ...officeView(s.floorView) };
+    return { selectedId: agentId, ccTabRequest: { tab: 'terminal', seq }, ...personTab('terminal'), rightColumn: 'person' as const, ...personOpens(s, agentId), ...officeView(s.floorView) };
   })); },
   openAgentAccess: (agentId, section) => { attemptLeave({ selectedId: agentId, rightColumn: 'person' }, () => set((s) => {
     const seq = (s.ccTabRequest?.seq ?? 0) + 1;
@@ -1069,7 +1068,7 @@ export const useStore = create<State>((set, get) => ({
       ccTabRequest: { tab: 'capabilities', seq },
       ...personTab('capabilities'),
       accessRequest: { agentId, ...(section ? { section } : {}), seq: (s.accessRequest?.seq ?? 0) + 1 },
-      rightColumn: 'person' as const, centerClaim: 'column' as const, columnMinimized: false, ...officeView(s.floorView)
+      rightColumn: 'person' as const, ...personOpens(s, agentId), ...officeView(s.floorView)
     };
   })); },
   accessRequest: null,
@@ -1085,7 +1084,7 @@ export const useStore = create<State>((set, get) => ({
       ...personTab('memory'),
       memoryFocusRequest: { agentId, seq },
       rightColumn: 'person' as const,
-      centerClaim: 'column' as const, columnMinimized: false,
+      ...personOpens(s, selectedId),
       ...officeView(s.floorView)
     };
   })); },
@@ -1099,7 +1098,7 @@ export const useStore = create<State>((set, get) => ({
         ? { rightColumn: 'board' as const, centerClaim: 'column' as const, columnMinimized: false, ...officeView(s.floorView) }
         : s.selectedId && !canOpen(s.selectedId, s.goneHome)
           ? {}
-          : { ccTabRequest: { tab, seq: (s.ccTabRequest?.seq ?? 0) + 1 }, rightColumn: 'person' as const, centerClaim: 'column' as const, columnMinimized: false, ...officeView(s.floorView) }));
+          : { ccTabRequest: { tab, seq: (s.ccTabRequest?.seq ?? 0) + 1 }, rightColumn: 'person' as const, ...personOpens(s, s.selectedId), ...officeView(s.floorView) }));
   },
   missions: [],
   missionsStatus: 'loading',
@@ -1134,23 +1133,19 @@ export const useStore = create<State>((set, get) => ({
   activeFileTab: null,
   lastFixedView: initialFloorView === 'tasks' || initialFloorView === 'graph' || initialFloorView === 'pulse' ? initialFloorView : 'office',
   sidebarWidth: initialSidebarWidth,
-  panelWide: initialPanelWide,
-  setPanelWide: (on) => {
-    try { window.localStorage.setItem(LS_PANEL_WIDE, on ? '1' : '0'); } catch { /* noop */ }
-    set(on ? { panelWide: on, centerClaim: 'column', columnMinimized: false, wideCard: null } : { panelWide: on });
+  openWide: initialOpenWide,
+  // `who`: whose header button it was, so that one takes the center.
+  setOpenWide: (on, who) => {
+    try { window.localStorage.setItem(LS_OPEN_WIDE, on ? '1' : '0'); } catch { /* noop */ }
+    set(on
+      ? { openWide: on, sideForNow: false, aside: null, centerClaim: who, columnMinimized: false, wideCard: null }
+      : { openWide: on, sideForNow: false, aside: null });
   },
-  dockWide: initialDockWide,
-  setDockWide: (on) => {
-    try { window.localStorage.setItem(LS_DOCK_WIDE, on ? '1' : '0'); } catch { /* noop */ }
-    // Michael's wide chat opened last takes the center from a wide card (8A, E2).
-    if (on) set({ wideCard: null });
-    set(on ? { dockWide: on, dockSideForNow: false, dockAsideForFile: false, centerClaim: 'dock' } : { dockWide: on, dockSideForNow: false, dockAsideForFile: false });
-  },
-  dockSideForNow: false,
-  dockAsideForFile: false,
+  sideForNow: false,
+  setSideForNow: () => set({ sideForNow: true, aside: null }),
+  aside: null,
   fileOpened: null,
   clearFileOpened: () => set({ fileOpened: null }),
-  setDockSideForNow: (on) => set({ dockSideForNow: on }),
   centerClaim: null,
   wideCard: null,
   setWideCard: (key, opts) => set((s) => ({
@@ -1193,7 +1188,7 @@ export const useStore = create<State>((set, get) => ({
   select: (id) => { attemptLeave(canOpen(id, get().goneHome) ? { selectedId: id, rightColumn: 'person' } : null, () => set((s) => {
     if (!canOpen(id, s.goneHome)) return {};
     persistAgents(s.agents, id);
-    return { selectedId: id, ccTabRequest: null, memoryFocusRequest: null, rightColumn: 'person', centerClaim: 'column', columnMinimized: false, ...officeView(s.floorView) };
+    return { selectedId: id, ccTabRequest: null, memoryFocusRequest: null, rightColumn: 'person', ...personOpens(s, id), ...officeView(s.floorView) };
   })); },
   goneHome: [],
   officeClosing: false,
@@ -1201,14 +1196,18 @@ export const useStore = create<State>((set, get) => ({
   rightColumn: 'closed',
   columnMinimized: false,
   setColumnMinimized: (on) => set({ columnMinimized: on }),
-  setRightColumn: (column, opts) => { attemptLeave({ selectedId: get().selectedId, rightColumn: column }, () => set(
-    column !== 'closed' && opts?.claim !== false ? { rightColumn: column, centerClaim: 'column', columnMinimized: false }
+  setRightColumn: (column, opts) => { attemptLeave({ selectedId: get().selectedId, rightColumn: column }, () => set((s) =>
+    column === 'person' && opts?.claim !== false ? { rightColumn: column, ...personOpens(s, s.selectedId) }
+      : column === 'board' && opts?.claim !== false ? { rightColumn: column, centerClaim: 'column', columnMinimized: false }
       // A closed column opens again full size (needs-you-minimize.md).
       : column === 'closed' ? { rightColumn: column, columnMinimized: false } : { rightColumn: column }
   )); },
   openNeedsYou: (opts) => { attemptLeave({ selectedId: get().selectedId, rightColumn: 'board' }, () => set((s) => ({
     rightColumn: 'board',
+    // Whatever is wide goes to the side, so the column shows: the claim does it
+    // for Michael's conversation, and a wide card goes back to its place.
     centerClaim: 'column', columnMinimized: false,
+    wideCard: null, wideCardBack: s.wideCard ? { key: s.wideCard.key, seq: (s.wideCardBack?.seq ?? 0) + 1 } : s.wideCardBack,
     ...officeView(s.floorView),
     needsYouFocus: { seq: (s.needsYouFocus?.seq ?? 0) + 1, ...(opts?.taskId ? { taskId: opts.taskId } : {}), ...(opts?.focus ? { focus: opts.focus } : {}) }
   }))); },
@@ -1458,13 +1457,15 @@ export const useStore = create<State>((set, get) => ({
   dockFocus: undefined,
   dockNavigation: 0,
   // Opening Michael's chat takes the center (8A); closing ends Esc's "for now" (7A).
-  setDock: (open, focus) => {
-    // Michael's wide chat opened last takes the center from a wide card (E2).
-    if (open && get().dockWide && get().wideCard) set({ wideCard: null });
-    set((s) => open
-    ? { dockOpen: true, dockFocus: focus, centerClaim: 'dock', dockNavigation: s.dockNavigation + 1 }
-    : { dockOpen: false, dockFocus: undefined, dockSideForNow: false, dockAsideForFile: false, dockNavigation: s.dockNavigation + 1 });
-  },
+  setDock: (open, focus) => set((s) => {
+    if (!open) return { dockOpen: false, dockFocus: undefined, dockNavigation: s.dockNavigation + 1 };
+    const opened = { dockOpen: true, dockFocus: focus, dockNavigation: s.dockNavigation + 1 };
+    // Open at the side already (the owner put it there, or opened Needs you):
+    // a message sent or a notification leaves it there.
+    if (s.dockOpen && !centerOf(s)) return opened;
+    // Opened last, it takes the center, from a wide card too (E2).
+    return { ...opened, centerClaim: 'dock', sideForNow: false, aside: null, ...(s.openWide ? { wideCard: null } : {}) };
+  }),
   enqueueMessage: (agentId, text, meta) =>
     set((s) => {
       const trimmed = text.trim();
@@ -1582,14 +1583,14 @@ export const useStore = create<State>((set, get) => ({
     // fixed view (open-file-tab.md, R4).
     if (view === 'file' || view === 'case-study' || view === 'dictionary') { set({ floorView: view }); return; }
     try { window.localStorage.setItem(LS_FLOOR_VIEW, view); } catch { /* per-Mac nicety only */ }
-    // Another view chosen over the file: Michael's chat stays at the side (decision 2).
+    // Another view chosen over the file: what it moved stays at the side (decision 2).
     // A wide card a file moved goes back too: another view has no card (wideCardStays, M6).
-    set({ floorView: view, lastFixedView: view, dockAsideForFile: false });
+    set((s) => ({ floorView: view, lastFixedView: view, aside: s.aside === 'file' ? null : s.aside }));
   },
   // A file opened from Task detail would land behind that dialog, so the
   // dialog closes and the owner sees the file.
-  // A file shown while Michael's chat is wide takes the center, Michael's chat to the side
-  // for now (open-file-from-wide-dock.md, rule 8A for files).
+  // A file shown while a panel or Michael's chat is wide takes the center, and
+  // that goes to the side for now (open-file-from-wide-dock.md).
   openFileTab: (tab) => set((s) => ({ ...openTab(s, { ...tab, openedAt: Date.now() }), floorView: 'file', taskDetailId: null, ...fileTakesCenter(s, tab.id) })),
   selectFileTab: (id) => set((s) => (s.fileTabs.some((f) => f.id === id) ? { activeFileTab: id, floorView: 'file', ...fileTakesCenter(s, id) } : {})),
   retitleFileTab: (id, title) => set((s) => retitleTab(s, id, title)),
@@ -1619,6 +1620,13 @@ export const useStore = create<State>((set, get) => ({
 // every action that does that is covered (needs-you-card-wide.md, E2).
 useStore.subscribe((s) => {
   if (s.wideCard && !wideCardStays(s)) useStore.setState({ wideCard: null });
+});
+
+// Another view picked while the conversation is wide shows that view, and the
+// office brings the conversation back (open-wide-everywhere.md, States).
+useStore.subscribe((s, before) => {
+  const patch = viewChangedPatch(before, s);
+  if (patch) useStore.setState(patch);
 });
 
 export function selectedAgent(s: State): Agent | undefined {

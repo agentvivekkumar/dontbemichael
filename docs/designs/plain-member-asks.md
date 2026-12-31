@@ -119,6 +119,25 @@ How a command is read (P5):
 - A command no part of which matches runs, even when parts can't be read. Python or Node code that
   deletes files, a script or SQL file run by name, a `WHERE` that matches everything, and a shell alias are not seen, and FEATURES.md says so. This is a courtesy net over the walls, not a wall.
 
+### 1b. Files it just made (owner, 2026-12-31)
+
+A member clearing out several files it made itself minutes before no longer asks. Seen live: Nick's
+first test run crashed, and clearing its 17 result files made a card. The owner: "Yes, change it".
+
+The proof is time (`src/main/madeFiles.ts`). The app notes when each member's commands and saves
+ran. The command runs without a card only when all of this holds:
+- all it loses is several files (`many`), in folders it names, with nothing in it that can reach
+  outside them (`deletesOnlyIn` in `lossList.ts`);
+- the folder, and everything in it at any depth, came to be while one of this member's own commands
+  ran in the last 2 hours, and no file was changed outside them;
+- no other member's command ran at those moments, nothing was moved or linked in, and it is not a
+  folder where the app puts files (From teammates, attachments).
+
+Anything else asks as before: deleting a whole folder, unsaved git changes, PowerShell, a file the
+owner added or edited, and everything after a restart, since the notes are kept in memory. Counted
+as `member-asked` with outcome `own-files`. Not seen: a file the owner changes in that same new
+folder at the very moment the member's own command runs.
+
 ### 2. Where it is checked
 
 - **Before every shell command** (`PreToolUse` in `hooks.ts`, after the existing refusals and before

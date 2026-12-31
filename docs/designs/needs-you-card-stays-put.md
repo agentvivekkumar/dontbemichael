@@ -45,6 +45,9 @@ REALITY: `WideGone` already tells the owner why a wide card left and keeps the w
 | A new card pushes the open one down | The open card keeps its place on screen |
 | A question taken back mid answer vanishes | It stays, says why and keeps the words |
 
+One exception (2026-12-29): someone asking to join the office. That card is first, never folds, and the board scrolls to it,
+unless the owner is typing in a card. Then nothing moves, and "N new above" goes to it.
+
 Unchanged: a card the owner folds by hand stays folded and nothing else opens; picking a department opens
 its newest card; the strip, the pill and the "for you" chips open the card they name.
 

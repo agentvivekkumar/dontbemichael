@@ -263,6 +263,59 @@ a question); a fixed note still unread when Research is turned off is removed wi
 to Michael, and none counts as waiting (owner, 2026-10-18 ship review). Research report:
 `reports/Message type stamping for trust layer.md`.
 
+## Files from Research (owner, 2026-12-31)
+
+A teammate needed two small public test projects. Research had read about them but could send
+only words, and no one can open its folder, so the work stopped. The app now carries the file.
+
+**Agent behavior, before and now**
+
+| Who | Before | Now |
+|---|---|---|
+| Teammates and Michael | Could get only words from Research | May ask Research for a public file itself, and ask before saying one could not be had |
+| Research | Attached no files | Downloads a public file when asked for it and answers with `"file"`: a path, a list, or the folder of an unpacked project. Never runs what it downloads |
+| The one who asked | | Finds a copy in From teammates, and is told where it is, that it came from the internet, and how many files were left out |
+| Michael | | Hears when a file's text reads like it steers an AI agent |
+
+**The rules** (`src/main/researchFiles.ts`)
+
+- It goes only with an answer that passed the trust layer, to the one who asked, or to Michael.
+  Files toward Research stay refused (D18).
+- The app reads it inside Research's desk only: never through a link, never a file with a second
+  name. Nobody gains access to Research's folders.
+- At most 300 files and 25 MB in one answer. Over that, nothing is copied and both are told why.
+- When only some of several files can go, the rest go. Research is told which did not and why, with
+  the answer's subject and who it was for; the one who asked is told how many.
+- Judged by contents and ending: PDF, Office, pictures, data and text pass. Programs, archives,
+  web pages, shell scripts and files with macros do not.
+- Code goes only to a member on Claude on a Mac, where commands reach no website. Windows has no
+  sandbox (#187) and other engines keep their own shell (D4), so there it is refused.
+- A file an AI agent obeys because of its name (CLAUDE.md, AGENTS.md and the like) and everything
+  hidden (`.claude`, `.mcp.json`, `.git`) never passes: Claude Code loads one by itself from any
+  folder it works in, which would turn a web page's words into instructions.
+- Nothing is rewritten, so test data stays exact. Copies are never executable and carry the
+  system's download mark. A project always lands in a new folder, never over an earlier copy.
+- Text that reads like it steers an agent is delivered as it is and told to Michael only, as for
+  an email attachment. Test data for checking AI agents often reads this way.
+
+**Reaching an office already running.** Claude Code saves the start instructions inside a
+conversation and a resumed one goes on with the saved copy, whatever it is started with (tried
+live, 2026-12-31). So Research, started with all of this, still answered that it attached no files.
+The "House rules changed" note now goes to Research too, as app upkeep with no paid check, and for
+every agent it also carries the new or reworded parts of its own start instructions
+(`src/shared/houseRulesNotice.ts`). Once per change; the first time an agent resumes with no
+record, it gets all of its instructions once.
+
+**After an outside review (2026-12-31).** A new file is checked to be where it should be before a
+byte is written, so a folder swapped for a link mid save gets nothing (mail attachments too). Files
+that a tool runs from (`package.json`, `pyproject.toml` and the like) count as code. A name written
+as one word is read for orders too. When a later file can't be saved, the earlier ones are taken
+back. Not changed: active content inside a PDF or Office file passes as it does by email.
+
+Known limits: on Windows Research's commands are refused, so there it can hand over only what its
+file tools can write (text). The steering check knows fixed phrases and looks at the first two
+million characters.
+
 ## The guard (superseded by the trust layer above)
 
 Every message addressed to the Research agent is checked before delivery.
@@ -619,7 +672,7 @@ Calibrated against `branding/DESIGN.md`: §2.3 every state has words, §2.4 only
 | D15 | Research's name | "Research" (superseded 2026-10-13: Pete, see "Its name") |
 | D16 | Notes across asks | Keeps its own notes, like any member |
 | D17 | Job text | The five lines below |
-| D18 | Attachments to Research | Not allowed; sent back to the sender |
+| D18 | Attachments to Research | Not allowed; sent back to the sender. Files from Research: see "Files from Research" |
 | D19 | Schedules on Research | None |
 | D20 | Card wording | Names the change first (below) |
 | D21 | Windows line | Names the risk (below) |

@@ -90,11 +90,9 @@ test('a wide email card keeps the owner\'s edits through every move and every wa
     assert.equal(s.quiet.wideKey, null, 'a card with nothing typed closes');
     assert.equal(s.quiet.note, 'Kelly took this back.');
 
-    assert.equal(s.row.inCenter, true);
-    assert.equal(s.row.row, 'Open wide: Kelly wants to send an emailBack to the side', 'the indigo row names the card where it was');
-    assert.equal(s.rowBack.wideKey, null, 'the row brings the card back');
-    assert.equal(s.rowBack.inColumn, true);
-    assert.equal(s.rowBack.row, null, 'and the row is gone');
+    assert.equal(s.pillBack.wideKey, null, 'the Needs you button sends the card back');
+    assert.equal(s.pillBack.inColumn, true);
+    assert.equal(s.pillBack.focusOnHead, true, 'with focus on its header');
 
     assert.equal(s.fileOpen.view, 'file');
     assert.equal(s.fileOpen.aside, true, 'a file opened while wide puts the card aside');

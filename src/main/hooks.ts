@@ -21,7 +21,7 @@ import { redactSecrets, SOLO_ENDED, SOLO_RULES, type HiveManager } from './hive'
 import type { HarnessConfig } from './config';
 import type { ControlRegistry } from './control';
 import type { CircuitBreaker } from './breaker';
-import { claudeProjectsRoot, inClaudeProjects, projectDir } from './transcript';
+import { claudeProjectsRoot, inClaudeProjects, projectDirs } from './transcript';
 import { copySavedResult, ownSavedResult, savedResultIn, savedResultNote } from './savedResults';
 import { privateRoot } from '../shared/agentPrivatePaths';
 import { HOOK_PATH_UNCHECKED, HOOK_SENDER_UNCHECKED, MAX_HOOK_FRAME_BYTES, TERMINAL_PROMPT_TYPES, batchToolUseIds, isTerminalPrompt, validateHookEvent } from '../shared/hookEvents';
@@ -117,8 +117,9 @@ import { cleanGitHubCapability, githubAccess, githubContext, githubToolName, isG
 import type { GitHubHeldStore } from './githubConnector';
 import type { AskedCall, MemberAskStore } from './memberAsks';
 import * as nodePath from 'node:path';
-import { HELD_TEXT, NEVER_HELD_TOOLS, allowAnswer, denyAnswer, storeFailText, type PermissionAnswer } from '../shared/memberAsks';
-import { SHELL_TOOLS, inside as insidePath, lossOf, type LossPlaces, type LossReading } from '../shared/lossList';
+import { HELD_TEXT, NEVER_HELD_TOOLS, allowAnswer, denyAnswer, elsewhereText, storeFailText, type PermissionAnswer } from '../shared/memberAsks';
+import { MadeFiles } from './madeFiles';
+import { SHELL_TOOLS, deletesOnlyIn, inside as insidePath, losesTheSameAnywhere, lossOf, type LossPlaces, type LossReading } from '../shared/lossList';
 import { accessLine, unheldMailboxesLine, agentAccessSummary, whatsappLineDelivery, whatsappSetupLine, type WhatsAppLineDelivered } from '../shared/agentAccess';
 import { MAIL_TOOL_OPS, mailAccess } from '../shared/mailboxes';
 import { WHATSAPP_TOOL_OPS, whatsappAccess } from '../shared/whatsapp';
@@ -849,7 +850,7 @@ export class HookServer {
     }
     // The owner's yes to a loss is used up by a call that ran, and given back
     // by one another check refused (docs/designs/plain-member-asks.md, 2).
-    if (event === 'PostToolUse' || event === 'PostToolUseFailure') this.memberAsks?.callEnded(p.tool_use_id);
+    if (event === 'PostToolUse' || event === 'PostToolUseFailure') { this.memberAsks?.callEnded(p.tool_use_id); this.made.ended(p.tool_use_id); }
     if (event === 'PostToolBatch') this.memberAsks?.batchEnded(batchToolUseIds(p.tool_calls));
 
     // Mailboxes added in Settings (md-mail): the agent's Capabilities for the
@@ -1071,6 +1072,11 @@ export class HookServer {
         this.emitRefused(agentId, event, p);
         return mcpDeny(held);
       }
+    }
+    // When each member's commands and saves ran, so it can clear out what it just made.
+    if (event === 'PreToolUse' && agentId && (SHELL_TOOLS.has(toolName) || FOLDER_WRITE_TOOLS.has(toolName))) {
+      const i = (p.tool_input ?? {}) as { command?: unknown; file_path?: unknown };
+      this.made.started(agentId, p.tool_use_id, i.command ?? i.file_path);
     }
 
     // Memory pays off only if it's used (owner, 2026-09-25): record each time an
@@ -1425,6 +1431,25 @@ export class HookServer {
     return r;
   }
 
+  /** Whether a call does the same from any folder: a connector, or a command that names all it would lose. */
+  private sameAnywhere(agentId: string, tool: string, command: unknown): boolean {
+    if (isMcpCall(tool)) return true;
+    try { return SHELL_TOOLS.has(tool) && typeof command === 'string' && losesTheSameAnywhere(command, this.lossPlaces(agentId), tool); } catch { return false; }
+  }
+
+  readonly made = new MadeFiles();
+
+  /** Whether all a command deletes is files this member made itself just now
+   *  (owner, 2026-12-31): then it loses nothing of anyone's, and runs. */
+  private clearsOwn(agentId: string, tool: string, command: unknown, cwd: string): boolean {
+    if (tool !== 'Bash' || typeof command !== 'string') return false;
+    let folders: string[] | null = null;
+    try { folders = deletesOnlyIn(command, cwd, this.lossPlaces(agentId)); } catch { /* asks */ }
+    if (!folders?.length || !folders.every((f) => this.made.madeAll(agentId, f, command))) return false;
+    try { this.hive.appendLog({ kind: 'member-asked', agentId, tool: toolKind(tool), outcome: 'own-files' }); } catch { /* best effort */ }
+    return true;
+  }
+
   private noteUnread(agentId: string): void {
     try { this.hive.appendLog({ kind: 'loss-unread', agentId }); } catch { /* best effort */ }
   }
@@ -1435,19 +1460,22 @@ export class HookServer {
     if (!store) return null;
     const tool = p.tool_name ?? '';
     const cwd = typeof p.cwd === 'string' ? p.cwd : '';
-    const r = this.readLoss(agentId, tool, (p.tool_input as { command?: unknown } | undefined)?.command, cwd);
+    const command = (p.tool_input as { command?: unknown } | undefined)?.command;
+    const r = this.readLoss(agentId, tool, command, cwd);
     if (!r.losses.length) {
       if (r.unread) this.noteUnread(agentId);
       return null;
     }
-    return this.holdCall({ agentId, tool, input: p.tool_input, cwd, losses: r.losses, useId: p.tool_use_id });
+    if (this.clearsOwn(agentId, tool, command, cwd)) return null;
+    return this.holdCall({ agentId, tool, input: p.tool_input, cwd, losses: r.losses, anywhere: this.sameAnywhere(agentId, tool, command), useId: p.tool_use_id });
   }
 
   /** Runs on the owner's yes (null), or holds it on a card. A store that can't
    *  save refuses: never a run by accident. */
   private holdCall(call: AskedCall): string | null {
     try {
-      return this.memberAsks!.answer(call).kind === 'allow' ? null : HELD_TEXT;
+      const v = this.memberAsks!.answer(call);
+      return v.kind === 'allow' ? null : v.kind === 'elsewhere' ? elsewhereText(v.cwd, call.cwd) : HELD_TEXT;
     } catch (e) {
       try { this.hive.appendLog({ kind: 'member-ask-failed', agentId: call.agentId, reason: 'store-unsaved' }); } catch { /* best effort */ }
       try { this.onAskFailed?.(call.agentId); } catch { /* the member is still refused */ }
@@ -1491,8 +1519,8 @@ export class HookServer {
     const i = (input ?? {}) as { command?: unknown; dangerouslyDisableSandbox?: unknown };
     const shell = SHELL_TOOLS.has(tool);
     const losses = shell ? this.readLoss(agentId, tool, i.command, cwd).losses : [];
-    if (shell && !losses.length && i.dangerouslyDisableSandbox !== true) return this.ranUnasked(agentId, tool);
-    const call: AskedCall = { agentId, tool, input, cwd, losses };
+    if (shell && i.dangerouslyDisableSandbox !== true && (!losses.length || this.clearsOwn(agentId, tool, i.command, cwd))) return this.ranUnasked(agentId, tool);
+    const call: AskedCall = { agentId, tool, input, cwd, losses, anywhere: this.sameAnywhere(agentId, tool, i.command) };
     if (losses.length && store.hasPassed(call)) return allowAnswer();
     const held = this.holdCall(call);
     return held ? denyAnswer(held) : allowAnswer();
@@ -1828,7 +1856,7 @@ export class HookServer {
     // web text; that one is Claude Code's to write, not Research's tools'
     // (red team, third ship).
     const researchOwn = [hiveRoot ? join(hiveRoot, 'agents', RESEARCH_ID) : '', home ? join(home, RESEARCH_DESK_DIR) : ''].filter(Boolean);
-    const researchWall = [...researchOwn, home ? projectDir(join(home, RESEARCH_DESK_DIR)) : ''].filter(Boolean);
+    const researchWall = [...researchOwn, ...(home ? projectDirs(join(home, RESEARCH_DESK_DIR)) : [])].filter(Boolean);
     // Where Research's file tools may write: what its shell may (hive.ts
     // researchShellWrite), never the top of its folder.
     const researchWrite = [...(hiveRoot ? ['inbox', 'outbox', 'memory'].map((d) => join(hiveRoot, 'agents', RESEARCH_ID, d)) : []), home ? join(home, RESEARCH_DESK_DIR) : ''].filter(Boolean);

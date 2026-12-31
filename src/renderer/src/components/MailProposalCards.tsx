@@ -7,7 +7,7 @@ import { useHarnessConfig } from '@/hooks/useHarnessConfig';
 import { AgentAvatar } from './AgentAvatar';
 import type { MemberLook } from './askMeFilter';
 import { DeptTag } from './MemberDept';
-import { ALWAYS_OPEN, FoldBody, FoldHeader, WideMeta, foldActionsStyle, foldCardClass, foldCardStyle, type FoldControl } from './AskCardFold';
+import { ALWAYS_OPEN, CardPart, CardSide, FoldBody, FoldHeader, foldCardClass, foldCardStyle, wideLine, type FoldControl } from './AskCardFold';
 import { WideGone, WideSlot, useGoneLine, useKeepWide } from '@/shell/wideCard';
 import { goneReason } from '@/shell/wideCenter';
 import { GrowingTextarea } from './GrowingTextarea';
@@ -22,6 +22,7 @@ import { readStoredParts } from '@shared/replyParts';
 import { sizeWords } from './EmailTabView';
 import { useResolvedGodName } from '@/hooks/useResolvedGodName';
 import { WhatsAppSuggestionCard } from './WhatsAppSuggestionCard';
+import { EMPLOYEE, refusalWords } from '@/shell/employee';
 
 /** Rows shown before "Show all" on a card with many files or people. */
 const FILES_SHOWN = 5;
@@ -67,6 +68,7 @@ const field: CSSProperties = {
 };
 const label: CSSProperties = { fontSize: 11, fontWeight: 600, color: 'var(--cth-ink-3)' };
 const meta: CSSProperties = { fontSize: 11.5, lineHeight: '16px', color: 'var(--cth-ink-2)', overflowWrap: 'anywhere' };
+const metaWide: CSSProperties = { ...meta, fontSize: 13, lineHeight: '20px' };
 
 const LEFT_OUT_SHOWN = 3;
 /** The first few people by name, "Sam Lee, Kim Roy and 4 more". */
@@ -153,7 +155,10 @@ function ProposalCard({ p, all, refresh, look: lk, hide, fold: f, gone = false }
   // Open wide (needs-you-card-wide.md): the reading layout, and when the card
   // left the board meanwhile, why, with the owner's text to copy (2A).
   const wide = !!f.wide?.on;
-  const edited = subject !== p.subject || body !== p.body || !!note.trim() || !!whyNot.trim();
+  // People and files taken off, and the offer ticked or reworded, count as much
+  // as typed words.
+  const edited = subject !== p.subject || body !== p.body || !!note.trim() || !!whyNot.trim()
+    || keptPeople.length < people.length || kept.length < files.length || standOn || kind !== (p.offerStanding ?? '');
   const goneLine = useGoneLine(gone, edited,
     async () => goneReason(await window.cth.mailProposalState(p.id)),
     (r) => (r === 'answered' ? t('askMe.wideGoneAnswered', { godName }) : t('askMe.wideGoneTook', { name })));
@@ -195,18 +200,21 @@ function ProposalCard({ p, all, refresh, look: lk, hide, fold: f, gone = false }
       data-askme-hidden={hide || undefined}
       data-mail-card
       className={foldCardClass(f.open, wide)}
-      style={foldCardStyle(f.open, hide, wide)}
+      style={foldCardStyle(f.open, hide, wide, true)}
     >
       {/* Folded: who it goes to and the subject as it stands (owner, 2026-11-05). */}
-      <FoldHeader open={f.open} toggle={f.toggle} wide={f.wide} summary={<>{toWords}<br />{subject}{kept.length > 0 && <><br />{t('askMe.mailFilesCount', { count: kept.length })}</>}</>} title={
-        <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap', fontSize: wide ? 14 : 12.5, fontWeight: 600, lineHeight: wide ? '20px' : '17px', color: 'var(--cth-ink)' }}>
-          <AgentAvatar id={p.agentId} name={name} size={wide ? 20 : 17} />
-          <span>{title}{!wide && <DeptTag dept={lk?.dept} />}</span>
-          {wide && <WideMeta who={name} dept={lk?.dept} at={p.createdAt} />}
+      <FoldHeader open={f.open} toggle={f.toggle} wide={f.wide} sides head={{ photo: <AgentAvatar id={p.agentId} name={name} size={28} />, title, line: wideLine(name, lk?.dept, p.createdAt) }} summary={<>{toWords}<br />{subject}{kept.length > 0 && <><br />{t('askMe.mailFilesCount', { count: kept.length })}</>}</>} title={
+        <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap', fontSize: 12.5, fontWeight: 600, lineHeight: '17px', color: 'var(--cth-ink)' }}>
+          <AgentAvatar id={p.agentId} name={name} size={17} />
+          <span>{title}<DeptTag dept={lk?.dept} /></span>
         </div>
       } />
-      <FoldBody open={f.open} pin={f.pin} wide={wide}>
-      <div style={meta}>
+      <FoldBody open={f.open} pin={f.pin} wide={wide} sides>
+      {/* Wide, about it on the left and the message on the right
+          (open-wide-everywhere.md, D3); in the column, one list by part. */}
+      <CardSide side="read" wide={wide} label={t('askMe.sideAbout')}>
+      <CardPart n={0}>
+      <div style={wide ? metaWide : meta}>
         {/* Addresses isolated, so they read left to right inside an Arabic line. */}
         <div>{t('askMe.mailFrom', { from: isolate(from) })}</div>
         <div>{toWords}</div>
@@ -238,10 +246,8 @@ function ProposalCard({ p, all, refresh, look: lk, hide, fold: f, gone = false }
           </div>
         )}
       </div>
-      <label style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-        <span style={label}>{t('askMe.mailSubject')}</span>
-        <input className="cth-input" value={subject} onChange={(e) => setSubject(e.target.value)} disabled={busy} dir="auto" style={field} />
-      </label>
+      </CardPart>
+      <CardPart n={2}>
       {group && (
         <div data-mail-people style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
           <span style={{ ...label, display: 'flex', alignItems: 'center', gap: 5 }}>
@@ -295,7 +301,7 @@ function ProposalCard({ p, all, refresh, look: lk, hide, fold: f, gone = false }
       )}
       {/* What else leaves with it (eng review D2): the owner approves seeing it. */}
       {(p.forward || (p.attachFrom?.length ?? 0) > 0) && (
-        <div style={meta}>
+        <div style={wide ? metaWide : meta}>
           {p.forward && (forwarding ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
               {t('askMe.mailForwardsLead')}
@@ -344,7 +350,7 @@ function ProposalCard({ p, all, refresh, look: lk, hide, fold: f, gone = false }
                   </div>
                   {(st === 'gone' || st === 'failed') && (
                     <span role="status" style={{ paddingInlineStart: 20, fontSize: 11, lineHeight: '15px', color: 'var(--cth-ink-3)' }}>
-                      {t(st === 'gone' ? 'askMe.mailFileGone' : 'emailTab.attachmentFailed')}
+                      {refusalWords(`${p.id}/${i}`, t(st === 'gone' ? 'askMe.mailFileGone' : 'emailTab.attachmentFailed'), t)}
                     </span>
                   )}
                 </li>
@@ -365,6 +371,34 @@ function ProposalCard({ p, all, refresh, look: lk, hide, fold: f, gone = false }
           {t('askMe.mailFilesPutBack', { count: files.length - kept.length })}
         </button>
       )}
+      </CardPart>
+      <CardPart n={4}>
+      {/* The sender's asks, as the app's check found them, under the reply
+          they judge and above what it promises (D18, D19). */}
+      <ReplyAsks parts={readStoredParts(p.parts)} unchecked={p.partsUnchecked === true} edited={body !== p.body} heading={label} />
+      {/* What the email promises for later: each becomes a card Michael keeps
+          once it is sent (owner, 2026-11-27). */}
+      {(p.promises?.length ?? 0) > 0 && (
+        <div data-mail-promises style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+          <span style={{ ...label, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+            {t('askMe.mailPromises')}
+            <InfoTip text={t('askMe.mailPromisesTip', { name, manager: godName })} />
+          </span>
+          <ul style={{ margin: 0, paddingInlineStart: 16, display: 'flex', flexDirection: 'column', gap: 2, fontSize: 12.5, lineHeight: '18px', color: 'var(--cth-ink)' }}>
+            {p.promises!.map((line, i) => <li key={i} dir="auto">{line}</li>)}
+          </ul>
+        </div>
+      )}
+      </CardPart>
+      </CardSide>
+      <CardSide side="write" wide={wide} label={t('askMe.sideMessage')}>
+      <CardPart n={1}>
+      <label style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+        <span style={label}>{t('askMe.mailSubject')}</span>
+        <input className="cth-input" value={subject} onChange={(e) => setSubject(e.target.value)} disabled={busy} dir="auto" style={field} />
+      </label>
+      </CardPart>
+      <CardPart n={3}>
       <label style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
         <span style={label}>{t('askMe.mailBody')}</span>
         {/* Wide, the message grows with its text and the card scrolls as one (M2). */}
@@ -406,23 +440,10 @@ function ProposalCard({ p, all, refresh, look: lk, hide, fold: f, gone = false }
           )}
         </div>
       )}
-      {/* The sender's asks, as the app's check found them, under the reply
-          they judge and above what it promises (D18, D19). */}
-      <ReplyAsks parts={readStoredParts(p.parts)} unchecked={p.partsUnchecked === true} edited={body !== p.body} heading={label} />
-      {/* What the email promises for later: each becomes a card Michael keeps
-          once it is sent (owner, 2026-11-27). */}
-      {(p.promises?.length ?? 0) > 0 && (
-        <div data-mail-promises style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-          <span style={{ ...label, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-            {t('askMe.mailPromises')}
-            <InfoTip text={t('askMe.mailPromisesTip', { name, manager: godName })} />
-          </span>
-          <ul style={{ margin: 0, paddingInlineStart: 16, display: 'flex', flexDirection: 'column', gap: 2, fontSize: 12.5, lineHeight: '18px', color: 'var(--cth-ink)' }}>
-            {p.promises!.map((line, i) => <li key={i} dir="auto">{line}</li>)}
-          </ul>
-        </div>
-      )}
-      {p.offerStanding && !group && !asking && (
+      </CardPart>
+      </CardSide>
+      <CardSide side="act" wide={wide}>
+      {p.offerStanding && !EMPLOYEE && !group && !asking && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--cth-ink)' }}>
             <input type="checkbox" checked={standOn} onChange={(e) => setStandOn(e.target.checked)} disabled={busy} />
@@ -445,10 +466,10 @@ function ProposalCard({ p, all, refresh, look: lk, hide, fold: f, gone = false }
           placeholder={t('askMe.mailWhyNot')} aria-label={t('askMe.mailWhyNot')} style={field}
         />
       )}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, ...foldActionsStyle(wide) }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       {/* A failed send says so right above the buttons, in view when wide (M4). */}
       {failed && !gone && (
-        <div role="alert" style={{ fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>{t('askMe.mailFailed')}</div>
+        <div role="alert" style={{ fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>{refusalWords(p.id, t('askMe.mailFailed'), t)}</div>
       )}
       {goneLine && <WideGone line={goneLine} copy={() => `${subject}\n\n${body}`} />}
       {/* A card that left the board keeps its text; its buttons go off (2A). */}
@@ -475,6 +496,7 @@ function ProposalCard({ p, all, refresh, look: lk, hide, fold: f, gone = false }
       </div>
       </fieldset>
       </div>
+      </CardSide>
       </FoldBody>
     </section>
     </WideSlot>

@@ -132,6 +132,8 @@ function closing(c: string, at: number): number {
 class Reader {
   readonly parts: Part[] = [];
   unread = false;
+  /** Something other than && stands between two commands, so one can run after another failed. */
+  loose = false;
   private i = 0;
   private word: string | null = null;
   private part = Reader.blank();
@@ -149,6 +151,11 @@ class Reader {
   }
 
   private add(s: string): void { this.word = (this.word ?? '') + s; }
+
+  /** Quoted text. A ~ in it is a folder of that name, not the home folder (PowerShell's still is). */
+  private addQuoted(s: string): void {
+    this.add(!this.ps && s.startsWith('~') && /(^|[=:])$/.test(this.word ?? '') ? `./${s}` : s);
+  }
 
   private endWord(): void {
     if (this.word === null) return;
@@ -183,14 +190,14 @@ class Reader {
 
   private escape(): void {
     const next = this.c[this.i + 1];
-    if (next !== undefined && next !== '\n' && next !== '\r') this.add(next === '$' ? PLAIN_DOLLAR : next);
+    if (next !== undefined && next !== '\n' && next !== '\r') this.addQuoted(next === '$' ? PLAIN_DOLLAR : next);
     this.i += next === '\r' ? 3 : 2;
   }
 
   private single(): void {
     let end = this.c.indexOf("'", this.i + 1);
     if (end < 0) { this.unread = true; end = this.c.length; }
-    this.add(this.c.slice(this.i + 1, end).replace(/\$/g, PLAIN_DOLLAR));
+    this.addQuoted(this.c.slice(this.i + 1, end).replace(/\$/g, PLAIN_DOLLAR));
     this.i = end + 1;
   }
 
@@ -201,7 +208,7 @@ class Reader {
       const ch = this.c[this.i];
       const next = this.c[this.i + 1];
       if (this.ps ? ch === '`' : ch === '\\' && next !== undefined && '$`"\\\n'.includes(next)) this.escape();
-      else if (!this.substitution()) { this.add(ch); this.i++; }
+      else if (!this.substitution()) { this.addQuoted(ch); this.i++; }
     }
     if (this.i >= this.c.length) this.unread = true;
     this.i++;
@@ -235,6 +242,7 @@ class Reader {
   }
 
   private newline(): void {
+    this.loose = true;
     this.endPart(false);
     this.i++;
     for (const d of this.docs) this.hereDoc(d);
@@ -273,6 +281,7 @@ class Reader {
     const brace = (ch === '{' || ch === '}') && (this.ps || (this.word === null && /[\s;)]/.test(next)));
     if (!brace && !';|&()'.includes(ch)) return false;
     const two = ch + next;
+    if (two !== '&&' && !'(){}'.includes(ch)) this.loose = true;
     this.endPart(ch === '|' && two !== '||');
     if (ch === '(') this.part.open++;
     if (ch === ')') this.parts[this.parts.length - 1].close++;
@@ -444,12 +453,40 @@ const SHELLS: ReadonlySet<string> = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh']
 const WIN_SHELLS: ReadonlySet<string> = new Set(['powershell', 'pwsh', 'cmd']);
 const MAX_DEPTH = 5;
 
+/** A value the shell fills in as it runs; ~+ is the folder it is in. */
+const FILLED_IN = new RegExp(`[${UNKNOWN}$]|(^|[=:])~[^\\\\/]`);
+
+/** Whether a losing command's own words say all it touches, with nothing taken from the folder it runs in. */
+function namesItAll(c: Call, ps: boolean): boolean {
+  if (c.fed) return false;
+  if (c.name === 'git') {
+    let i = 0;
+    while (c.args[i] === '-C') i += 2;
+    return !(c.args[i] ?? '').startsWith('-');
+  }
+  if (c.name === 'find') {
+    const at = c.args.findIndex((a) => /^-(exec|execdir|ok|okdir)$/.test(a));
+    return at < 0 || /^\S+( -\w+)* \{\} [;+]$/.test(c.args.slice(at + 1).join(' '));
+  }
+  return c.targets.flatMap((t) => (ps ? t.split(',') : [t])).every((t) => !t || c.at.resolve(t) !== null);
+}
+
+/** A pattern that can leave the folder it starts in: .., braces, or .* which also reads as .. */
+const reachesOut = (t: string): boolean => /[{}]/.test(t) || t.split(/[\\/]/).some((s) => s === '..' || (s.startsWith('.') && WILD.test(s)));
+
 /** One pass over one piece of shell text. */
 class Run {
   private readonly names = new Map<string, string>();
   private readonly bases: (string | null)[] = [];
   readonly losses: Loss[] = [];
   unread = false;
+  /** Nothing seen so far could make a loss differ by folder. */
+  fixed = true;
+  /** Every loss so far stays inside the folder it names. */
+  held = true;
+  /** A cd that may have failed: a relative name may mean another folder. */
+  private strayed = false;
+  private loose = false;
 
   constructor(public base: string | null, private readonly f: LossPlaces, private readonly ps: boolean, private readonly depth: number) {
     this.names.set('TMPDIR', f.temp);
@@ -460,10 +497,12 @@ class Run {
     if (this.depth > MAX_DEPTH) { this.unread = true; return this; }
     const r = new Reader(command, this.ps).read();
     this.unread ||= r.unread;
+    this.loose = r.loose;
     let piped = '';
     for (const p of r.parts) {
       for (let n = 0; n < p.open; n++) this.bases.push(this.base);
       const words = p.words.map((w) => this.expand(w));
+      if (words.some((w) => FILLED_IN.test(w))) this.fixed = false;
       const given = p.doc || piped;
       for (const s of p.subs) this.nested(s, this.ps, true);
       this.assign(words);
@@ -511,7 +550,12 @@ class Run {
     if (this.moves(name, args)) return;
     if (this.runsText(name, args, text)) return;
     const test = this.ps && WIN_REMOVE.has(name) ? winRemoval : Object.prototype.hasOwnProperty.call(PROGRAMS, name) ? PROGRAMS[name] : null;
-    if (test) this.keep(test({ name, args, targets: targetsOf(args), fed, text, at: this }));
+    if (!test) return;
+    const call: Call = { name, args, targets: targetsOf(args), fed, text, at: this };
+    const found = test(call);
+    if (found.length && !namesItAll(call, this.ps)) this.fixed = this.held = false;
+    if (found.length && call.targets.some((t) => reachesOut(t) || (this.strayed && !this.f.path.isAbsolute(nativePath(t, this.f.home, this.f.path))))) this.held = false;
+    this.keep(found);
   }
 
   private keep(found: Loss[]): void {
@@ -524,6 +568,8 @@ class Run {
   private moves(name: string, args: readonly string[]): boolean {
     if (name === 'popd') { this.base = null; return true; }
     if (!['cd', 'pushd', 'chdir', 'set-location', 'sl'].includes(name)) return false;
+    // A cd that fails leaves what comes after a ; in the folder it was in.
+    if (this.loose) { this.fixed = false; this.strayed = true; }
     const to = args.find((a) => a !== '--' && !/^-[A-Za-z]/.test(a) && !/^\/d$/i.test(a));
     this.base = to === undefined ? this.f.home : to === '-' ? null : this.resolve(to);
     return true;
@@ -546,10 +592,13 @@ class Run {
 
   private nested(command: string, ps: boolean, same: boolean): void {
     const inner = new Run(this.base, this.f, ps, this.depth + 1);
+    inner.strayed = this.strayed;
     if (same) for (const [k, v] of this.names) inner.names.set(k, v);
     // The inner shell reads its own dollars; what this one could not fill in stays unknown.
     inner.run(command.replace(new RegExp(PLAIN_DOLLAR, 'g'), '$'));
     this.unread ||= inner.unread;
+    this.fixed &&= inner.fixed;
+    this.held &&= inner.held;
     this.keep(inner.losses);
   }
 
@@ -590,6 +639,29 @@ function printed(words: readonly string[], doc: string): string {
   const w = unwrap([...words]).words;
   if (/^(echo|printf|write-output)$/.test(program(w[0] ?? ''))) return w.slice(1).join(' ');
   return program(w[0] ?? '') === 'cat' && doc ? doc : UNKNOWN;
+}
+
+/**
+ * Whether a command names everything it would lose in full, so it loses the
+ * same from any folder (issue 895). Read as if the folder were unknown: a loss
+ * that depends on it then has no place. Anything the shell fills in, xargs, a
+ * git option that points elsewhere or a relative name beside the full ones
+ * keeps the yes in its folder.
+ */
+export function losesTheSameAnywhere(command: string, places: LossPlaces, tool = 'Bash'): boolean {
+  const r = new Run(null, places, tool === 'PowerShell', 0).run(command);
+  return !r.unread && r.fixed && r.losses.length > 0 && r.losses.every((l) => !!l.where);
+}
+
+/**
+ * The folders a command would delete several files in, when that is all it
+ * loses and nothing in it can reach outside them; null when any of it can't be
+ * told. For files the member just made (main/madeFiles.ts).
+ */
+export function deletesOnlyIn(command: string, cwd: string, places: LossPlaces): string[] | null {
+  const r = new Run(cwd || null, places, false, 0).run(command);
+  if (r.unread || !r.held || !r.losses.length || !r.losses.every((l) => l.kind === 'many' && !!l.where)) return null;
+  return r.losses.map((l) => l.where!);
 }
 
 /** What a shell command would lose for good, worst first; empty when nothing on the short list. */

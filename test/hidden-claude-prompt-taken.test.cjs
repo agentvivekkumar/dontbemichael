@@ -62,6 +62,13 @@ if (process.env.FAKE_MODE === 'mute') {
       setTimeout(() => { process.stdout.write('\\r\\n\u23fa slow answer\\r\\n'); fs.appendFileSync(file, line('assistant', 'slow answer')); }, 1400);
       return;
     }
+    // A long answer: its first line scrolls away and leaves what the app keeps.
+    if (process.env.FAKE_MODE === 'long') {
+      process.stdout.write('\\r\\n\u23fa The job\\r\\n');
+      setTimeout(() => process.stdout.write('one more line of the job text that goes on\\r\\n'.repeat(900)), 2500);
+      return;
+    }
+    if (process.env.FAKE_MODE === 'writer') { process.stdout.write('\\r\\n\u23fa The job: books\\r\\n'); return; }
     if (process.env.FAKE_MODE === 'overloaded') { process.stdout.write('\\r\\n  API Error (529 overloaded_error) \\u00b7 Retrying in 4 seconds (attempt 2/10)\\r\\n'); return; }
     setTimeout(() => fs.appendFileSync(file, line('assistant', 'slow answer')), Number(process.env.FAKE_ANSWER_MS));
   });
@@ -205,7 +212,7 @@ test('a check that times out says what its screen showed (issue 803)', { skip: !
     model: 'haiku', cwd, command: bin, noTools: true, promptTakenMs: 3000, timeoutMs: 4000,
     env: { FAKE_MODE: 'overloaded', FAKE_PROJECT_DIR: projectDir(cwd) }
   });
-  assert.deepEqual(r, { ok: false, error: 'hidden session timed out', exitCause: 'overloaded', exitContext: { launch: 'direct', drew: r.exitContext.drew } });
+  assert.deepEqual(r, { ok: false, error: 'hidden session timed out', exitCause: 'overloaded', exitContext: { launch: 'direct', drew: r.exitContext.drew, reached: 'nothing', paused: 'no' } });
   assert.ok(DREW.includes(r.exitContext.drew), r.exitContext.drew);
 });
 
@@ -220,4 +227,62 @@ test('while Claude thinks, its seconds are read off the screen (issue 804)', { s
   });
   assert.deepEqual(r, { ok: true, text: 'slow answer' });
   assert.ok(seconds.includes(1) || seconds.includes(2), `seconds seen: ${seconds}`);
+});
+
+test('a timeout says how far the answer got, and whether the computer stood still (issue 896)', { skip: !POSIX }, async () => {
+  // Value: protects=a timed out report tells a slow answer from one never started and from a sleeping computer; fails_when=either word is missing or wrong; why_new=issue 896 could not be diagnosed; seam=fake claude in a real PTY, a blocked event loop stands in for sleep; no_claim=a real sleep on Windows
+  const run = (mode, timeoutMs) => {
+    const { bin, cwd } = fakeClaude();
+    return runHiddenClaude('Rewrite this job', { model: 'haiku', cwd, command: bin, noTools: true, promptTakenMs: 3000, timeoutMs, env: { FAKE_MODE: mode, FAKE_PROJECT_DIR: projectDir(cwd), FAKE_ANSWER_MS: '60000' } });
+  };
+  const writing = await run('writer', 4000);
+  assert.equal(writing.error, 'hidden session timed out');
+  assert.deepEqual([writing.exitContext.reached, writing.exitContext.paused], ['writing', 'no']);
+  const long = await run('long', 5000);
+  assert.equal(long.exitContext.reached, 'writing', 'its start has scrolled away');
+  const asleep = run('slow', 9000);
+  await new Promise((r) => setTimeout(r, 3000));
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5500);
+  const r = await asleep;
+  assert.equal(r.error, 'hidden session timed out');
+  assert.deepEqual([r.exitContext.reached, r.exitContext.paused], ['nothing', '5-30s']);
+});
+
+test('an answer is found when the folder is reached through a link (issue 896)', { skip: !POSIX }, async () => {
+  // Value: protects=every background check in an office folder behind a link; fails_when=the answer is looked for under the link's name only, or its transcript is left behind; why_new=8 of 8 real calls failed; seam=fake claude that writes under the real folder, as Claude Code does; no_claim=Windows junctions
+  const { bin, cwd } = fakeClaude();
+  const real = fs.realpathSync.native(cwd);
+  const link = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'hidden-link-')), 'office');
+  fs.symlinkSync(real, link);
+  const where = projectDir(real);
+  const r = await runHiddenClaude('Is this a distinct job?', {
+    model: 'haiku', cwd: link, command: bin, noTools: true, promptTakenMs: 2000, timeoutMs: 20_000, dropTranscript: true,
+    env: { FAKE_MODE: 'slow', FAKE_PROJECT_DIR: where, FAKE_ANSWER_MS: '200' }
+  });
+  assert.deepEqual(r, { ok: true, text: 'slow answer' });
+  assert.deepEqual(fs.readdirSync(where), [], 'its transcript is removed there too');
+});
+
+test('an answer that is ready as time runs out is used (issue 896)', { skip: !POSIX }, async () => {
+  // Value: protects=an answer that lands between the last look and the time limit; fails_when=a finished answer in the transcript is thrown away as a timeout; why_new=issue 896; seam=fake claude, answerReady says yes only once time is up; no_claim=calls with tools, whose last text may not be the answer
+  const { bin, cwd } = fakeClaude();
+  const t0 = Date.now();
+  const r = await runHiddenClaude('Rewrite this job', {
+    model: 'haiku', cwd, command: bin, noTools: true, promptTakenMs: 3000, timeoutMs: 3500, idleMs: 60_000,
+    env: { FAKE_MODE: 'slow', FAKE_PROJECT_DIR: projectDir(cwd), FAKE_ANSWER_MS: '100' },
+    answerReady: () => Date.now() - t0 >= 3500
+  });
+  assert.deepEqual(r, { ok: true, text: 'slow answer' });
+});
+
+test('text that was not the answer yet is reported as written, never used (issue 896)', { skip: !POSIX }, async () => {
+  // Value: protects=a sentence before the answer is never taken as the answer at the time limit; fails_when=the time limit skips answerReady; why_new=issue 896; seam=fake claude; no_claim=none
+  const { bin, cwd } = fakeClaude();
+  const r = await runHiddenClaude('Rewrite this job', {
+    model: 'haiku', cwd, command: bin, noTools: true, promptTakenMs: 3000, timeoutMs: 3500, idleMs: 60_000,
+    env: { FAKE_MODE: 'slow', FAKE_PROJECT_DIR: projectDir(cwd), FAKE_ANSWER_MS: '100' },
+    answerReady: () => false
+  });
+  assert.equal(r.error, 'hidden session timed out');
+  assert.equal(r.exitContext.reached, 'wrote');
 });

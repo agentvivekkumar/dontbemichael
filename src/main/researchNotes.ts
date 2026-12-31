@@ -26,6 +26,13 @@ export function readResearchFile(agentDir: string, file: string): string | null 
 }
 
 function readOwnIn(root: string, file: string): string | null {
+  const got = readOwnBytes(root, file, MAX_NOTE_BYTES);
+  return Buffer.isBuffer(got) ? got.toString('utf8') : null;
+}
+
+/** The bytes of a plain file inside `root` (a real path), 'big' when it holds
+ *  more than `max`, or null when it is not one the app may read. */
+export function readOwnBytes(root: string, file: string, max: number): Buffer | 'big' | null {
   // Its folder, as it really is, must be inside Research's own.
   try {
     const realDir = realpathSync(dirname(file));
@@ -38,10 +45,10 @@ function readOwnIn(root: string, file: string): string | null {
   try {
     // Without waiting: a pipe Research made would otherwise hold the open
     // forever and freeze the app (ship review). Then only a plain file, of
-    // a size a note can have.
+    // a size the caller takes.
     fd = openNoFollow(file, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
     const st = fstatSync(fd);
-    if (!st.isFile() || st.nlink !== 1 || st.size > MAX_NOTE_BYTES) return null;
+    if (!st.isFile() || st.nlink !== 1) return null;
     // The open file must be the one its path names inside the folder now,
     // so a folder swapped for a link between the check and the open is
     // caught (verification of the Codex fix).
@@ -49,12 +56,13 @@ function readOwnIn(root: string, file: string): string | null {
     if (!real.startsWith(root + sep)) return null;
     const now = statSync(real);
     if (now.ino !== st.ino || now.dev !== st.dev) return null;
+    if (st.size > max) return 'big';
     // Read to its size from this open file, into a buffer one byte past it:
     // a file that grew since the check is skipped (ship review pass 2).
     const buf = Buffer.allocUnsafe(st.size + 1);
     let n = 0;
     for (let r = 1; r > 0 && n < buf.length; n += r) r = readSync(fd, buf, n, buf.length - n, null);
-    return n > st.size ? null : buf.subarray(0, n).toString('utf8');
+    return n > st.size ? null : buf.subarray(0, n);
   } catch { return null; } finally {
     if (fd >= 0) try { closeSync(fd); } catch { /* closed */ }
   }

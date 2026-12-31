@@ -100,6 +100,12 @@ words (D4, owner "On the face (recommended)"), with the full text under See deta
   `run_in_background`, which Claude rewords on a rerun); for any other tool the whole input,
   `description` included (for a connector tool it can be real content, such as an event's
   description; outside voice, eng review). The card shows the folder as section 2a says.
+  **2026-12-30 (issue 895, owner):** the folder leaves the key when the call does the same from any
+  folder: a connector, or a shell command that names in full everything it would lose
+  (`losesTheSameAnywhere`: the command read as if the folder were unknown still gives every loss a place,
+  and nothing in it is filled in by the shell, fed by xargs or pointed elsewhere by a git option).
+  Any other yes stays in its folder: the message names it, and the same command from another folder is
+  refused once with that folder's name, the yes unspent. Run there a second time, it files a card.
 - **Same ask again.** A call whose key has a waiting card gets the same held answer and no second
   card (the GitHub `waiting` case). No cap on cards per member: with auto mode off many cards are the
   owner's chosen trade (D2).

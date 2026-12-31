@@ -17,6 +17,14 @@ export function setupSteps(appSetUp: boolean, onClaude: boolean): readonly Setup
   return onClaude ? all : all.slice(0, -1);
 }
 
+/** The first screen of a new computer: set up a business here, or join an
+ *  office that runs on another one. Someone who joins gets everything from that
+ *  office, so none of the steps are theirs (owner, 2026-12-29). Not for Add a
+ *  business, and not while people can't join. */
+export function firstScreen(o: { adding: boolean; people: boolean }): 'start' | 'business' {
+  return o.people && !o.adding ? 'start' : 'business';
+}
+
 /** The step after this one; the last step stays. The folder step ('home')
  *  shows only when the suggested folder can't be used, as part of the team step. */
 export function stepAfter(steps: readonly SetupStep[], s: SetupStep | 'home'): SetupStep {

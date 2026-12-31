@@ -21,7 +21,9 @@ const src = read('src/renderer/src/components/AskAnswerFields.tsx');
 
 test('three at a time, numbered as the card numbers them, answers kept across pages', () => {
   assert.match(src, /export const QUESTIONS_PER_PAGE = 3;/);
-  assert.match(src, /const shown = parts\.slice\(from, from \+ QUESTIONS_PER_PAGE\);/);
+  assert.match(src, /const perPage = wide \? parts\.length : QUESTIONS_PER_PAGE;/, 'three in the column; open wide shows them all (needs-you-question-wide.md, M2)');
+  assert.match(src, /const shown = parts\.slice\(from, from \+ perPage\);/);
+  assert.match(src, /wide = false \}: \{/, 'the column is the default');
   assert.match(src, /\{shown\.map\(\(p, k\) => \{\s*const i = from \+ k;\s*const a = answers\[i\] \?\? \{\};/, 'the index into the card\'s answers, not the page');
   assert.match(src, /const all = parts\.map\(\(_, j\) => answers\[j\]\);/, 'a change keeps every page\'s answers');
   assert.match(src, /\{pages > 1 && \(/, 'no page line for three or fewer');

@@ -11,6 +11,7 @@ import type { Family, SceneTokens } from './theme';
 import { PROP_ART, hasProp } from '@/scene/office/props';
 import { cutText } from '@shared/cutText';
 import { BOARD_BACK, BOARD_FRONT, COUNT_Y, SIGN_W, SIGN_X, boardColumns, signNumbers } from './wallCounts';
+import { EMPLOYEE } from '@/shell/employee';
 
 /** What a desk's screen and floor show (DESIGN.md 3.5, 8.5). */
 export type DeskState = 'working' | 'thinking' | 'waiting' | 'needs' | 'compacting' | 'looping' | 'success' | 'idle';
@@ -545,7 +546,7 @@ function WallClock({ at: [x, y], ringing, T }: { at: Pt; ringing: boolean; T: Sc
  *  jobs he kept. Each number takes the room it needs (wallCounts.ts) and ticks when
  *  it changes. Drawn in the wall's plane (a 0.5 shear). */
 function StatsSign({ at: [x, y], stats, T, dark }: { at: Pt; stats: { delegated: number; toYou: number; kept: number }; T: SceneTokens; dark: boolean }) {
-  const W = SIGN_W; const H = 17;
+  const H = 17;
   const bg = dark ? '#0F0E17' : '#1E1B2E';
   const items: [string, number, string][] = [
     // arrow out of a box: handed out
@@ -555,7 +556,10 @@ function StatsSign({ at: [x, y], stats, T, dark }: { at: Pt; stats: { delegated:
     // a pin: kept for himself
     ['M4.5,1 L7,3.5 L5.5,4 L4,6.5 L2.5,5 L5,3.5 Z M3,6 L1,8', stats.kept, '#C9C3FF']
   ];
+  // An employee sees only what waits for them: the other two are about the whole office.
+  if (EMPLOYEE) { items.shift(); items.pop(); }
   const fitted = signNumbers(items.map(([, n]) => n));
+  const W = EMPLOYEE ? fitted.items[0]!.w + 9 : SIGN_W;
   return (
     <g transform={`matrix(1,0.5,0,1,${x.toFixed(1)},${y.toFixed(1)})`}>
       <rect x={0} y={0} width={W} height={H} rx={3} fill={bg} />

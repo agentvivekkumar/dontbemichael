@@ -29,6 +29,8 @@ export interface MemberAsk {
   plain?: string;
   /** How often the plain words check has been asked. */
   tries?: number;
+  /** It does the same from any folder, so the owner's yes counts in all of them (issue 895). */
+  anywhere?: boolean;
   /** Asked to run outside the member's usual limits (D3). */
   outside: boolean;
   /** An earlier approval of a similar command, still unspent (2a). */
@@ -55,6 +57,11 @@ export function denyAnswer(message: string): PermissionAnswer {
 
 export const HELD_TEXT = 'Held for the owner: the app asked the owner whether you may run this. Carry on with other work; you will get a message with the answer. Then run it again exactly as you sent it. Do not get the same result another way.';
 
+/** The owner's yes for this command counts in another folder (issue 895). */
+export function elsewhereText(folder: string, here: string): string {
+  return `Not run: the owner said yes to this command in the folder ${folder}, and you are in ${here}, where it could do something else. Go to that folder with cd as a command of its own, then run it again exactly as you sent it. If you do mean the folder you are in now, run it here once more and the app asks the owner.`;
+}
+
 /** The hook program's own answer when the app gave none (P6). */
 export const SHELL_UNCHECKED = 'Not run: the app did not answer in time to check this command. Run it again.';
 
@@ -63,8 +70,8 @@ export function storeFailText(michael: string): string {
 }
 
 /**
- * The fingerprint one approval covers (2a): the member, the session's folder,
- * the tool, and for a shell only the command and the sandbox flag (Claude rewords
+ * The fingerprint one approval covers (2a): the member, the session's folder
+ * (empty for a call that does the same from any folder, issue 895), the tool, and for a shell only the command and the sandbox flag (Claude rewords
  * its description and changes its timeout on a rerun). Any other tool keys on
  * its whole input: a connector's "description" can be real content.
  */
@@ -134,6 +141,16 @@ export function parsePlainWords(text: string): string | null {
   return does ? clean(does[1]).slice(0, WORDS_MAX) || null : null;
 }
 
+/**
+ * The folders See details names (issue 895): each one the command would lose
+ * work in, and whether there is one it picks only as it runs. A database has
+ * no folder. Neither: the ask shows where it runs.
+ */
+export function lossFolders(losses: readonly Loss[] | undefined): { known: string[]; unknown: boolean } {
+  const l = losses ?? [];
+  return { known: [...new Set(l.flatMap((x) => (x.where ? [x.where] : [])))], unknown: l.some((x) => !x.where && x.kind !== 'data') };
+}
+
 // ─── What the member is told (an ordinary message from the owner) ───
 
 function what(a: Pick<MemberAsk, 'plain' | 'says' | 'tool'>): string {
@@ -145,10 +162,11 @@ function quoted(a: Pick<MemberAsk, 'command'>): string {
 }
 
 export function allowedMessage(a: MemberAsk): { act: 'inform'; subject: string; body: string } {
+  const from = a.anywhere || !a.cwd ? '' : ` Run it from the folder ${a.cwd}: the yes counts only there. If you are in another folder, go there first with cd as a command of its own.`;
   return {
     act: 'inform',
     subject: 'Allowed once',
-    body: `The owner said yes to: ${what(a)}. Run it again exactly as you sent it; it will go through once. If it fails, ask again.${quoted(a)}`
+    body: `The owner said yes to: ${what(a)}. Run it again exactly as you sent it; it will go through once. If it fails, ask again.${from}${quoted(a)}`
   };
 }
 

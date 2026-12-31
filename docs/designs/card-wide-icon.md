@@ -1,5 +1,8 @@
 # Open wide icon on a Needs you card
 
+Changed 2026-12-30 by [open-wide-everywhere.md](open-wide-everywhere.md): the button in the wide view is 32 px, as in every wide
+header. The icon on the card is unchanged.
+
 Owner, 2026-12-21: "the icon to expand the ask me card looks different and much bigger".
 Follows [needs-you-card-wide.md](needs-you-card-wide.md). Mockup:
 [card-wide-icon-mockup.html](card-wide-icon-mockup.html).

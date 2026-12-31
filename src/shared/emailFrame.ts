@@ -108,9 +108,26 @@ export function buildEmailFrame(input: FrameInput): string {
   return `${head}${body}`;
 }
 
+/** An HTML file shown as a page in its tab (owner, 2026-12-31: a dashboard a
+ *  member made opened as code), behind the same lock as an email: nothing in it
+ *  runs, and nothing is loaded from the web or the computer. A link opens in the
+ *  browser, and one to a place in the page goes there. `partial`: the page has
+ *  parts the lock leaves out. */
+export function buildPageFrame(html: string): { doc: string; partial: boolean } {
+  const body = html
+    .replace(/<meta\b[^>]*http-equiv[^>]*>/gi, '')
+    .replace(/<base\b[^>]*>/gi, '')
+    .replace(/(<a\b[^>]*?\shref\s*=\s*)(?:"#([^"]*)"|'#([^']*)')/gi, (_all, start: string, d?: string, s?: string) => `${start}"about:srcdoc#${(d ?? s ?? '').replace(/"/g, '&quot;')}" target="_self"`);
+  const partial = /<script\b(?![^>]*\btype\s*=\s*["']?application\/(?:ld\+)?json)/i.test(html)
+    || /<(?:iframe|object|embed|video|audio)\b/i.test(html)
+    || /<link\b[^>]*\brel\s*=\s*["']?stylesheet/i.test(html) || /@import\b/i.test(html)
+    || [...html.matchAll(ATTR_URL), ...html.matchAll(CSS_URL)].some((m) => { const u = m.slice(1).filter((x) => x && !/^(?:src|background)$/i.test(x)).pop() ?? ''; return !!u && !/^["']?(?:data:|#)/i.test(u.trim()); });
+  return { doc: `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${CSP}"><base target="_blank">${body}`, partial };
+}
+
 /** Whether a frame inside the app window may go to `url` (main's
  *  `will-frame-navigate`). The window's own page is ruled by `will-navigate`;
- *  a frame (the email tab) only ever shows its own `srcdoc`,
+ *  a frame (an email, an HTML file) only ever shows its own `srcdoc`,
  *  so a link, a form or a refresh inside one never loads a page there. */
 export function frameNavigationAllowed(url: string, isMainFrame: boolean): boolean {
   if (isMainFrame) return true;

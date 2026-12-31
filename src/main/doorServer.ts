@@ -15,9 +15,9 @@ import { createSocket, type Socket } from 'node:dgram';
 import { constants } from 'node:http2';
 import { createServer, type Server, type Socket as NetSocket } from 'node:net';
 import type { Duplex } from 'node:stream';
-import { DOOR_VERSION, type OfficePart, type OfficeView } from '../shared/officeDoor';
+import { ASK_BYTES_MAX, DOOR_VERSION, type OfficePart, type OfficeView } from '../shared/officeDoor';
 import type { DoorDesk } from './doorDesk';
-import { ASK_MAX, answers, greetCaller, identity, isLocal, localNets, readHead, sleep, within, writeBytes, writeHead, type Conn, type Identity } from './doorWire';
+import { ASK_MAX, answers, greetCaller, identity, isLocal, localNets, readBytes, readHead, sleep, within, writeBytes, writeHead, type Conn, type Identity } from './doorWire';
 
 /** Where an employee's app asks "is my office here?" when its address changed. */
 export const FIND_PORT = 47815;
@@ -31,6 +31,8 @@ const FROM_ONE_MAX = 4;
 const FROM_ONE_RATE = 30;
 const RATE_MS = 10_000;
 const STREAMS_MAX = 12;
+/** For the files of one message, on a slow line. */
+const FILES_MS = 10 * 60_000;
 /** Lines one computer may have: an app tries every address it knows at once. */
 const LINES_MAX = 4;
 /** A known computer that never asks what is going on is let go. */
@@ -232,12 +234,20 @@ export class DoorServer {
           const copy = line.personId && (m.do === 'download' || m.do === 'attachment') ? line.personId : null;
           if (copy && this.sending.has(copy)) { await writeHead(st, { ok: false, why: 'busy' }); st.end(); return; }
           if (copy) this.sending.add(copy);
+          // Files with a message: only from someone who joined, one lot at a
+          // time, and never more than they said.
+          const size = line.personId && m.do === 'ask' && Array.isArray(m.files) ? m.files.reduce((n: number, f: { size?: unknown } | null) => n + (Number.isInteger(f?.size) && (f!.size as number) > 0 ? f!.size as number : NaN), 0) : 0;
+          if (!(size <= ASK_BYTES_MAX)) { await writeHead(st, { ok: false, why: 'big' }); st.end(); return; }
+          const lot = size ? `files ${line.personId}` : null;
+          if (lot && this.sending.has(lot)) { await writeHead(st, { ok: false, why: 'busy' }); st.end(); return; }
+          if (lot) this.sending.add(lot);
           try {
-            const r = await this.deps.desk.handle(key, m, { office: this.officeId(), ...(line.outsideOf ? { outsideOf: line.outsideOf } : {}) });
+            const bytes = size ? await within(readBytes(st, size), FILES_MS) : undefined;
+            const r = await this.deps.desk.handle(key, m, { office: this.officeId(), ...(line.outsideOf ? { outsideOf: line.outsideOf } : {}) }, bytes);
             await writeHead(st, r.head);
             if (r.bytes) await writeBytes(st, r.bytes);
             st.end();
-          } finally { if (copy) this.sending.delete(copy); }
+          } finally { if (copy) this.sending.delete(copy); if (lot) this.sending.delete(lot); }
           if (m.do === 'leave') { await sleep(300); this.recheck(); }
         } catch (e) {
           if (!st.destroyed) { console.error('[door] request', (e as Error)?.message ?? e); st.close(constants.NGHTTP2_INTERNAL_ERROR); }

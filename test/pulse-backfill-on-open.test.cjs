@@ -14,9 +14,10 @@ const read = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
 
 test('the snapshot starts the backfill before it folds, and the view refreshes when it lands', () => {
   const main = read('src/main/index.ts');
-  const at = main.indexOf("ipcMain.handle('pulse:snapshot'");
+  assert.match(main, /ipcMain\.handle\('pulse:snapshot', [^\n]*=> pulseNow\(/);
+  const at = main.indexOf('function pulseNow(');
   assert.ok(at > 0);
-  const handler = main.slice(at, main.indexOf('\n});', at));
+  const handler = main.slice(at, main.indexOf('\n}\n', at));
   assert.match(handler, /if \(office\) \{ pulseBackfillOnce\(office\); pulseTick\(office\); \}/);
   // Once per office: a second open while it runs, or after it landed, starts nothing.
   assert.match(main, /if \(!db \|\| !root \|\| pulseBackfilling === office \|\| backfilled\(db, office\)\) return;/);

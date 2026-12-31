@@ -268,6 +268,7 @@ answer that came back but did not parse, `hireCheck.ts:99`,
 | `trust-check-failed` | `index.ts:1138`, same rule as `hidden-call-failed`; it logs `error`, not `reason`, so the classifier reads `reason ?? error` for every kind | repo |
 | `agent-stuck` | a member still stuck on a prompt after the app's restart, or with no window to restart it (`hooks.ts` `escalateStuck`, reported from `index.ts`), once per episode and at most once per member in 30 minutes (`STUCK_AGAIN_MS`), since a restarted member that stops again that soon is the same incident; detail is the tool from a fixed list (`bash`, `file-write`, `file-read`, `web`, `mcp`, `question`, `other`) and `restarted` or `no-window`, never the prompt's text (eng review 2026-12-16) | repo |
 | `member-ask-failed` | a member's "may I run this?" the app could not hold for the owner, because its store (`member-asks.json`) could not be saved (`hooks.ts` `permissionRequest`, reported from `index.ts`); the member is refused and told to tell Michael (docs/designs/member-asks-to-run.md). `member-asked`, each ask and its answer, is an ordinary event, never reported | repo |
+| `file-reader` | the process that reads a file a member sends to a teammate or attaches to an email ended without an answer (`outgoingFiles.ts` `readApart`, logged as `file-reader-died` from `index.ts`); the member only hears "could not be read" | repo |
 | (not reported) | StopFailure `rate_limit`, `billing_error`, `authentication_failed` (already handled by `officeBreak`); `drop` `no-inbox`, `not-an-asker`, `only-michael-assigns`, `reply-to-system-sender` (bounced so the agent or Michael fixes it); `drop` `research-off`, `research-held` (the owner's Research setting, by design); spawn `cli_missing` / `cwd_missing` (installer and setup handle them); disk full (`ENOSPC`) | owner or agent |
 
 Every kind carries a closed `detail` value (part of the fingerprint):
@@ -286,6 +287,7 @@ Every kind carries a closed `detail` value (part of the fingerprint):
 | `hidden-call-failed`, `trust-check-failed` | the caller's log kind (above), joined with the code side error class |
 | `agent-stuck` | what the member was trying to do, `bash`, `file-write`, `file-read`, `web`, `mcp`, `question` or `other` (`STUCK_REPORT_TOOLS`, kept equal to `shared/stuckCause.ts` `STUCK_TOOLS` by a test), then `:` and `restarted` or `no-window` |
 | `member-ask-failed` | `store-unsaved` |
+| `file-reader` | `not-started`, or how it ended (a signal name such as `SIGTRAP`, `code-1` to `code-255`, else `other`), then `:blocked` when the system refused it something. Never its own words, which name folders |
 
 The validators accept only these values per kind.
 Every logged kind and drop reason has one of three classes: `repo`
@@ -391,7 +393,10 @@ in or no network is never reported, a missing model or a refused request is (`se
 `service-too-long`, `service-bad-request`, `service-cut-off`, `service-unknown`). `answer` says how an
 unreadable answer was laid out (`empty`, `declined`, `code-block`, `one-line`, `few-lines`,
 `many-lines`), and `ask` how long the command was that a card's plain line is about, or `empty`
-(issue 892). Times are bands only (`under-1m`, `1-5m`, `5-15m`, `15-60m`,
+(issue 892). A call that ran out of time also says how far its answer got, `reached` (`nothing`,
+`working`, `writing`, or `wrote`: text that was not the answer yet), and `paused`, the longest the app
+stood still meanwhile (`no`, `5-30s`, `over-30s`), because a slow answer read the same as a computer
+that slept (issue 896). Times are bands only (`under-1m`, `1-5m`, `5-15m`, `15-60m`,
 `1-4h`, `over-4h`, `never`). Context is rendered as `context.<key>` rows, is
 not in the fingerprint (a failure groups the same whatever its context), and a
 bad entry is dropped by the app rather than losing the report; the validator

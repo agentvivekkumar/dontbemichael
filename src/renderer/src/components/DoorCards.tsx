@@ -2,11 +2,15 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { JoinWaiting, OthersWaiting } from '@shared/officeDoor';
 import { PixelButton } from './PixelButton';
-import { ALWAYS_OPEN, FoldBody, FoldHeader, foldCardClass, foldCardStyle, type FoldControl } from './AskCardFold';
+import { foldCardStyle } from './AskCardFold';
+import { WAITING_PERSON_ATTR } from './useHeldPlace';
 
 /** Someone's computer asks to join (main/doorDesk.ts): the owner compares the
- *  number with the one on their screen, then lets it in. */
-export function JoinCards({ joining, refresh, hiddenIds, fold }: { joining: JoinWaiting[]; refresh: () => void; hiddenIds?: ReadonlySet<string>; fold?: (id: string) => FoldControl }) {
+ *  number with the one on their screen, then lets it in. They wait at their
+ *  screen and it needs nothing from the team, so the card never folds and never
+ *  waits behind another one, not even a stop (owner, 2026-12-29). Not the
+ *  board's open card, so it carries no `cth-askme-card`. */
+export function JoinCards({ joining, refresh }: { joining: JoinWaiting[]; refresh: () => void }) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
@@ -21,21 +25,18 @@ export function JoinCards({ joining, refresh, hiddenIds, fold }: { joining: Join
   return (
     <>
       {joining.map((w) => {
-        const f = fold?.(w.id) ?? ALWAYS_OPEN;
         const title = t('askMe.joinTitle', { person: w.person });
         return (
-          <section key={w.id} aria-label={title} data-askme-hidden={hiddenIds?.has(w.id) || undefined} className={foldCardClass(f.open)} style={foldCardStyle(f.open, !!hiddenIds?.has(w.id))}>
-            <FoldHeader open={f.open} toggle={f.toggle} summary={w.computer} title={<div dir="auto" style={{ fontSize: 12.5, fontWeight: 600, lineHeight: '17px', color: 'var(--cth-ink)', overflowWrap: 'anywhere' }}>{title}</div>} />
-            <FoldBody open={f.open} pin={f.pin}>
-              <div style={{ fontSize: 12, lineHeight: '17px', color: 'var(--cth-ink)', overflowWrap: 'anywhere' }}>{t('askMe.joinCheck', { person: w.person, computer: w.computer })}</div>
-              <div style={{ padding: '8px 0', textAlign: 'center', borderRadius: 'var(--cth-r-md)', background: 'var(--cth-indigo-soft)', color: 'var(--cth-indigo-text)', fontFamily: 'var(--cth-font-mono)', fontSize: 22, lineHeight: '28px', fontWeight: 600 }}>{w.check}</div>
-              {w.replaces && <div style={{ fontSize: 12, lineHeight: '17px', color: 'var(--cth-ink-2)', overflowWrap: 'anywhere' }}>{t('askMe.joinReplaces', { computer: w.replaces })}</div>}
-              {failed === w.id && <div role="alert" style={{ fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>{t('askMe.joinFailed')}</div>}
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, justifyContent: 'flex-end' }}>
-                <PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => void decide(w.id, false)}>{t('askMe.joinNo')}</PixelButton>
-                <PixelButton variant="primary" size="sm" disabled={busy} onClick={() => void decide(w.id, true)}>{t('askMe.joinYes')}</PixelButton>
-              </div>
-            </FoldBody>
+          <section key={w.id} aria-label={title} {...{ [WAITING_PERSON_ATTR]: '' }} style={foldCardStyle(true, false)}>
+            <div dir="auto" style={{ fontSize: 12.5, fontWeight: 600, lineHeight: '17px', color: 'var(--cth-ink)', overflowWrap: 'anywhere' }}>{title}</div>
+            <div style={{ fontSize: 12, lineHeight: '17px', color: 'var(--cth-ink)', overflowWrap: 'anywhere' }}>{t('askMe.joinCheck', { person: w.person, computer: w.computer })}</div>
+            <div style={{ padding: '8px 0', textAlign: 'center', borderRadius: 'var(--cth-r-md)', background: 'var(--cth-indigo-soft)', color: 'var(--cth-indigo-text)', fontFamily: 'var(--cth-font-mono)', fontSize: 22, lineHeight: '28px', fontWeight: 600 }}>{w.check}</div>
+            {w.replaces && <div style={{ fontSize: 12, lineHeight: '17px', color: 'var(--cth-ink-2)', overflowWrap: 'anywhere' }}>{t('askMe.joinReplaces', { computer: w.replaces })}</div>}
+            {failed === w.id && <div role="alert" style={{ fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>{t('askMe.joinFailed')}</div>}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, justifyContent: 'flex-end' }}>
+              <PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => void decide(w.id, false)}>{t('askMe.joinNo')}</PixelButton>
+              <PixelButton variant="primary" size="sm" disabled={busy} onClick={() => void decide(w.id, true)}>{t('askMe.joinYes')}</PixelButton>
+            </div>
           </section>
         );
       })}

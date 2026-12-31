@@ -45,7 +45,7 @@ export function extensionOf(path: string): string {
 export const TEXT_CODE_EXTENSIONS: ReadonlySet<string> = new Set([
   'patch', 'diff', 'log', 'swift', 'kt', 'java', 'js', 'ts', 'tsx', 'jsx', 'py', 'rb', 'go',
   'rs', 'c', 'h', 'm', 'cpp', 'cs', 'php', 'sh', 'sql', 'yml', 'yaml', 'toml', 'ini', 'xml',
-  'plist', 'html', 'css', 'scss'
+  'plist', 'html', 'htm', 'css', 'scss'
 ]);
 
 /** Whether a name reads as a file: a full path with any ending (D1: amounts,

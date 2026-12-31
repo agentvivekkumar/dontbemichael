@@ -18,7 +18,9 @@ const store = fs.readFileSync(path.join(__dirname, '..', 'src/renderer/src/store
 const panel = fs.readFileSync(path.join(__dirname, '..', 'src/renderer/src/components/AgentDetailPanel.tsx'), 'utf8');
 
 test('the person panel shows the tab sidebarTab names', () => {
-  assert.match(panel, /const sidebarTab = useStore\(s => s\.sidebarTab\);/);
+  assert.match(panel, /const savedTab = useStore\(s => s\.sidebarTab\);/);
+  // Only an employee's panel leaves tabs out (docs/designs/office-for-several-people.md, step 13).
+  assert.match(panel, /const only = EMPLOYEE \? [^\n]+ : undefined;\n\s*const sidebarTab = only && !only\.includes\(savedTab\) \? 'profile' : savedTab;/);
   assert.match(panel, /\{sidebarTab === 'capabilities' && \(/);
 });
 

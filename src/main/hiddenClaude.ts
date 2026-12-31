@@ -2,19 +2,19 @@ import * as pty from 'node-pty';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { resolveCommand, userShellPath } from './shellEnv';
 import { expandTilde } from './fs';
-import { projectDir, projectKey } from './transcript';
+import { projectDirs } from './transcript';
 import { lastAnsweredBy, lastAssistantText, transcriptFile } from './transcriptText';
 import { ensureKilled } from './procKill';
 import { Terminal } from '@xterm/headless';
-import { ANSWER_MARK, screenAnswer, screenThinking, waitingScreen } from './screenAnswer';
+import { ANSWER_MARK, screenAnswer, screenReached, screenThinking, waitingScreen } from './screenAnswer';
 import { tokenizeCommand } from '../shared/commandLine';
 import { claudeCommand } from '../shared/agentProvider';
 import { hiddenPromptInput, pasteSafe } from '../shared/pasteSafe';
 import { buildCmdCommandLine } from './pty';
-import { firstDrawBucket, serviceFailed, type AnsweredBy, type FIRST_DRAW, type ServiceCause, type WAITING_SCREEN } from '../shared/failureReport';
+import { firstDrawBucket, pausedBucket, serviceFailed, type ANSWER_REACHED, type AnsweredBy, type FIRST_DRAW, type PAUSED, type ServiceCause, type WAITING_SCREEN } from '../shared/failureReport';
 import { exitCause, missingCommand, plainLines, type MissingCommand, type PtyLaunch } from '../shared/agentExit';
 
 /**
@@ -208,6 +208,9 @@ const ANSWER_POLL_MS = 250;
 /** How often Enter is pressed again while the prompt sits untaken. */
 const ENTER_AGAIN_MS = 1_500;
 
+/** How often the call checks that the app has not stood still. */
+const BEAT_MS = 1_000;
+
 /** The session's last output as the screen it drew, or null if it can't be. */
 async function renderedLines(tail: string): Promise<string[] | null> {
   const t = new Terminal({ cols: COLS, rows: ROWS, scrollback: 0, allowProposedApi: true });
@@ -231,8 +234,9 @@ export interface HiddenClaudeResult {
   /** For a failure report (issue 836/837): how Claude was started and, for a
    *  missing command, which one; for a question never taken or a timeout, how
    *  long Claude took to show anything (issue 872); for one never taken on a
-   *  screen with no name, what it was (issue 873). Fixed words only. */
-  exitContext?: { launch: PtyLaunch; missing?: MissingCommand; drew?: (typeof FIRST_DRAW)[number]; screen?: (typeof WAITING_SCREEN)[number] };
+   *  screen with no name, what it was (issue 873); for a timeout, how far the
+   *  answer got and whether the app stood still (issue 896). Fixed words only. */
+  exitContext?: { launch: PtyLaunch; missing?: MissingCommand; drew?: (typeof FIRST_DRAW)[number]; screen?: (typeof WAITING_SCREEN)[number]; reached?: (typeof ANSWER_REACHED)[number]; paused?: (typeof PAUSED)[number] };
 }
 
 export { pasteSafe };
@@ -373,7 +377,11 @@ export function runHiddenClaude(prompt: string, opts: HiddenClaudeOptions): Prom
     }
     const removeIsolated = () => { if (isolated) { try { rmSync(isolated.dir, { recursive: true, force: true, maxRetries: 3 }); } catch { /* next time */ } } };
     // Where this session's transcript lands: the throwaway folder when isolated.
-    const sessionDir = (): string => (isolated ? join(isolated.dir, 'projects', projectKey(opts.cwd)) : projectDir(opts.cwd));
+    // Claude names it by the folder it finds itself in, which is the real one
+    // when ours is reached through a link (issue 896).
+    const dirs = projectDirs(opts.cwd);
+    const sessionDirs = (): string[] => (isolated ? dirs.map((d) => join(isolated.dir, 'projects', basename(d))) : dirs);
+    const sessionDir = (): string => sessionDirs().find((d) => existsSync(transcriptFile(d, sessionId))) ?? sessionDirs()[0];
     let ptyProc: pty.IPty;
     try {
       ptyProc = pty.spawn(spawnFile, spawnArgs, {
@@ -456,6 +464,18 @@ export function runHiddenClaude(prompt: string, opts: HiddenClaudeOptions): Prom
     let tail = '';
     const spawnedAt = Date.now();
     let drewMs: number | null = null;
+    // The longest gap between beats: the computer slept, or the app froze.
+    let beatAt = spawnedAt;
+    let pausedMs = 0;
+    // A long answer's first line scrolls away, so its start is remembered.
+    let began = false;
+    const beat = () => {
+      const now = Date.now();
+      pausedMs = Math.max(pausedMs, now - beatAt);
+      beatAt = now;
+      if (promptSent && !began) began = screenReached(plainLines(tail), input.typed) === 'writing';
+    };
+    const beatTimer = setInterval(beat, BEAT_MS);
     // What we type is shown back by a terminal whose program has not started
     // reading: that is not Claude drawing.
     // The echo stops when the terminal's buffer is full, maybe inside a paste mark.
@@ -474,7 +494,7 @@ export function runHiddenClaude(prompt: string, opts: HiddenClaudeOptions): Prom
       if (!r.ok) {
         const missing = r.exitCause === 'command-not-found' ? missingCommand(tail) : null;
         const stalled = r.error === NOT_TAKEN || r.error === TIMED_OUT;
-        r = { ...r, exitContext: { launch, ...(missing ? { missing } : {}), ...(stalled ? { drew: firstDrawBucket(drewMs) } : {}), ...(r.exitContext?.screen ? { screen: r.exitContext.screen } : {}) } };
+        r = { ...r, exitContext: { launch, ...(missing ? { missing } : {}), ...(stalled ? { drew: firstDrawBucket(drewMs) } : {}), ...(r.exitContext?.screen ? { screen: r.exitContext.screen } : {}), ...(r.error === TIMED_OUT ? { reached: r.exitContext?.reached ?? 'nothing', paused: pausedBucket(pausedMs) } : {}) } };
       }
       tail = '';
       if (bootTimer) { clearTimeout(bootTimer); bootTimer = null; }
@@ -486,6 +506,7 @@ export function runHiddenClaude(prompt: string, opts: HiddenClaudeOptions): Prom
       screen?.dispose();
       clearTimeout(bootMaxTimer);
       clearTimeout(globalTimer);
+      clearInterval(beatTimer);
       kill();
       removeAsk();
       if (isolated) {
@@ -495,8 +516,7 @@ export function runHiddenClaude(prompt: string, opts: HiddenClaudeOptions): Prom
         setTimeout(removeIsolated, DROP_AGAIN_MS).unref?.();
       } else if (opts.dropTranscript) {
         const drop = () => {
-          const dir = projectDir(opts.cwd);
-          for (const p of [transcriptFile(dir, sessionId), join(dir, sessionId)]) {
+          for (const p of sessionDirs().flatMap((dir) => [transcriptFile(dir, sessionId), join(dir, sessionId)])) {
             try { rmSync(p, { recursive: true, force: true }); } catch { /* next time */ }
           }
         };
@@ -584,8 +604,16 @@ export function runHiddenClaude(prompt: string, opts: HiddenClaudeOptions): Prom
     // What the screen showed when time ran out, so a report can tell Claude
     // retrying a busy service from a slow answer (issue 803).
     globalTimer = setTimeout(() => {
+      beat();
+      const text = ownAnswer();
+      // One that landed since the last look is still the answer (issue 896).
+      if (text && opts.noTools && (opts.answerReady?.(text) ?? true)) { finish({ ok: true, text }); return; }
       const cause = hiddenExitCause(tail);
-      finish(cause === 'other' ? { ok: false, error: TIMED_OUT } : { ok: false, error: TIMED_OUT, exitCause: cause });
+      // And how far the answer got (issue 896).
+      void renderedLines(tail).then((lines) => finish({
+        ok: false, error: TIMED_OUT, ...(cause === 'other' ? {} : { exitCause: cause }),
+        exitContext: { launch, reached: text ? 'wrote' : began ? 'writing' : screenReached(lines ?? [], input.typed) }
+      }));
     }, timeoutMs);
 
     const onAbort = () => finish({ ok: false, error: 'cancelled' });

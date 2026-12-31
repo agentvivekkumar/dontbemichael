@@ -1,4 +1,4 @@
-import type { WAITING_SCREEN } from '../shared/failureReport';
+import type { ANSWER_REACHED, WAITING_SCREEN } from '../shared/failureReport';
 
 /**
  * The answer a hidden Claude session is writing, read off its rendered screen
@@ -53,6 +53,23 @@ export function screenThinking(lines: string[]): number | null {
     if (m) return Number(m[1] ?? 0) * 60 + Number(m[2]);
   }
   return null;
+}
+
+/** Claude Code's spinner line while it works: "✻ Orchestrating…". */
+const WORKING_LINE = /^\s*[✻✶✳✢✽·*]\s.*…/;
+/** The answer's mark where Claude Code draws ● instead (Windows, Linux), and
+ *  not its status line, "● high · /effort". */
+const OTHER_MARK = /^\s*●\s(?!.*\/effort)/;
+
+/** How far the answer got on the rendered screen, for a timeout's failure report
+ *  (issue 896). `typed` is what the app typed: the question shown back can hold
+ *  the same marks. */
+export function screenReached(lines: readonly string[], typed = ''): (typeof ANSWER_REACHED)[number] {
+  const bare = (t: string): string => t.replace(/[^\p{L}\p{N}]/gu, '');
+  const own = bare(typed);
+  const theirs = lines.filter((l) => { const b = bare(l); return !b || !own.includes(b); });
+  if (theirs.some((l) => l.includes(ANSWER_MARK) || OTHER_MARK.test(l))) return 'writing';
+  return theirs.some((l) => WORKING_LINE.test(l)) ? 'working' : 'nothing';
 }
 
 /** What a session that never took its question shows, as one fixed word for a

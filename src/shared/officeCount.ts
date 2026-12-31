@@ -252,15 +252,15 @@ export function countEvent(key: string, id: string, r: CountRecord, week: string
   };
 }
 
-/** The key a build may carry: '' when none was given. Throws on a key that is
- *  not a PostHog project key, and on a missing key when `required` (a tagged
- *  release, REQUIRE_OFFICE_COUNT_KEY=1). Used by electron.vite.config.ts. */
-export function countKeyForBuild(raw: string | undefined, required: boolean): string {
+/** The key a build may carry: '' unless `release` (a tagged release in CI,
+ *  REQUIRE_OFFICE_COUNT_KEY=1), so a key left in a developer's shell never makes
+ *  a dev run or a test copy count made up offices (owner, 2026-12-29). A release
+ *  throws on a missing key, and on one that is not a PostHog project key. Used by
+ *  electron.vite.config.ts. */
+export function countKeyForBuild(raw: string | undefined, release: boolean): string {
+  if (!release) return '';
   const key = (raw ?? '').trim();
-  if (!key) {
-    if (required) throw new Error('OFFICE_COUNT_KEY is missing: a release must carry the PostHog project key');
-    return '';
-  }
+  if (!key) throw new Error('OFFICE_COUNT_KEY is missing: a release must carry the PostHog project key');
   if (!COUNT_KEY_PATTERN.test(key)) throw new Error('OFFICE_COUNT_KEY is not a PostHog project key (phc_)');
   return key;
 }

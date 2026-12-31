@@ -13,8 +13,9 @@
  * A refusal throws an error with code ELOOP, as O_NOFOLLOW does, so callers
  * read it the same way on every platform.
  */
-import { closeSync, constants, fstatSync, lstatSync, openSync, type BigIntStats } from 'node:fs';
+import { closeSync, constants, fstatSync, lstatSync, openSync, realpathSync, type BigIntStats } from 'node:fs';
 import { lstat, open, type FileHandle } from 'node:fs/promises';
+import { dirname } from 'node:path';
 
 /** The platform's O_NOFOLLOW, or null where there is none (Windows). */
 export const NOFOLLOW: number | null = typeof constants.O_NOFOLLOW === 'number' ? constants.O_NOFOLLOW : null;
@@ -60,6 +61,17 @@ export function openNoFollow(path: string, flags: number, mode?: number, nofollo
     try { closeSync(fd); } catch { /* closed */ }
     throw e;
   }
+}
+
+/** Whether the file just opened is the one at that very path, with no link on
+ *  the way: O_NOFOLLOW guards only the last part. A member's shell can swap a
+ *  folder for a link between the look and the open, so a new file is checked
+ *  here before anything is written to it (DeepSeek review, 2026-12-31). */
+export function openedInPlace(fd: number, path: string): boolean {
+  try {
+    const dir = dirname(path);
+    return realpathSync(dir) === dir && sameFile(lstatSync(path, { bigint: true }), fstatSync(fd, { bigint: true }));
+  } catch { return false; }
 }
 
 /** fs/promises open that never goes through a link. `nofollow` is for tests. */

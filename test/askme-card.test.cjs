@@ -92,7 +92,8 @@ test('one card is open at a time, the newest by default; folded cards show the h
   assert.match(src, /const openKey = pinned \? openId : cards\.find\(\(c\) => !hidden\.has\(c\.key\)\)\?\.key;/);
   assert.match(src, /const expanded = openKey === row\.key( \|\| wideOn)?;/);
   // Focus anywhere in the card keeps it open, not only its bottom box.
-  assert.match(src, /\{expanded && <div onFocusCapture=\{\(\) => setOpenId\(row\.key\)\}/);
+  const bodies = src.slice(src.indexOf('{expanded && (sides ? ('), src.indexOf('</WideSlot>', src.indexOf('{expanded && (sides ? (')));
+  assert.equal((bodies.match(/<div onFocusCapture=\{\(\) => setOpenId\(row\.key\)\}/g) ?? []).length, 2, 'both layouts of the open card');
   assert.match(src, /\{askHeadline\(open\.q\)\}/);
   assert.match(src, /WebkitLineClamp: 2/);
   // A chevron shows a card folds and opens, and turns as it opens.

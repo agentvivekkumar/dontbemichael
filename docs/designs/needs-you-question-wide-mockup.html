@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Long Questions Open Wide</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* Light theme values copied from src/renderer/src/design/tokens.css */
+:root{
+  --bg:#F7F7FB;--card:#FFF;--card-2:#FAFAFD;--ink:#1E1B2E;--ink-2:#4A4660;--ink-3:#6C6884;--ink-4:#B4B1C6;
+  --line:#E8E6F2;--line-2:#DAD7EA;--line-input:#8E8AA6;--neutral:#F0EFF5;--green-soft:#E3F7EC;--green-text:#157D4D;
+  --indigo:#6C5CE7;--indigo-soft:#EEEBFD;--indigo-text:#4338CA;--coral:#D4363D;
+  --sh-sm:0 1px 2px rgba(30,27,46,.05);--sh-md:0 1px 2px rgba(30,27,46,.05),0 6px 18px rgba(62,52,140,.08);--sh-lg:0 1px 2px rgba(30,27,46,.05),0 10px 30px rgba(62,52,140,.10);
+}
+*{box-sizing:border-box}
+body{margin:0;background:#E9E8F1;color:var(--ink);font-family:"Sora",-apple-system,system-ui,sans-serif;padding:28px 20px 60px}
+.page{width:1440px;margin:0 auto}
+h1{font-size:20px;margin:0 0 6px}h2{font-size:16px;margin:40px 0 4px}
+.why{font-size:13px;line-height:20px;color:var(--ink-3);margin:0 0 12px;max-width:100ch}
+.win{position:relative;width:1440px;height:860px;border-radius:14px;overflow:hidden;background:linear-gradient(160deg,#ECEAF6,#D5D1E8);box-shadow:0 0 0 1px var(--line-2),0 4px 18px rgba(30,27,46,.07)}
+.top{height:44px;display:flex;align-items:center;gap:4px;padding:0 14px;background:var(--card);box-shadow:inset 0 -1px 0 var(--line)}
+.top i{width:10px;height:10px;border-radius:50%;background:var(--line-2);margin-right:4px}
+.top b{font-size:12px;font-weight:500;color:var(--ink-3);padding:5px 10px}.top b.on{background:var(--ink);color:#fff;border-radius:6px;font-weight:600}
+.pill{margin-left:auto;height:26px;padding:0 11px;border-radius:99px;background:var(--coral);color:#fff;font-size:11.5px;font-weight:600;display:inline-flex;align-items:center}
+.iso{position:absolute;left:150px;top:190px;width:640px;height:420px;background:rgba(255,255,255,.35);transform:skewY(-8deg);border-radius:18px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.6)}
+.scrim{position:absolute;top:44px;left:0;right:420px;bottom:0;background:color-mix(in srgb,#F7F7FB 60%,transparent)}
+.col{position:absolute;top:44px;right:0;bottom:0;width:420px;padding:14px 14px 0;overflow:hidden;display:flex;flex-direction:column;gap:12px}
+.hd{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600}
+.n{min-width:20px;height:20px;border-radius:99px;background:var(--coral);color:#fff;font:600 11px "IBM Plex Mono",monospace;display:grid;place-items:center}
+.card{flex-shrink:0;background:var(--card);border-radius:14px;padding:13px 14px;box-shadow:inset 0 0 0 1px var(--line-2),var(--sh-md)}
+.ti{font-size:13px;font-weight:600;line-height:18px;flex:1}
+.row{display:flex;align-items:flex-start;gap:4px}
+.ic{width:24px;height:24px;display:grid;place-items:center;color:var(--ink-3);border-radius:6px;margin-top:-3px}
+.ic svg,.box svg{fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
+.ic.new{background:var(--indigo-soft);color:var(--indigo-text);box-shadow:0 0 0 2px var(--indigo)}
+.meta{display:flex;align-items:center;gap:7px;margin-top:6px;font-size:11px;color:var(--ink-3)}
+.who{height:22px;padding:0 9px 0 3px;border-radius:99px;background:#E8F1FF;box-shadow:inset 0 0 0 1px #C9DCFB;display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;color:var(--ink-2)}
+.who:before{content:"";width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 1px #9DBDF3}.who span{font-weight:400}
+.q{font-size:12.5px;line-height:18px;margin:10px 0 12px}.q p{margin:0 0 9px}.q b{font-weight:600}
+.file{display:flex;align-items:center;height:26px;border-radius:7px;background:var(--neutral);padding:0 10px;font-size:12px;font-weight:500}.file a{margin-left:auto;color:var(--indigo-text);font-weight:600}
+.parts{display:flex;flex-direction:column;gap:10px;margin-bottom:10px}
+.part{display:grid;grid-template-columns:20px 1fr;gap:4px 6px;font-size:12.5px;line-height:18px}
+.num{font-size:11px;font-weight:600;color:var(--ink-3);text-align:end;padding-top:1px}
+.chips{grid-column:2;display:flex;flex-wrap:wrap;gap:5px}
+.chip{border:0;font:400 11.5px/18px "Sora",sans-serif;color:var(--ink);background:var(--card);min-height:26px;padding:4px 9px;border-radius:13px;box-shadow:inset 0 0 0 1px var(--line-2);cursor:pointer;text-align:start;display:inline-flex;align-items:flex-start}
+.chip:hover{background:var(--card-2);box-shadow:inset 0 0 0 1px var(--line-input)}
+.chip.on{background:var(--indigo-soft);box-shadow:inset 0 0 0 1.5px var(--indigo)}
+.rec{height:16px;line-height:16px;font-size:10px;font-weight:600;padding:0 6px;margin:1px 0 0 5px;border-radius:99px;background:var(--green-soft);color:var(--green-text);white-space:nowrap}
+.in{grid-column:2;width:100%;border:0;outline:0;resize:none;background:var(--card);border-radius:9px;box-shadow:inset 0 0 0 1px var(--line-input);font:400 12px/18px "Sora",sans-serif;padding:5px 9px;height:30px;color:var(--ink);display:block}
+.in::placeholder{color:var(--ink-3)}
+.pg{display:flex;align-items:center;font-size:12px;color:var(--ink-3);padding-left:26px}.pg span{margin-left:auto;height:26px;padding:0 10px;border-radius:99px;background:var(--neutral);color:var(--ink);font-weight:600;display:inline-flex;align-items:center}
+.act{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:8px}
+.go{height:34px;padding:0 14px;border:0;border-radius:9px;background:var(--ink);color:#fff;font:600 12.5px "Sora",sans-serif}.go.off{opacity:.45}
+.fold{font-size:12.5px;line-height:18px;color:var(--ink-2);margin-top:7px}
+.here{flex-shrink:0;border-radius:14px;background:var(--indigo-soft);box-shadow:inset 0 0 0 1.5px var(--indigo);padding:10px 12px;font-size:12px;font-weight:600;color:var(--indigo-text);display:flex;gap:8px}.here span{margin-left:auto;font-weight:500;font-size:11.5px;color:var(--ink-2);white-space:nowrap}.here em{font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* wide */
+.wide{position:absolute;top:56px;bottom:12px;left:24px;right:448px;background:var(--card);border-radius:14px;box-shadow:inset 0 0 0 1px var(--line-2),var(--sh-lg);display:flex;flex-direction:column;padding:0 24px}
+.wh{display:flex;align-items:center;gap:8px;padding:14px 0 12px;box-shadow:0 1px 0 var(--line)}.wh .ti{font-size:14px;line-height:20px}
+.box{width:28px;height:28px;border-radius:9px;box-shadow:inset 0 0 0 1px var(--line-2);display:grid;place-items:center;color:var(--ink-2)}
+.ws{flex:1;min-height:0;overflow:auto}
+.one{max-width:720px;margin:0 auto;padding:6px 2px 18px}
+.two{display:grid;grid-template-columns:clamp(260px,37%,340px) minmax(0,1fr);gap:0 32px;height:100%}
+.two .l{overflow:auto;padding:6px 0 18px}.two .r{overflow:auto;padding:16px 2px 18px 32px;box-shadow:-1px 0 0 var(--line)}
+.wide .q{font-size:14px;line-height:22px;margin:10px 0 18px}.wide .q p{margin-bottom:12px}
+.wide .file{height:32px;font-size:13px}
+.wide .parts{gap:20px}.wide .part{font-size:14px;line-height:22px;gap:7px 8px}.wide .part>div:nth-child(2){font-weight:600}
+.wide .num{font-size:12px;padding-top:0}
+.wide .chips{gap:7px}.wide .chip{font-size:13px;line-height:20px;min-height:32px;padding:6px 12px;border-radius:16px}.wide .rec{height:18px;line-height:18px;font-size:10.5px;margin-left:7px}
+.wide .in{font-size:14px;line-height:22px;height:36px;padding:7px 11px}
+.wf{padding:10px 0 14px;box-shadow:0 -1px 0 var(--line);display:flex;align-items:center;gap:10px}
+.ok{display:inline-block;font-size:11px;font-weight:600;padding:3px 9px;border-radius:99px;background:var(--green-soft);color:var(--green-text);vertical-align:2px;margin-left:6px}
+.clip{width:34px;height:34px;display:grid;place-items:center;color:var(--ink-3)}.clip svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.opts{display:flex;flex-direction:column;gap:8px}.opt{display:flex;gap:10px;padding:10px 12px;border-radius:9px;box-shadow:inset 0 0 0 1px var(--line-2);font-size:14px;line-height:22px;cursor:pointer}
+.opt:before{content:"";flex-shrink:0;width:16px;height:16px;margin-top:3px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--line-input)}.opt em{font-style:normal;font-size:12px;font-weight:600;color:var(--ink-3)}.opt .rec{margin:2px 0 0 auto;padding:0 8px}
+.opt.on{background:var(--indigo-soft);box-shadow:inset 0 0 0 1.5px var(--indigo)}.opt.on:before{box-shadow:inset 0 0 0 1.5px var(--indigo),inset 0 0 0 4px var(--indigo-soft),inset 0 0 0 8px var(--indigo)}
+.win.nar{width:1120px}
+.wf .in{flex:1}.wf .go{white-space:nowrap}
+</style>
+</head>
+<body><div class="page">
+<h1>Long questions open wide</h1>
+<p class="why">The same card three ways, drawn with the app's own colors, type and sizes in a 1440 by 860 window. The example business is made up. Answers can be clicked. The place changed the same day: a wide card is now centered with Needs you hidden, as in open-wide-everywhere-mockup.html. The two sides are as shown here.</p>
+<h2>Today</h2>
+<p class="why">Everything is in a 420 px column. The third question is cut off, the fourth is behind Next, and the Send button is out of sight. The card has no Open wide button, because plain questions were left out of it on 20 December.</p>
+<div id="today"></div>
+<h2>A. One column, like a long email today</h2>
+<p class="why">The card moves to the center. You read from the top, then answer below. All questions show at once, and Send stays at the bottom.</p>
+<div id="a"></div>
+<h2>B. Read on the left, answer on the right <span class="ok">Approved 30 December</span></h2>
+<p class="why">The background stays in view while you answer, so there is no scrolling back up. On a narrow window it becomes A.</p>
+<div id="b"></div>
+<h2>B with one long question</h2>
+<p class="why">The answers keep their full rows, on the right. The question's own box is the one at the bottom.</p>
+<div id="c"></div>
+<h2>B in a narrow window</h2>
+<p class="why">With less than 720 px inside the card it is one column, as long emails are today. Here the window is 1120 px.</p>
+<div id="d"></div>
+</div>
+<script>
+const I={wide:'<svg width="12" height="12" viewBox="0 0 24 24" stroke-width="2.55"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>',
+ side:'<svg width="14" height="14" viewBox="0 0 24 24" stroke-width="2"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg>',
+ up:'<svg width="14" height="14" viewBox="0 0 24 24" stroke-width="2.2"><path d="M6 15l6-6 6 6"/></svg>',down:'<svg width="14" height="14" viewBox="0 0 24 24" stroke-width="2.2"><path d="M6 9l6 6 6-6"/></svg>'};
+const T='Taking birthday cake orders online';
+const Q=`<div class="q"><p><b>Should customers be able to order birthday cakes on the website?</b></p><p>Today every cake order comes by phone. Nick suggests a short form with the size, the flavor and the pickup day, with a deposit paid when they order. It saves about an hour of calls a day, but a form can't answer questions about allergies.</p><p>Three nearby bakeries already do this. All three ask for two days' notice and stop taking orders when a day is full.</p><p style="margin-bottom:3px">Nick's findings:</p><div class="file">Online cake orders, what others do.md<a>Open</a></div></div>`;
+const P=[["What should we do?",["*Add the form and take a deposit","Add the form, pay at pickup","Keep taking orders by phone","Not yet"]],
+["If we add the form, how much notice should a customer give?",["*Two full days","One day for small cakes, three for large ones","Not yet"]],
+["If someone writes about an allergy, what should happen?",["*Hold the order and call them the same day","Take the order and add a note for the kitchen","Not yet"]],
+["How many cake orders can we take for one day?",["*Eight","Twelve","Not yet"]]];
+const parts=n=>'<div class="parts">'+P.slice(0,n).map((p,i)=>`<div class="part"><span class="num">${i+1}</span><div>${p[0]}</div><div class="chips">${p[1].map(o=>`<button class="chip">${o.replace('*','')}${o[0]=='*'?'<span class="rec">Recommended</span>':''}</button>`).join('')}</div><textarea class="in" placeholder="Or your own answer"></textarea></div>`).join('')+'</div>';
+const who='<span class="who">Nick <span>IT</span></span>';
+const top_='<div class="top"><i></i><i></i><i></i><b class="on">Office</b><b>Tasks</b><b>Pulse</b><span class="pill">3 need you</span></div><div class="iso"></div>';
+const other=(t,s)=>`<div class="card"><div class="row"><div class="ti">${t}</div><span class="ic">${I.down}</span></div><div class="fold">${s}</div></div>`;
+const rest=other('Holiday hours','Which days are we closed in January?')+other('New flour supplier','Can we try a smaller first order before we switch?');
+const hd='<div class="hd">Needs you <span class="n">3</span></div>';
+today.innerHTML=`<div class="win">${top_}<div class="col">${hd}<div class="card"><div class="row"><div class="ti">${T}</div><span class="ic">${I.up}</span></div><div class="meta">${who}59m ago</div>${Q}${parts(3)}<div class="pg">Questions 1 to 3 of 4<span>Next question</span></div><br><textarea class="in" placeholder="Anything else, or a question (optional)"></textarea><div class="act"><button class="go off">Send to Nick</button></div></div>${rest}</div></div>`;
+const wide=(body,ph="Anything else, or a question (optional)")=>`<div class="win">${top_}<div class="scrim"></div><div class="wide"><div class="wh"><div class="ti">${T}</div>${who}<span style="font-size:11.5px;color:var(--ink-3)">59m ago</span><span class="box">${I.side}</span></div>${body}<div class="wf"><textarea class="in" placeholder="${ph}"></textarea><span class="clip"><svg width="15" height="15" viewBox="0 0 24 24"><path d="M21 11.5l-8.6 8.6a5 5 0 01-7.1-7.1l8.6-8.6a3.5 3.5 0 015 5l-8.6 8.6a2 2 0 01-2.8-2.8l7.9-7.9"/></svg></span><button class="go off">Send to Nick</button></div></div><div class="col">${hd}<div class="here">${'<span style="margin:1px 0 0;color:inherit;display:grid">'+I.wide.replace('<svg','<svg style="fill:none;stroke:currentColor"')+'</span>'}<em>Open wide: ${T}</em><span>Back to the side</span></div>${rest}</div></div>`;
+a.innerHTML=wide(`<div class="ws"><div class="one">${Q}${parts(4)}</div></div>`);
+b.innerHTML=wide(`<div class="ws"><div class="two"><div class="l">${Q}</div><div class="r">${parts(4)}</div></div></div>`);
+const O=["*Add the form and take a deposit when they order","Add the form and let them pay at pickup","Keep taking orders by phone and put the number at the top of the page"];
+c.innerHTML=wide(`<div class="ws"><div class="two"><div class="l">${Q}</div><div class="r"><div class="opts">${O.map((o,i)=>`<div class="opt"><em>${i+1}</em><span>${o.replace('*','')}</span>${o[0]=='*'?'<span class="rec">Recommended</span>':''}</div>`).join('')}</div></div></div></div>`,"Or write your own answer, or ask a question");
+d.innerHTML=wide(`<div class="ws"><div class="one">${Q}${parts(4)}</div></div>`).replace('class="win"','class="win nar"');
+c.addEventListener('click',e=>{const o=e.target.closest('.opt');if(!o)return;const on=o.classList.contains('on');c.querySelectorAll('.opt').forEach(x=>x.classList.remove('on'));if(!on)o.classList.add('on');const g=c.querySelector('.go');g.classList.toggle('off',on);g.textContent=on?'Send to Nick':`Send option ${[...o.parentNode.children].indexOf(o)+1} to Nick`;});
+document.querySelectorAll('.win').forEach(w=>w.addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;const on=c.classList.contains('on');c.parentNode.querySelectorAll('.chip').forEach(x=>x.classList.remove('on'));if(!on)c.classList.add('on');
+ const n=w.querySelectorAll('.chip.on').length,g=w.querySelector('.go');g.classList.toggle('off',!n);g.textContent=n&&n<4?`Send ${n} of 4 to Nick`:'Send to Nick';}));
+</script></body></html>

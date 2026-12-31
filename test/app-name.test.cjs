@@ -63,23 +63,40 @@ test('the privacy prompts macOS shows say the new name, with no dashes', () => {
  */
 test('the quit item reads Close Office and is still the quit role', () => {
   assert.match(main, /const QUIT_LABEL = 'Close Office';/);
-  assert.match(main, /const quitItem = \{ role: 'quit' as const, label: QUIT_LABEL \};/);
-  const menu = main.slice(main.indexOf('function installAppMenu()'), main.indexOf('Menu.setApplicationMenu('));
+  assert.match(main, /const quitItem = \{ role: 'quit' as const, label: staff \? 'Close' : QUIT_LABEL \};/);
+  const menu = main.slice(main.indexOf('function installAppMenu('), main.indexOf('Menu.setApplicationMenu('));
   assert.doesNotMatch(menu, /\{ role: 'appMenu' as const \}/, 'the default app menu would bring back "Quit <app name>"');
   assert.doesNotMatch(menu, /\{ role: 'quit' as const \}/, 'no quit item without the label');
   assert.equal((menu.match(/quitItem/g) || []).length, 3, 'defined once, used in the Mac app menu and the File menu');
   // Hide gets the same treatment: "Hide Office", still the hide role (Cmd+H).
   assert.match(main, /const HIDE_LABEL = 'Hide Office';/);
-  assert.match(menu, /\{ role: 'hide' as const, label: HIDE_LABEL \}/);
+  assert.match(menu, /\{ role: 'hide' as const, label: staff \? 'Hide' : HIDE_LABEL \}/);
 });
 
 test('the menu holds only what an office owner uses (owner, 2026-10-03)', () => {
   // Value: protects=no New Floor, no Mac File menu, no Reload or developer tools in a shipped app, and the Edit shortcuts stay; fails_when=Electron's default menu or the multi-window menu comes back; why_new=menu trimmed; seam=source pin
-  const menu = main.slice(main.indexOf('function installAppMenu()'), main.indexOf('Menu.setApplicationMenu('));
+  const menu = main.slice(main.indexOf('function installAppMenu('), main.indexOf('Menu.setApplicationMenu('));
   assert.doesNotMatch(menu, /New Floor|newFloorItem|role: 'close'/);
   assert.doesNotMatch(menu, /role: 'viewMenu'/, 'the default View menu carries Reload and DevTools');
   assert.match(menu, /const devViewItems: Electron\.MenuItemConstructorOptions\[\] = app\.isPackaged\n\s*\? \[\]\n\s*: \[\{ role: 'reload' \}, \{ role: 'forceReload' \}, \{ role: 'toggleDevTools' \}/);
   assert.match(menu, /: \[\{ label: 'File', submenu: \[quitItem\] \}\]\)/, 'File only off the Mac, for Close Office');
   for (const role of ['undo', 'copy', 'paste', 'resetZoom', 'zoomIn', 'zoomOut', 'togglefullscreen', 'windowMenu']) assert.match(menu, new RegExp(`role: '${role}'`), role);
   assert.match(main, /\n  installAppMenu\(\);\n/, 'installed always, not only with multiWindow');
+});
+
+test("an employee's menu never says it closes the office, and has no Find", () => {
+  // Value: protects=someone looking into an office on another computer is not told Close Office, nor offered a Find that does nothing; fails_when=their window gets the owner's menu; why_new=seen in the Windows trial; seam=the menu as built, on both platforms
+  const { transpileModule, ModuleKind, ScriptTarget } = require('typescript');
+  const src = main.slice(main.indexOf('function installAppMenu('), main.indexOf('Menu.setApplicationMenu(')) + 'return template; }';
+  const js = transpileModule(src, { compilerOptions: { module: ModuleKind.None, target: ScriptTarget.ES2022 } }).outputText;
+  const labels = (platform, staff) => {
+    const build = new Function('process', 'app', 'QUIT_LABEL', 'HIDE_LABEL', `${js}; return installAppMenu;`)({ platform }, { isPackaged: true }, 'Close Office', 'Hide Office');
+    return build(staff).flatMap((m) => m.submenu ?? []).map((i) => i.label).filter(Boolean);
+  };
+  assert.deepEqual(labels('darwin', false), ['Hide Office', 'Close Office', 'Find', 'Find Next', 'Find Previous', 'Report a problem…']);
+  assert.deepEqual(labels('win32', false), ['Close Office', 'Find', 'Find Next', 'Find Previous', 'Report a problem…']);
+  assert.deepEqual(labels('darwin', true), ['Hide', 'Close', 'Report a problem…']);
+  assert.deepEqual(labels('win32', true), ['Close', 'Report a problem…']);
+  // Both ways in: the app opened as theirs, and Join an office in setup.
+  assert.match(main, /function openStaff\(\): void \{\n  installAppMenu\(true\);/);
 });

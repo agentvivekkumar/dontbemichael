@@ -147,7 +147,7 @@ test('Research\'s Claude Code conversation is walled from everyone else, and nev
   const read = server.handle({ agent_id: 'pam', hook_event_name: 'PreToolUse', cwd: home, tool_name: 'Read', tool_input: { file_path: path.join(projectDir(desk), 's1.jsonl') } });
   assert.equal(read.hookSpecificOutput?.permissionDecision, 'deny', 'a teammate reads no line of it');
   const idx = fs.readFileSync(path.join(__dirname, '..', 'src/main/index.ts'), 'utf8');
-  assert.match(idx, /return \[root \? join\(root, 'agents', RESEARCH_ID\) : '', desk \?\? '', desk \? projectDir\(desk\) : ''\]\.filter\(Boolean\);/, 'the shell walls too');
+  assert.match(idx, /return \[root \? join\(root, 'agents', RESEARCH_ID\) : '', desk \?\? '', \.\.\.\(desk \? projectDirs\(desk\) : \[\]\)\]\.filter\(Boolean\);/, 'the shell walls too');
   const prev = process.env.HOME;
   process.env.HOME = home;
   t.after(() => { process.env.HOME = prev; });
@@ -191,7 +191,7 @@ test('Research\'s conversation is Claude Code\'s to write, not its tools\', and 
   assert.equal(other.hookSpecificOutput?.permissionDecision, 'deny', 'Research reads no other agent\'s conversation there either');
   // The resume copy is called with Research's project left out.
   const idx = fs.readFileSync(path.join(__dirname, '..', 'src/main/index.ts'), 'utf8');
-  assert.match(idx, /: seedSessionTranscript\(opts\.cwd, sid, researchDesk\(\) \? \[projectDir\(researchDesk\(\)!\)\] : \[\]\);/);
+  assert.match(idx, /: seedSessionTranscript\(opts\.cwd, sid, researchDesk\(\) \? projectDirs\(researchDesk\(\)!\) : \[\]\);/);
 });
 
 test('the trust layer\'s checks keep no transcript of Research\'s text, and Research\'s scratch folder is tidied before it starts', () => {
@@ -204,7 +204,7 @@ test('the trust layer\'s checks keep no transcript of Research\'s text, and Rese
   assert.match(idx, /if \(isResearch\) pruneOldFiles\(dir, 7 \* 24 \* 60 \* 60_000\);\n\s+else setTimeout/);
   assert.match(idx, /const dir = isResearch \? ownResearchDir\(opts\.cwd, RESEARCH_TMP_DIR\) :/, 'its scratch folder only as a real folder');
   assert.match(layer, /sweepOldCheckTranscripts\(\);/, 'old check transcripts are swept');
-  assert.match(idx, /for \(const folder of CHECK_FOLDERS\)/, 'and those a stopped check left in its own folder');
+  assert.match(idx, /for \(const dir of CHECK_FOLDERS\.flatMap\(\(f\) => ownProjectDirs\(officeDataPath\(f\)\)\)\)/, 'and those a stopped check left in its own folder');
   // Run comparison and the case study draft have their own empty folders too (ship review: never the office folder).
   assert.deepEqual([...loadTs('src/main/factoryReset.ts').CHECK_FOLDERS], ['standing-check', 'trust-check', 'run-compare', 'case-study', 'job-check']);
   assert.doesNotMatch(idx, /setMineKey|setNotesFilter/, 'no copy of its notes is made for anyone (owner, 2026-10-16)');
@@ -228,7 +228,7 @@ test('the trust layer\'s checks keep no transcript of Research\'s text, and Rese
   } finally { fs.rmSync(base, { recursive: true, force: true }); }
   const hidden = src('src/main/hiddenClaude.ts');
   assert.match(hidden, /if \(opts\.dropTranscript\) \{/);
-  assert.match(hidden, /for \(const p of \[transcriptFile\(dir, sessionId\), join\(dir, sessionId\)\]\)/);
+  assert.match(hidden, /for \(const p of sessionDirs\(\)\.flatMap\(\(dir\) => \[transcriptFile\(dir, sessionId\), join\(dir, sessionId\)\]\)\)/);
   assert.match(hidden, /setTimeout\(drop, DROP_AGAIN_MS\)/);
 });
 

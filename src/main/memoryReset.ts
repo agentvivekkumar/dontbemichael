@@ -158,6 +158,8 @@ export interface MemoryResetInput {
   hiveRoot: string;
   /** Members to reset: every folder under hive/agents but the owner's. */
   memberIds: string[];
+  /** Mail from before an area changed hands, of every member. */
+  areaMail?: string;
   /** Working folders by member (foldersFromRoster). */
   folders: Map<string, string[]>;
   /** Session ids by member (idsFromCostRows + idsFromRecord). */
@@ -211,6 +213,7 @@ export function memoryResetTargets(p: MemoryResetInput): string[] {
     for (const proj of p.projectDirsOf(p.research.desk)) out.add(proj);
   }
   out.add(join(p.hiveRoot, 'backups'));
+  if (p.areaMail) out.add(p.areaMail);
   return [...out];
 }
 

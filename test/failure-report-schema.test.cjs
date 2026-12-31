@@ -176,6 +176,8 @@ test('a Windows crash code is named, not reported as other (#790)', () => {
   assert.equal(S.classifyLogEvent({ kind: 'hire-check-fallback', reason: 'hidden session timed out' }), null);
   assert.deepEqual(S.classifyLogEvent({ kind: 'trust-check-failed', error: 'could not submit background check' }), { kind: 'trust-check-failed', detail: 'trust-check-failed:submit-failed' });
   assert.equal(S.classifyLogEvent({ kind: 'office-break', reason: 'credit' }), null);
+  assert.deepEqual(S.classifyLogEvent({ kind: 'file-reader-died', how: 'SIGTRAP:blocked' }), { kind: 'file-reader', detail: 'SIGTRAP:blocked' });
+  assert.deepEqual(S.classifyLogEvent({ kind: 'file-reader-died', how: '/Users/a/x' }), { kind: 'file-reader', detail: 'other' }, 'a path never goes out');
   assert.equal(S.classifyLogEvent({ kind: 'message', from: 'god' }), null);
   assert.equal(S.KIND_CLASS.canary, 'none');
   assert.equal(S.KIND_CLASS['main-uncaught'], 'repo');
@@ -287,4 +289,13 @@ test('a loop trip turns the breaker facts into closed fields', () => {
   assert.equal(S.agoBucket(59_999), 'under-1m');
   assert.equal(S.agoBucket(4 * 3600_000), 'over-4h');
   assert.equal(S.agoBucket(Number.NaN), 'never');
+});
+
+test('a loop or stuck report names Claude Code\'s newer tools, never an unknown one (issue 897)', () => {
+  // Value: protects=the next loop report says what was repeated; fails_when=a waiting tool reads as other; why_new=issue 897 said only "other"; seam=none; no_claim=every tool a later Claude Code adds
+  for (const tool of ['ScheduleWakeup', 'SendMessage', 'PushNotification', 'RemoteTrigger', 'ListAgents', 'Workflow', 'SendUserFile', 'ReadMcpResourceDirTool']) {
+    assert.equal(S.askedTool(tool), tool);
+    assert.deepEqual(S.cleanContext('loop-agent', { tool }), { tool });
+  }
+  assert.equal(S.askedTool('OwnerSecretTool'), 'other');
 });

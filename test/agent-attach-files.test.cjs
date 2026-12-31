@@ -15,7 +15,7 @@ const path = require('node:path');
 const loadTs = require('./load-ts.cjs');
 
 const outgoing = loadTs('src/main/outgoingFiles.ts');
-const { OutgoingFiles, OutgoingFileError, parseAttachPaths, sandboxProfile, bwrapArgs, readerLaunch, realWalls, readApart, NO_BWRAP, OUTGOING_FILES_MAX } = outgoing;
+const { OutgoingFiles, OutgoingFileError, parseAttachPaths, sandboxProfile, bwrapArgs, readerLaunch, realWalls, readApart, readerEnd, NO_BWRAP, OUTGOING_FILES_MAX } = outgoing;
 const { readOneFile } = loadTs('src/main/fileReader.ts');
 const { handleMailRequest, sendTimeoutFor, MailError } = loadTs('src/main/mail.ts');
 const { MailApprovals } = loadTs('src/main/mailApprovals.ts');
@@ -76,6 +76,30 @@ test('the walls the reader starts in: closed folders first, open ones inside the
   assert.equal(readerLaunch({ platform: 'darwin', runner: 'e', script: 's', walls: { deny: [], allow: [] } }).file, '/usr/bin/sandbox-exec');
   assert.deepEqual(readerLaunch({ platform: 'win32', runner: 'e', script: 's', walls: { deny: ['/x'], allow: [] } }).args, ['s']);
   assert.deepEqual(realWalls({ deny: ['/a'], allow: [] }, () => '/real/a').deny, ['/a', '/real/a']);
+});
+
+test('the folders above an open one may be looked up, and only that', () => {
+  // Value: protects=the reader starts when the app sits inside a closed home folder, and that folder stays closed; fails_when=the lookup rule goes, covers what is inside a folder (subpath), or allows reading; why_new=files between members failed from 2026-12-27; seam=pure builder
+  const profile = sandboxProfile({ deny: ['/Users/a'], allow: ['/Users/a/Code/app', '/Users/a/Biz/Pam'] });
+  const last = profile.split('\n').at(-1);
+  assert.equal(last, '(allow file-read-metadata (literal "/Users/a/Code") (literal "/Users/a") (literal "/Users") (literal "/") (literal "/Users/a/Biz"))');
+  assert.doesNotMatch(sandboxProfile({ deny: ['/biz'], allow: [] }), /metadata/);
+});
+
+const ROOT = path.resolve(__dirname, '..');
+const ELECTRON = path.join(ROOT, 'node_modules/electron/dist/Electron.app/Contents/MacOS/Electron');
+test('the app\'s own program reads a file when the folder the app sits in is closed', { skip: process.platform !== 'darwin' ? 'macOS sandbox only' : !fs.existsSync(ELECTRON) && 'Electron is not downloaded here' }, async (t) => {
+  // Value: protects=files reach teammates and emails in an office whose app sits in the owner's home folder; fails_when=Electron can't start inside the member's walls; why_new=plain Node starts where Electron crashes, so the test above missed it for three days; seam=real sandbox-exec and Electron
+  const o = office(t);
+  fs.writeFileSync(path.join(o.own, 'a.pdf'), PDF);
+  const above = path.dirname(ROOT);
+  const walls = realWalls({ deny: [above], allow: [ROOT, path.dirname(path.dirname(ELECTRON))] }, real);
+  const launch = readerLaunch({ platform: 'darwin', runner: ELECTRON, script: FIXTURE, walls, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } });
+  const died = [];
+  const got = await readApart(launch, path.join(o.own, 'a.pdf'), 1e6, 60_000, (how) => died.push(how));
+  assert.deepEqual(died, []);
+  assert.ok(got.ok, 'its own file reads');
+  assert.deepEqual(await readApart(launch, real(above), 1e6, 60_000), { ok: false, why: 'denied' }, 'the closed folder itself does not open');
 });
 
 test('the reader takes one plain file with one name, never a link, never too big', (t) => {
@@ -460,6 +484,18 @@ test('the reader\'s answer: only its own refusal words count, a crash is "could 
   assert.match(unknown.error, /^Not attached: "[^"]*a\.pdf" could not be read\.$/);
   assert.deepEqual(await readApart(node('process.stderr.write("denied"); process.exitCode = 1'), path.join(o.own, 'a.pdf'), 1000, 10_000), { ok: false, why: 'failed' }, 'only exit 3 is a refusal');
   assert.deepEqual(await readApart(node('process.stderr.write("link"); process.exitCode = 3'), path.join(o.own, 'a.pdf'), 1000, 10_000), { ok: false, why: 'link' });
+  // How it ended is told in fixed words, never its own, which name folders.
+  const ends = [];
+  const how = (h) => ends.push(h);
+  const a = path.join(o.own, 'a.pdf');
+  await readApart(node('process.stderr.write("/Users/a/x: blocked by sandbox"); process.exitCode = 1'), a, 1000, 10_000, how);
+  await readApart({ file: path.join(o.own, 'no-such-program'), args: [] }, a, 1000, 10_000, how);
+  await readApart(node('process.stderr.write("link"); process.exitCode = 3'), a, 1000, 10_000, how);
+  assert.deepEqual(ends, ['code-1:blocked', 'not-started'], 'an ordinary refusal is not a failure');
+  assert.equal(readerEnd(null, 'SIGTRAP', ''), 'SIGTRAP');
+  const heard = [];
+  await files(o, { launch: () => node('process.exitCode = 7'), readerDied: (id, h) => heard.push([id, h]) }).read('pam', ['a.pdf']);
+  assert.deepEqual(heard, [['pam', 'code-7']]);
   const flood = await readApart(node('process.stdout.write(Buffer.alloc(5000))'), path.join(o.own, 'a.pdf'), 1000, 10_000);
   assert.deepEqual(flood, { ok: false, why: 'too-big' });
 });

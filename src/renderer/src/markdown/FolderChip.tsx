@@ -8,13 +8,15 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@/components/Icon';
 import { useStore } from '@/store/store';
+import { EMPLOYEE } from '@/shell/employee';
 import { placeChipStyle } from './PlaceChip';
 
 export function FolderChip({ agentId, children, words }: { agentId: string; children: ReactNode; words: string }) {
   const { t } = useTranslation();
   const known = useStore((s) => s.agents.some((a) => a.id === agentId));
   const [gone, setGone] = useState(false);
-  if (!known || gone) return <>{children}</>;
+  // The folder is on the office computer: nothing to open from another one.
+  if (!known || gone || EMPLOYEE) return <>{children}</>;
   const open = (): void => {
     void window.cth.openAgentFolder(agentId)
       .then((r) => { if (!r.ok) setGone(true); })

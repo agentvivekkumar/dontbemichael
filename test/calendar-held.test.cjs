@@ -286,7 +286,7 @@ test('the card is on Needs you with Approve and Don\'t change, and its words hav
   assert.equal(en.decline, 'Don\'t change');
   assert.equal(en.retime, 'Find another time');
   assert.equal(en.changes, 'Ask for changes');
-  assert.match(card, /\{asksNewTime\(h\) && !asking && <button [^>]*onClick=\{\(\) => void decide\('retime'\)\} style=\{textButton\}>\{t\('calendarHeld\.retime'\)\}/, 'shown only on a card that asks a new time');
+  assert.match(card, /\{!EMPLOYEE && asksNewTime\(h\) && !asking && <button [^>]*onClick=\{\(\) => void decide\('retime'\)\} style=\{textButton\}>\{t\('calendarHeld\.retime'\)\}/, 'shown only on a card that asks a new time');
   for (const v of Object.values(en).flatMap((x) => (typeof x === 'string' ? [x] : Object.values(x)))) assert.doesNotMatch(v, /[–—]| - /);
   const main = read('src/main/index.ts');
   assert.match(main, /ipcMain\.handle\('calendarHeld:decide', async \(evt, id: unknown, decision: unknown, note: unknown\) => \{\n  if \(!fromAppPage\(evt\)[^\n]*decision !== 'changes'\)\) return \{ ok: false \};\n  try \{ return await calendarHeld\.decide\(id, decision, typeof note === 'string' \? note : undefined\)/);

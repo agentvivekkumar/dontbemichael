@@ -42,7 +42,7 @@ export const PRIVATE_ENTRIES = [
   'card-guard.json',
   // Grant notes waiting for a member's restart (settings-links-in-replies.md).
   'mailbox-grant-notes.json',
-  'house-rules-seen.json',
+  'house-rules-seen.json', 'instructions-seen.json',
   // The app's own tools as each member last had them (toolChanges.ts).
   'tools-seen.json',
   // Michael was asked once to lay out the old card descriptions (card-description-layout.md D1).
@@ -80,6 +80,8 @@ export const PRIVATE_ENTRIES = [
   'area-waiting.json',
   'area-cards.json',
   'area-fresh.json',
+  'area-since.json',
+  'area-mail',
   'area-threads.jsonl',
   'person-asks.json',
   'person-allowed.json',

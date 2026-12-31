@@ -93,13 +93,13 @@ test('another click while copying cannot send another clipboard request', async 
   assert.deepEqual(state.copied, []);
 });
 
-function setupMenu(check) {
+function setupMenu(check, employee = false) {
   const state = { open: false, copy: 'done', prevented: 0, stopped: 0 };
   const code = ts.transpileModule(`const ${menuHandlers.showMenu}; const ${menuHandlers.menuKeyDown};`, {
     compilerOptions: { target: ts.ScriptTarget.ES2022 }
   }).outputText;
-  const handlers = new Function('check', 'missing', 'setCopy', 'setOpen', `${code}\nreturn { showMenu, menuKeyDown };`)(
-    check, check?.verdict === 'missing', (v) => { state.copy = v; }, (v) => { state.open = v; }
+  const handlers = new Function('EMPLOYEE', 'check', 'missing', 'setCopy', 'setOpen', `${code}\nreturn { showMenu, menuKeyDown };`)(
+    employee, check, check?.verdict === 'missing', (v) => { state.copy = v; }, (v) => { state.open = v; }
   );
   const event = (key = '', shiftKey = false) => ({
     key, shiftKey,
@@ -121,6 +121,12 @@ test('right-click, Shift+F10 and the context menu key open the same menu without
     menuKeyDown(event(key));
     assert.deepEqual(state, { open: false, copy: 'done', prevented: 0, stopped: 0 }, `${key} keeps its normal behavior`);
   }
+});
+
+test('on an employee\'s computer there is no path to copy and nothing to show in Finder', () => {
+  const { showMenu, state, event } = setupMenu({ verdict: 'open' }, true);
+  showMenu(event());
+  assert.deepEqual(state, { open: false, copy: 'done', prevented: 0, stopped: 0 });
 });
 
 test('Loading and Not found chips never intercept requests for a file menu', () => {

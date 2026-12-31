@@ -10,7 +10,8 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync, rmSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { extname, join } from 'node:path';
-import type { StaffAnswer } from '../shared/officeDoor';
+import { frameNavigationAllowed } from '../shared/emailFrame';
+import { ASK_BYTES_MAX, type StaffAnswer } from '../shared/officeDoor';
 import { writeFileAtomic } from './atomicFile';
 import { saveFromElsewhere, wouldRun } from './fromElsewhere';
 import { StaffLink, type StaffOffice } from './staffLink';
@@ -28,7 +29,7 @@ export const isStaffComputer = (): boolean => !!read();
 
 /** What the page may ask of the office; anything else stops here, and the
  *  office checks every one of them again. */
-const ASKS: readonly string[] = ['ask', 'askOwner', 'decide', 'answer', 'files', 'file'];
+const ASKS: readonly string[] = ['ask', 'askOwner', 'decide', 'answer', 'files', 'file', 'find', 'agent', 'messages', 'pulse'];
 const GETS: readonly string[] = ['download', 'attachment'];
 
 let win: BrowserWindow | null = null;
@@ -38,7 +39,7 @@ export function openStaffApp(o: { title: string; preload: string; page: { url?: 
   if (win && !win.isDestroyed()) { win.show(); win.focus(); return; }
   const send = (channel: string, v: unknown): void => { if (win && !win.isDestroyed()) win.webContents.send(channel, v); };
   const w = new BrowserWindow({
-    width: 1120, height: 780, minWidth: 720, minHeight: 520, title: o.title, backgroundColor: '#F7F7FB', titleBarStyle: 'hiddenInset', show: false,
+    width: 1440, height: 900, minWidth: 1024, minHeight: 640, title: o.title, backgroundColor: '#F7F7FB', titleBarStyle: 'hiddenInset', show: false,
     webPreferences: { preload: o.preload, sandbox: true, contextIsolation: true, nodeIntegration: false }
   });
   win = w;
@@ -48,7 +49,8 @@ export function openStaffApp(o: { title: string; preload: string; page: { url?: 
   // leaves the page or gets a permission. Web links go to the browser.
   w.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:\/\//i.test(url)) void shell.openExternal(url); return { action: 'deny' }; });
   w.webContents.on('will-navigate', (e, url) => { if (url.split('#')[0] !== w.webContents.getURL().split('#')[0]) { e.preventDefault(); if (/^https?:\/\//i.test(url)) void shell.openExternal(url); } });
-  w.webContents.on('will-frame-navigate', (e) => { if (!e.isMainFrame) e.preventDefault(); });
+  // An HTML file shows in a frame of its own (FileTabView), as in the office.
+  w.webContents.on('will-frame-navigate', (e) => { if (!frameNavigationAllowed(e.url, e.isMainFrame)) e.preventDefault(); });
   w.webContents.session.setPermissionRequestHandler((_wc, p, done) => done(p === 'clipboard-sanitized-write'));
   if (!wired) {
     wired = true;
@@ -61,12 +63,14 @@ export function openStaffApp(o: { title: string; preload: string; page: { url?: 
           return true;
         } catch (e) { console.error('[staff] save', e); return false; }
       },
-      key: (fresh) => {
+      // Never the calls that wait: macOS may ask for the keychain password
+      // here, and the app would stand still with no window until it is given.
+      key: async (fresh) => {
         try {
-          if (!safeStorage.isEncryptionAvailable()) return null;
-          if (fresh) { const k = randomBytes(32); rmSync(path(), { force: true }); sealed = safeStorage.encryptString(k.toString('hex')).toString('base64'); return k; }
+          if (!await safeStorage.isAsyncEncryptionAvailable()) return null;
+          if (fresh) { const k = randomBytes(32); const kept = (await safeStorage.encryptStringAsync(k.toString('hex'))).toString('base64'); rmSync(path(), { force: true }); sealed = kept; return k; }
           const kept = read()?.key ?? sealed;
-          return kept ? Buffer.from(safeStorage.decryptString(Buffer.from(kept, 'base64')), 'hex') : null;
+          return kept ? Buffer.from((await safeStorage.decryptStringAsync(Buffer.from(kept, 'base64'))).result, 'hex') : null;
         } catch (e) { console.error('[staff] key', e); return null; }
       },
       relay: o.relay,
@@ -81,9 +85,11 @@ export function openStaffApp(o: { title: string; preload: string; page: { url?: 
     ipcMain.handle('staff:leave', async (evt) => { if (mine(evt)) await link.leave(); });
     // Joining was not what they came for: back to setting up an office here.
     ipcMain.handle('staff:own', async (evt) => { if (!mine(evt) || read()?.joined) return; await link.leave(); app.relaunch(); app.quit(); });
-    ipcMain.handle('staff:ask', async (evt, act: unknown, args: unknown): Promise<StaffAnswer> => {
+    ipcMain.handle('staff:ask', async (evt, act: unknown, args: unknown, bytes: unknown): Promise<StaffAnswer> => {
       if (!mine(evt) || typeof act !== 'string' || !ASKS.includes(act)) return { ok: false, why: 'no' };
-      try { return (await link.ask(act, args && typeof args === 'object' ? args as Record<string, unknown> : {})).head as unknown as StaffAnswer; } catch { return { ok: false, why: 'away' }; }
+      const files = act === 'ask' && bytes instanceof Uint8Array && bytes.length ? Buffer.from(bytes) : undefined;
+      if (files && files.length > ASK_BYTES_MAX) return { ok: false, why: 'big' };
+      try { return (await link.ask(act, args && typeof args === 'object' ? args as Record<string, unknown> : {}, files)).head as unknown as StaffAnswer; } catch { return { ok: false, why: 'away' }; }
     });
     ipcMain.handle('staff:get', async (evt, act: unknown, args: unknown): Promise<StaffAnswer> => {
       if (!mine(evt) || typeof act !== 'string' || !GETS.includes(act) || !win) return { ok: false, why: 'no' };

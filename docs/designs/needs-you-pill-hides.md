@@ -1,5 +1,8 @@
 # The Needs you pill hides while the column shows
 
+Changed 2026-12-30 by [open-wide-everywhere.md](open-wide-everywhere.md): the pill also shows while anything is open wide, since the
+column is hidden then.
+
 Owner, 2026-11-05 (screenshot: the coral "Needs you 5" pill above the open Needs you board, which
 shows "Needs you 5" again): "when ask me is already visible the big red ask me pill is redundant
 and should be hidden to look top area less cluttered".

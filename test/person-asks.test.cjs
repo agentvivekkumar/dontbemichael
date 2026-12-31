@@ -53,6 +53,7 @@ async function office(t) {
     home: () => home, org: () => o.org, agents, godId: () => 'god', now: () => o.now,
     tasks: () => hive.boardCards(), boardOf: (id) => o.areas.boardOf(id), addCard: (c) => hive.addTask(c),
     give: (personId, to, m) => o.areas.giveJob(personId, hive.asMichael({ to, act: 'request', subject: m.subject, body: m.body, conversation: m.id }, m.askedFor)),
+    handFiles: (to, files) => (o.noFolder ? null : files.map((f) => { const p = path.join(o.folder(to), 'From people here', path.basename(f.path)); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.copyFileSync(f.path, p); return p; })),
     personAsked: (id, p, text) => o.areas.personAsked(id, p, text),
     isWork: (p) => p.startsWith(path.join(home, 'work')), readText: async (p) => fs.readFileSync(p, 'utf8'),
     knowledge: (id) => (id === 'k1' ? { title: 'Opening hours', text: 'Open 9 to 5' } : null),
@@ -299,6 +300,50 @@ test('work is handed over once in their words, and they hear when its card is do
 });
 
 // Value: a wrong or missing decision never leaves a person waiting for good.
+test('files sent with a message: names for Michael, words for the answer, a copy for who does the work', async (t) => {
+  const o = await office(t);
+  const file = (name, text) => ({ name, ending: 'txt', bytes: Buffer.from(text) });
+  const ask = (text, files) => { const r = o.desk.ask('p-dana', text, files); assert.equal(r.ok, true); return r.id; };
+  const a = ask('When does this say we open?', [file('hours.txt', 'We open at nine')]);
+  assert.deepEqual(o.desk.conversation('p-dana')[0].files, ['hours.txt']);
+  const order = o.desk.pending().find((p) => p.id === a).workOrder;
+  assert.match(order, /hours\.txt/);
+  assert.doesNotMatch(order, /open at nine/, 'he gets the name only');
+  o.desk.claim(a);
+  assert.equal(o.desk.decided({ id: a, choice: 'answer' }), null, 'the file alone can hold the answer');
+  o.desk.tick();
+  await new Promise((r) => setTimeout(r, 50));
+  assert.match(o.wrote.at(-1), /We open at nine/);
+  assert.equal(o.desk.conversation('p-dana')[0].state, 'answered');
+  // Work: the agent gets a copy, once it has a folder.
+  const w = ask('Put this on the website', [file('page.txt', 'New page')]);
+  o.desk.claim(w);
+  o.desk.decided({ id: w, choice: 'work', agent: 'mia' });
+  o.noFolder = true;
+  o.desk.tick();
+  assert.equal(o.hive.boardCards().length, 0, 'waits for the folder');
+  o.noFolder = false;
+  o.desk.tick();
+  await o.route();
+  const got = path.join(o.folder('mia'), 'From people here', 'page.txt');
+  assert.equal(fs.readFileSync(got, 'utf8'), 'New page');
+  assert.ok(o.from('mia', 'god').some((m) => m.body.includes(got)));
+  // The owner opens it from the card, and only while the card is there.
+  const u = ask('May I send this out?', [file('offer.txt', 'Offer')]);
+  o.desk.claim(u);
+  o.desk.decided({ id: u, choice: 'unsure', agent: 'mia' });
+  assert.deepEqual(o.desk.held()[0].files, ['offer.txt']);
+  assert.equal(fs.readFileSync(o.desk.file(u, 0).path, 'utf8'), 'Offer');
+  assert.equal(o.desk.file(u, 1), null);
+  o.desk.answer(u, 'reject');
+  assert.equal(o.desk.file(u, 0), null);
+  // A week after they were used they are gone.
+  o.now += 8 * 24 * 60 * 60_000;
+  ask('And this?', [file('new.txt', 'New')]);
+  const left = fs.readdirSync(path.join(path.dirname(path.dirname(o.desk.file(u, 0)?.path ?? path.join(o.home, 'private', 'person-files', 'x', 'y')))));
+  assert.ok(!left.includes(a) && !left.includes(u) && left.includes(w), 'only what is still in work and the new one');
+});
+
 test('what Michael gets wrong goes back once, and silence ends with the owner', async (t) => {
   const o = await office(t);
   const id = o.ask('Where is the plan?');

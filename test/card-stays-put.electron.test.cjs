@@ -81,6 +81,16 @@ test('the card the owner is in stays open and in place while others come and go'
     assert.equal(r.sent[3].back, false);
     assert.deepEqual([r.sent[3].open, r.sent[3].openInView, r.sent[3].above], ['new', true, null]);
 
+    // Someone waiting to be let in (owner, 2026-12-29): first on the board, still
+    // there when a stop hides every other card, and never moves an answer.
+    assert.deepEqual([r.joinBehindStop[1].joinInView, r.joinBehindStop[1].open], [true, 'mine'], 'it does not take the open card');
+    assert.ok(r.joinBehindStop[1].joinTop < r.joinBehindStop[1].tops.mine, 'above every other card');
+    assert.deepEqual([r.joinBehindStop[2].joinInView, r.joinBehindStop[2].tops.mine], [true, undefined], 'a stop hides the rest, not the person waiting');
+    assert.equal(r.joinBehindStop[2].behind, '4 more cards wait until', 'and it is not counted among the hidden');
+    stayed('joinMidAnswer', 1, 2);
+    assert.equal(r.joinMidAnswer[2].above, '1 new above');
+    assert.equal(r.joinMidAnswer[3].joinInView, true, 'the button goes to it');
+
     // Unchanged: folded by hand stays folded, and at launch the newest opens.
     assert.equal(r.folded[2].open, null);
     assert.equal(r.launch[0].open, 'newer');

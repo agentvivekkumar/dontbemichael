@@ -363,6 +363,13 @@ test('the notes file we actually ship fits the toast', () => {
   assert.doesNotMatch(notes, /<[a-z]/i, 'the notes file must stay free of HTML');
 });
 
+test('the update window\'s notes were written for this version', () => {
+  // Value: 0.7.6 went out with 0.7.5's list in the update window, because this file is edited by hand and nothing looked. The number is a comment, which never shows.
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const { version } = JSON.parse(read('package.json'));
+  assert.equal(/^# notes for (\S+)$/m.exec(read('electron-builder.yml'))?.[1], version, 'rewrite build/release-notes.md for this version, then set the number in electron-builder.yml');
+});
+
 test('package-lock.json carries the version in package.json', () => {
   // Value: protects=a release names one version everywhere; fails_when=a bump edits one file and not the other; why_new=the lockfile had no check of its own; seam=none; no_claim=the published version
   const read = (f) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'));

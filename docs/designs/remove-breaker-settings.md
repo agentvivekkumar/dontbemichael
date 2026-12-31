@@ -11,7 +11,7 @@ owners, nobody uses them or knows whether they work; remove them unless there is
 | Circuit breaker On/Off | Every 30 seconds, looks for a member going wrong: first a note to the member, then a note to the member and Michael | Yes, on in every office | On |
 | Office usage budget | Trips when the live members' tokens pass a number | Poorly: counts re-read context, forgets on every restart, has no month (issue 607) | Blank |
 | Usage per minute | Trips on very fast output with no sign of work | Yes, after the #770 fix | 60,000 |
-| Same step repeated | Trips on the same tool call in a row | Tested in code; never seen to trip | 8 |
+| Same step repeated | Trips on the same tool call in a row, 8 within 10 minutes; held back only when it is repeated after the warning (issue 897, 2026-12-30: 8 slow calls held a waiting member back) | Seen once, a false alarm | 8 |
 | Errors in a row | Trips on model errors in a row | Yes | 5 |
 | When a limit is hit | "Stop at once" adds a last step that ends the member | Yes, but still steers first; the label is wrong | Steer first |
 | Advanced, Max turns per run | Ends a run after so many tool calls | Yes since #601 | Blank, no limit |

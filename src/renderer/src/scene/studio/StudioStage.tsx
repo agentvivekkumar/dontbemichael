@@ -41,6 +41,7 @@ import { SHOW_MAILBOXES, SHOW_WHATSAPP } from '@shared/buildFeatures';
 import { mailboxNeedsAttention } from '@shared/mailboxes';
 import { whatsappHolder } from '@shared/whatsapp';
 import { ChannelBase, DECOR, Decor, Flow, Hub, MailPost, PhoneStand, Platform, Pod, PodGlow, StudioDefs, plateAt, plateWidth, type DeskState } from './StudioArt';
+import { EMPLOYEE, employeeOffice, useEmployeeOffice } from '@/shell/employee';
 
 /** The program mark's letter size on the stage: small enough to sit inside the
  *  platform's side band, between its top edge and the light line. */
@@ -91,6 +92,14 @@ function useTaskSnapshot(godId: string): TaskSnapshot {
     }
     return { board, doingBy, forYouBy, kept, done };
   }, [tasks, foundations, godId]);
+}
+
+/** On an employee's computer: Michael opens their conversation with him, an
+ *  agent its panel, as for the owner. */
+function openForEmployee(id: string): void {
+  const { view } = employeeOffice();
+  if (id === 'god') { if (view?.me.mayAsk) useStore.getState().setDock(true); return; }
+  useStore.getState().select(id);
 }
 
 /** Jobs Michael handed out today: his `request` messages in the hive log. */
@@ -160,6 +169,7 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
   const dark = useAppTheme() === 'dark';
   const T = sceneTokens(dark);
   const config = useLiveConfig(initialConfig);
+  const runs = !!useEmployeeOffice().view?.me.runs;
   const selectedId = useStore((s) => s.selectedId);
   const rightColumn = useStore((s) => s.rightColumn);
   const floorView = useStore((s) => s.floorView);
@@ -350,7 +360,7 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
   // (DESIGN.md 7.14 and 8.5).
   const dimmed = (ids: string[]) => !!selected && !ids.includes(selected);
   const dimStyle = (on: boolean): CSSProperties => ({ opacity: on ? 0.45 : 1, transition: 'opacity var(--cth-dur-base) var(--cth-ease)' });
-  const select = (id: string) => useStore.getState().select(id);
+  const select = (id: string) => (EMPLOYEE ? openForEmployee(id) : useStore.getState().select(id));
 
   // A quiet pod shows a small chip on the pod; its full card opens while the
   // pointer is on the chip or the card (owner, 2026-09-30: cards on every idle
@@ -533,7 +543,7 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
               )
             })),
             { depth: 0, node: <g key="hub" style={dimStyle(dimmed(god ? [god.id] : []))}><Hub T={T} dark={dark} board={snap.board} busy={godBusy} name={god?.name} plateLit={!!god && (selected === god.id || peek === 'hub')} ringing={life.clockRinging} lightsOut={!!closing?.all || hubAway}
-              stats={{ delegated, toYou, kept: snap.kept }} /></g> }
+              stats={EMPLOYEE && !runs ? undefined : { delegated, toYou, kept: snap.kept }} /></g> }
           ].sort((a, b) => a.depth - b.depth).map((o) => o.node)}
           {life.svg}
         </svg>
@@ -983,11 +993,12 @@ function HubCard({ style, god, selected, onSelect, delegated, toYou, kept, board
           {god.action?.trim() ? sentence(actionText(god.action.trim(), t)) : t('studio.runningTheOffice')}
         </div>
       </button>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', borderTop: '1px solid var(--cth-line)', background: 'var(--cth-card-2)' }}>
+      {/* What he hands out and keeps is about the whole office. */}
+      {!EMPLOYEE && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', borderTop: '1px solid var(--cth-line)', background: 'var(--cth-card-2)' }}>
         {stat(delegated, t('studio.delegated'))}
         <div style={{ borderInline: '1px solid var(--cth-line)' }}>{stat(toYou, t('studio.toYou'), true)}</div>
         {stat(kept, t('studio.kept'))}
-      </div>
+      </div>}
       <button onClick={() => useStore.getState().setFloorView('tasks')} aria-label={t('floorView.tasks')} style={{
         display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', width: '100%', padding: '6px 4px 7px', border: 'none', borderTop: '1px solid var(--cth-line)',
         background: 'transparent', cursor: 'pointer', fontFamily: 'var(--cth-font-ui)'

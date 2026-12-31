@@ -48,7 +48,10 @@ test('the asks sit under the message, grey out after an edit, and every state ha
   // Value: protects=the owner reads coverage beside the reply and never trusts a stale list; fails_when=the list moves, keeps its colors after an edit, or a state has no words; why_new=D18, D19; seam=source
   const mail = read('src/renderer/src/components/MailProposalCards.tsx');
   const i = mail.indexOf('<ReplyAsks parts={readStoredParts(p.parts)} unchecked={p.partsUnchecked === true} edited={body !== p.body} heading={label} />');
-  assert.ok(i > mail.indexOf("t('askMe.mailBody')") && i < mail.indexOf('data-mail-promises'), 'under Message, above Promises');
+  // The card's parts are one list in the column, in this order (open-wide-everywhere.md, D3).
+  const partOf = (src, needle) => { const at = src.indexOf(needle); assert.ok(at > 0, needle); return Number([...src.slice(0, at).matchAll(/<CardPart n=\{(\d)\}>/g)].at(-1)[1]); };
+  assert.ok(partOf(mail, '<ReplyAsks ') > partOf(mail, "t('askMe.mailBody')"), 'under Message');
+  assert.ok(i > 0 && partOf(mail, '<ReplyAsks ') === partOf(mail, 'data-mail-promises') && i < mail.indexOf('data-mail-promises'), 'above Promises');
   const wa = read('src/renderer/src/components/WhatsAppSuggestionCard.tsx');
   assert.match(wa, /<ReplyAsks parts=\{readStoredParts\(p\.parts\)\} unchecked=\{p\.partsUnchecked === true\} edited=\{text !== \(p\.approved\?\.body \?\? p\.body\)\} heading=\{label\} \/>/);
   const asks = read('src/renderer/src/components/ReplyAsks.tsx');

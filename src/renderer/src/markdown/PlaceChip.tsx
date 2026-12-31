@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import type { Place } from '@shared/settingsPlaces';
 import { Icon } from '@/components/Icon';
 import { useStore } from '@/store/store';
+import { EMPLOYEE } from '@/shell/employee';
 
 /** A chip that names a place, shared with FolderChip. */
 export const placeChipStyle: CSSProperties = {
@@ -36,7 +37,8 @@ export function PlaceChip({ place, children, words }: { place: Place; children: 
   const { t } = useTranslation();
   // A member that is gone shows as the words alone: nothing to open.
   const known = useStore((s) => place.kind !== 'member' || s.agents.some((a) => a.id === place.agentId && !a.archived));
-  if (!known) return <>{children}</>;
+  // Settings, hiring and an agent's job are the owner's: words for anyone else.
+  if (!known || (EMPLOYEE && !(place.kind === 'member' && place.card !== 'job'))) return <>{children}</>;
   return (
     <button
       type="button"

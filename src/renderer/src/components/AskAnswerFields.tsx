@@ -77,13 +77,15 @@ export const QUESTIONS_PER_PAGE = 3;
 /** Several questions: each with its number, its text, its chips if it has
  *  options (a mixed ask, 8A) and a line to type. Any can be left blank (D1).
  *  Three at a time, with Previous and Next: answers stay as the page turns,
- *  and Reply sends what is filled in on every page. */
-export function PartLines({ parts, answers, onChange, onSend, who }: {
+ *  and Reply sends what is filled in on every page. Open wide there is room
+ *  for all of them (needs-you-question-wide.md, M2); the page is kept for later. */
+export function PartLines({ parts, answers, onChange, onSend, who, wide = false }: {
   parts: AskPart[];
   answers: (PartAnswer | undefined)[];
   onChange: (answers: (PartAnswer | undefined)[]) => void;
   onSend: () => void;
   who: Who;
+  wide?: boolean;
 }) {
   const { t } = useTranslation();
   const set = (i: number, next: PartAnswer) => {
@@ -91,24 +93,25 @@ export function PartLines({ parts, answers, onChange, onSend, who }: {
     all[i] = next;
     onChange(all);
   };
-  const pages = Math.max(1, Math.ceil(parts.length / QUESTIONS_PER_PAGE));
+  const perPage = wide ? parts.length : QUESTIONS_PER_PAGE;
+  const pages = Math.max(1, Math.ceil(parts.length / perPage));
   const [page, setPage] = useState(0);
   const at = Math.min(page, pages - 1);
-  const from = at * QUESTIONS_PER_PAGE;
-  const shown = parts.slice(from, from + QUESTIONS_PER_PAGE);
+  const from = at * perPage;
+  const shown = parts.slice(from, from + perPage);
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 10 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: wide ? 20 : 10, marginBottom: wide ? 0 : 10 }}>
       {shown.map((p, k) => {
         const i = from + k;
         const a = answers[i] ?? {};
         return (
-          <div key={i} style={{ display: 'grid', gridTemplateColumns: '20px 1fr', gap: '4px 6px' }}>
-            <span style={{ ...numStyle, textAlign: 'end', paddingTop: 1 }} aria-hidden="true">{i + 1}</span>
-            <div style={{ fontSize: 12.5, lineHeight: '18px', color: 'var(--cth-ink)', minWidth: 0 }}>
+          <div key={i} style={{ display: 'grid', gridTemplateColumns: '20px 1fr', gap: wide ? '7px 8px' : '4px 6px' }}>
+            <span style={{ ...numStyle, textAlign: 'end', paddingTop: wide ? 2 : 1 }} aria-hidden="true">{i + 1}</span>
+            <div style={{ fontSize: wide ? 14 : 12.5, lineHeight: wide ? '22px' : '18px', fontWeight: wide ? 600 : undefined, color: 'var(--cth-ink)', minWidth: 0 }}>
               <FileText source={p.q} who={who} marks />
             </div>
             {p.options && (
-              <div role="group" aria-label={`${i + 1}. ${p.q}`} style={{ gridColumn: 2, display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+              <div role="group" aria-label={`${i + 1}. ${p.q}`} style={{ gridColumn: 2, display: 'flex', flexWrap: 'wrap', gap: wide ? 7 : 5 }}>
                 {p.options.map((o, k) => {
                   const on = a.chip === k;
                   return (

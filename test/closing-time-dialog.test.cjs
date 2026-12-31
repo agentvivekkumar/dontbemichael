@@ -140,7 +140,9 @@ test('quitting starts closing time on the floor, with no dialog (owner, 2026-09-
   assert.doesNotMatch(app, /QuitWarningModal/);
   assert.match(app, /window\.cth\.onCloseRequested\(\(\) => \{\n\s+if \(closingOpenRef\.current\) return;\n\s+closingOpenRef\.current = true;[^\n]*\n\s+setClosingOpen\(true\);\n\s+void startClosingTimeRef\.current\(/);
   // The bar takes the bottom bar's place; Cancel calls closing time off and tells main.
-  assert.match(app, /\{closingOpen && \(\n\s+<ClosingTimeBar/);
+  assert.match(app, /const closingBar = \(\n\s+<ClosingTimeBar/);
+  // Outside the stage, which is out of reach while anything is open wide (open-wide.electron.test).
+  assert.match(app, /<CenterHosts center=\{center\} \/>[^]*\{closingOpen && \(\n\s+<div style=[^\n]*pointerEvents: 'none' \}\}>\n\s+\{closingBar\}/);
   assert.match(app, /if \(closing\?\.phase !== 'error'\) cancelClosingTime\(\);\n\s+window\.cth\.cancelClose\(\);/);
   // A quit's Force quit is still the hard quit; during a switch of business the
   // same button switches now (separate-businesses.md, D20).

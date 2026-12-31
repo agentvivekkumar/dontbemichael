@@ -113,3 +113,26 @@ test('a loss names its folder, and text that can\'t be read says so', () => {
   assert.equal(lossOf('git status', '/o', places).unread, false);
   for (const odd of ['$(', '`', '<<', '<<E', '((', '\\', '| | |', ')))', '>', '"$(', "'"]) lossOf(odd, '/o', places);
 });
+
+test('a yes travels only with a command that nothing about the folder can change', () => {
+  // Value: protects=issue 895, a yes for one folder never lets work in another go; fails_when=a value from the folder, xargs, a git work tree or a relative name still counts from anywhere; why_new=outside review 2026-12-30; seam=none; no_claim=scripts, aliases and code the list never reads
+  const { losesTheSameAnywhere } = loadTs('src/shared/lossList.ts');
+  const p = require('node:path').posix;
+  const same = (c) => losesTheSameAnywhere(c, { own: ['/hive/kit'], temp: '/tmp-x', home: '/Users/o', path: p });
+  for (const c of [
+    'rm -rf /o/a', 'rm -rf /o/a /o/b', 'rm -rf ~/a', 'D=/o/a; rm -rf "$D"', 'cd /o/site && rm -rf old', 'rm /o/a/*.log',
+    'git -C /o/a reset --hard', 'cd /o/a && git clean -fd', 'find /o/a -delete', 'find /o/a -name "*.log" -exec rm {} +', "bash -c 'rm -rf /o/a'"
+  ]) assert.equal(same(c), true, c);
+  for (const c of [
+    'git -C /o/a --work-tree "$PWD" reset --hard', 'git -C /o/a --work-tree="$PWD" reset --hard', 'git -C /o/a -c core.worktree="$PWD" reset --hard',
+    'git -C /o/a --work-tree ~+ reset --hard', 'GIT_WORK_TREE=$PWD git -C /o/a reset --hard', 'export GIT_WORK_TREE=$(pwd); git -C /o/a reset --hard',
+    'git --git-dir /o/a/.git --work-tree "$PWD" reset --hard', "bash -c 'git -C /o/a --work-tree $PWD reset --hard'", "W=~+; git -C /o/a --work-tree $W reset --hard",
+    'ls | xargs rm -rf /o/a', 'find /o/a -exec rm -rf old {} +', 'rm /o/a/*.log notes.txt', 'rm -rf /o/a old', 'rm -rf /o/a "$1"', 'rm -rf /o/a $@', 'rm -rf old', 'ls', 'dropdb x',
+    "rm -rf '~/a'", 'rm -rf "~/a"', 'rm -rf \\~/a', 'D="~/a"; rm -rf $D', 'cd /o/site; rm -rf old', 'cd /o/site && ls; rm -rf old', 'cd /o/site\nrm -rf old', '(cd /o/x; rm -rf b); rm -rf /o/a'
+  ]) assert.equal(same(c), false, c);
+  // A quoted ~ is a folder of that name, not the home folder, so the card names the right one.
+  assert.deepEqual(lossOf("rm -rf '~/a'", '/w', { own: [], temp: '/tmp-x', home: '/Users/o', path: p }).losses, [{ kind: 'folder', where: '/w/~/a' }]);
+  const win = (c) => losesTheSameAnywhere(c, { own: ['D:\\hive\\kit'], temp: 'C:\\T', home: 'C:\\Users\\o', path: require('node:path').win32 }, 'PowerShell');
+  assert.equal(win('Remove-Item -Recurse C:\\o\\a'), true);
+  assert.equal(win('Remove-Item C:\\o\\*.log,notes.txt'), false);
+});

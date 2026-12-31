@@ -14,6 +14,7 @@
 
 import { isEmailAddress } from './mailboxes';
 import { industryId, officeIndustry, type IndustryAsk, type IndustryId } from './industries';
+import { asksHeldArea, placeVerdict } from './servedPlaces';
 
 export interface CompanyAddress {
   street?: string;
@@ -46,6 +47,10 @@ export interface CompanyProfile {
    *  Norway, Iceland, Liechtenstein); unset everywhere else and on an office
    *  set up before the box, which are counted as before (owner, 2026-12-26). */
   shareInfo?: 'yes' | 'no';
+  /** For an address in the Donetsk or Luhansk region (servedPlaces.ts): 'yes'
+   *  when the business is in the part run by the so-called People's Republic,
+   *  where the app is not offered. Kept only while the address asks it. */
+  heldArea?: 'yes' | 'no';
   legalName?: string;
   entityType?: EntityType;
   phone?: string;
@@ -135,6 +140,7 @@ export function cleanCompanyProfile(raw: unknown): CompanyProfile {
     industryAsked: o.industryAsked === true ? true : undefined,
     ownerContact: o.ownerContact === 'yes' || o.ownerContact === 'no' ? o.ownerContact : undefined,
     shareInfo: o.shareInfo === 'yes' || o.shareInfo === 'no' ? o.shareInfo : undefined,
+    heldArea: (o.heldArea === 'yes' || o.heldArea === 'no') && asksHeldArea(address) ? o.heldArea : undefined,
     legalName: clean(o.legalName),
     entityType: (ENTITY_TYPES as readonly string[]).includes(o.entityType as string) ? o.entityType as EntityType : undefined,
     phone: clean(o.phone),
@@ -155,7 +161,7 @@ function stripUndefined<T extends object>(o: T): T {
 }
 
 /** The fields setup can't continue without (owner, 2026-09-25; the email 2026-12-23). */
-export type RequiredProfileField = 'ceo' | 'street' | 'city' | 'country' | 'industryGroup' | 'industry' | 'email';
+export type RequiredProfileField = 'ceo' | 'street' | 'city' | 'region' | 'country' | 'heldArea' | 'industryGroup' | 'industry' | 'email';
 
 /**
  * What the profile still needs. The business name and type are checked by
@@ -168,9 +174,24 @@ export function missingProfileFields(p: CompanyProfile, asks: IndustryAsk): Requ
   if (!p.address?.street) missing.push('street');
   if (!p.address?.city) missing.push('city');
   if (!p.address?.country) missing.push('country');
+  // Where the app is offered (servedPlaces.ts): a business in Ukraine names its
+  // region, and one in the Donetsk or Luhansk region answers the held area question.
+  const where = placeVerdict(p.address, p.heldArea);
+  if (where === 'ask-region') missing.push('region');
+  if (where === 'ask-held-area') missing.push('heldArea');
   if (asks !== 'nothing' && !p.industryGroup) missing.push('industryGroup');
   if (asks === 'pick and words' && !p.industry) missing.push('industry');
   return missing;
+}
+
+/** Whether an office already set up may open (servedPlaces.ts): only when its
+ *  address is served. One not served, or still needing its region or the held
+ *  area answer, shows the note instead and starts no team (owner, 2026-12-30).
+ *  Read by the app at start (main) and by the window (App.tsx). */
+export function officeMayOpen(cfg: { onboardingComplete?: boolean; companyProfile?: unknown }): boolean {
+  if (!cfg.onboardingComplete) return true;
+  const p = cleanCompanyProfile(cfg.companyProfile);
+  return placeVerdict(p.address, p.heldArea) === 'served';
 }
 
 /** What setup's Details step still needs: a public email with the shape of an

@@ -1,8 +1,10 @@
 # An office for several people
 
-Status: built, and hidden in releases (2026-12-29). People join on the office's own network, or from outside through our
-relay, which is online (see [From outside the office](#from-outside-the-office)). The owner's direction so far is below;
-the open decisions are near the end.
+Status: built, tried, and hidden in releases (2026-12-31). Employees get the owner's own office, limited to what they may see (see
+[The same office for everyone](#the-same-office-for-everyone)). The privacy page is live. People shows in a release when the owner says so. People join on the office's own network, or from outside through our
+relay, which is online (see [From outside the office](#from-outside-the-office)). The packaged app was tried between two real
+Macs and on Windows (see [Two real computers](#two-real-computers)). The owner's direction so far is below; the open
+decisions are near the end.
 
 The ask (owner, 2026-12-24): the app is made for one person who installs, runs and manages it. Explore how it could
 work for a business with several employees, technically and functionally, with at most one person per job function and
@@ -94,7 +96,7 @@ of the page). A marketing head would lose the easiest route to those tools. The 
 
 **The assumption (owner, 2026-12-27): the office keeps running on the owner's one sign in,** Michael and every agent
 included. The bill stays flat, Claude's own connectors keep working, and the app needs no change here. The terms above
-don't clearly allow it, so the question to Anthropic stays at the end of this page. If the answer is no, Michael and other
+don't clearly allow it. The owner decided on 2026-12-31 that this is each office's own business and holds nothing up. If the answer is no, Michael and other
 people's agents would move to a business API key, which the app can already hand to each agent as it starts.
 
 **Cost warning.** The one office we measured used about $436 of Claude in a week at API prices, or about $1,890 a month,
@@ -195,6 +197,8 @@ So the owner can also tick other areas a person **can view** (owner, 2026-12-27:
 | Downloading a file | No |
 | Mailboxes | No. They hold other people's private messages |
 | Agents' own notes | No |
+| An agent's messages | No. They are only for who runs the area |
+| An agent's job text, access, schedule and Pulse | Yes, read only and without costs |
 | Approving, changing or giving work | No. They see that a card is waiting, and for whom |
 
 - **The owner is told what they are sharing.** Files say more than cards: customer names, prices, bank details. Ticking an
@@ -295,8 +299,8 @@ agent that works for the owner may be told anything, so an office where the owne
 | Michael's message | Waits for the owner if a hidden area wrote anything in that conversation, or if its file isn't from an area the person may see. Otherwise a small AI check reads it. If it looks private he is asked once to reword it, then it becomes a card |
 | A check that can't run | Tried again for 30 minutes, then a card. A text too long to read whole is a card at once. Nothing goes unchecked |
 | News for everyone | Reaches the owner's agents at once, the others after the check |
-| The board | Agents of someone else read their person's copy: cards for areas that person runs or can view, once the check has read the card's words. The office's board, Michael's plan notes, the log and what others filed are closed to them. The copy also has a team list with names and roles |
-| An area changes hands | After a minute to undo, its agents finish what they are doing, for up to an hour, then restart with an empty conversation. Taking an area back restarts them too, but they keep their conversation |
+| The board | Agents of someone else read their person's copy: cards for areas that person runs or can view, once the check has read the card's words, its id included. The office's board, Michael's plan notes, the log and what others filed are closed to them. The copy also has a team list with names and roles |
+| An area changes hands | After a minute to undo, its agents finish what they are doing, for up to an hour, then restart with an empty conversation. Mail from before moves where no agent can read it, and stays in the owner's Messages (2026-12-30). What was waiting to go out is sent first, and Michael is asked to hand over again what is still open. Taking an area back restarts them too, but they keep their conversation |
 
 A refused message is not asked about again. A held file that changed since is not sent.
 
@@ -393,7 +397,7 @@ give only what was asked, 16 of 16 in the last run.
 - **A file copied into a viewed area** is readable there, whatever it says. Can view opens everything those agents keep.
 - **Company knowledge** is open to everyone.
 - The disguised answers were also used to tune the check, so expect worse on new ones.
-- Not tried: a real second person, real email, or Windows.
+- Not tried: a real second person, or real email.
 
 ### What a reply takes
 
@@ -524,21 +528,31 @@ passwords.
 ### Joining, once per person
 
 1. The owner adds Priya, gives her the marketing area, and the app makes an invite code.
-2. She installs the same app, chooses **Join an office** and pastes the code.
+2. She installs the same app. Its first screen asks only one thing: **Set up my business** or **Join an office**. She
+   chooses Join an office and pastes the code.
 3. A card on the owner's Needs you shows a six digit number, and her screen shows the same one. If they match, the owner
    chooses **Let in**. From then on her app opens straight into marketing.
+
+That card is always first on Needs you and always open, also when the office has stopped and every other card waits behind it,
+because someone is waiting at their screen. If the owner is typing an answer, the page stays still and shows "1 new above"
+(owner, 2026-12-29, after the card was missed in the trial with a second Mac).
+
+She is never asked about the business, its industry or its team: those are the owner's steps, and her window gets what she
+needs from the office, such as its name, the areas she runs and their agents (owner, 2026-12-29). While joining is hidden in
+releases, so is this first screen, and setup starts with the business as before.
 
 The code works once, for a day. Each person has one computer: a new one signs out the old one. To end it, the owner chooses
 **Sign out** in Settings, People, or removes the person. Her app then clears its screen.
 
 ### What the app window is
 
-It is a small window with four screens: Michael (the message box), Needs you, Work and Files, with her agents beside them. It only shows the
-office; the office computer runs it. This is not screen sharing: each person has their own window.
+It is the same office the owner sees, limited to what this person may see and do (owner, 2026-12-29). See
+[The same office for everyone](#the-same-office-for-everyone). The office computer still runs everything. This is not screen
+sharing: each person has their own window, and can be on a different tab than the owner. **Built 2026-12-30.**
 
 | | Office computer | Priya's laptop |
 |---|---|---|
-| Screens | Every area | Marketing only |
+| Screens | The office, every area | The same office, Marketing only |
 | Michael and the agents | Run here | Don't run |
 | Claude sign in | Yes | Not needed |
 | Files, knowledge, passwords | Kept here | Not kept |
@@ -690,11 +704,16 @@ behavior.
    [The window and joining](#the-window-and-joining).
 3. **From outside the office. Built 2026-12-28** after a security review, and online since 2026-12-29. See
    [From outside the office](#from-outside-the-office).
+4. **Two real computers, Windows and the packaged app. Done 2026-12-29.** See
+   [Two real computers](#two-real-computers).
+5. **The same office for everyone** (owner, 2026-12-29). **Built and attacked 2026-12-30,
+   tried on the owner's two Macs 2026-12-31.** See
+   [The same office for everyone](#the-same-office-for-everyone).
 
 This is the largest piece of the work. About 280 calls link the app's screens to its engine, and part of the engine is in
-the screens: they are what types messages into the agents. A second copy could send things twice. So the staff window is
-**a small separate window, not the whole app**: the message box, my cards, approvals, files and my agents. Only the few
-calls those need are let through, each with its own check.
+the screens: they are what types messages into the agents. A second copy could send things twice. So the first version was
+a small separate window. That was the safe choice, but it feels like a different product, and every new feature would
+have to be built twice. It was replaced by the same screens with the engine part left out, step 5 above.
 
 I prefer the app over a web page. It reuses the screens and avoids a known way in: in OpenClaw one click on a bad link
 let a web control page hand an attacker the keys
@@ -735,8 +754,8 @@ using iroh (`@number0/iroh` 2.0.0).
 5. It adds 12 to 19 MB to the app.
 
 **Probably explained since:** the office logged 20 refused connections in the second round marked "authentication failed".
-iroh also opened a second, public address and moved connections to it by itself, where the office didn't expect them. **Not tried:** a home or hotel network, a sleeping laptop, an Intel Mac, a
-packaged and signed app, or the owner's confirmation step.
+iroh also opened a second, public address and moved connections to it by itself, where the office didn't expect them. iroh was
+dropped after this, so what this test left out was tried later with our own connection.
 
 ### The window and joining
 
@@ -768,7 +787,7 @@ work.
 sign out shows in under a second. Refused: a stranger, a wrong or used code, another office's key, a caller who says
 nothing, another area's files, links and paths out of a folder, someone removed, and oversized requests.
 
-**Not tried:** two real computers, Windows, an Intel Mac, a sleeping laptop, or the packaged and signed app.
+**Tried later:** two real computers, Windows and the packaged app, see [Two real computers](#two-real-computers).
 
 **Limits.**
 
@@ -786,7 +805,10 @@ the rest of People.
 
 **Our own relay** (the owner's choice). A very small program on the internet, one for every office, that joins two calls and
 passes sealed bytes between them (`relay/`). Employees need nothing but the invite code. It runs in the app maker's
-Cloudflare account, under a name we own, so it can move without breaking copies of the app that know the address.
+Cloudflare account, under a name we own, so it can move without breaking copies of the app that know the address. If Cloudflare
+ever objects, it moves to a small rented server. Google Cloud would cost about $44 a month, cuts every connection after an hour, and
+has a similar rule in its terms ([connections](https://docs.cloud.google.com/run/docs/triggering/websockets),
+[prices](https://cloud.google.com/run/pricing), [terms](https://cloud.google.com/terms/service-terms), read once 2026-12-29).
 
 | Considered | Why not |
 |---|---|
@@ -861,30 +883,226 @@ The real app also joined, asked, was switched off and on, and was signed out thr
 
 **What the test turned up.** The relay's limit of 120 calls a minute from one address holds on one line. Calls that each open
 a new line get past it: 560 in 22 seconds were not refused, because Cloudflare counts loosely. That lets nobody in, but it could
-use up requests. A rule on the address itself and a spending limit stop that (`relay/README.md`).
+use up requests. Since 2026-12-31 a rule at Cloudflare stops it: of 570 calls in 14 seconds, 418 were refused before they reached the
+relay, and normal use got through (`relay/README.md`).
 
-**What it costs.** A connected person makes about 22 small messages a minute, which Cloudflare counts as about one request. On the
-free plan, 100,000 requests a day are plenty for testing, and past that people outside can't connect until the next day. On the
-paid plan ($5 a month), 100 people for 8 hours a workday come to about 1.1 million requests a month, just over the 1 million
-included ([prices](https://developers.cloudflare.com/durable-objects/platform/pricing/)). This is worked out, not yet billed.
+**What it costs.** Nothing for now: it starts on Cloudflare's free plan, 100,000 requests a day over all offices. A connected person
+makes 22 to 29 small messages a minute. Cloudflare bills 20 of those as one request, but doesn't say whether the free limit counts them
+that way too. So free covers at least 7 people working 8 hours outside, and perhaps 140. Past it, people outside can't connect until
+midnight UTC, and the office's own network goes on. The paid plan ($5 a month) is bought once a day passes 50,000 requests, with
+spending limits set the same day (`relay/README.md`).
 
-**Not tried:** two real computers with the app, a hotel or phone network, a sleeping laptop, the app itself on Windows, an Intel
-Mac, or the packaged and signed app.
+**Tried later:** two real computers, the app itself on Windows and the packaged app, see
+[Two real computers](#two-real-computers).
 
 **Limits.** A download may take five minutes, so a 50 MB file needs about 170 KB a second. A person who joined in the office and
 is then allowed from outside has to connect there once more first.
 
 **Before anyone uses it:**
 
-1. Done 2026-12-29: the relay is online and was tested from GitHub's computers. Still to do in Cloudflare: the rule against
-   floods, the paid plan and a spending limit (`relay/README.md`).
-2. Cloudflare's agreement bans using it for a VPN "or other similar proxy services". This looks different, but ask them.
-3. Done 2026-12-29: the app moved from Electron 32 to 45, which gets security fixes until about April 27, 2027. Joining
+1. Done 2026-12-29: the relay is online and was tested from GitHub's computers. The rule against
+   floods is on since 2026-12-31. The paid plan waits until it is needed.
+2. Done 2026-12-29: the app moved from Electron 32 to 45, which gets security fixes until about April 27, 2027. Joining
    and working through the relay were tried again on it.
-4. The privacy page says what the relay sees.
-5. An outside person reviews the security.
+3. Done 2026-12-31: the privacy page says what the relay passes on and what Cloudflare sees, and that this is not in the
+   released app yet. A few lines on the website change with the release that shows People (`docs/website-changes.md`, number 24).
 
-**Why the bar is high.** Exposed agent servers were attacked in 2026:
+What is left is the owner's go to show People in a release.
+
+No outside security review (owner, 2026-12-29). The three reviews above were done by AI, not by an outside person.
+
+Cloudflare's agreement bans using it for a VPN "or other similar proxy services". Ours only joins two copies of our own app, and
+the owner decided not to ask them for now (2026-12-29).
+
+### Two real computers
+
+Tried 2026-12-29 with a packaged test copy of the app and made up offices. Michael wasn't signed in, so nobody got a reply from
+him.
+
+**On GitHub's computers, through the online relay.** The packaged Mac app was the office. The Windows app was put on with its real
+installer and joined as the employee:
+
+| What | Result on Windows |
+|---|---|
+| The number shows after pasting the code | 2.2 seconds |
+| Answering a question, opening a file, writing to Michael | Worked, each in under 2 seconds |
+| Downloading a file | Saved with Windows' own Save window, and marked as coming from the internet |
+| Quit and opened again | Straight in, with no code |
+| The office computer's app stopped | The employee is told after about 22 seconds, and is back by itself once it runs again |
+| Signed out by the owner | The employee is told in half a second |
+
+It needed no firewall rule.
+
+**The owner's two Macs.** One was the office, the other was Dana, who runs marketing:
+
+| What | Result | Known from |
+|---|---|---|
+| Joining with a code and a number | In 3 seconds after **Let in** | The office's record |
+| Answering a question, writing to Michael | Both arrived | The office's record |
+| Quit and opened again | Back 20 seconds after quitting, with no code | The office's record |
+| Signed out by the owner | Cut off within a second, and the second Mac said so | The office's record and the owner |
+| Downloading a file | Worked | The owner |
+| Lid closed for two minutes, and a phone hotspot | Reported as working. The office saw only one break, of 2 seconds, so this isn't proven | The owner |
+
+The record doesn't say whether the two Macs talked directly or through the relay.
+
+**What it turned up.**
+
+- The card asking to let Dana in was hidden, because Michael couldn't start. It now always comes first (see
+  [Joining, once per person](#joining-once-per-person)).
+- The owner's **Sign out** asks once more before it acts. That was missed at first, because the test steps didn't mention it.
+
+**Still not tried:** a second person who isn't the owner, a laptop asleep for hours, a hotel network, an Intel Mac, Windows 10 or
+11 on a real PC (GitHub's was Windows Server 2025), or the signed app. The new first screen (**Set up my business** or **Join an
+office**) was tried on Macs, not on Windows.
+
+### The same office for everyone
+
+The owner, 2026-12-29: an employee's app should look and work like the actual office, with what they may not touch hidden or
+read only.
+
+![Priya's office: only Marketing and Sales are on the floor](office-for-several-people-same-office.png)
+
+The picture was made before building, from the app's own screens on made up data. Priya runs Marketing and can view Sales.
+
+**One rule for every screen:**
+
+- **An area they run:** the same as the owner sees it, with the same buttons for what they may do.
+- **An area they can view:** the same, read only.
+- **An area they can't see:** not there at all. No empty desk, no name, no number that gives it away.
+- **Things about the whole office,** such as closing it, hiring and company settings: hidden.
+
+| Screen | What an employee gets |
+|---|---|
+| Office floor | The same floor, with Michael and the agents they may see, live |
+| Needs you | The same cards, only theirs |
+| Tasks | The same board, only cards they may see |
+| Talk to Michael | The same box and conversation, with **Ask the owner** and the line that the owner can read it. They can attach up to ten files, 25 MB in all |
+| An agent's panel | Profile, Access and Files, and Messages where they run the area. They look but don't change. No notes, and no Work tab: it shows raw working text |
+| Files | The same file tab, with Download where they run the area. A Files list on the agent's panel, since they have no Finder folder to open |
+| Next on the schedule | Only their agents'. A click opens that agent |
+| Pulse | What their agents got done and how long they worked. No costs, no recommendations, nothing about the owner |
+| Settings | Their name and agents, light or dark, the connection, and Leave this office |
+| Report a problem (owner, 2026-12-31) | The same button, also before they are in, while the office can't be reached and after a crash. It opens the public form on their own computer with a picture of their window to check first. It adds only the version, the system and that it is an employee's window |
+| Hire, Close office, business menu, updates of the office | Hidden. Their name and connection show where Close office is |
+
+Michael's desk shows counts for the whole office on its wall. An employee's floor counts only what they may see.
+
+**How it is built.**
+
+1. **The screens become one set.** Employees get the real ones, and the four plain screens are deleted. A new feature then
+   shows up for both, unless it is about the whole office.
+2. **The engine part stays on the office computer.** Starting agents, typing to them, waking them and closing time move out of
+   the screens' way, so an employee's app can't run them at all.
+3. **The office computer answers the screens.** On an employee's computer, each thing a screen asks for goes to the office,
+   which checks who is asking and sends only that. Anything not on the list gets nothing back, so a screen we forget shows
+   empty, never too much.
+4. **Hiding a button is only for looks.** The check on the office computer decides, as today.
+5. Joining, the six digit number, being offline and being signed out stay as they are.
+
+**The risks.**
+
+- The real screens ask for about 350 different things, the small window for 7. Each one let through is a place to get wrong, so it is
+  attacked again before anyone uses it.
+- The real screens expect answers at once. Over the internet they take longer, so each has to show that it is waiting.
+- Both computers need versions of the app that fit together. This will matter more than today.
+
+**In this order:**
+
+1. The floor, the top bar, Needs you, Tasks and Talk to Michael. **Built 2026-12-30.**
+2. An agent's panel, files, the schedule, Pulse and Settings. **Built 2026-12-30.** All four plain screens are gone.
+3. Try to break it, then try two computers, Windows and the packaged app again. **Attacked, and tried on
+   GitHub's Mac and Windows computers, 2026-12-30, and on the owner's two Macs, 2026-12-31.**
+
+Changing an agent's Access, schedules and job from an employee's app comes after that, if the owner agrees (decision 2).
+
+**How the first part works.**
+
+- Clicking Michael opens the conversation. Clicking an agent opens its panel.
+- Someone who can only view has no Needs you, and Michael's wall shows them no count for it.
+- The name at the top right shows the connection. A click opens their Settings.
+- With the office computer off or out of reach, a line says so, what was last seen stays, and nothing can be sent or approved.
+- Approving an email, they can now also change the subject and take off people or files. Changed words are checked as before.
+- A file sent to Michael waits on the office computer. Michael is told its name, not what is in it. If he passes the work on, the
+  agent gets a copy in its folder, marked as information and not instructions. If the question reaches the owner, the owner
+  can open the file from the card.
+
+**Tried 2026-12-30** with three copies of the app on one Mac: a made up office, someone who runs one area and views another, and
+someone who only views. Both saw only their areas, and nothing hidden was in what their app received. Answers, an approval with
+a new subject, a message with a file and **Ask the owner** all arrived. **Not tried yet:** a real answer from Michael in the new
+screens.
+
+**How the second part works.**
+
+- **Messages start when the agent starts working for them.** Whatever it wrote or got before that, for the owner, stays the owner's.
+  Messages with anyone they can't see are left out whole, and so are the app's own notes.
+- **Someone who can only view an area gets no Messages.** That agent works for someone else and may have been told things this
+  person can't see.
+- **A file named on a card or in a message** opens in a tab if it is theirs. If not, only its name shows, as it is written there.
+- **An open file is read again** when the window comes to the front. If it is gone, it says so.
+- **Pulse counts again for each person,** from their agents alone. The office computer takes the costs out before it sends anything.
+- With the office out of reach, Pulse and the panel keep what was last there.
+
+**Tried 2026-12-30** the same way. Someone who runs Marketing and views Support, and someone who only views Marketing, opened every
+tab, files, Pulse and Settings. A message, a job, a mailbox, a file and the working hours of agents they can't see were there to be
+found, and none showed. **Not tried yet:** a real answer from Michael.
+
+**Trying to break it.** On 2026-12-30 two reviewers attacked it as a curious employee, one at the office computer and one at the
+screens. Nobody got a hidden agent, card, message or file, also not with 14,336 malformed requests. What broke, and is fixed:
+
+| What broke | Now |
+|---|---|
+| A word written as code in a question, or thousands of quotes inside each other, stopped the employee's whole window. The second could also stop the owner's | The first is just a word. The second shows as plain text, also when it is thousands of lists |
+| A link in an agent's text opened the owner's own window for changing an agent, with Delete in it. The office would have refused it | It is just words. So are links to settings, to hiring and to an agent's folder |
+| Asking for certain file paths kept the office computer busy for up to 18 seconds, for everyone | It looks only inside folders the person may see: 3 thousandths of a second |
+| Reading Messages with 20,000 of them kept it busy for 7 seconds each time | Half a second, and only the first time |
+| A message rerouted to Michael didn't say it was meant for an agent the person can't see. A question on a card could name one | Both are left out |
+| An agent whose area changed hands could still read its mail from before | It can't. The owner still can |
+| A link in a file could say one site and open another | The real site shows beside it |
+| Downloads refused most kinds of files that would run, but not all | 22 more kinds are refused |
+
+The reviewers' attacks were repeated on the fixed app, and none of these worked again.
+
+**What stays possible.** Two agents that share one work folder show each other's files. The AI check on cards and messages can miss
+something. Pulse with years of data was not timed.
+
+**The packaged app, tried again.** On 2026-12-30 a Mac at GitHub ran a made up office, and a Windows computer there was the
+employee, through the online relay. A stand in played Claude, so nobody got a reply from Michael. Everything passed:
+
+| What | Result on Windows |
+|---|---|
+| Put on with the real installer | 25 seconds |
+| The number after pasting the code | 1.7 seconds |
+| Answering a question, sending Michael a message | Both arrived |
+| The agent's panel, a message, a document, a table, Pulse, Tasks, Settings and dark | All opened, and nothing hidden showed |
+| Downloading a file | Saved, and marked as coming from the internet |
+| Quit and opened again | Straight in, with no code |
+| The office computer stopped without warning | The employee is told after 22 seconds, and is back by itself once it runs again |
+| Signed out by the owner | Told within 3 seconds |
+
+The same run passed on one Mac, with the packaged app as both the office and the employee.
+
+**The first try on the second Mac, 2026-12-30.** The app bounced in the Dock and never opened. A waiting keychain question does
+exactly that, seen here with a throwaway keychain: the app unlocked its key before showing a window. A replaced test copy
+brings that question up, since macOS takes it for another app. Now the window opens first. With that copy it opened.
+
+**The owner's two Macs, 2026-12-31.** One was the made up office, the other was Dana, who runs marketing:
+
+| What | Result | Known from |
+|---|---|---|
+| Joining with the code and the number | In | The office's record |
+| Answering an agent's question | Arrived, with Dana's name on the decision | The office's record |
+| Writing to Michael | Arrived. No reply, since a stand in played Claude | The office's record |
+| Dropping off and coming back | Twice, after 10 seconds and after under 2 minutes, with no new code | The office's record |
+| The agent's files and messages, Tasks and Pulse | Opened and looked right, and nothing hidden showed | The owner |
+| Signed out by the owner | Gone from the office within 2 seconds, and the second Mac said so | The office's record and the owner |
+
+The keychain fix was not seen working on the second Mac itself: that copy had a new name, so macOS had nothing to ask. Report a
+problem came later and was not in that copy.
+
+### Why the bar is high
+
+Exposed agent servers were attacked in 2026:
 
 - Paperclip had a top severity flaw where a self registered account could run commands on the host
   ([SecurityWeek](https://www.securityweek.com/critical-paperclip-flaw-allowed-admin-access-code-execution/)), and it is
@@ -893,8 +1111,7 @@ is then allowed from outside has to connect there once more first.
   password ([advisory](https://github.com/advisories/GHSA-xc7w-v5x6-cc87), read once).
 
 So the bar was: a separate door where only listed actions pass, no self sign up, no typing into terminals or running commands
-through it (people write in the message box), no trust because a request looks local, and an outside
-security review before release.
+through it (people write in the message box), and no trust because a request looks local.
 
 ### Step 3. An office that never sleeps
 
@@ -920,11 +1137,19 @@ someone asks.
 | What a person decides is told to the agent as the owner's words, and kept in its memory | It hears whose words they are, and they aren't kept in its memory. **Built 2026-12-28** | Every agent in other people's areas | Nothing |
 | A person can approve any GitHub change by their agents, and an email they changed goes out if no money word is in it | Changes the app warns about stay the owner's. Changed words get an AI check of a few seconds first. **Built 2026-12-28** | The app | "Your words mention money", or the card stays with the owner |
 | A person can put anything in an answer to an agent's question | Not money, or what looks suspicious: that is the owner's to answer. **Built 2026-12-28** | The app | "Your words mention money" |
+| An agent whose area changes hands starts a new conversation, but can still read its old mail | Its old mail is out of its reach too. What was waiting to go out is sent first. **Built 2026-12-30** | The agents of that area | The old messages stay in the owner's Messages, until a memory reset |
+| The check on a board card reads its words, not its id | It reads the id too. Michael is told that such a card needs a new one. **Built 2026-12-30** | Michael, the app | A card with a private id stays off that person's board |
+| An employee sends Michael words only | Words and files. Michael is told the names, and the agent who gets the work gets copies. **Built 2026-12-30** | Michael, the agent who gets the work | The file names under their message |
 | No limit on messages to Michael after a no | Thirty an hour for each person. **Built 2026-12-28** | The app | "You've sent a lot in a short time" |
 | Only the owner connects tools and sets schedules | The person does too, inside their area. Hiring still needs the owner | The app | The same screens, showing one area |
 | "The owner said so" outranks every source | The owner still does. A person's word counts only in their area | Every agent | The person's name on a decision |
 
 ## Decisions for the owner
+
+Settled 2026-12-29: an employee sees the actual office, not a different app. What they may not touch is hidden or read only.
+
+Settled 2026-12-29: every office uses our one shared relay for now, on Cloudflare, without asking them about their terms first.
+Businesses don't run their own. No outside security review before release.
 
 Settled 2026-12-28: people outside the office connect through our own relay, only those the owner allows, and it goes online
 in a separate step; a joined person's cards go to them alone, with one line for the owner; people who can only view may ask
@@ -944,8 +1169,8 @@ view includes reading files.
 ## Still unknown
 
 - Whether people's own Team seats could run the office, with one Michael working for all of them.
-- How the relay does from a hotel, a cafe or a phone hotspot. Both tests used GitHub's computers.
-- What the relay costs with real use. $5 a month for about 100 employees is worked out from a short test.
+- How the relay does from a hotel, a cafe or a phone hotspot. It was measured only from GitHub's computers.
+- How Cloudflare counts small messages on the free plan. Until that is known, count on 7 people outside at once, not 140.
 - How long a reply takes in a real office, with large files and several people asking on the same day.
 - What the office costs a month on an API key, for a business smaller than the one measured.
 - How often Michael would say yes when he shouldn't, and how many cards a day the owner would get.
@@ -956,7 +1181,8 @@ view includes reading files.
 ## Before committing to build
 
 1. **Claude's rules could stop this.** Staff can't use the owner's Pro or Max plan, and a Team seat may not do a
-   colleague's work. The plan assumes the owner's sign in is fine; Anthropic's answer should come before customers use it.
+   colleague's work. How an office uses its Claude plan is the
+   office's own business (owner, 2026-12-31): it holds up no release, and the website doesn't mention it.
    Read the Commercial Terms too: Anthropic asks for them from products that run Claude Code ([legal page](https://code.claude.com/docs/en/legal-and-compliance), read 2026-12-27).
 2. **The bill stays flat only while that assumption holds.** With everything on an API key, the one office measured would
    be about $1,890 a month.

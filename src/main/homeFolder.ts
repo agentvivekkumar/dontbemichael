@@ -14,6 +14,7 @@
  */
 import { cpSync, existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { officeMayOpen } from '../shared/companyProfile';
 import { privateOwnerDir, privateRoot } from '../shared/agentPrivatePaths';
 
 export interface HomeFolderStatus {
@@ -41,8 +42,12 @@ export function homeFolderStatus(path: string | null | undefined): HomeFolderSta
  * (owner, 2026-11-19: a new business opened on "we can't find your office").
  * The folder itself must still be there.
  */
-export function homeReadyAtLaunch(cfg: { onboardingComplete?: boolean; harnessHome?: string | null }, firstOpen = false): boolean {
+export function homeReadyAtLaunch(cfg: { onboardingComplete?: boolean; harnessHome?: string | null; companyProfile?: unknown }, firstOpen = false): boolean {
   if (!cfg.onboardingComplete) return true;
+  // A business in a place under full US sanctions opens no office: no team, no
+  // schedules, no mail (servedPlaces.ts, owner, 2026-12-30). The window shows the
+  // note and the address; updates still run, so a later list reaches it.
+  if (!officeMayOpen(cfg)) return false;
   const status = homeFolderStatus(cfg.harnessHome);
   return status.hasOffice || (firstOpen && status.exists);
 }
@@ -68,7 +73,7 @@ export function copyOfficeData(oldHome: string, newHome: string): void {
   // office.json too: the office's id comes with it, so its settings do
   // (docs/designs/separate-businesses.md).
   const pairs = ['hive', 'palace', 'roster.json', 'roster-backups', 'office.json'].map((sub): [string, string] => [join(oldHome, sub), join(newHome, sub)]);
-  for (const f of ['card-guard.json', 'house-rules-seen.json', 'description-relayout.json', 'research-stamp.key', 'research-threads.json', 'research-outbox', 'held.jsonl', 'checked.jsonl', 'checked-archive', 'checked-backfill.json', 'foundations.json', 'ontology.json', 'owner-said.jsonl', 'member-sessions.jsonl', 'mailbox-grant-notes.json', 'organized.jsonl', 'organized-archive', 'ask-list-since.json', 'leftovers-since.json']) pairs.push([join(privateRoot(oldHome), f), join(privateRoot(newHome), f)]);
+  for (const f of ['card-guard.json', 'house-rules-seen.json', 'instructions-seen.json', 'description-relayout.json', 'research-stamp.key', 'research-threads.json', 'research-outbox', 'held.jsonl', 'checked.jsonl', 'checked-archive', 'checked-backfill.json', 'foundations.json', 'ontology.json', 'owner-said.jsonl', 'member-sessions.jsonl', 'mailbox-grant-notes.json', 'organized.jsonl', 'organized-archive', 'ask-list-since.json', 'leftovers-since.json']) pairs.push([join(privateRoot(oldHome), f), join(privateRoot(newHome), f)]);
   pairs.push([privateOwnerDir(oldHome), privateOwnerDir(newHome)]);
   for (const [src, dest] of pairs) {
     if (!existsSync(src)) continue;

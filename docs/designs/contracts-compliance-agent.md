@@ -1,7 +1,7 @@
 # Contracts & Compliance: a legal paperwork member for every office
 
 Status: built 2026-12-28, not released. The owner chose the title and "publish with a notice" (2026-12-27), then said to build
-it with the recommended defaults in section 10. A lawyer's review is still due before release. The cards in
+it with the recommended defaults in section 10. The lawyer's review was dropped (owner, 2026-12-31). The cards in
 `resources/packs/*.json` are generated from sections 5 and 6, and `test/contracts-agent.test.cjs` keeps the two the same.
 This is product research, not legal advice.
 
@@ -269,7 +269,7 @@ Research reads the public page and the agent compares, or the website's files si
    - Two small slips: a cap worked out a little too low, and one line saying a contract was silent on a point it covered.
    - What it does not show: the documents are invented, mostly short, and written and graded by the same kind of model that
      did the reviews. No lawyer has graded one, and no real contract has been tried.
-2. Have a US lawyer review the title, cards and notice.
+2. ~~Have a US lawyer review the title, cards and notice.~~ Owner, 2026-12-31: no lawyer, it goes as it is.
 3. On the website, keep "lawyer", "counsel", "legal advice" and "compliant" out of what it promises.
 
 ## 10. Decisions for the owner

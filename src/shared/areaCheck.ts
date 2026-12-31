@@ -125,9 +125,10 @@ export function cardsFor(org: OfficePeople, personId: string, tasks: unknown[]):
   return mine.map((t) => (Array.isArray(t.dependsOn) ? { ...t, dependsOn: t.dependsOn.filter((d) => ids.has(d)) } : t));
 }
 
-/** What someone wrote on a card, for the check: a new status is not new words. */
+/** What someone wrote on a card, for the check: a new status is not new words.
+ *  Its id is, as it often repeats the first title. */
 export function cardWords(card: Card): string {
-  const { id: _id, status: _s, assignee: _a, createdAt: _c, nextAt: _n, priority: _p, closedAt: _cl, dependsOn: _d, ...words } = card;
+  const { status: _s, assignee: _a, createdAt: _c, nextAt: _n, priority: _p, closedAt: _cl, dependsOn: _d, ...words } = card;
   return JSON.stringify(words, null, 1);
 }
 
@@ -150,7 +151,7 @@ export const areaWords = {
   reword: (to: string, person: string, v: { area: string; note: string }) => ({ subject: `Not delivered to ${to}: it gives something away`, body: `${to} works for ${person}, who may not see everything you know. The app's check says: ${v.area}. ${v.note} Send it again without that, as an answer to this note ("in_reply_to" its id). If ${to} really needs it, send it as it was the same way and the owner decides.` }),
   offBoard: (person: string, cards: Array<{ title: string; area: string; note: string }>) => ({
     subject: `Kept off ${person}'s board: ${cards.length === 1 ? cards[0].title : `${cards.length} cards`}`.slice(0, 200),
-    body: [`${person}'s team reads the words on these cards, and the app's check says they give something away. Reword each card and it goes on their board by itself. Until then they do not see it.`,
+    body: [`${person}'s team reads the words on these cards, and the app's check says they give something away. Reword each card and it goes on their board by itself; one whose id says it needs a new card. Until then they do not see it.`,
       ...cards.map((c) => `- ${c.title}: ${c.area}. ${c.note}`)].join('\n')
   }),
   startedFresh: (name: string, person: string, areas: string) => ({ subject: `${name} now works for ${person}`, body: `The owner gave ${person} this area: ${areas}. ${name} started fresh and does not remember earlier conversations, so hand over again whatever is still open with them. From now on ${name} is told only what ${person} may see. The app checks what you send ${name}: leave out facts from other areas.` })

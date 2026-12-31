@@ -151,7 +151,7 @@ test('the tile opens the list, a name opens that member\'s, and every string is 
   assert.match(main, /organized: \(moved\) => hive\.recordOrganized\(moved\)/);
   assert.match(read('src/preload/index.ts'), /pulseOrganized: \(fromMs: number, toMs: number, agentId\?: string\): Promise<OrganizedList> => ipcRenderer\.invoke\('pulse:organized', fromMs, toMs, agentId\)/);
   const view = read('src/renderer/src/components/pulse/PulseView.tsx');
-  assert.match(view, /o\.kind === 'email' && o\.total > 0 && <button type="button" onClick=\{\(\) => setOrganizedOpen\(\{ agentId: null \}\)\}/);
+  assert.match(view, /o\.kind === 'email' && o\.total > 0 && !EMPLOYEE && <button type="button" onClick=\{\(\) => setOrganizedOpen\(\{ agentId: null \}\)\}/);
   assert.match(view, /onPick: \(id: string\) => setOrganizedOpen\(\{ agentId: id \}\)/);
   assert.match(view, /window\.cth\.pulseOrganized\(fromMs, toMs, agentId \?\? undefined\)/);
   const keys = ['open', 'openOne', 'title', 'titleOne', 'noSubject', 'archived', 'archivedTo', 'markedRead', 'movedToJunk', 'byWho', 'none', 'earlier'];

@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { emailTabId, type EmailRef } from '@shared/emailLink';
 import { Icon } from '@/components/Icon';
 import { useStore } from '@/store/store';
+import { EMPLOYEE } from '@/shell/employee';
 
 export function openEmail(ref: EmailRef, words: string): void {
   useStore.getState().openFileTab({ id: emailTabId(ref), title: words, kind: 'email', email: ref, who: {} });
@@ -15,6 +16,8 @@ export function openEmail(ref: EmailRef, words: string): void {
 
 export function EmailChip({ email, children, words }: { email: EmailRef; children: ReactNode; words: string }) {
   const { t } = useTranslation();
+  // An employee has no way into the mailbox, so the email is only named.
+  if (EMPLOYEE) return <span dir="auto" style={{ overflowWrap: 'anywhere' }}>{children}</span>;
   return (
     <button
       type="button"

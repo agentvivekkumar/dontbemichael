@@ -168,7 +168,8 @@ test('every card that names a member in its title says their department too', ()
     assert.match(read(`src/renderer/src/components/${f}.tsx`), /<span>\{.*\}<DeptTag dept=\{(lk\?\.)?dept\} \/><\/span>/, f);
   }
   for (const f of ['WorkStyleUpdateCards', 'MailProposalCards', 'WhatsAppSuggestionCard']) {
-    assert.match(read(`src/renderer/src/components/${f}.tsx`), /<span>\{.*\}\{!wide && <DeptTag dept=\{lk\?\.dept\} \/>\}<\/span>/, f);
+    assert.match(read(`src/renderer/src/components/${f}.tsx`), /<span>\{.*\}<DeptTag dept=\{lk\?\.dept\} \/><\/span>/, f);
+    assert.match(read(`src/renderer/src/components/${f}.tsx`), /line: wideLine\(name, lk\?\.dept/, `${f}: wide, in the header's one line`);
   }
   for (const f of ['OntologyCard', 'FoundationCard']) assert.match(read(`src/renderer/src/components/${f}.tsx`), /\{raiserName\}<DeptTag on dept=\{memberDept\(raiserId\)\} \/>/, f);
 });
@@ -177,7 +178,7 @@ test('hidden list cards stay mounted and draw nothing, whatever their own layout
   // Value: protects=eng W1: inline display flex beats the hidden attribute; fails_when=a card kind goes back to the hidden attribute or drops the none branch; why_new=new; seam=source pin; no_claim=real rendering
   for (const f of ['ScheduleRequestCards', 'WorkStyleUpdateCards', 'MailProposalCards']) {
     const src = read(`src/renderer/src/components/${f}.tsx`);
-    assert.match(src, /style=\{foldCardStyle\(f\.open, hide(, wide)?\)\}/, f);
+    assert.match(src, /style=\{foldCardStyle\(f\.open, hide(, wide(, true)?)?\)\}/, f);
     assert.doesNotMatch(src, /lk\?\.fill|lk\?\.ring/, `${f}: stays white`);
     assert.match(src, /lk\.dept\}/, `${f}: department in words`);
   }
@@ -204,11 +205,12 @@ test('mail, schedule and Work style cards fold under the board\'s one open card 
   assert.match(fold, /role="button"\s+tabIndex=\{0\}\s+aria-expanded=\{open\}/);
   assert.match(fold, /if \(e\.key === 'Enter' \|\| e\.key === ' '\)/);
   assert.match(fold, /<div onFocusCapture=\{pin\} style=\{\{ display: open \? 'flex' : 'none'/, 'folded bodies stay mounted');
+  assert.match(fold, /className=\{wide \? 'cth-sides' : 'cth-sides-list'\} style=\{open \? undefined : \{ display: 'none' \}\}/, 'the two sided ones too');
   assert.match(fold, /className="cth-askme-chevron"/);
   for (const f of ['ScheduleRequestCards', 'WorkStyleUpdateCards', 'MailProposalCards']) {
     const src = read(`src/renderer/src/components/${f}.tsx`);
     assert.match(src, /<FoldHeader open=\{f\.open\} toggle=\{f\.toggle\}/, f);
-    assert.match(src, /<FoldBody open=\{f\.open\} pin=\{f\.pin\}( wide=\{wide\})?>/, f);
+    assert.match(src, /<FoldBody open=\{f\.open\} pin=\{f\.pin\}( wide=\{wide\}( sides)?)?>/, f);
     assert.match(src, /className=\{foldCardClass\(f\.open(, wide)?\)\}/, f);
   }
   assert.match(read('src/renderer/src/components/MailProposalCards.tsx'), /summary=\{<>\{toWords\}<br \/>\{subject\}\{kept\.length > 0 && <><br \/>\{t\('askMe\.mailFilesCount', \{ count: kept\.length \}\)\}<\/>\}<\/>\}/, 'folded mail shows the recipient and subject, and the file count when files go with it (agent-attach-files.md)');

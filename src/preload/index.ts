@@ -799,7 +799,8 @@ const api = {
   /** Remove a finished business whose folder is gone, with its saved passwords and history. */
   removeMissingBusiness: (id: string): Promise<boolean> => ipcRenderer.invoke('office:removeMissing', id),
   /** Whether a folder (default: the current home) exists and holds an office. */
-  homeStatus: (path?: string): Promise<{ path: string | null; exists: boolean; hasOffice: boolean }> =>
+  /** `held`: the open office's place is not served, so none of it was started. */
+  homeStatus: (path?: string): Promise<{ path: string | null; exists: boolean; hasOffice: boolean; held?: boolean }> =>
     ipcRenderer.invoke('config:homeStatus', path),
   /** What is in a folder: an office, and if so its business and team, read from
    *  its office.json or, for an older office, its hive registry. Setup uses it
@@ -979,6 +980,8 @@ const api = {
   personAskClaim: (id: string): Promise<{ ok: boolean }> => ipcRenderer.invoke('personAsks:claim', id),
   personAsksHeld: (): Promise<PersonAskHeld[]> => ipcRenderer.invoke('personAsks:held'),
   personAskAnswer: (id: string, what: PersonAskAnswer, own?: string): Promise<PersonAskResult> => ipcRenderer.invoke('personAsks:answer', id, what, own),
+  /** A file sent with it, opened as a copy. */
+  personAskOpenFile: (id: string, index: number): Promise<{ ok: boolean }> => ipcRenderer.invoke('personAsks:openFile', id, index),
   personAllowed: (personId: string): Promise<Array<{ kind: 'file' | 'card'; ref: string; name: string }>> => ipcRenderer.invoke('personAsks:allowed', personId),
   personDisallow: (personId: string, kind: string, ref: string): Promise<{ ok: boolean }> => ipcRenderer.invoke('personAsks:disallow', personId, kind, ref),
   onPersonAsksUpdated: (cb: () => void): (() => void) => {

@@ -12,7 +12,7 @@ import {
 } from 'node:fs';
 import { promises as fsPromises } from 'node:fs';
 import { randomBytes, createHash } from 'node:crypto';
-import { join, resolve, sep, basename, dirname, isAbsolute } from 'node:path';
+import { extname, join, resolve, sep, basename, dirname, isAbsolute } from 'node:path';
 import { homedir, release as osRelease, tmpdir, totalmem, constants as osConstants } from 'node:os';
 import { agySandboxSupport, mergedMcpFile, ownerEntriesOnly, readAgyObject } from '../shared/agyBridge';
 import { PtyManager, type ProcessLaunch, type PtyExitInfo, type SpawnOptions } from './pty';
@@ -21,7 +21,7 @@ import { buildPtyEnv } from './ptyEnv';
 import { isSameOrInside } from './pathInside';
 import { extractDocumentTextApart } from './docTextProcess';
 import { isImagePath } from './docText';
-import { AttachmentSaveError, TEAMMATE_FILES_FOLDER, copyOwnerFiles, handOverAttachment, ownerFileRefused, inAttachmentsFolder, markFromOutsideNow, saveAttachmentFile, saveFilesInOrder } from './attachmentSave';
+import { ATTACHMENT_MAX_BYTES, AttachmentSaveError, PEOPLE_FILES_FOLDER, TEAMMATE_FILES_FOLDER, copyOwnerFiles, handOverAttachment, ownerFileRefused, inAttachmentsFolder, markFromOutsideNow, saveAttachmentFile, saveFilesInOrder } from './attachmentSave';
 import { OutgoingFiles, parseAttachPaths, readerLaunch, realWalls, type ReaderWalls } from './outgoingFiles';
 import { readOneFile } from './fileReader';
 import { attachmentKind } from '../shared/attachmentKind';
@@ -43,6 +43,8 @@ import { privacyPolicy, type PrivacyPolicy } from '../shared/privacyRule';
 import { alwaysTerm, nameIsKept } from '../shared/researchKept';
 import { agentAccessSummary } from '../shared/agentAccess';
 import { decodeCaseLogo, drawCaseSvg } from './caseLogoImage';
+import { handOverResearchFiles } from './researchFiles';
+import { flagInstructionLike } from '../shared/untrustedText';
 import { RESEARCH_DESK_DIR, RESEARCH_ID, RESEARCH_NAME, RESEARCH_WORK_STYLE } from '../shared/research';
 import { initAutoUpdater, abortPendingRestart } from './updater';
 import {
@@ -57,7 +59,8 @@ import { cleanDetail, firstMinuteRequest, isFirstDayStep } from '../shared/first
 import { recordFirstDayStep } from './firstDay';
 import { answerKey, catchUpRequests, OwnerAnswerRetry, ownerWorkOrder } from '../shared/ownerRequests';
 import {
-  agentMcpDir, legacyMdMailMcpPath, mdMailMcpPath, privateRoot
+  agentMcpDir, legacyMdMailMcpPath, mdMailMcpPath, privateRoot,
+  areaMailDir
 } from '../shared/agentPrivatePaths';
 import { CHECKED_FILE } from '../shared/checkedRecord';
 import { ORGANIZED_FILE } from '../shared/organizedRecord';
@@ -76,7 +79,10 @@ import { getBranch, isRepo, addWorktree, removeWorktree } from './git';
 import { linkWorktreeDeps } from './worktreeDeps';
 import { HiveManager, type AgentMeta, type HiveMessage, type HiveTask } from './hive';
 import { emailIsSuspect } from '../shared/suspect';
-import { moneyPrompt, namedFor, personAnswered, type DoorState, type OfficeNeed, quoted, readMoney, theirNote } from '../shared/officeDoor';
+import { moneyPrompt, namedFor, personAnswered, type DoorState, type OfficeNeed, type OfficeProfile, quoted, readMoney, theirNote } from '../shared/officeDoor';
+import { kindOf } from '../shared/askFiles';
+import { parseRoleLine, workStyleBody } from '../shared/agentProfile';
+import type { PulseView } from '../shared/pulseView';
 import { DoorDesk, withAnswer } from './doorDesk';
 import { DoorServer } from './doorServer';
 import { RelayWait } from './relayWire';
@@ -108,14 +114,14 @@ import bakedModelCatalog from '../shared/modelCatalog.json';
 import { listsModel, offeredAtVersion, parseModelCatalog, type ModelCatalog } from '../shared/modelCatalogPayload';
 import type { NewModelContext } from '../shared/newModels';
 import { tokenizeCommand } from '../shared/commandLine';
-import { dayKey, isPeriod } from '../shared/teamPerformance';
+import { dayKey, isPeriod, type Period } from '../shared/teamPerformance';
 import { makeResearchGoal } from './researchGoal';
 import { ownResearchDir } from './researchNotes';
 import { backfilled, runBackfill, SENT_LOG_KINDS } from './pulseBackfill';
 import { readTeamMemory } from './teamMemory';
 import { readClaudeAccount } from './claudeAccount';
 import { detectedPlanView, planPrice } from '../shared/claudePlan';
-import { claudeProjectsRoot, projectDir, projectDirs, readContextTokens, seedSessionTranscript, resolveSessionCwd } from './transcript';
+import { claudeProjectsRoot, ownProjectDirs, projectDirs, readContextTokens, seedSessionTranscript, resolveSessionCwd } from './transcript';
 import { listIssues } from './github';
 import { AUTO_COMPACT_WINDOW_TOKENS } from '../shared/triggers';
 import { TelemetryCollector } from './telemetry';
@@ -251,7 +257,7 @@ import { homeWallFor, repoOf } from './homeWall';
 import { FOLDER_READ_TOOLS, FOLDER_WRITE_TOOLS, folderPolicy, AGENT_TMP_DIR, agentTmpName, researchFolderPolicy, withAgentTmpWall, withGitMirrorWall, withMemberWall, withAreaWall, RESEARCH_TMP_DIR, shellTempWalls, withResearchWall, type AgentFolderPolicy, type FolderLayout, type HomeWall } from '../shared/folderAccess';
 import { sandboxNetwork } from '../shared/webAccess';
 import { businessNameMismatch, isOfficeId, legacyBusinessFolder, touchesOffice } from '../shared/officeRecord';
-import { cleanCompanyProfile, companyProfileContext, contactAnswer, industryAnswer, type CompanyProfile } from '../shared/companyProfile';
+import { cleanCompanyProfile, companyProfileContext, contactAnswer, industryAnswer, type CompanyProfile, officeMayOpen } from '../shared/companyProfile';
 import { officeIndustry } from '../shared/industries';
 import { scheduledRunBody } from '../shared/scheduleMessage';
 import { OFFICE_OPEN_SUBJECT, officeClosedInLog, officeOpenBody } from '../shared/officeOpen';
@@ -1520,6 +1526,11 @@ const outgoingFiles = new OutgoingFiles({
   // Michael works in the business folder, which holds every folder he reads.
   readFolders: (agentId) => { try { return hive.registry().agents[agentId]?.isGod ? [] : foundationReadFolders(agentId); } catch { return []; } },
   check: (agentId, path) => hookServer.readCheck(agentId, path),
+  // Fixed words only: the office log is read by agents, and this is reported.
+  readerDied: (agentId, how) => {
+    console.error('[files] the file reader ended without an answer:', how);
+    hive.appendLog({ kind: 'file-reader-died', agentId, how });
+  },
   launch: (agentId) => {
     const walls = memberWalls.get(agentId);
     if (!walls) return { refused: 'The app has no record of your folder walls since it started, so it can\'t read files for you. Tell Michael.' };
@@ -1817,6 +1828,15 @@ const personDesk = new PersonDesk({
   boardOf: (id) => areaDesk.boardOf(id),
   addCard: (card) => hive.addTask(card),
   give: (personId, to, m) => areaDesk.giveJob(personId, hive.asMichael({ to, act: 'request', subject: m.subject, body: m.body, conversation: m.id }, m.askedFor)),
+  handFiles: (to, files) => {
+    const folder = attachmentFolder(to);
+    if (!folder) return null;
+    return files.flatMap((f) => {
+      const r = readOneFile(f.path, ATTACHMENT_MAX_BYTES);
+      if (!r.ok) return [];
+      try { return [saveAttachmentFile({ folder, name: f.name, ending: extname(f.path).slice(1), bytes: r.bytes, subfolder: PEOPLE_FILES_FOLDER })]; } catch (e) { console.error('[people] file', (e as Error)?.message ?? e); return []; }
+    });
+  },
   personAsked: (id, personId, text) => areaDesk.personAsked(id, personId, text),
   isWork: officeWork,
   readText: officeText,
@@ -1831,6 +1851,28 @@ hive.setPersonDesk(personDesk);
 // The office's door (main/doorDesk.ts, step 8): people on their own computers.
 /** How each agent looks and its department: the window works both out. */
 const agentLooks = new Map<string, { character?: string; dept?: string }>();
+/** Every business type's job cards, read once: they only change with the app. */
+let jobCards: { packs: ReturnType<typeof loadBundledPacks>['packs']; core: ReturnType<typeof loadBundledPacks>['core'] } | null = null;
+/** An agent's Profile and Access as its own panel shows them, for an employee's
+ *  screen. Who else to send work to is left out: it names other agents. */
+function officeProfile(agentId: string): OfficeProfile | null {
+  const snap = roster.read();
+  const saved = [snap?.agents, snap?.restorable].flatMap((l) => (Array.isArray(l) ? l as unknown[] : [])).find((e) => (e as { id?: unknown } | null)?.id === agentId) as { model?: unknown; sourceCard?: unknown; goal?: unknown; description?: unknown } | undefined;
+  const known = hive.registry().agents[agentId];
+  if (!saved && !known) return null;
+  const text = (v: unknown): string => (typeof v === 'string' ? v : '');
+  const cfg = readConfig();
+  if (!jobCards) { try { const { packs, core } = loadBundledPacks({ packsDir }); jobCards = { packs, core }; } catch (e) { console.error('[door] job cards', e); } }
+  const cards = [...(jobCards?.packs.map((p) => p.pack) ?? []), ...(jobCards?.core ? [jobCards.core] : [])];
+  const own = cards.find((p) => p.businessType === cfg.businessType) ?? jobCards?.core;
+  const card = own?.agents.find((a) => a.id === agentId) ?? cards.flatMap((p) => p.agents.filter((a) => `${p.businessType}/${a.id}` === saved?.sourceCard))[0];
+  const role = parseRoleLine(text(saved?.description) || known?.role);
+  return {
+    title: role.title || card?.role || '', summary: role.summary || card?.summary || '', does: card?.does ?? [], asksFirst: card?.wontDo ?? [], workStyle: workStyleBody(text(saved?.goal)).slice(0, 40_000), model: text(saved?.model),
+    access: agentAccessSummary(cfg, agentId, booksReadRoleIds().has(agentId), memberPresent),
+    connections: (cfg.integrations ?? []).flatMap((i) => { const level = i.enabled ? integrationLevel(cfg, agentId, i.id) : undefined; return level ? [{ label: i.label, level }] : []; })
+  };
+}
 const doorDesk: DoorDesk = new DoorDesk({
   home: () => { const h = readConfig().harnessHome; return h ? expandTilde(h) : null; },
   org: () => officePeople.get(),
@@ -1841,8 +1883,15 @@ const doorDesk: DoorDesk = new DoorDesk({
   tasks: () => hive.boardCards(),
   boardOf: (id) => areaDesk.boardOf(id),
   isWork: officeWork,
-  readText: officeText,
+  // As the office's own file tab shows it: a workbook keeps its sheets and columns.
+  readText: (path) => (['excel', 'word', 'powerpoint', 'pdf'].includes(kindOf(path)) ? documentText(path, undefined, true) : officeText(path)),
+  jobs: () => readConfig().missions ?? [],
+  profile: officeProfile,
+  messages: (id) => hive.messageHistory(id, 1000).map((m) => ({ id: m.id, conversation: m.conversation ?? '', from: m.from, to: m.to, act: m.act, subject: m.subject, body: m.body, created_at: m.created_at, ...(m.first_to ? { first_to: m.first_to } : {}) })),
+  worksSince: (id) => areaDesk.worksSince(id),
+  pulse: pulseNow,
   mail: () => mailApprovals.waiting().filter((p) => memberPresent(p.agentId)),
+  address: (id) => readConfig().mailboxes?.find((m) => m.id === id)?.address,
   github: () => githubHeld.waiting().filter((h) => memberPresent(h.agentId)),
   calendar: () => (SHOW_GOOGLE ? calendarHeld.waiting().filter((h) => memberPresent(h.agentId)) : []),
   commands: () => memberAsks.waiting().filter((a) => memberPresent(a.agentId)),
@@ -1863,13 +1912,13 @@ const doorDesk: DoorDesk = new DoorDesk({
     const words = {
       ...said, ...(said.note ? { note: theirNote(person.name, said.note.slice(0, 1800), randomBytes(4).toString('hex')) } : {}),
       // Their new version goes to the agent as theirs, line by line.
-      ...(said.body !== undefined && choice === 'changes' ? { body: `(${person.name}'s text. Every line of it starts with "> ", which is not part of it.)\n${quoted(said.body.slice(0, kind === 'whatsapp' ? 3500 : 20_000))}` } : {})
+      ...((said.body ?? said.subject) !== undefined && choice === 'changes' ? { subject: undefined, body: `(${person.name}'s text. Every line of it starts with "> ", which is not part of it.)\n${quoted(`${said.subject !== undefined ? `Subject: ${said.subject}\n` : ''}${said.body ?? ''}`.slice(0, kind === 'whatsapp' ? 3500 : 20_000))}` } : {})
     };
     const by = { by: person.id, name: person.name };
     const as = <T>(channel: DecisionChannel, args: unknown[], run: () => T | Promise<T>): Promise<T> =>
-      deciding.run({ who: `${person.name}, who runs ${area},`, words: [words.body, words.note].filter((x): x is string => !!x) }, () => decisionBook.by(() => by, decisionWords[channel], args, run));
+      deciding.run({ who: `${person.name}, who runs ${area},`, words: [words.subject, words.body, words.note].filter((x): x is string => !!x) }, () => decisionBook.by(() => by, decisionWords[channel], args, run));
     const r = (x: { ok: boolean; error?: string; reason?: string }): { ok: boolean; why?: string } => ({ ok: x.ok, why: x.error ?? x.reason });
-    const edit = words.body !== undefined ? { body: words.body } : {};
+    const edit = { ...(words.body !== undefined ? { body: words.body } : {}), ...(words.subject !== undefined ? { subject: words.subject } : {}), ...(words.files ? { files: words.files } : {}), ...(words.people ? { people: words.people } : {}) };
     if (kind === 'email') return as('mailProposals:decide', [id, choice, edit, words.note, undefined], () => mailApprovals.decide(id, choice, edit, words.note)).then(r);
     if (kind === 'whatsapp') { const how = choice === 'approve' ? 'send' : choice; return as('whatsapp:decide', [id, how, words.body, words.note], () => whatsappDecide(id, how, words.body, words.note)).then(r); }
     if (kind === 'github') return as('githubHeld:decide', [id, choice, words.note], () => ({ ok: githubHeld.decide(id, choice, words.note) }));
@@ -1920,7 +1969,7 @@ const relayWait: RelayWait = new RelayWait({ relay: relayUrl, took: (line, perso
 /** Listen while someone has joined or is invited, and cut off whoever may not
  *  be here any more. */
 function doorSync(): void {
-  if (!peopleOn()) return;
+  if (!peopleOn() || officeHeld) return;
   try { if (doorDesk.inUse()) { doorServer.recheck(); void doorServer.open().then((on) => relayWait.sync(on && doorServer.isOpen() ? doorDesk.meetings() : [])).catch((e) => console.error('[door] outside', e)); } else { relayWait.close(); void doorServer.close(); } } catch (e) { console.error('[door] sync', e); doorServer.recheck(); }
 }
 app.on('will-quit', () => { relayWait.close(); void doorServer.close(); });
@@ -1929,8 +1978,12 @@ function elsewhere(kind: OfficeNeed['kind'], id: string): boolean {
   if (!peopleOn()) return false;
   try { return doorDesk.others().hidden[kind].includes(id); } catch (e) { console.error('[door] others', e); return false; }
 }
+/** This computer shows an office on another one: a report says so. */
+let staffWindow = false;
 /** The app as an employee's window (main/staffApp.ts). */
 function openStaff(): void {
+  installAppMenu(true);
+  staffWindow = true;
   openStaffApp({
     title: APP_NAME, preload: join(__dirname, '../preload/staff.js'),
     page: { file: join(__dirname, '../renderer/staff.html'), ...(isDev && process.env.ELECTRON_RENDERER_URL ? { url: `${process.env.ELECTRON_RENDERER_URL}/staff.html` } : {}) },
@@ -2208,8 +2261,7 @@ function sweepOldCheckTranscripts(): void {
   if (oldCheckTranscriptsSwept) return;
   oldCheckTranscriptsSwept = true;
   const cutoff = Date.now() - 60 * 60_000;
-  for (const folder of CHECK_FOLDERS) {
-    const dir = projectDir(officeDataPath(folder));
+  for (const dir of CHECK_FOLDERS.flatMap((f) => ownProjectDirs(officeDataPath(f)))) {
     let names: string[] = [];
     try { names = readdirSync(dir); } catch { continue; }
     for (const n of names) {
@@ -2290,12 +2342,15 @@ function researchFolders(): string[] {
   const desk = researchDesk();
   // Its Claude Code conversation too: raw web pages and its own output, which
   // no one else reads (red team, third ship).
-  return [root ? join(root, 'agents', RESEARCH_ID) : '', desk ?? '', desk ? projectDir(desk) : ''].filter(Boolean);
+  return [root ? join(root, 'agents', RESEARCH_ID) : '', desk ?? '', ...(desk ? projectDirs(desk) : [])].filter(Boolean);
 }
 
 /** Where each team member started: the folder its sandbox writes, kept here
  *  because the registry is a file members' shells can change. */
 const memberWork = new Map<string, string>();
+/** Members whose commands reach no website, so code from the internet may go
+ *  to them (researchFiles.ts). */
+const memberWalled = new Set<string>();
 
 /** The folder a member's saved attachments go under. Never the home folder or
  *  the app's own, which a member's start could otherwise name. */
@@ -4308,7 +4363,7 @@ const reporter = createReporter<BrowserWindow>({
     appVersion: app.getVersion(), platform: process.platform, arch: process.arch,
     osVersion: typeof process.getSystemVersion === 'function' ? process.getSystemVersion() : '',
     fingerprints: failures.recentFingerprints(),
-    memory: memorySampler.line()
+    memory: memorySampler.line(), employee: staffWindow
   }),
   warn: (step, error) => console.warn(`[report] ${step} failed:`, error)
 });
@@ -4318,8 +4373,10 @@ const reporter = createReporter<BrowserWindow>({
 let findKey: { command: FindCommand; at: number } | null = null;
 
 /** Build + install the application menu: standard role-based items so
- *  copy/paste/quit work per platform, trimmed to what an office owner uses. */
-function installAppMenu(): void {
+ *  copy/paste/quit work per platform, trimmed to what an office owner uses.
+ *  `staff`: this computer only looks into an office on another one, so nothing
+ *  here says it closes that office, and there is no Find in that window. */
+function installAppMenu(staff = false): void {
   // Named here so an owner can find them. The keys themselves are read by the
   // window (createWindow), so a press the menu also hears is not done twice.
   const find = (label: string, accelerator: string, command: FindCommand): Electron.MenuItemConstructorOptions => ({
@@ -4334,7 +4391,7 @@ function installAppMenu(): void {
   // Michael" put "Quit" and "Don't" side by side, which read as a double
   // negative (owner, 2026-09-24). Both keep their roles, so Cmd+Q, Cmd+H and
   // the quit guard behave exactly as before.
-  const quitItem = { role: 'quit' as const, label: QUIT_LABEL };
+  const quitItem = { role: 'quit' as const, label: staff ? 'Close' : QUIT_LABEL };
   // Only what an office owner uses (owner, 2026-10-03): no File menu on the
   // Mac (its multi-window item opened a separate, empty office, and Close Window left the
   // office running in the Dock while looking like a quit); View keeps zoom and
@@ -4351,7 +4408,7 @@ function installAppMenu(): void {
           { type: 'separator' as const },
           { role: 'services' as const },
           { type: 'separator' as const },
-          { role: 'hide' as const, label: HIDE_LABEL },
+          { role: 'hide' as const, label: staff ? 'Hide' : HIDE_LABEL },
           { role: 'hideOthers' as const },
           { role: 'unhide' as const },
           { type: 'separator' as const },
@@ -4386,10 +4443,12 @@ function installAppMenu(): void {
         { role: 'copy' as const, registerAccelerator: false },
         { role: 'paste' as const, registerAccelerator: false },
         { role: 'selectAll' as const, registerAccelerator: false },
-        { type: 'separator' as const },
-        find('Find', 'CmdOrCtrl+F', 'find'),
-        find('Find Next', 'CmdOrCtrl+G', 'next'),
-        find('Find Previous', 'CmdOrCtrl+Shift+G', 'previous')
+        ...(staff ? [] : [
+          { type: 'separator' as const },
+          find('Find', 'CmdOrCtrl+F', 'find'),
+          find('Find Next', 'CmdOrCtrl+G', 'next'),
+          find('Find Previous', 'CmdOrCtrl+Shift+G', 'previous')
+        ])
       ]
     },
     {
@@ -4488,6 +4547,7 @@ ipcMain.handle('pty:spawn', async (evt, opts: AgentSpawnOptions) => {
   }
   // Record the spawning window as the PTY's owner so its output routes ONLY back
   // to that floor, then run the shared spawn core.
+  if (officeHeld) return { ok: false, error: 'The app is not offered at this address.' };
   const owner = BrowserWindow.fromWebContents(evt.sender)?.webContents ?? null;
   return spawnAgentCore(opts, owner);
 });
@@ -4924,6 +4984,8 @@ async function spawnAgentCore(opts: AgentSpawnOptions, owner: Electron.WebConten
     opts.resume = false;
     opts.requireResume = false;
     opts.resumeSessionId = undefined;
+    // So can the mail it got and sent before: that goes to the app's folder.
+    try { hive.setMailAside(opts.hive!.id, areaDesk.freshSince(opts.hive!.id)); } catch (e) { console.error('[areas] earlier mail', e); }
     const at = opts.args?.indexOf('--resume') ?? -1;
     if (at >= 0) opts.args = opts.args!.filter((_, i) => i !== at && i !== at + 1);
   }
@@ -5004,8 +5066,8 @@ async function spawnAgentCore(opts: AgentSpawnOptions, owner: Electron.WebConten
       // another project: the session id is in a file agents can write, and
       // another agent's conversation holds office data (ship review).
       const resumable = isResearch
-        ? /^[\w-]{1,128}$/.test(sid) && existsSync(join(projectDir(opts.cwd), `${sid}.jsonl`))
-        : seedSessionTranscript(opts.cwd, sid, researchDesk() ? [projectDir(researchDesk()!)] : []);
+        ? /^[\w-]{1,128}$/.test(sid) && existsSync(join(projectDirs(opts.cwd)[0], `${sid}.jsonl`))
+        : seedSessionTranscript(opts.cwd, sid, researchDesk() ? projectDirs(researchDesk()!) : []);
       if (resumable) {
         args.push('--resume', sid);
         didResume = true;
@@ -5115,7 +5177,11 @@ async function spawnAgentCore(opts: AgentSpawnOptions, owner: Electron.WebConten
   if (provider === 'codex' && opts.hive?.id) {
     await enableCodexRemoteForSpawn(opts, opts.hive.id);
   }
-  if (opts.hive?.id && opts.hive.role !== 'worker') memberWork.set(opts.hive.id, opts.cwd);
+  if (opts.hive?.id && opts.hive.role !== 'worker') {
+    memberWork.set(opts.hive.id, opts.cwd);
+    // Only Claude on a Mac holds a member's commands off the internet (#187, D4).
+    if (provider === 'claude' && process.platform === 'darwin') memberWalled.add(opts.hive.id); else memberWalled.delete(opts.hive.id);
+  }
   // Mail tools (docs/designs/multi-mailbox.md, eng E1): an agent whose
   // Capabilities include email gets the md-mail MCP server, which Claude Code
   // starts outside the Bash sandbox, holding this agent's own broker token.
@@ -5465,6 +5531,9 @@ ipcMain.handle('config:update', (_evt, patch: Partial<HarnessConfig>) => {
   // The company profile and the foundations hold one set of facts (eng finding 6).
   if (patch && typeof patch === 'object' && 'companyProfile' in patch) { try { foundations.profileChanged(profileBefore); } catch (e) { console.error('[foundations] profile', e); } }
   if (!hiveWasEnabled && hive.enabled()) {
+    // An office found again by setup may be in a place that is not served.
+    officeHeld = !officeMayOpen(next);
+    if (officeHeld) return next;
     console.log('[hive] harnessHome configured — bootstrapping hive services');
     try { bootstrapHiveServices(); } catch (e) { console.error('[hive] bootstrap after onboarding:', e); failures.reportFailure('hive-setup', e); }
   }
@@ -5783,7 +5852,7 @@ ipcMain.handle('office:find', (_evt, path: unknown) => {
  *  uses it to decide between the floor and "we can't find your office", and
  *  Settings uses it to tell an existing office from an empty folder. */
 ipcMain.handle('config:homeStatus', (_evt, path: unknown) =>
-  homeFolderStatus(typeof path === 'string' && path ? resolve(expandTilde(path)) : readConfig().harnessHome ?? null)
+  typeof path === 'string' && path ? homeFolderStatus(resolve(expandTilde(path))) : { ...homeFolderStatus(readConfig().harnessHome ?? null), held: officeHeld }
 );
 
 /** Start an empty office in the CURRENT home path, after the old one went
@@ -7800,8 +7869,8 @@ ipcMain.handle('app:resetAll', () => {
     // Only folders outside the office folder: the hive, palace and Research's
     // desk are in its own entries, removed only when it really is an office.
     extra: [
-      ...(researchDesk() ? projectDirs(researchDesk()!) : []),
-      ...CHECK_FOLDERS.flatMap((f) => projectDirs(officeDataPath(f)))
+      ...(researchDesk() ? ownProjectDirs(researchDesk()!) : []),
+      ...CHECK_FOLDERS.flatMap((f) => ownProjectDirs(officeDataPath(f)))
     ],
     // Company knowledge the owner moved out of the app's data folder.
     knowledgeRoot: resolve(kgRoot) !== resolve(officeDataPath('knowledge')) ? kgRoot : null,
@@ -7875,20 +7944,22 @@ ipcMain.handle('app:resetMemory', async () => {
   try { persist.close(); } catch (e) { console.error('[memory reset] persist.close:', e); }
 
   const memberIds = memberIdsIn(hiveRoot);
+  const areaMail = areaMailDir(dirname(hiveRoot));
   const targets = memoryResetTargets({
     hiveRoot,
     memberIds,
     folders: memoryResetFolders(),
     sessions,
-    projectDirsOf: projectDirs,
+    projectDirsOf: (f) => (f === researchDesk() ? ownProjectDirs(f) : projectDirs(f)),
     gitTop: gitTopOf,
     research: { id: RESEARCH_ID, desk: researchDesk() },
-    agyHome: join(homedir(), '.gemini', 'antigravity-cli')
+    agyHome: join(homedir(), '.gemini', 'antigravity-cli'),
+    areaMail
   });
   // Marked before the erase, so a reset cut short (the app killed, power lost)
   // still shows in the log.
   hive.appendLog({ kind: 'memory-reset-start', members: memberIds, targets: targets.length });
-  const result = eraseMemoryTargets(targets, [hiveRoot, claudeProjectsRoot(), join(homedir(), '.gemini', 'antigravity-cli')]);
+  const result = eraseMemoryTargets(targets, [hiveRoot, areaMail, claudeProjectsRoot(), join(homedir(), '.gemini', 'antigravity-cli')]);
   if (result.failed.length) console.error('[memory reset] could not remove:', result.failed);
   if (result.refused.length) console.error('[memory reset] refused (outside its folders):', result.refused);
   hive.forgetSessions({
@@ -8083,13 +8154,14 @@ ipcMain.handle('ontology:handbook', async (evt, input: unknown) => {
 });
 ipcMain.handle('ontology:mark', (evt, id: unknown, on: unknown) => !fromAppPage(evt) ? { ok: false, error: 'invalid' } : ontology.ownerMark(id, on));
 ipcMain.handle('ontology:merge', (evt, fromId: unknown, intoId: unknown) => !fromAppPage(evt) ? { ok: false, error: 'invalid' } : ontology.ownerMerge(fromId, intoId));
-ipcMain.handle('pulse:snapshot', (_evt, period: unknown, compare: unknown) => {
+function pulseNow(period: Period, compare: boolean): PulseView {
   // Opening Pulse starts the backfill too, not only the 30 s beat, so a first
   // look right after an update gets the past weeks (the view refreshes when
   // they land).
   try { pulseTelemetry.flush(); const office = pulseOffice(); if (office) { pulseBackfillOnce(office); pulseTick(office); } } catch (e) { console.error('[pulse] snapshot tick', e); }
-  return pulse.snapshot(isPeriod(period) ? period : 'this-week', compare === true);
-});
+  return pulse.snapshot(period, compare);
+}
+ipcMain.handle('pulse:snapshot', (_evt, period: unknown, compare: unknown) => pulseNow(isPeriod(period) ? period : 'this-week', compare === true));
 ipcMain.handle('pulse:apply', (_evt, id: unknown, expected: unknown) => (typeof id === 'string' ? pulse.apply(id, expected) : { ok: false, error: 'stale' }));
 ipcMain.handle('pulse:modelApplied', (_evt, id: unknown, agentId: unknown, from: unknown, to: unknown) =>
   typeof id === 'string' && typeof agentId === 'string' && typeof to === 'string' ? pulse.modelApplied(id, agentId, typeof from === 'string' ? from : null, to) : 0);
@@ -8539,6 +8611,18 @@ ipcMain.handle('personAsks:answer', (evt, id: unknown, what: unknown, own: unkno
   if (!fromAppPage(evt) || typeof id !== 'string' || !['approve', 'reject', 'always'].includes(what as string)) return { ok: false, why: 'missing' };
   try { return personDesk.answer(id, what as PersonAskAnswer, typeof own === 'string' ? own : undefined); } catch (e) { console.error('[people] answer', e); return { ok: false, why: 'failed' }; }
 });
+ipcMain.handle('personAsks:openFile', async (evt, id: unknown, index: unknown): Promise<{ ok: boolean }> => {
+  if (!fromAppPage(evt) || typeof id !== 'string' || typeof index !== 'number') return { ok: false };
+  try {
+    const f = personDesk.file(id, index);
+    const r = f && readOneFile(f.path, ATTACHMENT_MAX_BYTES);
+    if (!r?.ok) return { ok: false };
+    mkdirSync(openedAttachmentsDir(), { recursive: true });
+    const path = saveAttachmentFile({ folder: openedAttachmentsDir(), name: f!.name, ending: extname(f!.path).slice(1), bytes: r.bytes }, markFromOutsideNow);
+    chmodSync(path, 0o444);
+    return { ok: !(await shell.openPath(path)) };
+  } catch (e) { console.error('[people] open file', (e as Error)?.message ?? e); return { ok: false }; }
+});
 ipcMain.handle('personAsks:allowed', (evt, personId: unknown) => {
   if (!fromAppPage(evt) || typeof personId !== 'string') return [];
   try { return personDesk.allowedFor(personId); } catch (e) { console.error('[people] allowed', e); return []; }
@@ -8747,6 +8831,24 @@ function bootstrapHiveServices(): void {
       }
     })();
     return { count: parsed.paths.length, coming };
+  });
+  // A public file Research downloaded goes to the one who asked for it.
+  hive.onResearchFiles((to, file) => {
+    const desk = researchDesk();
+    const folder = attachmentFolder(to);
+    if (!desk || !folder) return { error: memberWork.has(to) ? 'Their folder cannot take files.' : 'They have not started yet. Send it again once they are working.' };
+    const out = handOverResearchFiles({ desk, folder, file, code: memberWalled.has(to) });
+    if (out.error !== undefined) return out;
+    const { documents, ...rest } = out;
+    // PDF and Office text needs a reader of its own: looked through after.
+    const later = (async (): Promise<boolean> => {
+      for (const p of documents.slice(0, 20)) {
+        const text = await attachmentText(p).catch(() => null);
+        if (text && flagInstructionLike(text.slice(0, 2_000_000)).length) return true;
+      }
+      return false;
+    })();
+    return { ...rest, later };
   });
   hive.onFoundations((actor, payload) => foundations.handle(actor, payload));
   // Michael restarts a stuck member when the owner picks "Try <name> again".
@@ -9176,10 +9278,15 @@ function healthCheckPtys(reason: string, awayMs: number | null): void {
  *  power blocker, then — after a short grace for PTYs to wake their pipes —
  *  health-check the terminals. Idempotent: overlapping resume+unlock events
  *  collapse safely (clear-then-arm everywhere; at most one catch-up fire). */
+/** This office's place is not served (servedPlaces.ts): nothing of it was started.
+ *  Decided at the start and when setup finishes; only a new start lifts it. */
+let officeHeld = false;
+
 function onSystemResume(reason: string): void {
   console.log(`[power] ${reason} — re-arming scheduler, beats, router, keep-awake`);
   // A window caught loading at sleep is looked at again (bootWatchdog.ts).
   for (const dog of bootWatchdogs.values()) dog.resumed();
+  if (officeHeld) return; // waking must not start what the start held back
   try { syncMissions(); } catch (e) { console.error('[power] syncMissions on resume', e); }
   try { armAlwaysOnBeats(); } catch (e) { console.error('[power] armAlwaysOnBeats on resume', e); }
   // The hive message router (outbox→inbox drain) is a setInterval that freezes
@@ -9213,7 +9320,6 @@ app.whenReady().then(() => {
   // This computer belongs to an office that runs on another one: only its
   // window opens here, and nothing of an office of its own starts.
   if (peopleOn() && isStaffComputer()) {
-    installAppMenu();
     openStaff();
     app.on('activate', openStaff);
     return;
@@ -9256,8 +9362,11 @@ app.whenReady().then(() => {
   // instead nothing touches it and the renderer asks where it went (homeFolder.ts).
   // A business just added and never opened has an empty folder: its office is
   // made now, then takes the business's own id (neverOpenedBusiness).
+  // A business in a place under full US sanctions opens no office either
+  // (homeReadyAtLaunch, servedPlaces.ts, owner, 2026-12-30).
   const firstOpen = neverOpenedBusiness(readStoredConfig());
   const homeReady = homeReadyAtLaunch(readConfig(), firstOpen);
+  officeHeld = !officeMayOpen(readConfig());
   if (homeReady) {
     // Never out of this callback: a throw here skipped createWindow below and
     // left the app running with no window, and opening it again only focused
@@ -9278,6 +9387,7 @@ app.whenReady().then(() => {
       if (businessNameMismatch(cfg, rec)) hive.appendLog({ kind: 'office-name-mismatch', officeId: rec?.id ?? null });
     } catch (e) { console.error('[office] name check:', e); }
   }
+  else if (officeHeld) console.warn('[home] the app is not offered at this address, office not opened');
   else console.warn('[home] office folder missing, waiting for the owner:', readConfig().harnessHome);
   // Survive sleep/lock. macOS freezes libuv timers during true system sleep, so a
   // locked/idle/slept Mac stops firing schedules and can wedge PTYs. On wake we

@@ -83,7 +83,10 @@ test('the propose tool offers offers_times, and only a marked card shows Find ea
   assert.match(tools.propose.offers_times.description, /Find earlier times/);
   const card = read('src/renderer/src/components/MailProposalCards.tsx');
   assert.match(card, /\{p\.offersTimes && !asking && \(\n\s*<button type="button" data-mail-earlier onClick=\{\(\) => void decide\('changes', EARLIER_TIMES_NOTE\)\} disabled=\{busy\}[^\n]*>\n\s*\{t\('askMe\.mailEarlierTimes'\)\}/);
-  assert.ok(card.indexOf('data-mail-earlier') < card.indexOf('data-mail-promises'), 'under the message, beside the times');
+  // The card's parts are one list in the column, in this order (open-wide-everywhere.md, D3).
+  const partOf = (src, needle) => { const at = src.indexOf(needle); assert.ok(at > 0, needle); return Number([...src.slice(0, at).matchAll(/<CardPart n=\{(\d)\}>/g)].at(-1)[1]); };
+  assert.equal(partOf(card, 'data-mail-earlier'), partOf(card, "t('askMe.mailBody')"), 'with the message');
+  assert.ok(partOf(card, 'data-mail-earlier') < partOf(card, 'data-mail-promises'), 'under the message, beside the times');
   assert.match(card, /decision === 'changes' \|\| decision === 'decline' \? changeNote : undefined/, 'the note goes with changes, and with a decline as its reason (dont-send-reason.md)');
   const L = JSON.parse(read('src/renderer/src/i18n/locales/en.json')).askMe;
   assert.equal(L.mailEarlierTimes, 'Find earlier times');

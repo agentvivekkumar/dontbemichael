@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@/components/Icon';
 import { useStore } from '@/store/store';
-import { useCardCentered, useDockCentered } from '@/hooks/useCenter';
-import { cardCentered } from './wideCenter';
+import { useCenter } from '@/hooks/useCenter';
 import { useNeedsYouCount } from './useNeedsYou';
 import { railPulses } from './rightColumn';
+import { EMPLOYEE, employeeOffice } from './employee';
 
 /** The minimized column's width: the tab or office takes the rest. */
 export const RAIL_W = 44;
@@ -32,9 +32,7 @@ export function NeedsYouRail() {
     <button
       type="button"
       data-needs-you-rail
-      // While a card is wide in a small window the strip stands in for the
-      // column (6A): a click sends the card back, and the column returns (E7).
-      onClick={() => { const st = useStore.getState(); if (cardCentered(st)) st.setWideCard(null, { back: true }); else st.setColumnMinimized(false); }}
+      onClick={() => useStore.getState().setColumnMinimized(false)}
       aria-label={label}
       title={label}
       style={{
@@ -57,16 +55,14 @@ export function NeedsYouRail() {
 }
 
 /** The column header's minimize button (needs-you-minimize.md, D2), on the
- *  Needs you board and a person's panel. Not while a panel is wide (E4): wide
+ *  Needs you board and a person's panel. Not while anything is wide (E4): that
  *  goes back to the side first. `size` matches the header it sits in. */
 export function MinimizeColumnButton({ size = 32 }: { size?: number }) {
   const { t } = useTranslation();
-  const dockWide = useDockCentered();
-  const panelWide = useStore((s) => s.panelWide && s.rightColumn === 'person') && !dockWide;
-  // Not while a Needs you card is wide either (needs-you-card-wide.md, M6).
-  const cardWide = useCardCentered();
-  if (panelWide) return null;
-  if (cardWide) return null;
+  const center = useCenter();
+  if (center) return null;
+  // Someone who only views has no board to shrink to.
+  if (EMPLOYEE && !employeeOffice().view?.me.runs) return null;
   const label = t('shell.minimizeColumn');
   return (
     <button
