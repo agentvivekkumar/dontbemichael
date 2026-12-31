@@ -315,6 +315,8 @@ moving, and brings you only the decisions that need you.
   member carries on with other work meanwhile, and its own notes and scratch files never ask. One yes
   counts once, for a day at most, even if the member has moved to another folder since, as long as the
   same thing would be lost. When that depends on the folder, the yes stays with the folder you saw.
+- A team member clears out files it made itself in the last two hours without asking. A file you or a
+  teammate added or changed, an older one, or a whole folder still asks.
 - When you ask for changes to an email, a post or a quote, you see the changed version before it
   goes. The choice reads "Change it, show me again", and a yes covers only the version you saw.
   Michael rewords any choice that would send your changes without showing you again.
@@ -687,8 +689,6 @@ moving, and brings you only the decisions that need you.
   another check on the computer refused that run.
 - A step whose check was cut off (the computer slept) or never answered is refused and tried again
   instead of running unchecked. The sleep case needs Claude Code 2.1.295 or later.
-- A team member clears out files it made itself in the last two hours without asking. A file you or a
-  teammate added or changed, an older one, or a whole folder still asks.
 - What it does not see: a script or SQL file run by name, code that deletes files, an SQL condition that
   matches everything, and a shell alias. It is checked live on Claude Code on a Mac; team members on other
   engines and real Windows shells are not yet proven.
