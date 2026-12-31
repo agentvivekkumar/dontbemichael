@@ -290,3 +290,12 @@ test('a loop trip turns the breaker facts into closed fields', () => {
   assert.equal(S.agoBucket(4 * 3600_000), 'over-4h');
   assert.equal(S.agoBucket(Number.NaN), 'never');
 });
+
+test('a loop or stuck report names Claude Code\'s newer tools, never an unknown one (issue 897)', () => {
+  // Value: protects=the next loop report says what was repeated; fails_when=a waiting tool reads as other; why_new=issue 897 said only "other"; seam=none; no_claim=every tool a later Claude Code adds
+  for (const tool of ['ScheduleWakeup', 'SendMessage', 'PushNotification', 'RemoteTrigger', 'ListAgents', 'Workflow', 'SendUserFile', 'ReadMcpResourceDirTool']) {
+    assert.equal(S.askedTool(tool), tool);
+    assert.deepEqual(S.cleanContext('loop-agent', { tool }), { tool });
+  }
+  assert.equal(S.askedTool('OwnerSecretTool'), 'other');
+});

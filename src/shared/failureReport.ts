@@ -537,7 +537,9 @@ export const BUILTIN_TOOLS = [
   // Claude Code's newer tools (issue 849: a stuck report said only "other").
   'PowerShell', 'Agent', 'Skill', 'SlashCommand', 'ToolSearch', 'Monitor', 'NotebookRead', 'LSP',
   'EnterPlanMode', 'EnterWorktree', 'ExitWorktree', 'TaskCreate', 'TaskUpdate', 'TaskList', 'TaskGet',
-  'TaskStop', 'TaskOutput', 'CronCreate', 'CronDelete', 'CronList', 'ListMcpResourcesTool', 'ReadMcpResourceTool'
+  'TaskStop', 'TaskOutput', 'CronCreate', 'CronDelete', 'CronList', 'ListMcpResourcesTool', 'ReadMcpResourceTool',
+  // Issue 897: a loop report said only "other".
+  'ScheduleWakeup', 'SendMessage', 'PushNotification', 'RemoteTrigger', 'ListAgents', 'Workflow', 'SendUserFile', 'ReadMcpResourceDirTool'
 ] as const;
 
 /** The tool a stuck member's prompt named, as a fixed word (issue 849). */

@@ -389,8 +389,9 @@ moving, and brings you only the decisions that need you.
   team: attach a file to give it to them. Enforced by Claude Code's sandbox on a Mac. On Windows,
   the app checks Claude's file tools, but shell commands are not limited yet.
 - House rules for every agent: say where a fact came from, say when it doesn't know, never make up
-  people, customers or quotes. A looping agent is told, then held back while
-  Michael steps in, and never ended.
+  people, customers or quotes. An agent that repeats the same step 8 times
+  in ten minutes is told, then held back while Michael steps in if it does it again, and never
+  ended. Checking on something every few minutes is not a loop.
 - When the team suspects someone, on email, WhatsApp, HubSpot or any other system, the card says why
   in up to three reasons, shows their own words and links the record. Any request to change where
   money goes gets the same card, with who to check with from your own records. Nothing of theirs

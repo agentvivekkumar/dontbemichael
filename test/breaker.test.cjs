@@ -486,6 +486,7 @@ test('a member that keeps looping is held at constrained, never ended', () => {
   for (let i = 0; i < 8; i++) b.recordToolUse('a', 'Bash', { cmd: 'same' });
   const seen = [];
   for (let i = 0; i < 6; i++) {
+    b.recordToolUse('a', 'Bash', { cmd: 'same' }, T0 + i * BEAT);
     const d = beat(b, 'a', null, true, T0 + i * BEAT);
     seen.push(`${d.state.level}:${d.action}`);
   }
@@ -547,6 +548,104 @@ test('after a gap, a member still burning tokens with no progress trips once bea
   const d = beat(b, 'a', sample('a', woke + BEAT, 1000), false, woke + BEAT);
   assert.equal(d.state.level, 'steering', `reason: ${d.state.reason}`);
   assert.match(d.state.reason, /no-progress/);
+});
+
+// ── issue 897: a slow repeat is waiting, not a loop ─────────────────────────
+
+const MIN = 60_000;
+/** The same call `n` times, `gap` apart from `from`; returns the last one's time. */
+function same(b, n, gap, from = T0) {
+  for (let i = 0; i < n; i++) b.recordToolUse('a', 'ScheduleWakeup', { delaySeconds: 60 }, from + i * gap);
+  return from + (n - 1) * gap;
+}
+
+test('the same call minutes apart is waiting, not a loop', () => {
+  // Value: protects=a member checking on something every few minutes is not held back mid task; fails_when=repeats count however far apart; why_new=issue 897, 8 calls over at least 15 minutes; seam=none
+  for (const gap of [2 * MIN, 60 * MIN]) {
+    const b = makeBreaker();
+    for (let i = 0; i < 20; i++) {
+      const at = same(b, 1, 0, T0 + i * gap);
+      assert.equal(beat(b, 'a', null, true, at + 1_000).state.level, 'healthy', `call ${i + 1}, ${gap / MIN} min apart`);
+    }
+  }
+});
+
+test('eight in ten minutes is a loop, one second more is not', () => {
+  // Value: protects=the edge of the window; fails_when=it moves by accident; why_new=issue 897; seam=none
+  const loop = makeBreaker();
+  const at = same(loop, 8, 85_000); // 9 min 55 s
+  assert.equal(beat(loop, 'a', null, true, at).state.level, 'steering');
+  const wait = makeBreaker();
+  same(wait, 8, 86_000); // 10 min 2 s
+  assert.equal(beat(wait, 'a', null, true, T0 + 7 * 86_000).state.level, 'healthy');
+});
+
+test('a member who stops after the warning is never held back, and is well again when the loop is ten minutes old', () => {
+  // Value: protects=the warning is a real chance to stop; fails_when=the same eight calls trip a second beat; why_new=issue 897, held back at exactly 8; seam=none
+  const b = makeBreaker();
+  const at = same(b, 8, 1_000);
+  const first = beat(b, 'a', null, true, at + BEAT);
+  assert.deepEqual([first.state.level, first.action], ['steering', 'steer']);
+  let said = 0;
+  for (let t = at + 2 * BEAT; t < at + 9 * MIN; t += BEAT) {
+    const d = beat(b, 'a', null, true, t);
+    assert.equal(d.state.level, 'steering', 'not held back, nor told it is over yet');
+    if (d.action !== 'none') said += 1;
+  }
+  assert.equal(said, 0, 'warned once');
+  assert.equal(beat(b, 'a', null, true, at + 10 * MIN + BEAT).state.level, 'healthy');
+});
+
+test('one more of the same call after the warning holds the member back', () => {
+  // Value: protects=a real loop is still held back; fails_when=the wait for a new repeat never ends; why_new=issue 897; seam=none
+  const b = makeBreaker();
+  const at = same(b, 8, 1_000);
+  assert.equal(beat(b, 'a', null, true, at + BEAT).action, 'steer');
+  same(b, 1, 0, at + BEAT + 5_000);
+  const d = beat(b, 'a', null, true, at + 2 * BEAT);
+  assert.deepEqual([d.state.level, d.action], ['constrained', 'constrain']);
+  assert.match(d.state.reason, /looping: 9× identical tool call \(ScheduleWakeup\)/);
+  assert.equal(b.diagnosis('a', 'repeat').hits, 9, 'the report counts what tripped it');
+  // Another step is the end of it, one level a beat, as before.
+  b.recordToolUse('a', 'Read', { file: 'inbox' }, at + 2 * BEAT + 1_000);
+  assert.equal(beat(b, 'a', null, true, at + 3 * BEAT).state.level, 'steering');
+  assert.equal(beat(b, 'a', null, true, at + 4 * BEAT).state.level, 'healthy');
+});
+
+test('a repeat that has stopped never hides another problem', () => {
+  // Value: protects=an error storm during the wait after a warning still counts; fails_when=the repeat check returns early; why_new=issue 897; seam=none
+  const b = makeBreaker();
+  const at = same(b, 8, 1_000);
+  beat(b, 'a', null, true, at + BEAT);
+  for (let i = 0; i < 5; i++) b.recordError('a', 'repl_main_thread', 500, at + BEAT + i);
+  const d = beat(b, 'a', null, true, at + 2 * BEAT);
+  assert.equal(d.state.level, 'constrained');
+  assert.match(d.state.reason, /error storm/);
+});
+
+test('a loop right at the edge of the window is warned once and then held, never warned over and over', () => {
+  // Value: protects=a member and Michael are not sent the same warning all day; fails_when=a run that was warned falls out of the window between two calls and starts again; why_new=issue 897, a call every 80 to 85 s sent up to 357 messages in 8 hours; seam=none
+  for (const gap of [80_000, 84_000, 85_000]) {
+    const b = makeBreaker();
+    const actions = [];
+    let next = T0;
+    for (let t = T0; t < T0 + 120 * MIN; t += BEAT) {
+      for (; next <= t; next += gap) same(b, 1, 0, next);
+      const d = beat(b, 'a', null, true, t);
+      if (d.action !== 'none') actions.push(d.action);
+    }
+    assert.deepEqual(actions, ['steer', 'constrain'], `a call every ${gap / 1000} s`);
+  }
+});
+
+test('ten quiet minutes end a run: the next repeat starts a new count', () => {
+  // Value: protects=one check long after a warning does not hold a member back; fails_when=a warned run never ends; why_new=issue 897; seam=none
+  const b = makeBreaker();
+  const at = same(b, 8, 1_000);
+  assert.equal(beat(b, 'a', null, true, at + BEAT).action, 'steer');
+  assert.equal(beat(b, 'a', null, true, at + 11 * MIN).state.level, 'healthy');
+  same(b, 1, 0, at + 12 * MIN);
+  assert.equal(beat(b, 'a', null, true, at + 12 * MIN + BEAT).state.level, 'healthy');
 });
 
 process.exit(failures ? 1 : 0);
