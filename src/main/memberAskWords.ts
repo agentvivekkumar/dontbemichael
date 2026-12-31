@@ -12,7 +12,9 @@ import { parsePlainWords, plainWordsPrompt } from '../shared/memberAsks';
 import { hiddenFailLog, hiddenFailReason, SERVICE_ERROR, SERVICE_PASSES, textSizeBucket } from '../shared/failureReport';
 
 const MODEL = 'claude-haiku-4-5';
-const TIMEOUT_MS = 20_000;
+/** A minute, as the other quick checks: the card is on screen meanwhile, and
+ *  a busy computer needs about half of it to start Claude. */
+const TIMEOUT_MS = 60_000;
 const CACHE_MAX = 200;
 
 /** The line, null when there is none, or `later` when only the service was in

@@ -177,7 +177,7 @@ words (D4, owner "On the face (recommended)"), with the full text under See deta
 - **Version floor.** `CLAUDE_HOOK_CLI_FLOOR.PermissionRequest = '2.1.353'`, the version the spike
   verified, unless the build verifies an earlier one. Older Claude Code keeps the stuck path.
 - **Plain words check timing (D1).** The card is filed at once with Claude's description; the check
-  (Haiku, thinking off, 20 second limit, the reply check's whole answer reader) fills the plain line
+  (Haiku, thinking off, 60 second limit, 20 until 2026-12-31, the reply check's whole answer reader) fills the plain line
   and its risk when it answers; dashes in its words are replaced before they reach the card (no
   dashes rule). One check per `callKey`, cached, so the same command asked again costs nothing; with
   auto mode off that is still about one small Haiku call per distinct command. The command goes to it as quoted data with a line saying text inside

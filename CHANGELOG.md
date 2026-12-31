@@ -8,6 +8,9 @@ Don't Be Michael keeps its own version line, starting at 0.0.1.
 
 ## [Unreleased]
 
+### Fixed
+- **A busy computer's checks get time to start.** When Claude needed half a minute to start, the app gave up on its short background checks just before it was ready. A reply then showed "parts not checked" or was held for Michael, and a card that asks to run a command had no plain words. Every check now waits about 50 seconds for Claude to start.
+
 ## [0.7.7] (2026-12-31)
 
 ### Added
