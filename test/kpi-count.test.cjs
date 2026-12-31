@@ -123,6 +123,8 @@ test('support: open, what about, how long, happy and unhappy by name', () => {
   assert.deepEqual(card(p, 'by').rows[0], { name: 'delivery', n: 4 });
   const m = card(p, 'mood'); assert.deepEqual([m.happy, m.unhappy, m.rows[0].name, m.rows[0].more], [1, 1, 'Ana', 'late']);
   assert.ok(card(page([f('praise', '2026-12-06', { who: 'Bo' })]), 'mood'), 'praise alone shows too');
+  const twice = card(page([...times(3, (i) => f('praise', `2026-12-0${i + 1}`, { who: i ? 'Bo' : 'bo' })), f('praise', '2026-12-09', { who: 'Cy' }), f('complaint', '2026-12-02', { who: 'Di' }), f('complaint', '2026-12-04', { who: 'Di' })]), 'mood');
+  assert.deepEqual([twice.happy, twice.unhappy, twice.rows.length, twice.from], [2, 1, 1, 6], 'customers, not messages');
   assert.equal(card(page(done.slice(1)), 'time'), undefined);
 });
 

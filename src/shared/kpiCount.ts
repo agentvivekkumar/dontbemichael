@@ -376,10 +376,12 @@ function level(k: Kind, events: StoredFact[]): Made {
   return { ...base(k, 'level', same.length), shape: 'level', unit: last.unit ?? 'number', ...(last.unit === 'money' ? { currency: k.cur(last) } : {}), day: last.from, value: last.value!, points: drawn ? points : [], ...(e ? { event: { day: e.on, text: e.what ?? e.who! } } : {}) };
 }
 
+/** Customers, not messages: one who wrote three times is one happy customer. */
+const perName = (fs: StoredFact[]): StoredFact[] => { const seen = new Set<string>(); return fs.filter((f) => { const n = f.who ? nameKey(f.who) : ''; if (n && seen.has(n)) return false; seen.add(n); return true; }); };
 function mood(k: Kind, praise: StoredFact[]): Made {
   const s = k.span(), bad = k.facts.filter((f) => inSpan(f.on, s)).sort((a, b) => b.on.localeCompare(a.on)), good = praise.filter((f) => inSpan(f.on, s));
   if (!bad.length && !good.length) return null;
-  return { ...base(k, 'mood', bad.length + good.length), shape: 'mood', happy: good.length, unhappy: bad.length, rows: bad.filter((f) => f.who).slice(0, ROWS).map((f) => ({ name: f.who!, day: f.on, ...(f.why ? { more: f.why } : {}) })) };
+  return { ...base(k, 'mood', bad.length + good.length), shape: 'mood', happy: perName(good).length, unhappy: perName(bad).length, rows: perName(bad).filter((f) => f.who).slice(0, ROWS).map((f) => ({ name: f.who!, day: f.on, ...(f.why ? { more: f.why } : {}) })) };
 }
 
 /** A KPI that would show if one more thing were written down: only when some
