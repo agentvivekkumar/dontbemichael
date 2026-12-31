@@ -412,6 +412,10 @@ moving, and brings you only the decisions that need you.
   pages or searches, in every office. A trust layer checks every message to Pete for private
   details and cleans Pete's answers. Pete is off until you turn them on, and sees
   none of your files. On a Mac nobody else's commands reach the internet.
+- Pete can also fetch a public file for a teammate who asks for it: a document, a picture, test
+  data or a whole code project. The app checks it, leaves out programs, archives, web pages and
+  anything that could give an AI agent orders, and puts a copy in the teammate's own folder.
+  Code goes only to team members whose commands can't reach the internet.
 - What Pete may be asked follows one rule: words stay in only when they tie a person or a business
   to something private. An amount, a date or an invoice number alone goes; a customer's name with
   what they owe does not, and the question is reworded instead. Passwords, codes, private links,

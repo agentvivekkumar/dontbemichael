@@ -43,6 +43,8 @@ import { privacyPolicy, type PrivacyPolicy } from '../shared/privacyRule';
 import { alwaysTerm, nameIsKept } from '../shared/researchKept';
 import { agentAccessSummary } from '../shared/agentAccess';
 import { decodeCaseLogo, drawCaseSvg } from './caseLogoImage';
+import { handOverResearchFiles } from './researchFiles';
+import { flagInstructionLike } from '../shared/untrustedText';
 import { RESEARCH_DESK_DIR, RESEARCH_ID, RESEARCH_NAME, RESEARCH_WORK_STYLE } from '../shared/research';
 import { initAutoUpdater, abortPendingRestart } from './updater';
 import {
@@ -2346,6 +2348,9 @@ function researchFolders(): string[] {
 /** Where each team member started: the folder its sandbox writes, kept here
  *  because the registry is a file members' shells can change. */
 const memberWork = new Map<string, string>();
+/** Members whose commands reach no website, so code from the internet may go
+ *  to them (researchFiles.ts). */
+const memberWalled = new Set<string>();
 
 /** The folder a member's saved attachments go under. Never the home folder or
  *  the app's own, which a member's start could otherwise name. */
@@ -5172,7 +5177,11 @@ async function spawnAgentCore(opts: AgentSpawnOptions, owner: Electron.WebConten
   if (provider === 'codex' && opts.hive?.id) {
     await enableCodexRemoteForSpawn(opts, opts.hive.id);
   }
-  if (opts.hive?.id && opts.hive.role !== 'worker') memberWork.set(opts.hive.id, opts.cwd);
+  if (opts.hive?.id && opts.hive.role !== 'worker') {
+    memberWork.set(opts.hive.id, opts.cwd);
+    // Only Claude on a Mac holds a member's commands off the internet (#187, D4).
+    if (provider === 'claude' && process.platform === 'darwin') memberWalled.add(opts.hive.id); else memberWalled.delete(opts.hive.id);
+  }
   // Mail tools (docs/designs/multi-mailbox.md, eng E1): an agent whose
   // Capabilities include email gets the md-mail MCP server, which Claude Code
   // starts outside the Bash sandbox, holding this agent's own broker token.
@@ -8822,6 +8831,24 @@ function bootstrapHiveServices(): void {
       }
     })();
     return { count: parsed.paths.length, coming };
+  });
+  // A public file Research downloaded goes to the one who asked for it.
+  hive.onResearchFiles((to, file) => {
+    const desk = researchDesk();
+    const folder = attachmentFolder(to);
+    if (!desk || !folder) return { error: memberWork.has(to) ? 'Their folder cannot take files.' : 'They have not started yet. Send it again once they are working.' };
+    const out = handOverResearchFiles({ desk, folder, file, code: memberWalled.has(to) });
+    if (out.error !== undefined) return out;
+    const { documents, ...rest } = out;
+    // PDF and Office text needs a reader of its own: looked through after.
+    const later = (async (): Promise<boolean> => {
+      for (const p of documents.slice(0, 20)) {
+        const text = await attachmentText(p).catch(() => null);
+        if (text && flagInstructionLike(text.slice(0, 2_000_000)).length) return true;
+      }
+      return false;
+    })();
+    return { ...rest, later };
   });
   hive.onFoundations((actor, payload) => foundations.handle(actor, payload));
   // Michael restarts a stuck member when the owner picks "Try <name> again".

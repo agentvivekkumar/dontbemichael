@@ -64,6 +64,16 @@ export function markFromOutsideNow(path: string): void {
   } else markFromOutside(path);
 }
 
+/** The download mark on many files at once (a project from Research), in one
+ *  call, never through a link. Best effort, as for one file. */
+export function markAllFromOutside(paths: readonly string[]): void {
+  if (!paths.length) return;
+  if (process.platform === 'darwin') {
+    const value = `0081;${Math.floor(Date.now() / 1000).toString(16)};Don't Be Michael;`;
+    execFile('xattr', ['-s', '-w', 'com.apple.quarantine', value, ...paths], (e) => { if (e) console.warn('[research] file mark:', e.message); });
+  } else for (const p of paths) markFromOutside(p);
+}
+
 /** The file's name without its ending, safe on every system. */
 export function attachmentStem(name: string): string {
   const base = basename(name.replace(/\\/g, '/')).replace(/\.[^.]*$/, '');
@@ -80,7 +90,7 @@ function plainAttachmentsDir(realFolder: string, sub = ATTACHMENTS_FOLDER): stri
 
 /** The subfolder, made if need be. Refused when anything on the way is a link
  *  that leads out of the member's folder. */
-function attachmentsDir(folder: string, sub = ATTACHMENTS_FOLDER): string {
+export function attachmentsDir(folder: string, sub = ATTACHMENTS_FOLDER): string {
   let real: string;
   try { real = realpathSync(folder); } catch { throw new AttachmentSaveError('Your folder could not be found.'); }
   const dir = join(real, sub);
