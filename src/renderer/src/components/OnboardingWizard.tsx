@@ -882,7 +882,7 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
                 />
 
                 {triedBusiness && gapNote(businessGaps)}
-                {noteShown && <NotServedNote />}
+                {noteShown && <NotServedNote setup />}
               </>
             )}
 

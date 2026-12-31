@@ -112,7 +112,7 @@ test('the list lives in one place and every gate reads it', () => {
   assert.match(read('src/renderer/src/App.tsx'), /if \(homeState === 'held' \|\| !officeMayOpen\(config\)\) \{\s*return <NotServedScreen/, 'the window shows the note');
   const wizard = read('src/renderer/src/components/OnboardingWizard.tsx');
   assert.match(wizard, /if \(step === 'business' && notServed\) \{[^}]*\}[^}]*return; \}/, 'setup stops on the Business step');
-  assert.match(wizard, /<NotServedNote \/>/);
+  assert.match(wizard, /<NotServedNote setup \/>/);
   for (const f of ['src/renderer/src/components/OnboardingWizard.tsx', 'src/renderer/src/components/NotServed.tsx', 'src/renderer/src/components/CompanyProfileFields.tsx', 'src/shared/companyProfile.ts']) {
     assert.doesNotMatch(read(f), /'cuba'|'iran'|'crimea'/i, `${f} keeps no list of its own`);
   }

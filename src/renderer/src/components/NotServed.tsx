@@ -12,7 +12,7 @@ import { PixelButton } from './PixelButton';
  * (servedPlaces.ts, owner, 2026-12-30). Setup shows it on the Business step and
  * goes no further; an office already set up shows it instead of the office.
  */
-export function NotServedNote() {
+export function NotServedNote({ setup = false }: { setup?: boolean }) {
   const { t } = useTranslation();
   return (
     <div role="alert" data-not-served style={{
@@ -22,7 +22,8 @@ export function NotServedNote() {
     }}>
       <b>{t('notServed.title')}</b>
       <span>{t('notServed.body')}</span>
-      <span>{t('notServed.wrong')}</span>
+      {/* Setup has no Save and needs no new start (owner, 2026-12-31). */}
+      {!setup && <span>{t('notServed.wrong')}</span>}
       <span>{t('notServed.questions', { email: CONTACT_EMAIL })}</span>
     </div>
   );

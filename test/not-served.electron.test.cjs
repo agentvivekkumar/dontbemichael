@@ -64,6 +64,9 @@ test('an office in a place not served shows the note and starts nobody, and setu
     const [ir, ireland, cuba, illinois, kyiv, donetsk, yes, no] = r.setup;
     assert.deepEqual([ir.note, ireland.note], [false, false], 'no flash while Ireland is typed');
     assert.deepEqual([cuba.note, cuba.title], [true, ir.title], 'Cuba stays on the Business step');
+    const restart = /close the app and open it again/;
+    assert.doesNotMatch(cuba.text, restart, 'setup has nothing to save or open again');
+    assert.match(r.cuba[0].text, restart, 'an office already set up does');
     assert.equal(illinois.note, false);
     assert.equal(kyiv.regionNeeded, true);
     assert.match(kyiv.text, /For a business in Ukraine, add its region/);
