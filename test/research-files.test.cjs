@@ -110,6 +110,15 @@ test('alone, each of those is refused and nothing is saved', (t) => {
   assert.ok(!fs.existsSync(path.join(d.to, 'From teammates')));
 });
 
+test('one of several that can\'t go is left out and named, and the rest arrive', (t) => {
+  const d = folders(t);
+  const got = hand(d, [put(d.desk, 'logo.png', PNG), put(d.desk, 'favicon.ico', Buffer.from([0, 0, 1, 0, 1, 0])), put(d.desk, 'b.png', PNG)]);
+  assert.deepEqual(got.paths.map((p) => path.basename(p)), ['logo.png', 'b.png']);
+  assert.equal(got.leftOut, 1);
+  assert.deepEqual(got.refused, [{ name: 'favicon.ico', why: F.REFUSED_KIND }]);
+  assert.ok(hand(d, [put(d.desk, 'a.ico', Buffer.from([0])), put(d.desk, 'b.ico', Buffer.from([0]))]).error, 'none can go');
+});
+
 test('code goes only where commands are walled off from the internet', (t) => {
   const d = folders(t);
   assert.ok(hand(d, put(d.desk, 'run.py', 'print(1)\n'), false).error);
@@ -230,6 +239,16 @@ test('a refused file is said to both, and the answer still arrives', async (t) =
   assert.match(m.body, /did not come.*not a kind of file/s);
   const back = o.inbox('research').find((x) => x.subject === 'File not delivered');
   assert.ok(back && /not a kind of file/.test(back.body));
+  assert.match(back.body, /"s" to Pam/, 'which answer, to whom');
+});
+
+test('Research hears which of its files did not go, and to whom', async (t) => {
+  const o = await office(t, { files: () => ({ paths: ['/w/a.png'], leftOut: 1, refused: [{ name: 'favicon.ico', why: 'Not that kind.' }], flagged: false }) });
+  o.send('research', { to: 'pam', act: 'inform', in_reply_to: o.asked, subject: 'Logos', body: 'b', file: ['/desk/a.png', '/desk/favicon.ico'] }, 'a.json');
+  await o.turn();
+  const back = o.inbox('research').find((x) => x.subject === 'Some files not delivered');
+  assert.match(back.body, /"Logos" to Pam/);
+  assert.match(back.body, /favicon\.ico: Not that kind\./);
 });
 
 test('a file that reads like it steers its reader is told to Michael, not the owner', async (t) => {
@@ -256,5 +275,8 @@ test('both sides are told it can be done', () => {
   const text = researchInstructions({}, 'Michael', p);
   assert.match(text, /"file"/);
   assert.doesNotMatch(text, /attach no files/);
+  // Seen live (2026-12-31): Pete tried to delete a project's hidden files first,
+  // which put a card on Needs you and held the whole hand over.
+  assert.match(text, /leaves out by itself whatever may not go.*never delete or rename anything in it first/);
   assert.match(text, /only when (they|the one who asked) asked for it|Send a file only when/);
 });

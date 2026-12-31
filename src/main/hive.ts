@@ -206,7 +206,7 @@ const RESEARCH_FILES_MISSED = (why: string): string =>
 
 /** What the app's file hand-off gives back: a saved email file at once, files
  *  from the sender's folder once they are copied, or why not. */
-export type ResearchFilesHanded = { error: string } | { error?: undefined; paths: string[]; leftOut: number; flagged: boolean; later?: Promise<boolean> };
+export type ResearchFilesHanded = { error: string } | { error?: undefined; paths: string[]; leftOut: number; refused?: Array<{ name: string; why: string }>; flagged: boolean; later?: Promise<boolean> };
 export type FileHandoverResult = { path: string } | { error: string } | { count: number; coming: Promise<{ paths: string[] } | { error: string }> };
 
 /** One hive message as the Messages tab reads it (`hive:history`). `subject`
@@ -614,7 +614,7 @@ export function researchInstructions(b: PromptBusiness, michael: string, p: Prom
     '',
     `Act on each message in your inbox (${p.inbox}); once your answer to it is sent, the app moves it to ${p.inboxDone}; a message that needs no answer is moved there once you have read it. Answer the one who asked: write ONE message JSON to your outbox (${p.outbox}) with "to" set to the "from" of their message, "act": "inform", "in_reply_to" its id, a short "subject" and the answer as "body". Write only to the one who asked, or to ${michael} when you need to raise a problem; never to the whole team (the app refuses anything else). Write only in your inbox, outbox and memory folders and your working folder, and never ask the owner: if you cannot answer, say so in your reply.`,
     '',
-    `When someone asks for a public file itself (a document, a picture, a data set, test files, a code project), download it into your working folder and send your answer with "file" set to its full path, to a list of full paths, or, for a project, to the full path of its unpacked folder. The app checks it and copies it to them; nobody can open your folder. Say in the answer which link it came from and what licence it shows. Send a file only when they asked for it, never run what you download, and keep it to what they need: at most ${RESEARCH_FILES_MAX} files and 25 MB. Documents, pictures, data and text pass, and code for team members whose commands are walled off; programs, archives, web pages and hidden files do not. If the app sends you a note that a file did not go, answer again without it or with one that can.`
+    `When someone asks for a public file itself (a document, a picture, a data set, test files, a code project), download it into your working folder and send your answer with "file" set to its full path, to a list of full paths, or, for a project, to the full path of its unpacked folder. The app checks it and copies it to them; nobody can open your folder. Say in the answer which link it came from and what licence it shows. Send a file only when they asked for it, never run what you download, and keep it to what they need: at most ${RESEARCH_FILES_MAX} files and 25 MB. Documents, pictures, data and text pass, and code for team members whose commands are walled off; programs, archives, web pages and hidden files do not. Send a project folder just as it unpacked: the app leaves out by itself whatever may not go and tells them how many, so never delete or rename anything in it first. If the app sends you a note that a file did not go, answer again without it or with one that can.`
   ].join('\n');
 }
 
@@ -3790,7 +3790,7 @@ export class HiveManager {
           : `${n}'s answer to ${toName} ("${out.subject.slice(0, 80)}") read like it was trying to steer its reader. It was delivered as written, labelled as information only. Look at it if the work matters.`
       }, PRIVACY_CHECK_SENDER), godId);
     }
-    if (files) this.afterResearchFiles(files, toMichael ? godId : msg.to);
+    if (files) this.afterResearchFiles(files, toMichael ? godId : msg.to, v.subject);
     // Only an answer to the one who asked it clears the question: a note to
     // Michael about it, or a reply naming another id, leaves it waiting (ship review).
     if (byId && back && back.from === (toMichael ? godId : msg.to)) this.archiveResearchAnswered(msg.in_reply_to);
@@ -3811,13 +3811,20 @@ export class HiveManager {
 
   /** Research hears why a file did not go; Michael alone hears of one that
    *  reads like it steers its reader (owner, 2026-10-12). */
-  private afterResearchFiles(files: ResearchFilesHanded, to: string): void {
-    if (files.error !== undefined) {
-      const note = this.normalize({ to: RESEARCH_ID, act: 'inform', subject: 'File not delivered', body: `Your answer went, but the file with it did not: ${files.error}` }, PRIVACY_CHECK_SENDER);
+  private afterResearchFiles(files: ResearchFilesHanded, to: string, subject: string): void {
+    const refused = files.error !== undefined ? null : files.refused ?? [];
+    if (!refused || refused.length) {
+      // Which answer, to whom: with two under way, Research took one refusal
+      // for the other and sent the wrong files again (seen live, 2026-12-31).
+      const which = `Your answer "${subject.slice(0, 120)}" to ${this.registry().agents[to]?.name ?? to} went`;
+      const body = refused
+        ? `${which}, and so did its files, except ${refused.length === 1 ? 'this one' : 'these'}:\n${refused.map((r) => `${r.name}: ${r.why}`).join('\n')}\nSend the rest no second time.`
+        : `${which}, but nothing came with it: ${files.error}`;
+      const note = this.normalize({ to: RESEARCH_ID, act: 'inform', subject: refused ? 'Some files not delivered' : 'File not delivered', body }, PRIVACY_CHECK_SENDER);
       this.researchCleared.add(note.id);
       try { this.routeMessage(note); } finally { this.researchCleared.delete(note.id); }
-      return;
     }
+    if (files.error !== undefined) return;
     const tell = (): void => {
       const reg = this.registry();
       const n = this.researchName();

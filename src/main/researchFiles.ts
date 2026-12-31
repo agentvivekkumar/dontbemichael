@@ -90,9 +90,14 @@ function judged(name: string, bytes: Buffer, code: boolean, alone: boolean): { n
 interface Taken { rel: string[]; bytes: Buffer }
 interface Item { name: string; folder: boolean; files: Taken[] }
 
-/** Everything an answer names, read and judged. Throws Refused: nothing is
- *  saved unless all of it can go. */
-function take(desk: string, file: unknown, code: boolean): { items: Item[]; leftOut: number } {
+/** One thing an answer named that did not go, and why. The name is Research's
+ *  own and is told only to Research. */
+export interface NotSent { name: string; why: string }
+
+/** Everything an answer names, read and judged. One of several that can't go
+ *  is left out and the rest go (seen live, 2026-12-31: an icon held back two
+ *  good pictures). Throws Refused when nothing can, or it is all too much. */
+function take(desk: string, file: unknown, code: boolean): { items: Item[]; leftOut: number; refused: NotSent[] } {
   const paths = typeof file === 'string' ? [file] : Array.isArray(file) ? file as unknown[] : [];
   if (!paths.length || paths.length > PATHS_MAX || !paths.every((p): p is string => typeof p === 'string' && isAbsolute(p) && p.length <= 4096 && !p.includes('\0'))) throw new Refused(REFUSED_PATH);
   let root: string;
@@ -125,7 +130,7 @@ function take(desk: string, file: unknown, code: boolean): { items: Item[]; left
       into.push({ rel: [...rel, e.name], bytes });
     }
   };
-  const items = paths.map((p): Item => {
+  const one = (p: string): Item => {
     let real: string;
     let folder: boolean;
     try {
@@ -148,8 +153,17 @@ function take(desk: string, file: unknown, code: boolean): { items: Item[]; left
     const j = judged(name, bytes, code, true);
     if ('no' in j) throw new Refused(j.no);
     return { name: j.name, folder, files: [{ rel: [j.name], bytes }] };
-  });
-  return { items, leftOut };
+  };
+  const items: Item[] = [];
+  const refused: NotSent[] = [];
+  for (const p of paths) {
+    try { items.push(one(p)); } catch (e) {
+      if (!(e instanceof Refused) || paths.length === 1 || e.message === REFUSED_BIG || e.message === REFUSED_MANY) throw e;
+      refused.push({ name: basename(p).slice(0, 120), why: e.message });
+    }
+  }
+  if (!items.length) throw new Refused(refused[0].why);
+  return { items, leftOut: leftOut + refused.length, refused };
 }
 
 /** True while `dir` is a real folder at that very path. */
@@ -187,7 +201,7 @@ export type ResearchFilesResult =
   | { error: string }
   /** `documents`: saved PDF and Office files, whose text still has to be read
    *  and looked through (that takes a reader of its own). */
-  | { error?: undefined; paths: string[]; leftOut: number; flagged: boolean; documents: string[] };
+  | { error?: undefined; paths: string[]; leftOut: number; refused: NotSent[]; flagged: boolean; documents: string[] };
 
 export function handOverResearchFiles(
   input: { desk: string; folder: string; file: unknown; code: boolean },
@@ -195,7 +209,7 @@ export function handOverResearchFiles(
 ): ResearchFilesResult {
   const saved: string[] = [];
   try {
-    const { items, leftOut } = take(input.desk, input.file, input.code);
+    const { items, leftOut, refused } = take(input.desk, input.file, input.code);
     let chars = SCREEN_CHARS;
     let flagged = false;
     for (const f of items.flatMap((i) => i.files)) {
@@ -213,7 +227,7 @@ export function handOverResearchFiles(
       saved.push(path);
       return path;
     });
-    return { paths, leftOut, flagged, documents: saved.filter((p) => ['pdf', 'docx', 'xlsx', 'pptx'].includes(endingOf(p))) };
+    return { paths, leftOut, refused, flagged, documents: saved.filter((p) => ['pdf', 'docx', 'xlsx', 'pptx'].includes(endingOf(p))) };
   } catch (e) {
     if (e instanceof Refused) return { error: e.message };
     console.error('[research] file for a teammate:', (e as NodeJS.ErrnoException)?.code ?? (e as Error)?.name);

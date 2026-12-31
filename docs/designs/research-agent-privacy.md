@@ -284,6 +284,8 @@ only words, and no one can open its folder, so the work stopped. The app now car
 - The app reads it inside Research's desk only: never through a link, never a file with a second
   name. Nobody gains access to Research's folders.
 - At most 300 files and 25 MB in one answer. Over that, nothing is copied and both are told why.
+- When only some of several files can go, the rest go. Research is told which did not and why, with
+  the answer's subject and who it was for; the one who asked is told how many.
 - Judged by contents and ending: PDF, Office, pictures, data and text pass. Programs, archives,
   web pages, shell scripts and files with macros do not.
 - Code goes only to a member on Claude on a Mac, where commands reach no website. Windows has no
