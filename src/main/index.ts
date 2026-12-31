@@ -85,6 +85,7 @@ import { parseRoleLine, workStyleBody } from '../shared/agentProfile';
 import type { PulseView } from '../shared/pulseView';
 import { DoorDesk, withAnswer } from './doorDesk';
 import { cantHost, type CantHost } from './doorHost';
+import { dropCopies } from './steadyFile';
 import { DoorServer } from './doorServer';
 import { RelayWait } from './relayWire';
 import { localNets } from './doorWire';
@@ -1959,6 +1960,7 @@ const doorServer: DoorServer = new DoorServer({
     doorDesk.save({ secret: safeStorage.encryptString(key.toString('hex')).toString('base64') }, true);
     return key;
   },
+  mayHost: async () => !(await cantHost({ platform: process.platform })),
   port: () => doorDesk.read().port,
   keepPort: (port) => doorDesk.save({ port }, true),
   log: (e) => { try { hive.appendLog(e); } catch { /* best effort */ } }
@@ -1974,6 +1976,9 @@ function doorSync(): void {
   try { if (doorDesk.inUse()) { doorServer.recheck(); void doorServer.open().then((on) => relayWait.sync(on && doorServer.isOpen() ? doorDesk.meetings() : [])).catch((e) => console.error('[door] outside', e)); } else { relayWait.close(); void doorServer.close(); } } catch (e) { console.error('[door] sync', e); doorServer.recheck(); }
 }
 app.on('will-quit', () => { relayWait.close(); void doorServer.close(); });
+// On Linux what keeps people apart is separate software, which can go while
+// the office is open.
+if (process.platform === 'linux') setInterval(doorSync, 5 * 60_000).unref();
 /** Waits for the person who runs its area, so not on the owner's list. */
 function elsewhere(kind: OfficeNeed['kind'], id: string): boolean {
   if (!peopleOn()) return false;
@@ -9403,6 +9408,7 @@ app.whenReady().then(() => {
   // The app's own menu, always: Electron's default carries Reload and the
   // developer tools, which are not for an office owner (owner, 2026-10-03).
   installAppMenu();
+  try { const h = readConfig().harnessHome; if (h) dropCopies(expandTilde(h)); } catch (e) { console.error('[people] copies', e); }
   doorSync();
   createWindow();
   app.on('activate', () => {

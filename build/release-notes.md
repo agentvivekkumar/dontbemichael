@@ -2,4 +2,4 @@
 - You pick what each person runs or only views.
 - Each person decides for their own agents.
 - From outside the office, only if you allow it.
-- A password never leaves by email without your yes.
+- A password in an email waits for your yes.

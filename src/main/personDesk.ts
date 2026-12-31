@@ -28,6 +28,8 @@ import { RESEARCH_ID } from '../shared/research';
 import { quoted } from '../shared/officeDoor';
 import { PERSON_ASK, type DeskAgent } from './areaDesk';
 import { saveAttachmentFile } from './attachmentSave';
+import { FILE_MAX } from './doorWire';
+import { readCopy } from './steadyFile';
 import type { AskFile } from './doorDesk';
 import { writeFileAtomic } from './atomicFile';
 import { runHiddenModel } from './hiddenModel';
@@ -453,7 +455,7 @@ export class PersonDesk {
     const sources: Source[] = [];
     const sent = (r.files ?? []).map((f) => ({ name: `${f.name}, sent with the question`, file: join(this.filesOf(r.id), f.at), text: '' }));
     for (const x of [...sent, ...refs.map((f) => ({ name: f.name, file: f.kind === 'file' ? f.ref : '', text: f.text }))]) {
-      const text = x.file ? await this.deps.readText(x.file).catch(() => null) : x.text;
+      const text = x.file ? home && await readCopy(home, x.file, FILE_MAX, this.deps.readText).catch(() => null) : x.text;
       if (text === null) continue;
       sources.push({ name: x.name, text: text.slice(0, left), ...(text.length > left ? { cut: true } : {}) });
       left = Math.max(0, left - text.length);
