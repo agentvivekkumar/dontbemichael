@@ -1,7 +1,7 @@
 # An office for several people
 
 Status: built, tried, and hidden in releases (2026-12-31). Employees get the owner's own office, limited to what they may see (see
-[The same office for everyone](#the-same-office-for-everyone)). Next: getting it ready for a release. People join on the office's own network, or from outside through our
+[The same office for everyone](#the-same-office-for-everyone)). Before a release: the privacy page goes live. People join on the office's own network, or from outside through our
 relay, which is online (see [From outside the office](#from-outside-the-office)). The packaged app was tried between two real
 Macs and on Windows (see [Two real computers](#two-real-computers)). The owner's direction so far is below; the open
 decisions are near the end.
@@ -883,12 +883,14 @@ The real app also joined, asked, was switched off and on, and was signed out thr
 
 **What the test turned up.** The relay's limit of 120 calls a minute from one address holds on one line. Calls that each open
 a new line get past it: 560 in 22 seconds were not refused, because Cloudflare counts loosely. That lets nobody in, but it could
-use up requests. A rule on the address itself and a spending limit stop that (`relay/README.md`).
+use up requests. Since 2026-12-31 a rule at Cloudflare stops it: of 570 calls in 14 seconds, 418 were refused before they reached the
+relay, and normal use got through (`relay/README.md`).
 
-**What it costs.** A connected person makes about 22 small messages a minute, which Cloudflare counts as about one request. On the
-free plan, 100,000 requests a day are plenty for testing, and past that people outside can't connect until the next day. On the
-paid plan ($5 a month), 100 people for 8 hours a workday come to about 1.1 million requests a month, just over the 1 million
-included ([prices](https://developers.cloudflare.com/durable-objects/platform/pricing/)). This is worked out, not yet billed.
+**What it costs.** Nothing for now: it starts on Cloudflare's free plan, 100,000 requests a day over all offices. A connected person
+makes 22 to 29 small messages a minute. Cloudflare bills 20 of those as one request, but doesn't say whether the free limit counts them
+that way too. So free covers at least 7 people working 8 hours outside, and perhaps 140. Past it, people outside can't connect until
+midnight UTC, and the office's own network goes on. The paid plan ($5 a month) is bought once a day passes 50,000 requests, with
+spending limits set the same day (`relay/README.md`).
 
 **Tried later:** two real computers, the app itself on Windows and the packaged app, see
 [Two real computers](#two-real-computers).
@@ -898,11 +900,12 @@ is then allowed from outside has to connect there once more first.
 
 **Before anyone uses it:**
 
-1. Done 2026-12-29: the relay is online and was tested from GitHub's computers. Still to do in Cloudflare: the rule against
-   floods, the paid plan and a spending limit (`relay/README.md`).
+1. Done 2026-12-29: the relay is online and was tested from GitHub's computers. The rule against
+   floods is on since 2026-12-31. The paid plan waits until it is needed.
 2. Done 2026-12-29: the app moved from Electron 32 to 45, which gets security fixes until about April 27, 2027. Joining
    and working through the relay were tried again on it.
-3. The privacy page says what the relay sees.
+3. The privacy page says what the relay sees. The words are ready (`docs/website-changes.md`, number 20) and have to be live before the
+   release. Cloudflare keeps records of connections, with internet addresses, for up to 31 days, and the page says so.
 
 No outside security review (owner, 2026-12-29). The three reviews above were done by AI, not by an outside person.
 
@@ -1165,7 +1168,7 @@ view includes reading files.
 
 - Whether people's own Team seats could run the office, with one Michael working for all of them.
 - How the relay does from a hotel, a cafe or a phone hotspot. It was measured only from GitHub's computers.
-- What the relay costs with real use. $5 a month for about 100 employees is worked out from a short test.
+- How Cloudflare counts small messages on the free plan. Until that is known, count on 7 people outside at once, not 140.
 - How long a reply takes in a real office, with large files and several people asking on the same day.
 - What the office costs a month on an API key, for a business smaller than the one measured.
 - How often Michael would say yes when he shouldn't, and how many cards a day the owner would get.
