@@ -437,7 +437,7 @@ compared: "Jan 1 to Jan 10 with Dec 1 to Dec 10". It works on every department, 
 | This year | Last year, up to the same date | A month |
 | A last one | The whole one before it | The same |
 
-- **Side by side.** The picked period in the strong color, the one before in the light one to its left, one scale, a line that says
+- **Side by side, not stacked** (the owner's choice, 2027-01-01, from a picture of both). The picked period in the strong color, the one before in the light one to its left, one scale, a line that says
   which is which, and both figures in "See the numbers".
 - **The month is cut into days 1 to 7 and so on,** not Monday weeks: December begins with a week of six days and January with one
   of three, so those weeks can't stand beside each other.
