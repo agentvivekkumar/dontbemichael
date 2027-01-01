@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next';
 import type { KpiCard, KpiPage, Money, Versus } from '@shared/kpiCount';
 import type { KpiPeriod } from '@shared/kpiPeriods';
 import { InfoTip } from '../InfoTip';
-import { barsOf, capital, changed, earlyLine, headline, howCounted, pairName, pickOf, sides, whyNot, type Words } from './kpiWords';
+import { barsOf, barWords, capital, changed, earlyLine, headline, howCounted, pairName, pickOf, sides, whyNot, type Words } from './kpiWords';
 
 export interface CardProps { card: KpiCard; page: KpiPage; w: Words; lead?: boolean; onHide?: (id: string) => void }
 
@@ -65,40 +65,50 @@ function Columns({ cols, fmt, w, period, weekly, title }: { cols: NonNullable<Ex
 }
 
 /** Which color is which period. */
-export function Which({ page, w, upTo }: { page: KpiPage; w: Words; upTo?: Versus['upTo'] }) {
-  const { t } = useTranslation(), s = sides(page, t, w, upTo);
-  return <span aria-hidden className="cth-kpi-which">{[[s.now, 'var(--k, var(--cth-ink-2))'], [s.was, 'var(--km, var(--cth-line-2))']].map(([name, c]) => <span key={name} style={key}><i style={{ width: 10, height: 10, borderRadius: 3, background: c }} />{name}</span>)}</span>;
+export function Which({ page, w, upTo, whole = false }: { page: KpiPage; w: Words; upTo?: Versus['upTo']; /** The bars of a period that goes on. */ whole?: boolean }) {
+  const { t } = useTranslation(), s = sides(page, t, w, upTo, whole);
+  return <span aria-hidden className="cth-kpi-which">{[[s.now, 'var(--k, var(--cth-ink-2))'], [s.was, 'var(--km, var(--cth-line-2))']].map(([name, c]) => <span key={name} style={key}><i style={{ width: 10, height: 10, borderRadius: 3, background: c }} />{name}</span>)}{whole && !page.compare?.ahead?.done && <span style={key}><i className="cth-kpi-ahead" style={{ width: 12, height: 12, borderRadius: 3 }} />{t('kpis.cmp.ahead')}</span>}</span>;
 }
 
-/** With Compare: the picked period in the strong color, the one before to its left, on one scale. */
+/** With Compare: the picked period in the strong color, the one before to its left, on one
+ *  scale. What is still to come is a dotted bar as high as the one before it: nobody knows yet, so it has no figure. */
 function Pairs({ vs, page, fmt, w, money, title }: { vs: Versus; page: KpiPage; fmt: (v: number) => string; w: Words; money: boolean; title?: string }) {
   const { t } = useTranslation();
-  const side = sides(page, t, w, vs.upTo), rows = vs.pairs!.map((p, i) => ({ ...p, name: pairName(page.compare!.pairs[i], page, w, t) }));
+  const whole = vs.whole !== undefined, side = sides(page, t, w, vs.upTo, whole), at = whole ? page.compare!.ahead!.slots : page.compare!.pairs;
+  const rows = vs.pairs!.map((p, i) => ({ ...p, name: pairName(at[i], page, w, t) }));
   const max = Math.max(...rows.flatMap((r) => [r.now ?? 0, r.was ?? 0]), 0);
   // Figures where they fit; else only on the highest.
   const few = rows.length <= (money ? 3 : 7);
-  const say = (v: number | null): string => (v === null ? t('kpis.nothingRecorded') : fmt(v));
-  const both = (r: (typeof rows)[number]): string => (r.name.one ? `${r.name.one}: ${side.now} ${say(r.now)}, ${side.was} ${say(r.was)}` : [r.name.now && `${r.name.now}: ${say(r.now)}`, r.name.was && `${r.name.was}: ${say(r.was)}`].filter(Boolean).join(', '));
+  const say = (v: number | null, ahead?: 'all' | 'rest'): string => barWords(v, ahead, fmt, t);
+  const both = (r: (typeof rows)[number]): string => (r.name.one ? `${r.name.one}: ${side.now}: ${say(r.now, r.ahead)}, ${side.was}: ${say(r.was)}` : [r.name.now && `${r.name.now}: ${say(r.now, r.ahead)}`, r.name.was && `${r.name.was}: ${say(r.was)}`].filter(Boolean).join(', '));
   // An amount is wider than its bar.
   const slot = money && few ? '0 1 62px' : '0 1 30px';
-  const bar = (v: number | null, hot: boolean) => (
-    <span style={{ flex: slot, minWidth: 0, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', alignItems: 'center' }}>
-      {v !== null && (few || v === max) && <span style={{ ...nums, fontSize: money && few ? 11 : 12, fontWeight: 600, marginBottom: 4, whiteSpace: 'nowrap', color: hot ? undefined : 'var(--cth-ink-2)' }}>{fmt(v)}</span>}
-      {v !== null && <span className="cth-kpi-col" style={{ width: 'min(30px, 100%)', height: `${max ? Math.max(1, (v / max) * 80) : 1}%`, borderRadius: '5px 5px 0 0', background: hot ? 'var(--k)' : 'var(--km)' }} />}
-    </span>
-  );
+  const bar = (v: number | null, hot: boolean, rest = 0) => {
+    const n = v !== null && (few || v === max) && <span className="cth-kpi-n" style={{ ...nums, fontSize: money && few ? 11 : 12, fontWeight: 600, marginBottom: 4, whiteSpace: 'nowrap', color: hot ? undefined : 'var(--cth-ink-2)' }}>{fmt(v)}</span>;
+    // A figure stands on what it counts, never on what is still to come.
+    const inside = rest > 22;
+    return (
+      <span style={{ flex: slot, minWidth: 0, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', alignItems: 'center' }}>
+        {!inside && n}
+        {rest > 0 && <span className="cth-kpi-col cth-kpi-ahead" style={{ width: 'min(30px, 100%)', height: `${rest}%`, borderRadius: '5px 5px 0 0', borderBottom: 'none', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>{inside && n}</span>}
+        {v !== null && <span className="cth-kpi-col" style={{ width: 'min(30px, 100%)', height: `${max ? Math.max(1, (v / max) * 80) : 1}%`, borderRadius: rest ? 0 : '5px 5px 0 0', background: hot ? 'var(--k)' : 'var(--km)' }} />}
+      </span>
+    );
+  };
+  // Never less than a little of it, also where the one before had nothing.
+  const toCome = (r: (typeof rows)[number]): number => (r.ahead ? Math.max(8, max ? (((r.was ?? 0) - (r.now ?? 0)) / max) * 80 : 0) : 0);
   return (
     <div className="cth-kpi-chart">
       {title && <span style={sub}>{title}</span>}
-      <Which page={page} w={w} upTo={vs.upTo} />
+      <Which page={page} w={w} upTo={vs.upTo} whole={whole} />
       <div role="img" aria-label={rows.map(both).join('; ')} className="cth-kpi-plot">
-        {rows.map((r, i) => <div key={i} data-kpi-tip={both(r)} style={{ flex: 1, minWidth: 0, height: '100%', display: 'flex', justifyContent: 'center', gap: 2, paddingInline: 2 }}>{bar(r.was, false)}{bar(r.now, true)}</div>)}
+        {rows.map((r, i) => <div key={i} data-kpi-tip={both(r)} style={{ flex: 1, minWidth: 0, height: '100%', display: 'flex', justifyContent: 'center', gap: 2, paddingInline: 2 }}>{bar(r.was, false)}{bar(r.now, true, toCome(r))}</div>)}
       </div>
       <div aria-hidden style={{ display: 'flex' }}>{rows.map((r, i) => (
         <span key={i} style={{ ...sub, fontSize: 11, color: 'var(--cth-ink-2)', flex: 1, minWidth: 0, display: 'flex', justifyContent: 'center', gap: 2, whiteSpace: 'nowrap' }}>
           {r.name.one ?? <><span style={{ flex: slot, textAlign: 'center' }}>{r.name.was}</span><span style={{ flex: slot, textAlign: 'center' }}>{r.name.now}</span></>}
         </span>))}</div>
-      <Details head={[t('kpis.when'), side.now, side.was]} rows={rows.map((r) => [r.name.one ?? [r.name.now, r.name.was].filter(Boolean).join(', '), say(r.now), say(r.was)])} />
+      <Details head={[t('kpis.when'), side.now, side.was]} rows={rows.map((r) => [r.name.one ?? [r.name.now, r.name.was].filter(Boolean).join(', '), say(r.now, r.ahead), say(r.was)])} />
     </div>
   );
 }
@@ -127,7 +137,7 @@ function Twos({ rows, page, w }: { rows: Array<{ name: string; sub?: string; now
 }
 
 /** Names with a bar and a figure at the end. */
-function Bars({ rows }: { rows: Array<{ name: string; value: number; text: string; sub?: string; strong?: boolean; /** Nothing known about these. */ faint?: boolean; tip?: string }> }) {
+function Bars({ rows }: { rows: Array<{ name: string; value: number; text: string; sub?: string; strong?: boolean; /** Nothing known about these. */ faint?: boolean; /** Still to come, drawn up to here. */ upTo?: number; tip?: string }> }) {
   // One bar has nothing to be longer than.
   if (rows.length === 1) return <Names rows={[[rows[0].name, [rows[0].sub, rows[0].text].filter(Boolean).join(', ')]]} />;
   const max = Math.max(...rows.map((r) => r.value), 1);
@@ -136,7 +146,7 @@ function Bars({ rows }: { rows: Array<{ name: string; value: number; text: strin
       {rows.map((r, i) => (
         <div key={`${r.name}${i}`} className="cth-kpi-row" data-kpi-tip={r.tip ?? `${r.name}: ${r.text}`}>
           <span dir="auto" style={{ overflowWrap: 'anywhere' }}>{capital(r.name)}{r.sub && <span style={{ ...sub, display: 'block' }}>{r.sub}</span>}</span>
-          <span aria-hidden style={{ height: 8 }}><span className="cth-kpi-bar" style={{ display: 'block', height: '100%', width: `${Math.max(2, (r.value / max) * 100)}%`, background: r.faint ? 'var(--cth-line)' : r.strong === false ? 'var(--km)' : 'var(--k)', borderRadius: 4 }} /></span>
+          <span aria-hidden style={{ height: 8, display: 'flex' }}><span className="cth-kpi-bar" style={{ display: 'block', height: '100%', width: `${!r.value ? 0 : Math.max(2, (r.value / max) * 100)}%`, background: r.faint ? 'var(--cth-line)' : r.strong === false ? 'var(--km)' : 'var(--k)', borderRadius: 4 }} />{r.upTo !== undefined && r.upTo > r.value && <span className="cth-kpi-bar cth-kpi-ahead" style={{ width: `${((r.upTo - r.value) / max) * 100}%`, borderRadius: 4 }} />}</span>
           <span style={{ ...nums, fontSize: 13, fontWeight: 600, textAlign: 'end' }}>{r.text}</span>
         </div>
       ))}
@@ -237,6 +247,18 @@ function DateLine({ c, w }: { c: Extract<KpiCard, { shape: 'dates' }>; w: Words 
   );
 }
 
+/** Too few days with anything for a chart of a period that goes on: one bar each. */
+export const goingFlat = (vs: Versus | undefined, now: number): boolean => vs?.whole !== undefined && !vs.pairs && Math.max(now, vs.whole) > 0 && Math.min(now, vs.whole) >= 0;
+function Going({ page, w, now, was, fmt, title }: { page: KpiPage; w: Words; now: number | null; was: number; fmt: (v: number) => string; title?: string }) {
+  const { t } = useTranslation(), side = sides(page, t, w, undefined, true), ahead = page.compare?.ahead?.done ? undefined : 'rest';
+  return (
+    <div className="cth-kpi-chart" style={{ alignSelf: 'center', gap: 12 }}>
+      {title && <span style={sub}>{title}</span>}
+      <Bars rows={[{ name: side.now, value: now ?? 0, text: barWords(now, ahead, fmt, t), upTo: ahead && was }, { name: side.was, value: was, text: fmt(was), strong: false }]} />
+    </div>
+  );
+}
+
 const Fact = ({ v, children }: { v: string; children: ReactNode }) => <span style={{ color: 'var(--cth-ink-2)' }}><b style={{ ...nums, fontWeight: 600, color: 'var(--cth-ink)' }}>{v}</b> {children}</span>;
 /** A value with its label before it. */
 const Was = ({ label, children }: { label: string; children: ReactNode }) => <span style={{ color: 'var(--cth-ink-2)' }}>{label} <b style={{ ...nums, fontWeight: 600, color: 'var(--cth-ink)' }}>{children}</b></span>;
@@ -253,7 +275,8 @@ function Body({ card: c, page, w, lead }: CardProps) {
       const fmt = (v: number): string => amount(v, c.unit, c.currency);
       const now = vs?.now ?? c.value, was = c.none ? undefined : vs?.was;
       // Too few days with anything for a chart: one bar each.
-      const flat = was !== undefined && !vs!.pairs && Math.max(now, was) > 0 && Math.min(now, was) >= 0;
+      const flat = was !== undefined && vs!.whole === undefined && !vs!.pairs && Math.max(now, was) > 0 && Math.min(now, was) >= 0;
+      const going = goingFlat(vs, c.value);
       return (
         <div className="cth-kpi-lead">
           <div>
@@ -263,7 +286,7 @@ function Body({ card: c, page, w, lead }: CardProps) {
               {vs && !flat && vs.upTo && <Was label={side.now}>{fmt(now)}</Was>}
               {vs && !flat && (vs.was !== undefined || vs.apart) && <Was label={side.was}>{w.list([...(vs.was !== undefined ? [fmt(vs.was)] : []), ...(vs.apart ?? []).map(w.money)])}</Was>}
               {was !== undefined && <span style={{ color: 'var(--cth-ink-2)' }}>{changed(now, was, vs!.of, c.unit === 'money', fmt, t, w)}</span>}
-              {vs?.all !== undefined && <Was label={t(`kpis.cmp.all.${pick}`)}>{fmt(vs.all)}</Was>}
+              {vs?.all !== undefined && !going && <Was label={t(`kpis.cmp.all.${pick}`)}>{fmt(vs.all)}</Was>}
               <Why text={why} />
               {c.second && <Fact v={w.money({ amount: c.second.value, currency: c.second.currency })}>{w.kind(c.second.kind).toLocaleLowerCase()}</Fact>}
               {c.average !== undefined && <span style={{ color: 'var(--cth-ink-2)' }}>{t('kpis.average')} <b style={{ ...nums, fontWeight: 600, color: 'var(--cth-ink)' }}>{fmt(c.average)}</b></span>}
@@ -276,6 +299,7 @@ function Body({ card: c, page, w, lead }: CardProps) {
           </div>
           {vs?.pairs && <Pairs vs={vs} page={page} fmt={fmt} w={w} money={c.unit === 'money'} />}
           {flat && <div style={{ alignSelf: 'center' }}><Bars rows={[{ name: side.now, value: now, text: fmt(now) }, { name: side.was, value: was!, text: w.list([fmt(was!), ...(vs!.apart ?? []).map(w.money)]), strong: false }]} /></div>}
+          {going && <Going page={page} w={w} now={c.none ? null : c.value} was={vs!.whole!} fmt={fmt} />}
           {c.columns && <Columns cols={barsOf(c.columns, c.none)} fmt={fmt} w={w} period={period} weekly={c.weekly} title={c.weekly ? t('kpis.byWeek') : undefined} />}
         </div>
       );
@@ -385,6 +409,7 @@ function Body({ card: c, page, w, lead }: CardProps) {
         <Apart list={c.apart} w={w} />
         </div>
         {vs?.pairs && <Pairs vs={vs} page={page} fmt={w.number} w={w} money={false} title={t('kpis.started')} />}
+        {goingFlat(vs, c.started) && <Going page={page} w={w} now={c.started || null} was={vs!.whole!} fmt={w.number} title={t('kpis.started')} />}
         {c.columns && <Columns cols={c.columns} fmt={w.number} w={w} period={period} weekly={c.weekly} title={t(c.columns[0].quarter ? 'kpis.newByQuarter' : week ? 'kpis.newByWeek' : 'kpis.newByMonth')} />}
       </div>
       );

@@ -99,6 +99,15 @@ test('Compare: what stands beside what, and why something does not', async () =>
   assert.deepEqual(names('year', '2026-03-16'), ['Jan', 'Feb', 'Mar']);
 });
 
+test('Compare: what is still to come is said in words, and a count so far is not called the whole', async () => {
+  const m = await load(), w = m.kpiWords(m.t, 'en'), say = (v, ahead) => clean(m.barWords(v, ahead, String, m.t), `${v} ${ahead}`);
+  assert.deepEqual([say(null, 'all'), say(null, 'rest'), say(3, 'rest'), say(0, 'rest'), say(3), say(null)], ['Still to come', 'Still to come', '3 so far', '0 so far', '3', m.t('kpis.nothingRecorded')]);
+  const page = { period: 'month', compare: m.compareSpans('month', '2027-01-10') }, s = m.sides(page, m.t, w, undefined, true);
+  assert.deepEqual([s.now, s.was], ['This month', 'Last month'], 'the bars are all of it, not by Dec 10');
+  assert.deepEqual(page.compare.ahead.slots.map((x) => m.pairName(x, page, w, m.t).one), ['1 to 7', '8 to 14', '15 to 21', '22 to 28', '29 to 31']);
+  assert.match(read('src/renderer/src/design/global.css'), /\.cth-kpi-ahead \{[^}]*dotted/);
+});
+
 test('Compare is a switch like the one in Pulse, off at first and remembered', () => {
   const view = read('src/renderer/src/components/kpis/KpisView.tsx');
   assert.match(view, /saved\(LS_COMPARE\) === '1'/); assert.match(view, /save\(LS_COMPARE, compare \? '0' : '1'\)/); assert.match(view, /<Toggle on=\{compare\}/);

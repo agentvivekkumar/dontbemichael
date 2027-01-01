@@ -135,8 +135,10 @@ export const pickOf = (p: Pick<KpiPage, 'period' | 'last'>): KpiPick => (p.last 
 
 /** What stands beside what, in the same words on the chart, the line under the
  *  number and the company page: "This month" and "Last month by Dec 10". */
-export function sides(page: KpiPage, t: TFunction, w: Words, upTo?: Versus['upTo']): { now: string; was: string } {
+export function sides(page: KpiPage, t: TFunction, w: Words, upTo?: Versus['upTo'], whole = false): { now: string; was: string } {
   const pick = pickOf(page), c = page.compare, by = (what: string, day?: string): string => (day ? t('kpis.cmp.by', { what, day: w.spanOf({ from: day, to: day }) }) : what);
+  // The bars of a period that goes on stand beside all of the one before.
+  if (whole) return { now: t(`kpis.periods.${pick}`), was: t(`kpis.before.${pick}`) };
   return { now: by(t(`kpis.periods.${pick}`), upTo?.now), was: by(t(`kpis.before.${pick}`), upTo?.was ?? (c && !c.whole ? c.was.to : undefined)) };
 }
 
@@ -160,6 +162,12 @@ export function whyNot(vs: Versus, page: KpiPage, t: TFunction, w: Words): strin
   const what = sides(page, t, w).was;
   if (vs.since) return page.compare?.none ? '' : t('kpis.cmp.since', { day: w.day(vs.since) });
   return vs.nothing ? t('kpis.cmp.nothing', { what }) : vs.few ? t('kpis.cmp.few', { what }) : vs.wait ? t(`kpis.cmp.wait.${page.period}`) : '';
+}
+
+/** A bar's figure in words: "Still to come", "3 so far", "8". */
+export function barWords(v: number | null, ahead: 'all' | 'rest' | undefined, fmt: (v: number) => string, t: TFunction): string {
+  if (ahead === 'all' || (ahead && v === null)) return t('kpis.cmp.ahead');
+  return v === null ? t('kpis.nothingRecorded') : ahead ? t('kpis.cmp.soFar', { n: fmt(v) }) : fmt(v);
 }
 
 /** Where a pair of bars stands: one name, or one for each when they differ. */

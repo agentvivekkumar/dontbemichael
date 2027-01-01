@@ -3196,7 +3196,7 @@
     "pickLast": "Previous",
     "compare": "Compare",
     "compareLabel": "Compare with the period before",
-    "compareTip": "Sets each number beside the period before it, up to the same day.",
+    "compareTip": "Puts each number beside the period before it. The difference counts the same days only. Dotted bars are still to come.",
     "cmp": {
       "days": "{{now}} with {{was}}",
       "by": "{{what}} by {{day}}",
@@ -3228,7 +3228,9 @@
       "none": "Nothing here was recorded early enough to compare with {{what}}.",
       "notNamed": "Not among the biggest",
       "others": "All others",
-      "sameDay": "the same day"
+      "sameDay": "the same day",
+      "ahead": "Still to come",
+      "soFar": "{{n}} so far"
     },
     "before": {
       "week": "Last week",

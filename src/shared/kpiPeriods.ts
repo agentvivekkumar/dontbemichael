@@ -69,7 +69,11 @@ export function kpiColumns(period: KpiPeriod, today: string, yearStarts = 1): Co
 export interface Pair { now?: Span; was?: Span }
 /** The days Compare sets beside each other (owner, 2027-01-01): up to the same
  *  day, as Pulse does. `whole`: all of the period before. */
-export interface Compared { now: Span; was: Span; whole: boolean; pairs: Pair[] }
+export interface Compared { now: Span; was: Span; whole: boolean; pairs: Pair[]; ahead?: Ahead }
+/** While the picked period goes on, its bars stand beside all of the one before
+ *  (owner, 2027-01-01): `all` of a place is still to come, or the `rest` of it. Nothing is on its
+ *  last day (`done`), also when the one before had more days. */
+export interface Ahead { before: Span; done?: true; slots: Array<Pair & { ahead?: 'all' | 'rest' }> }
 
 /** The same day one period earlier, no later than the end of its month. */
 function sameDayBefore(day: string, period: KpiPeriod): string {
@@ -91,9 +95,10 @@ export function compareSpans(pick: KpiPick, today: string, yearStarts = 1): Comp
     if (period === 'month') return { from: addDays(s.from, i * 7), to: i === 4 ? s.to : addDays(s.from, i * 7 + 6) };
     const d = utc(s.from); return monthSpan(ymd(d.getUTCFullYear(), d.getUTCMonth() + i, 1));
   };
-  const pairs = Array.from({ length: { week: 7, month: 5, quarter: 3, year: 12 }[period] }, (_, i): Pair => {
-    const a = cut(nth(all, i), now), b = cut(nth(before, i), was);
-    return { ...(a ? { now: a } : {}), ...(b ? { was: b } : {}) };
+  const places = (a: Span, b: Span): Pair[] => Array.from({ length: { week: 7, month: 5, quarter: 3, year: 12 }[period] }, (_, i): Pair => {
+    const x = cut(nth(all, i), a), y = cut(nth(before, i), b);
+    return { ...(x ? { now: x } : {}), ...(y ? { was: y } : {}) };
   }).filter((p) => p.now || p.was);
-  return { now, was, whole: was.to === before.to, pairs };
+  const done = now.to === all.to, ahead = !last && (!done || was.to < before.to) ? { before, ...(done ? { done } : {}), slots: places(all, before).map((p) => (!p.now || p.now.to <= today ? p : { ...p, ahead: p.now.from > today ? 'all' as const : 'rest' as const })) } : undefined;
+  return { now, was, whole: was.to === before.to, pairs: places(now, was), ...(ahead ? { ahead } : {}) };
 }

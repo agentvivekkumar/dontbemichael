@@ -48,6 +48,14 @@ test('the pairs hold every compared day once, on any day of three years', () => 
         assert.equal(got[0].from, c[side].from, `${pick} ${today} ${side}`); assert.equal(got[got.length - 1].to, c[side].to, `${pick} ${today} ${side}`);
         got.slice(1).forEach((s, j) => assert.equal(s.from, P.addDays(got[j].to, 1), `${pick} ${today} ${side}`));
       }
+      // While it goes on: all of both, each day once, and today never as still to come.
+      if (pick.startsWith('last-')) { assert.equal(c.ahead, undefined, pick); continue; }
+      if (!c.ahead) { assert.ok(c.whole, `${pick} ${today}`); continue; }
+      const { before, slots, done } = c.ahead, now = slots.map((p) => p.now).filter(Boolean);
+      assert.deepEqual([days(before), now[0].from], [slots.reduce((a, p) => a + days(p.was), 0), c.now.from], `${pick} ${today}`);
+      now.slice(1).forEach((s, j) => assert.equal(s.from, P.addDays(now[j].to, 1), `${pick} ${today}`));
+      assert.equal(!!done, now[now.length - 1].to === today, `${pick} ${today}`);
+      for (const p of slots) assert.equal(p.ahead, !p.now || p.now.to <= today ? undefined : p.now.from > today ? 'all' : 'rest', `${pick} ${today}`);
     }
   }
 });
@@ -59,7 +67,9 @@ test('the bars of a pair add up to the number on both sides', () => {
     if (pick === 'last-year') { assert.equal(c.vs.since, '2025-01-01', 'nothing of 2024'); continue; }
     assert.equal(c.value, days(p.compare.now), pick); assert.equal(c.vs.was, days(p.compare.was), pick);
     const add = (side) => c.vs.pairs.reduce((a, x) => a + (x[side] ?? 0), 0);
-    assert.deepEqual([add('now'), add('was')], [c.value, c.vs.was], pick);
+    // While it goes on the bars show all of the one before; the number keeps to the same days.
+    assert.deepEqual([add('now'), add('was')], [c.value, p.compare.ahead ? days(p.compare.ahead.before) : c.vs.was], pick);
+    assert.equal(c.vs.whole, p.compare.ahead ? days(p.compare.ahead.before) : undefined, pick);
   }
 });
 
@@ -74,10 +84,12 @@ test('a total read by the month is never cut: whole ones only, and how far', () 
   const m = (month, to, amount, more) => r('money in', `2026-${month}-01`, `2026-${month}-${to}`, { amount, ...more });
   const readings = [m('07', 31, 100), m('08', 31, 200), m('09', 30, 300), m('10', 31, 400), m('11', 30, 500), m('12', 31, 60, { read: '2026-12-14' })];
   const on = (pick, today = '2026-12-14', rs = readings) => vs(page([], pick, today, { readings: rs }), 'money in');
-  assert.deepEqual(on('month'), { all: 500 }, 'December goes on: no difference and no bars');
+  assert.deepEqual(on('month'), { all: 500, whole: 500 }, 'December goes on: no difference, one bar each');
   const q = on('quarter');
   assert.deepEqual([q.was, q.now, q.upTo], [300, 900, { now: '2026-11-30', was: '2026-08-31' }]);
-  assert.deepEqual(q.pairs, [{ now: 400, was: 100 }, { now: 500, was: 200 }]);
+  assert.deepEqual([q.pairs, q.whole], [[{ now: 400, was: 100 }, { now: 500, was: 200 }, { now: 60, was: 300, ahead: 'rest' }], 600]);
+  const end = [...readings.slice(0, 4), m('11', 30, 500, { read: '2026-11-30' })];
+  assert.equal(on('month', '2026-11-30', end).whole, 400, 'the last day of a shorter month, too');
   const last = on('last-month');
   assert.deepEqual([last.was, last.upTo, last.all], [400, undefined, undefined], 'a finished one in full');
   // Read on the 26th it misses days; on its last day it is whole, with a note.
@@ -105,9 +117,34 @@ test('not recorded is not zero', () => {
 test('nothing in the picked period stays Nothing yet, beside what was there before', () => {
   const p = page([f('sale', '2026-11-05', { amount: 7 }), f('sale', '2026-12-01', { amount: 90 }), f('sale', '2026-12-20', { amount: 10 })], 'month', '2027-01-01');
   const c = card(p, 'total', 'sale');
-  assert.deepEqual([c.none, c.value, c.vs.was, c.vs.pairs], [true, 0, 90, undefined]);
+  assert.deepEqual([c.none, c.value, c.vs.was, c.vs.whole], [true, 0, 90, 100]);
+  assert.deepEqual(c.vs.pairs, [{ now: null, was: 90, ahead: 'rest' }, { now: null, was: null, ahead: 'all' }, { now: null, was: 10, ahead: 'all' }, { now: null, was: null, ahead: 'all' }, { now: null, was: null, ahead: 'all' }], 'all of it is still to come');
   const none = card(page([f('sale', '2026-11-05', { amount: 7 }), f('sale', '2026-12-20', { amount: 10 })], 'month', '2027-01-01'), 'total', 'sale');
-  assert.deepEqual([none.none, none.vs], [true, { all: 10 }], 'nothing by the 1st: all of it');
+  assert.deepEqual([none.none, none.vs], [true, { all: 10, whole: 10 }], 'nothing by the 1st: all of it');
+});
+
+test('a period that goes on stands beside all of the one before, what is still to come marked', () => {
+  const bars = (facts, pick, today) => vs(page(facts, pick, today), 'request').pairs;
+  const old = f('request', '2024-01-01'), all = (was) => ({ now: null, was, ahead: 'all' });
+  assert.deepEqual(bars([old, ...daily('2026-11-01', '2026-12-10', 'request')], 'month', '2026-12-10'), [{ now: 7, was: 7 }, { now: 3, was: 7, ahead: 'rest' }, all(7), all(7), all(2)]);
+  assert.deepEqual(bars([old, ...daily('2026-12-07', '2026-12-16', 'request')], 'week', '2026-12-16'), [...times(3, () => ({ now: 1, was: 1 })), ...times(4, () => all(1))]);
+  assert.deepEqual(bars([old, ...daily('2026-10-01', '2026-12-31', 'request')], 'quarter', '2027-01-01'), [{ now: null, was: 31, ahead: 'rest' }, all(30), all(31)]);
+  const year = bars([old, ...daily('2025-01-01', '2026-02-10', 'request')], 'year', '2026-02-10');
+  assert.deepEqual([year.length, year[0], year[1], year[11]], [12, { now: 31, was: 31 }, { now: 10, was: 28, ahead: 'rest' }, all(31)]);
+  // February has no 29th to come; January still shows its last days.
+  const feb = bars([old, ...daily('2026-01-01', '2026-02-03', 'request')], 'month', '2026-02-03');
+  assert.deepEqual(feb[4], { now: null, was: 3 });
+  assert.deepEqual(bars([old, ...daily('2026-02-01', '2026-03-03', 'request')], 'month', '2026-03-03')[4], all(null));
+  const last = bars([old, ...daily('2026-01-01', '2026-02-28', 'request')], 'month', '2026-02-28');
+  assert.deepEqual([last.some((x) => x.ahead), last[4]], [false, { now: null, was: 3 }], 'nothing is to come on the last day');
+});
+
+test('records that begin within the period before: its bars show, without a difference', () => {
+  const v = vs(page(daily('2026-11-20', '2026-12-10', 'request'), 'month', '2026-12-10'), 'request');
+  assert.deepEqual([v.since, v.was, v.whole], ['2026-11-20', undefined, 11]);
+  assert.deepEqual(v.pairs.map((x) => x.was), [null, null, 2, 7, 2]);
+  const c = card(page(daily('2026-12-02', '2026-12-10', 'request'), 'month', '2026-12-10'), 'total', 'request');
+  assert.deepEqual([c.vs, !!c.columns], [{ since: '2026-12-02' }, true], 'none of it recorded: the chart it always had');
 });
 
 test('two currencies are never added', () => {

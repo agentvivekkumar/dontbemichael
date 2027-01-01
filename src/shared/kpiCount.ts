@@ -30,7 +30,11 @@ export interface Versus {
   of?: number;
   /** What was there in another currency: shown, never added. */
   apart?: Money[];
-  pairs?: Array<{ now: number | null; was: number | null }>;
+  /** `ahead`: all of it is still to come, or the rest of it. */
+  pairs?: Array<{ now: number | null; was: number | null; ahead?: 'all' | 'rest' }>;
+  /** While the period goes on: all of the one before, which the bars show. What
+   *  is said in words still compares the same days. */
+  whole?: number;
   /** A connected system is read by the month: only the finished ones are
    *  compared, up to these days, and then `now` is not the card's number. */
   upTo?: { now: string; was: string };
@@ -258,7 +262,7 @@ const nothingYet = (k: Kind): Made => {
   if (!last) return null;
   if (k.vs) {
     const vs = versus(k, k.vs, pick, currency, true);
-    return { ...base(k, 'total', all.facts.length + all.readings.length), shape: 'total', none: true, value: 0, unit: currency === undefined ? 'count' : 'money', ...(currency !== undefined ? { currency } : {}), ...(vs.was === undefined && vs.all === undefined ? { last } : {}), vs, ...k.row(pick) };
+    return { ...base(k, 'total', all.facts.length + all.readings.length), shape: 'total', none: true, value: 0, unit: currency === undefined ? 'count' : 'money', ...(currency !== undefined ? { currency } : {}), ...(vs.was === undefined && vs.all === undefined && vs.whole === undefined ? { last } : {}), vs, ...k.row(pick) };
   }
   const justBefore = last.from === k.span(1).from && last.to === k.span(1).to;
   const cols = columns(k, pick);
@@ -268,8 +272,23 @@ const nothingYet = (k: Kind): Made => {
   };
 };
 
+/** The bars while a period goes on: all of the one before, also when its
+ *  records begin halfway, beside this one so far. */
+const goingOn = (k: Kind, c: Compared, value: (s: Span) => number | null): Pick<Versus, 'pairs' | 'whole'> => {
+  const whole = c.ahead ? value(c.ahead.before) : null;
+  if (!c.ahead || whole === null) return {};
+  const rows = c.ahead.slots.map((p) => ({ now: p.now && p.ahead !== 'all' ? value(p.now) : null, was: p.was ? value(p.was) : null, ...(p.ahead ? { ahead: p.ahead } : {}) }));
+  const cut = (spans: Span[]): boolean => !spans.length || k.cuts(spans);
+  const drawn = rows.filter((p) => p.now !== null || p.was !== null).length >= 2 && rows.some((p) => p.now || p.was) && rows.every((p) => (p.now ?? 0) >= 0 && (p.was ?? 0) >= 0)
+    && cut(c.ahead.slots.flatMap((p) => (p.ahead === 'all' ? [] : p.now ?? []))) && cut(c.ahead.slots.flatMap((p) => p.was ?? []));
+  return { whole, ...(drawn ? { pairs: rows } : {}) };
+};
 /** What a number was in the period before, and the bars of both. */
 const versus = (k: Kind, c: Compared, value: (s: Span) => number | null, currency?: string, none = false): Versus => {
+  const { pairs, ...said } = sameDays(k, c, value, currency, none);
+  return { ...said, ...(c.ahead ? goingOn(k, c, value) : pairs ? { pairs } : {}) };
+};
+const sameDays = (k: Kind, c: Compared, value: (s: Span) => number | null, currency?: string, none = false): Versus => {
   const first = k.first();
   // Only when the records go back to its start: half of it would look like growth.
   if (!first || daysBetween(c.was.from, first) > 7) return first && first <= k.upTo ? { since: first } : {};
@@ -342,8 +361,8 @@ const total = (k: Kind): Made => {
   const vs = k.vs && !span ? versus(k, k.vs, pick, currency) : undefined;
   const was = !span && !vs && daysBetween(before.from, first) <= 7 ? pick(before) : null;
   // One that can't be compared stays the picture it is without Compare.
-  const cols = span || (vs && !vs.since) ? {} : columns(k, pick), from = k.span().from;
-  const old = vs?.was !== undefined || vs?.all !== undefined ? k.total(vs.upTo ? { from: k.vs!.was.from, to: vs.upTo.was } : vs.all !== undefined ? k.span(1) : k.vs!.was).readings : [];
+  const cols = span || (vs && (!vs.since || vs.whole !== undefined)) ? {} : columns(k, pick), from = k.span().from;
+  const old = vs?.whole !== undefined ? k.total(k.vs!.ahead!.before).readings : vs?.was !== undefined || vs?.all !== undefined ? k.total(vs.upTo ? { from: k.vs!.was.from, to: vs.upTo.was } : vs.all !== undefined ? k.span(1) : k.vs!.was).readings : [];
   const early = [...old, ...(k.last ? used.readings : vs ? used.readings.filter((x) => x.to < k.today) : [])].filter((r) => r.read <= r.to).map((r) => ({ from: r.from, to: r.to, read: r.read })).sort((a, b) => a.from.localeCompare(b.from));
   return {
     ...base(k, 'total', used.facts.length + used.readings.length, used.money.slice(1)), shape: 'total', unit, value,
@@ -530,13 +549,13 @@ const running: Maker = (k) => {
   const news = (c: Span): StoredFact[] => k.facts.filter((f) => inSpan(f.on, c) && f.on <= k.today);
   const c = k.vs, old = c && { started: news(c.was).length, ended: k.facts.filter((f) => f.end && inSpan(f.end, c.was)).length };
   // Nobody came or went in it: only how many there are today.
-  const of = news(s).length || ended.length || old?.started || old?.ended ? base : nowBase;
+  const of = news(s).length || ended.length || old?.started || old?.ended || (c?.ahead && news(c.ahead.before).length) ? base : nowBase;
   if (c && of === base) {
     // Customers who were there before the office kept a list have their own
     // first day, so the list goes back as far as its oldest one.
     const v = versus(new Kind(k.kind, k.work, k.facts.filter((f) => f.on <= k.today), [], { today: k.today, yearStarts: 1, period: k.period, last: k.last, upTo: k.upTo }), c, (x) => news(x).length || null);
-    const vs: Versus = v.since || (v.nothing && !old!.ended) ? v : { was: old!.started, of: old!.started, ...(v.pairs ? { pairs: v.pairs } : {}) };
-    return { ...base(k, 'running', here.length, money.slice(1)), shape: 'running', n: here.length, ...(money[0] ? { money: money[0] } : {}), started: news(s).length, ended: ended.length, endedNames: names(ended), vs, ...(vs.was !== undefined ? { old } : {}), ...(vs.since ? columns(k, (x) => news(x).length || null) : {}), ...k.row((x) => news(x).length || null) };
+    const vs: Versus = v.since || (v.nothing && !old!.ended) ? v : { was: old!.started, of: old!.started, ...(v.pairs ? { pairs: v.pairs } : {}), ...(v.whole !== undefined ? { whole: v.whole } : {}) };
+    return { ...base(k, 'running', here.length, money.slice(1)), shape: 'running', n: here.length, ...(money[0] ? { money: money[0] } : {}), started: news(s).length, ended: ended.length, endedNames: names(ended), vs, ...(vs.was !== undefined ? { old } : {}), ...(vs.since && vs.whole === undefined ? columns(k, (x) => news(x).length || null) : {}), ...k.row((x) => news(x).length || null) };
   }
   return { ...of(k, 'running', here.length, money.slice(1)), shape: 'running', n: here.length, ...(money[0] ? { money: money[0] } : {}), started: news(s).length, ended: ended.length, endedNames: names(ended), ...columns(k, (c) => news(c).length || null), ...k.row((c) => news(c).length || null) };
 };
@@ -733,7 +752,7 @@ export function countPage(i: CountInput): KpiPage {
   if (vs) {
     // When that is so for every KPI, the page says it once.
     const all = out.sections.flatMap((s) => (i.brief ? [s.row?.main] : s.cards)).filter((c): c is KpiCard => !!c?.vs);
-    if (all.length && all.every((c) => c.vs!.since)) out.compare = { ...vs, none: true };
+    if (all.length && all.every((c) => c.vs!.since && c.vs!.whole === undefined)) out.compare = { ...vs, none: true };
   }
   // At most two tips on a page, the newest.
   const tips = out.sections.flatMap((s) => s.tips).sort((a, b) => b.at - a.at).slice(0, 2);

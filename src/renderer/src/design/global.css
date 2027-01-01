@@ -982,6 +982,11 @@ section > .cth-kpi-name { margin-bottom: 12px; }
 .cth-kpi-flat i { height: 8px; border-radius: 4px; flex: none; min-width: 3px; width: calc((100% - var(--room)) * var(--v)); }
 .cth-kpi-flat b { font-weight: 600; flex-shrink: 0; white-space: nowrap; }
 .cth-kpi-flat > span + span b { color: var(--cth-ink-2); }
+/* Still to come: nobody knows how much, so it is only drawn, never counted. */
+.cth-kpi-ahead { box-sizing: border-box; border: 1.5px dotted var(--k, var(--cth-ink-2)); background: transparent; }
+.cth-kpi-ahead .cth-kpi-n { background: var(--cth-card); }
+.cth-kpi-card-lead .cth-kpi-ahead .cth-kpi-n { background: var(--kw); }
+.cth-kpi-flat i + i { margin-inline-start: -8px; }
 .cth-kpi-change { color: var(--cth-ink-2); }
 .cth-kpi-go { color: var(--cth-ink-3); }
 [dir='rtl'] .cth-kpi-go { transform: scaleX(-1); }

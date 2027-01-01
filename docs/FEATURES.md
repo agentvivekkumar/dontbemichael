@@ -518,6 +518,8 @@ moving, and brings you only the decisions that need you.
   - Compare, a switch beside the period, puts each KPI beside the period before it: two bars side by side, both
     numbers and the difference in words ("8 more, 28%"). Only the same days count, so January 1 to 10 stands beside December 1 to
     10. It works for all eight periods, every department and the whole company, and is off until you turn it on.
+    While a period goes on, its bars stand beside all of the one before, with a dotted bar for each part still to come, so a new
+    month or quarter has its chart from the first day. Dotted bars have no figure, as they are not a forecast.
     A connected system's totals compare by finished months, as they can't be cut in the middle. Where the
     records don't go back far enough it says since when they do, never zero. What is open today stays under "Now".
   - What shows depends on the work a member really does (Sales and Marketing in one member shows

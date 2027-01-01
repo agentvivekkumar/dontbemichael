@@ -444,6 +444,12 @@ compared: "Jan 1 to Jan 10 with Dec 1 to Dec 10". It works on every department, 
 - **The difference in words:** "8 more, 28%", "3 fewer", "the same". A percent only when the one before counted at least 20 things and the
   change is less than three times. No green and no red: more complaints is not growth.
 - **Too few for pairs** (fewer than two with something in them): two flat bars, one for each period, with their figures.
+- **What is still to come is dotted** (owner, 2027-01-01). While the picked period goes on, its chart shows all of the one before, and a dotted
+  bar for each part that hasn't come yet, also when there is nothing yet at all. A part that has begun is solid for what is there, with the
+  rest dotted above it. A dotted bar is as high as the bar beside it only so that there is something to draw: it is no forecast and has no
+  figure. On the last day nothing is dotted. Cards of names (top customers, won and lost, happy and unhappy) have no days, so no dotted bars.
+- **The bars show all of it, the words the same days.** "Last month by Dec 10 29" and "8 more, 28%" still count the same days on both
+  sides. On the whole company page those figures stand under the number, since its bars are whole too.
 
 | KPI | With Compare |
 |---|---|
@@ -459,10 +465,11 @@ compared: "Jan 1 to Jan 10 with Dec 1 to Dec 10". It works on every department, 
 
 - **Only the same days are compared.** A connected system's total is read by the month, and for two months by the week, so it can't be
   cut at the 10th. While a period is going on such a KPI compares only its finished months, and says how far: "Last quarter by Aug 31". When
-  none has finished it says "All of last month 22", without a difference or bars. Last week, Last month and so on compare in full.
+  none has finished it shows one bar each, all of last month and this one so far with the rest dotted, without a difference. Last week, Last month and so on compare in full.
 - **Not recorded is not zero.** A KPI whose records begin more than a week after the earlier period did is not compared: "Recorded since
   Mar 5". Members are asked for 12 months of history, so for most of them Last year has nothing before it. When that is so for
-  every KPI on the page, one line at the top says so instead of one on each card. Such a KPI keeps its usual bars.
+  every KPI on the page, one line at the top says so instead of one on each card. Such a KPI keeps its usual bars, unless the period
+  goes on and the records begin within the one before: then what is recorded of it stands in the chart, and still no difference is said.
 - **Nothing yet** stays "Nothing yet", with the figure of the same days before it and no difference.
 - **Totals read before their days were over** keep their note, for both sides. Read on the last day counts as whole, with the note.
 - **Two currencies** are never added: the drawn one is compared with itself, and the other is shown as it is.
@@ -494,6 +501,8 @@ Members do nothing new: no new question and no extra AI use.
 - Records that begin halfway, never, or a week after the start. Every KPI without an earlier period: one line.
 - Nothing in this period, nothing in the one before, the same in both, 1 against 0, 19 and 20, a jump from $100 to $64,800, two currencies.
 - A customer who bought last month and not this month has a row.
+- Still to come: on any day of three years all of both periods is drawn once, today is never marked, nothing is on the last day, and a
+  February has no 29th to come.
 - An employee gets no name, number or row from an area they can't see, on either side.
 - The choice is remembered, and a page kept from before the switch is never shown as compared.
 - Pictures of every kind of card and the whole company, light, dark and narrow, with a real office's numbers. Read aloud, each pair
