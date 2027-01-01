@@ -125,6 +125,10 @@ function sentence(c: KpiCard, t: TFunction, w: Words, period: KpiPick): string {
   }
 }
 
+/** With nothing in the picked period, no bar is in its color: a week that
+ *  reaches over its start has only what came before it. */
+export const barsOf = <T extends { hot: boolean }>(cols: T[], none?: boolean): T[] => (none ? cols.map((c) => ({ ...c, hot: false })) : cols);
+
 export const pickOf = (p: Pick<KpiPage, 'period' | 'last'>): KpiPick => (p.last ? `last-${p.period}` : p.period);
 
 /** A total read before its days were over is not whole. One that reaches the end

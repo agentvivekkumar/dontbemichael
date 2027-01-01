@@ -58,6 +58,8 @@ test('a last period: its days, its own words, and a total that is not whole yet'
   assert.equal(early(dec), 'Read on Dec 26'); assert.equal(early(oct), 'Not complete for Oct'); assert.equal(early(oct, dec), 'Not complete for Oct and Dec');
   assert.equal(early({ from: '2026-12-21', to: '2026-12-27', read: '2026-12-25' }), 'Not complete for Dec 21 to Dec 27');
   assert.equal(early(), ''); assert.equal(m.earlyLine({ shape: 'open' }, page, m.t, w), '');
+  assert.deepEqual(m.barsOf([{ value: 1, hot: true }], true), [{ value: 1, hot: false }], 'nothing in the picked period: no bar in its color');
+  assert.equal(m.barsOf([{ value: 1, hot: true }])[0].hot, true);
   const cards = [{ id: 'a' }, { id: 'b', now: true }, { id: 'c' }];
   const { own, now } = m.apartNow(cards);
   assert.deepEqual([own.map((c) => c.id), now.map((c) => c.id)], [['a', 'c'], ['b']]);

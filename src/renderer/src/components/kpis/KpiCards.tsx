@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next';
 import type { KpiCard, KpiPage, Money } from '@shared/kpiCount';
 import type { KpiPeriod } from '@shared/kpiPeriods';
 import { InfoTip } from '../InfoTip';
-import { capital, earlyLine, headline, howCounted, pickOf, type Words } from './kpiWords';
+import { barsOf, capital, earlyLine, headline, howCounted, pickOf, type Words } from './kpiWords';
 
 export interface CardProps { card: KpiCard; page: KpiPage; w: Words; lead?: boolean; onHide?: (id: string) => void }
 
@@ -200,7 +200,7 @@ function Body({ card: c, page, w, lead }: CardProps) {
             </div>
             <Apart list={c.apart} w={w} />
           </div>
-          {c.columns && <Columns cols={c.columns} fmt={fmt} w={w} period={period} weekly={c.weekly} title={c.weekly ? t('kpis.byWeek') : undefined} />}
+          {c.columns && <Columns cols={barsOf(c.columns, c.none)} fmt={fmt} w={w} period={period} weekly={c.weekly} title={c.weekly ? t('kpis.byWeek') : undefined} />}
         </div>
       );
     }

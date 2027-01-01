@@ -52,7 +52,7 @@ export function KpiBoard({ rows, page, w, dark, onOpen }: { rows: KpiSection[]; 
             {drawn && (
               <span className="cth-kpi-dept-cols">
                 {cols.map((v, i) => <span key={axis.spans[i].from} {...(v === null ? {} : { 'data-kpi-tip': `${axis.spans[i].quarter ? w.quarterMonths(axis.spans[i], name(i)) : page.period === 'month' ? w.spanOf(axis.spans[i]) : axis.weeks ? t('kpis.weekOf', { day: name(i) }) : name(i)}: ${say(v)}` })}>
-                  {v !== null && <i className="cth-kpi-col" style={{ height: `${max > 0 ? Math.max(5, (v / max) * 100) : 5}%`, background: hot(i) ? 'var(--k)' : 'var(--km)' }} />}
+                  {v !== null && <i className="cth-kpi-col" style={{ height: `${max > 0 ? Math.max(5, (v / max) * 100) : 5}%`, background: hot(i) && !none ? 'var(--k)' : 'var(--km)' }} />}
                 </span>)}
               </span>
             )}
