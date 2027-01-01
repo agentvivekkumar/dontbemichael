@@ -1237,6 +1237,12 @@ someone asks.
 
 ## Decisions for the owner
 
+Settled 2027-01-01: when a department has its own person, they decide its sensitive cards, money and suspicious ones
+included ([the plan](#each-department-decides-for-itself)). Each department decides its own spending; payments and changed
+bank details go to the person whose agent handles payments. Hiring, access, company wide rules and commands that could
+open other departments' files stay with the owner. After two days without an answer the owner sees the card too. Whoever
+runs a department decides whether its facts go to another.
+
 Settled 2026-12-29: an employee sees the actual office, not a different app. What they may not touch is hidden or read only.
 
 Settled 2026-12-29: every office uses our one shared relay for now, on Cloudflare, without asking them about their terms first.
