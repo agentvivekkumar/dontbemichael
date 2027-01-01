@@ -30,7 +30,7 @@ export function KpiBoard({ rows, page, w, dark, onOpen }: { rows: KpiSection[]; 
     <div role="group" aria-label={t('kpis.board')} className={`cth-kpi-board${drawn ? '' : ' cth-kpi-board-plain'}`}>
       <div aria-hidden className="cth-kpi-line cth-kpi-axis">
         <span /><span />
-        {drawn && <span className="cth-kpi-months">{axis.spans.map((s, i) => <span key={s.from}>{axis.weeks && i % 2 ? '' : name(i)}</span>)}</span>}
+        {drawn && <span className="cth-kpi-months">{axis.spans.map((s, i) => <span key={s.from}>{axis.weeks && axis.spans.length > 6 && i % 2 ? '' : name(i)}</span>)}</span>}
         <span>{t('kpis.openNow')}</span><span />
       </div>
       {rows.map((s) => {
@@ -50,7 +50,7 @@ export function KpiBoard({ rows, page, w, dark, onOpen }: { rows: KpiSection[]; 
             <span dir="auto" className="cth-kpi-dept-main">{none ? <b className="cth-kpi-none">{t('kpis.nothingYet')}</b> : number !== null && <b>{number}</b>}<span className={number === null && !none ? 'cth-kpi-says' : undefined}>{title}</span></span>
             {drawn && (
               <span className="cth-kpi-dept-cols">
-                {cols.map((v, i) => <span key={axis.spans[i].from} {...(v === null ? {} : { 'data-kpi-tip': `${axis.spans[i].quarter ? w.quarterMonths(axis.spans[i], name(i)) : axis.weeks ? t('kpis.weekOf', { day: name(i) }) : name(i)}: ${say(v)}` })}>
+                {cols.map((v, i) => <span key={axis.spans[i].from} {...(v === null ? {} : { 'data-kpi-tip': `${axis.spans[i].quarter ? w.quarterMonths(axis.spans[i], name(i)) : page.period === 'month' ? w.spanOf(axis.spans[i]) : axis.weeks ? t('kpis.weekOf', { day: name(i) }) : name(i)}: ${say(v)}` })}>
                   {v !== null && <i className="cth-kpi-col" style={{ height: `${max > 0 ? Math.max(5, (v / max) * 100) : 5}%`, background: hot(i) ? 'var(--k)' : 'var(--km)' }} />}
                 </span>)}
               </span>

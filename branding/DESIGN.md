@@ -1955,7 +1955,7 @@ owner 2026-12-31). A view of its own beside Pulse: Pulse is about the team, this
   ring. With Michael alone there is no row. Content is at most 1160 px wide.
 - **Whole company (KpiBoard): one card, an 80 px row for each department**, `line` between them: key and name,
   the main number 26/660 with its title under it, its bars in color, what is open now, an arrow. One set of
-  names on top, so the bars line up: the last 4 quarters for This quarter, 8 weeks for This week, else 12 months;
+  names on top, so the bars line up: the last 4 quarters for This quarter, its weeks for This month, 8 weeks for This week, 12 months for This year;
   10 weeks while the office has nothing older. The picked period in `acc`, the rest in `m`; nothing recorded is empty. Open now is what is
   past its date first, then what is open longest. The row is one button and opens its department. Work that no
   department keeps, such as Michael's own, stands in full under the rows. Then two tips at most.
@@ -1968,8 +1968,10 @@ owner 2026-12-31). A view of its own beside Pulse: Pulse is about the team, this
 - **Good to know:** KPIs that are only a sentence ("Drafts usually go out in 1 day") share one card, each with
   its (i) and Hide.
 - **Columns are what was picked** (owner, 2026-12-31): This quarter shows Q1 to Q4, the last 4 with this one last,
-  up to 72 px wide, each with its figure, "Q4 2026" for one of an earlier year. This week shows weeks, This month
-  and This year months, up to 26 px, one value written (two when they are equal). The picked period strong, the
+  up to 72 px wide, each with its figure, "Q4 2026" for one of an earlier year. This month shows its weeks
+  in the same way, "Dec 7" for Monday to Sunday, cut at the ends of the month; with one week so far the weeks of the
+  month before stand beside it. This week shows the last 8 weeks and This year months, up to 26 px, one value
+  written (two when they are equal). The picked period strong, the
   rest light, a table under "See the numbers". Two quarters or three months make a picture; with fewer, months and
   then weeks take their place under a small "Week by week". Customers and plans say "New each quarter", month or week.
 - **A period that has just begun:** the KPI stays, "Nothing yet" in `ink-3` 20/600 (16 on a company row) where

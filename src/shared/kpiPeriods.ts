@@ -34,15 +34,23 @@ export function kpiSpan(period: KpiPeriod, today: string, yearStarts = 1, back =
 
 /** The last `n` weeks, this one last. */
 export const lastWeeks = (today: string, n: number): Span[] => Array.from({ length: n }, (_, i) => weekSpan(addDays(today, -7 * (n - 1 - i))));
+/** The weeks of a month, cut at its ends, as far as they have begun; `back` is 1
+ *  for the month before. */
+export const monthWeeks = (today: string, back = 0): Span[] => {
+  const m = kpiSpan('month', today, 1, back), out: Span[] = [];
+  for (let from = m.from; from <= m.to && from <= today; from = addDays(out[out.length - 1].to, 1)) { const to = weekSpan(from).to; out.push({ from, to: to < m.to ? to : m.to }); }
+  return out;
+};
 /** The last 12 months, this one last. */
 export const lastMonths = (today: string): Span[] => { const d = utc(today); return Array.from({ length: 12 }, (_, i) => monthSpan(ymd(d.getUTCFullYear(), d.getUTCMonth() - 11 + i, 1))); };
 /** One column: a week, a month, or a quarter with its number in the year. */
 export type Column = Span & { quarter?: number };
-/** The spans its columns show: the last 8 weeks, the last 4 quarters, or the
- *  last 12 months. This one is always the last, so in January the quarters of
- *  the year before are still there (owner, 2026-12-31). */
+/** The spans its columns show: the last 8 weeks, the weeks of this month, the
+ *  last 4 quarters, or the last 12 months. This one is always the last, so in
+ *  January the quarters of the year before are still there (owner, 2026-12-31). */
 export function kpiColumns(period: KpiPeriod, today: string, yearStarts = 1): Column[] {
   if (period === 'week') return lastWeeks(today, 8);
+  if (period === 'month') return monthWeeks(today);
   if (period !== 'quarter') return lastMonths(today);
   return [3, 2, 1, 0].map((back) => {
     const s = kpiSpan('quarter', today, yearStarts, back);

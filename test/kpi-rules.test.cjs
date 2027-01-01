@@ -58,3 +58,10 @@ test('once history is in, one lesson and one tip at most, resting on facts, befo
   assert.ok(b.indexOf('one learned note') < b.indexOf('that tells the app your numbers are complete'));
   assert.doesNotMatch(b, /[\u2013\u2014]/);
 });
+
+test('a connected system is read by the month and by the week, each week by its own days', () => {
+  const weeks = [{ from: '2026-12-01', to: '2026-12-06' }, { from: '2026-12-07', to: '2026-12-13' }];
+  const b = R.weeklyNote(['sales'], ['the books'], 'Michael', null, [], [], null, weeks).body, first = R.watchNote(['sales'], 'Michael', { weeks }).body;
+  for (const x of [b, first]) { assert.match(x, /2026-12-01 to 2026-12-06, 2026-12-07 to 2026-12-13/); assert.match(x, /also when it is 0/); assert.doesNotMatch(x, /[\u2013\u2014]/); }
+  assert.doesNotMatch(R.weeklyNote(['sales'], [], 'Michael', null, [], [], null, weeks).body, /2026-12-06/, 'nothing to read, nothing to cut');
+});

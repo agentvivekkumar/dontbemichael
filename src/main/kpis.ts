@@ -14,11 +14,11 @@ import { randomBytes } from 'node:crypto';
 import type Database from 'better-sqlite3';
 import { FACTS_MAX, isKnownKind, KNOWN_KINDS, NO_ROW_KINDS, kindName, kindStem, nameKey, readFact, readNote, readReading, readWatch, wholeWords, type Fact, type Part, type Reading, type Sender, type Work } from '../shared/kpiFacts';
 import { countPage, LEARNED_DAYS, type KpiPage, type StoredFact, type StoredNote, type StoredReading } from '../shared/kpiCount';
-import { addDays, type KpiPeriod } from '../shared/kpiPeriods';
+import { addDays, monthWeeks, type KpiPeriod, type Span } from '../shared/kpiPeriods';
 import { dayKey } from '../shared/teamPerformance';
 import { KPI_FORMAT, lookAgainNote, watchNote, weeklyNote } from '../shared/kpiRules';
 
-const READINGS_MAX = 50;
+const READINGS_MAX = 120;
 const NOTES_MAX = 10;
 /** Open facts named to their member in a note, the oldest first. */
 const OPEN_LISTED = 60;
@@ -434,12 +434,14 @@ export class Kpis {
       if (!only && !k.systems.length && this.d.daysWorked?.(k.heard, k.id) === 0) continue;
       if (only && this.now() - (this.updated.get(k.id) ?? 0) < UPDATE_GAP_MS) continue;
       this.updated.set(k.id, this.now());
-      const note = weeklyNote(this.d.sender(k.id)?.work ?? [], k.systems, this.d.nameOf(this.d.godId()), k.heard ? dayKey(k.heard) : null, this.watched()[k.id], this.openOf(k.id), this.answeredTo(k.id));
+      const note = weeklyNote(this.d.sender(k.id)?.work ?? [], k.systems, this.d.nameOf(this.d.godId()), k.heard ? dayKey(k.heard) : null, this.watched()[k.id], this.openOf(k.id), this.answeredTo(k.id), this.weeks());
       this.d.tell(k.id, note.subject, note.body);
       n++;
     }
     return n;
   }
+  /** What This month draws, and the month before it while this one is new. */
+  private weeks(): Span[] { return [...monthWeeks(this.today(), 1), ...monthWeeks(this.today())]; }
   private mayAsk(): string[] {
     const god = this.d.godId(), team = this.d.members();
     // Michael keeps records himself only when he works alone.
@@ -509,7 +511,7 @@ export class Kpis {
       const works = this.d.sender(id)?.work ?? [], work = [...works].sort().join(','), had = asked[id] as { at: number; work: string; n?: number } | undefined, same = had?.work === work, n = same ? had!.n ?? 1 : 0;
       if (this.d.present?.(id) === false || (same && (!!watch[id] || n >= ASKS_MAX)) || (had?.at && this.now() - had.at < ASK_AGAIN_MS)) continue;
       if (!this.settled(id)) continue;
-      const note = watchNote(works, this.d.nameOf(god), { before: !!heard[id], changed: had?.work !== undefined && !same, open: this.openOf(id) });
+      const note = watchNote(works, this.d.nameOf(god), { before: !!heard[id], changed: had?.work !== undefined && !same, open: this.openOf(id), weeks: this.weeks() });
       this.setKv('kpi:asked:', { ...asked, [id]: { at: this.now(), work, n: n + 1 } });
       this.d.tell(id, note.subject, note.body);
       return id;

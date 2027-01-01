@@ -4,6 +4,7 @@
  * the app writes itself. Pure.
  */
 import { FACTS_MAX, KNOWN_KINDS, LEVELS, PARTS_MAX, WATCH_MAX, type Work } from './kpiFacts';
+import type { Span } from './kpiPeriods';
 
 const kindLines = (works?: readonly Work[]): string => Object.entries(KNOWN_KINDS)
   .filter(([, k]) => !works?.length || works.includes(k.work)).map(([name, k]) => `- "${name}" (${k.work}): ${k.is}`).join('\n');
@@ -28,7 +29,7 @@ ${FACT_EXAMPLE}
 - **Kinds the app knows** are below. For anything else worth following, such as cakes ordered, use your own short plain name, the same one every time. Give \`state\` only to what can end: someone on a list is not "open". Say for a \`lead\` what brought them in \`what\`, when your record has it.
 ${kindLines()}
 
-**Readings** are for a connected system that keeps the records itself, such as the books or the till. Send what it adds up to, never its rows (only what is still open or lies ahead there may be a fact of its own, such as an email that waits for an answer or a meeting next week: who, a few words and the day, never the text): \`"readings": [ ${READING_EXAMPLE} ]\`. \`parts\` holds at most ${PARTS_MAX} of the biggest; \`on\` is that one's latest day (not the last row's) and \`every\` its usual days between two. For a level on one day, such as cash in the bank, give \`on\`, \`value\` and \`unit\` (money, percent or number) in place of the span and the amount; it needs no \`system\` when you or the owner counted it. Do not send facts for what you send as a reading.
+**Readings** are for a connected system that keeps the records itself, such as the books or the till. Send what it adds up to, never its rows (only what is still open or lies ahead there may be a fact of its own, such as an email that waits for an answer or a meeting next week: who, a few words and the day, never the text): \`"readings": [ ${READING_EXAMPLE} ]\`. \`parts\` holds at most ${PARTS_MAX} of the biggest; \`on\` is that one's latest day (not the last row's) and \`every\` its usual days between two. For a level on one day, such as cash in the bank, give \`on\`, \`value\` and \`unit\` (money, percent or number) in place of the span and the amount; it needs no \`system\` when you or the owner counted it. Do not send facts for what you send as a reading. Send a total by the month, and for this month and the last one also by the week, Monday to Sunday and cut at the ends of the month (2026-12-01 to 2026-12-06, then 2026-12-07 to 2026-12-13), so the owner can see the weeks of a month. A week with nothing is sent too, as 0. \`parts\` belong to the month only.
 
 **What you follow**: \`"watch": ["email", "meeting"]\`, at most ${WATCH_MAX} kinds, is the list of what is worth following in your work, from your own job. It takes the place of the one before. The owner sees which of them have nothing recorded yet.
 
@@ -52,18 +53,21 @@ const HOW = (works: readonly Work[]): string => {
  *  what it sent would send it under another one, or never close it. */
 const stillOpen = (open: readonly string[] = []): string[] => (open.length ? [`Open or ahead at the app now, from you, by id:\n${open.map((x) => `- ${x}`).join('\n')}\nGo through them: send each that ended, was answered or changed again whole, with exactly this id, "state" and "end". Leave the ones that are still right.`] : []);
 
+/** The weeks the owner sees in This month, each as a total of its own. */
+const byWeek = (weeks: readonly Span[]): string => `each of these weeks, also when it is 0: ${weeks.map((s) => `${s.from} to ${s.to}`).join(', ')}. Give each week its own id, or none, and no "parts"; send the month with them, read on the same day`;
+
 /** B5: once for each member, and again when the work it handles changes. The
  *  member decides from its own job what is worth following: no list the app
  *  carries knows every job. It carries the rule itself: a running member has
  *  its old instructions until it restarts. */
-export function watchNote(works: readonly Work[], michael: string, o: { before?: boolean; changed?: boolean; open?: readonly string[] } = {}): { subject: string; body: string } {
+export function watchNote(works: readonly Work[], michael: string, o: { before?: boolean; changed?: boolean; open?: readonly string[]; weeks?: readonly Span[] } = {}): { subject: string; body: string } {
   return {
     subject: 'KPIs: what to follow in your work',
     body: [
       `The owner has a KPIs tab that shows how the business is doing, counted by the app from small facts you send "kpi". ${o.changed ? 'The work you handle has changed, so decide again' : 'Decide once'} what belongs there from your work, then send what already exists.${o.before ? ' The app still has everything you sent before: do not send that again. When a name in the list below fits what you sent under a name of your own, use the listed one from now on and move the old ones to it, in the same message: "rename": { "from": "<your name>", "to": "<the listed name>" }.' : ''}`,
       '1. Decide. Go by your own job description and by what you really do here, not by your title. Which three to six things would the owner ask you about to know whether your part is going well and what may be slipping? Start with what your job exists to bring about: how much of it was done, and how it went (what was published, sold, solved, put right, delivered). Then what waits too long, what is coming up, what was won or lost and what goes wrong. Steps on the way there say little. Take what fits this business from the list below, leave out what does not, and add what is missing. Tell the app in the same message, by kind: "watch": ["<kind>", "<kind>"]. The owner sees which of them have nothing recorded yet, so name only what you have a way to see and will keep up.',
       HOW(works),
-      `2. Find the facts, for the last 12 months. Look in the records you keep in your folder and your memory, and just as much in what you work in every day: the mailbox, the calendar, a connected system you may use. That they live there and you keep no list of your own is no reason to send nothing. At most ${FACTS_MAX} facts in a message.\n- From your own record: one fact for each row that has a day, with the row's own lasting id. Rows that are still open count whatever their age. A folder of dated files is a record too, such as a report for each check or a file for each article. Open every one of them, the oldest as well as the newest, and send what each says happened: a file name only says that there is a file. With many files, search all of them at once for the lines that matter, then read what you are not sure of.\n- This is asked once and the owner sees the result as the whole year, so take the turns it needs. Before you send, count: how many files or rows are there, how many have a fact, and why does each of the others have none?\n- From a mailbox, a calendar or a system, what is still open or lies ahead: one fact each (an email that waits for an answer, a meeting next week).\n- From the same places, what is past: one entry in "readings" for each month, only how many or how much, such as { "kind": "meeting", "system": "calendar", "from": "2026-11-01", "to": "2026-11-30", "count": 4 }.`,
+      `2. Find the facts, for the last 12 months. Look in the records you keep in your folder and your memory, and just as much in what you work in every day: the mailbox, the calendar, a connected system you may use. That they live there and you keep no list of your own is no reason to send nothing. At most ${FACTS_MAX} facts in a message.\n- From your own record: one fact for each row that has a day, with the row's own lasting id. Rows that are still open count whatever their age. A folder of dated files is a record too, such as a report for each check or a file for each article. Open every one of them, the oldest as well as the newest, and send what each says happened: a file name only says that there is a file. With many files, search all of them at once for the lines that matter, then read what you are not sure of.\n- This is asked once and the owner sees the result as the whole year, so take the turns it needs. Before you send, count: how many files or rows are there, how many have a fact, and why does each of the others have none?\n- From a mailbox, a calendar or a system, what is still open or lies ahead: one fact each (an email that waits for an answer, a meeting next week).\n- From the same places, what is past: one entry in "readings" for each month, only how many or how much, such as { "kind": "meeting", "system": "calendar", "from": "2026-11-01", "to": "2026-11-30", "count": 4 }.${o.weeks?.length ? ` And one for ${byWeek(o.weeks)}.` : ''}`,
       ...stillOpen(o.open),
       `Leave out what you don't know: never guess a day or an amount, and never ask the owner, ${michael} or a teammate for one. Leave a teammate's work to them. When nothing in your work is worth following, send "watch": [] and nothing else.`,
       'From now on, do the same for each of these that is new or changes, as part of the work that changes it, and note in your memory what you follow. This needs no reply.'
@@ -90,7 +94,7 @@ export function lookAgainNote(works: readonly Work[], got: readonly string[], wa
 }
 
 /** B4: once a week, for a member that keeps or follows something here. */
-export function weeklyNote(works: readonly Work[], systems: readonly string[], michael: string, heard: string | null = null, watch: readonly string[] = [], open: readonly string[] = [], answeredTo: string | null = null): { subject: string; body: string } {
+export function weeklyNote(works: readonly Work[], systems: readonly string[], michael: string, heard: string | null = null, watch: readonly string[] = [], open: readonly string[] = [], answeredTo: string | null = null, weeks: readonly Span[] = []): { subject: string; body: string } {
   return {
     subject: 'KPIs: weekly update',
     body: [
@@ -98,7 +102,7 @@ export function weeklyNote(works: readonly Work[], systems: readonly string[], m
       ...(watch.length ? [`You follow: ${watch.join(', ')}. Look at each one where its facts are, your own record, the mailbox, the calendar or a connected system: close what is no longer open, and add what opened or lies ahead. When one of them no longer fits your work, or something in the list below that you do is missing from it, send the whole "watch" list again, and for one that is new also what already exists of the last 12 months.`] : []),
       ...stillOpen(open),
       ...(answeredTo ? [`The app has the answered emails, as counts, up to ${answeredTo}. Send the ones answered after that day only, and never the earlier ones again. One you sent by name, such as an open one you close now, is already counted: leave it out of the counts.`] : []),
-      ...(systems.length ? [`Read ${systems.join(' and ')} again and send new readings for this month and the last one, totals only.`] : []),
+      ...(systems.length ? [`Read ${systems.join(' and ')} again and send new readings, totals only: for this month and the last one${weeks.length ? `, and for ${byWeek(weeks)}` : ''}.`] : []),
       'Then look at your facts of the last weeks. If they show something new that the owner would want to know, send one learned note; if there is one thing the owner could do about it, one tip. Rest each on the facts behind it. Send none when there is nothing new: that is the usual answer.',
       HOW(works),
       `Ask nobody for anything: not the owner, ${michael} or a teammate. This needs no reply and no report.`

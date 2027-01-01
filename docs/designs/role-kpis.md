@@ -126,6 +126,7 @@ that, and what a KPI is about never matters (R10). There is no new setting.
 | B5 | Every member except Research, once, a new hire from its second day, and again when the work it handles changes | Nothing | Decides from its own job description and what it really does which things the owner would ask about, and tells the app. Then sends what already exists: from its record, and from the mailbox, calendar or connected system it works in every day. After its first answer the app shows it what arrived, by month, and asks once whether that is everything. It opens the months it left out, sends what is missing, and then says it is whole. Until then the page says the numbers are not complete |
 | B8 | Members that work in a mailbox or a calendar | Tell the app nothing about them | Send one small fact for an email that waits for an answer, a meeting ahead and an invitation with no answer: who, a few words, the day, never the text. What is past goes as counts |
 | B9 | Every member that keeps such facts, once, when it confirms its earlier work is in | Looks for a lesson or a tip only in the weekly check | Looks once over all of it: one lesson and one tip at most, resting on its facts, or none (owner, 2026-12-31) |
+| B10 | Members that read a connected system, a mailbox or a calendar | Send its totals by the month | For this month and the last one, also the total of each week, in the weekly update and the first time (owner, 2026-12-31). Still totals only |
 | B6 | Members with several jobs | Asked the foundations questions of one job | Asked those of every job they do |
 | B7 | Everyone | | Nobody ever asks the owner or an employee for a KPI fact. A gap shows only on the tab |
 
@@ -313,7 +314,7 @@ KPIs [This year v]   (Still collecting..) Updated [Update now]
 
 - **Row on Whole company:** 80 px, one `card` surface with `line` between rows, no card for each. Number 26/660 with its
   title under it in `ink-3` 12. The picked period in `acc`, the others in `m`. One set of month names on top, so months line up
-  across departments: the last 12 months, the last 4 quarters when the period is a quarter, 8 weeks when it is a week, or 10 weeks while the office has nothing older. A month with nothing recorded is empty.
+  across departments: the last 12 months, the last 4 quarters when the period is a quarter, the weeks of this month when it is a month, 8 weeks when it is a week, or 10 weeks while the office has nothing older. A month with nothing recorded is empty.
   "Open now" is what is past its date first, then what has been open longest. Nothing open: empty, never "0 open".
   No total: the first other card's sentence stands in the number's place.
   A row is for each kind of work, so one member doing sales and marketing gives two, both opening its department.
@@ -332,12 +333,14 @@ The owner picked This quarter and saw 12 months. The bars now are what was picke
 | Picked | One bar is | Strong color |
 |---|---|---|
 | This week | A week, the last 8 | This week |
-| This month | A month, the last 12 | This month |
+| This month | **A week of this month** (was a month, the last 12) | All of them |
 | This quarter | **A quarter, the last 4** (was a month, the last 12) | This quarter |
 | This year | A month, as one year alone has nothing to be taller than | The months of this year |
 
 - **D4, quarters.** The last 4, this one last, so in January the year before is still there. A quarter of an earlier year carries it: "Q4 2026". Quarters follow the financial year in the company profile; the hover text and "See the numbers" name the months: "Q4, Oct to Dec". Four bars, up to 72 px wide, each with its figure on top. "Last quarter 4" goes where the bars show it.
-- Whole company has the same four quarters on top.
+- **D6, weeks of the month** (owner, 2026-12-31: "it should divide it into weeks"). Monday to Sunday, cut at the ends of the month, as far as they have begun: Dec 1, 7, 14, 21, 28. Up to 6 bars, each with its figure, and "Last month 9" under the number. The hover text says "Dec 7 to Dec 13". With one week so far that has something, the weeks of the month before stand beside it, light. This week keeps its 8 weeks (the owner's choice: days would be mostly gaps).
+- **Totals from a connected system** are read by the month, and for this month and the last one by the week too (B10, the owner's choice). A month's total is cut into weeks only when every week of it was read as well: the bars would say less than the number otherwise. Until then the KPI is its number and last month's. The month's total always wins over its weeks, so nothing counts twice.
+- Whole company has the same bars on top.
 - At least two quarters with something in them. With everything in one quarter, its months are drawn, and with too few of those, its weeks, as before.
 - **The strong color always means the picked period,** on Whole company too. There it marked the best month, while the number beside it was the picked period's.
 - **D5, nothing yet.** A KPI that had something in the bars before stays when a week, month, quarter or year has just begun: "Nothing yet" in `ink-3` 20/28 in the number's place, the earlier bars light, this one a gap. With only one earlier bar, words: "Nothing yet. Last quarter 4". When that bar is further back, its own name: "Q2 2026 4". Money in and Money out share a card only when both have something, so neither ever says 0. Before this, a KPI left the page on the first day of a period: on January 1 nearly every chart would have gone. A KPI with nothing in any of the bars still has no card. Never "0": nobody knows that it was none.
@@ -404,6 +407,7 @@ The owner picked This quarter and saw 12 months. The bars now are what was picke
 - [x] **T8 (P1, human: ~4h / CC: ~10min)**: Quarters as bars (D4), on department pages and Whole company, strong color for the picked period. Files: `kpiPeriods.ts`, `kpiCount.ts`, `KpiCards.tsx`, `KpiBoard.tsx`, `kpiWords.ts`, `en.json`. Verify: unit tests for a financial year, January, one quarter only, two quarters, a month read from a connected system; pictures light, dark, narrow
 - [x] **T9 (P1, human: ~3h / CC: ~10min)**: "Nothing yet" when a period has just begun (D5). Files: `kpiCount.ts`, `KpiCards.tsx`, `KpiBoard.tsx`, `kpiWords.ts`, `en.json`. Verify: unit tests for the first day of a week, month, quarter and year, one earlier bar, money, nothing in any bar; the page on January 1
 - [x] **T10 (P2, human: ~30min / CC: ~3min)**: `branding/DESIGN.md` 7.27d, `docs/FEATURES.md`, `CHANGELOG.md`
+- [x] **T11 (P1, human: ~1 day / CC: ~20min)**: This month as its weeks (D6) and weekly totals from connected systems (B10). Files: `kpiPeriods.ts`, `kpiCount.ts`, `kpiRules.ts`, `kpis.ts`, `KpiCards.tsx`, `KpiBoard.tsx`. Verify: weeks add up to the number, a month read without its weeks, one week so far; pictures
 
 ## Design Review Completion Summary
 

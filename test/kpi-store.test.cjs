@@ -217,7 +217,7 @@ test('the weekly job leaves out who has nothing new, by hand it does not, and ne
   kpis.handle('ben', { readings: [{ kind: 'sale', system: 'the books', from: '2026-12-01', to: '2026-12-31', amount: 5 }] });
   assert.equal(kpis.update(), 2);
   assert.deepEqual(s.told.map((x) => x.to).sort(), ['ada', 'ben']);
-  assert.match(s.told.find((x) => x.to === 'ben').body, /Read the books again/);
+  assert.match(s.told.find((x) => x.to === 'ben').body, /Read the books again.*each of these weeks, also when it is 0: 20\d\d-\d\d-01 to /);
   assert.equal(kpis.update(['ada', 'cat']), 1, 'ada was asked a moment ago');
   s.now += 11 * 60_000;
   assert.equal(kpis.update(['ada', 'cat']), 2);

@@ -329,7 +329,7 @@ test('This quarter: one bar is a quarter, the last four, and the picked one is t
   const c = card(page(facts), 'total');
   assert.deepEqual(c.columns.map((x) => [x.quarter, x.value, x.hot]), [[1, 10, false], [2, null, false], [3, 25, false], [4, 30, true]], 'a quarter with nothing is a gap');
   assert.equal(c.value, 30); assert.equal(c.weekly, undefined);
-  for (const period of ['month', 'year']) assert.ok(card(page(facts, { period }), 'total')?.columns.every((x) => x.quarter === undefined), `${period} keeps its months`);
+  assert.ok(card(page(facts, { period: 'year' }), 'total').columns.every((x) => x.quarter === undefined), 'the year keeps its months');
   // January: the year before is still there.
   assert.deepEqual(P.kpiColumns('quarter', '2027-01-15').map((x) => [x.quarter, x.from]), [[2, '2026-04-01'], [3, '2026-07-01'], [4, '2026-10-01'], [1, '2027-01-01']]);
   // A financial year from April: its first quarter is April to June.
@@ -358,7 +358,7 @@ test('a period that has just begun: the KPI stays with the bars before it, and n
   const n = on([...sold, f('sale', '2027-01-01', { amount: 7 })], '2027-01-01', 'quarter');
   assert.equal(n.none, undefined); assert.equal(n.value, 7);
   const many = ['2026-09-02', '2026-10-07', '2026-11-12', '2026-11-18', '2026-11-25', '2026-12-09'].map((d) => f('sale', d, { amount: 5 }));
-  for (const [today, period] of [['2026-12-14', 'week'], ['2027-01-01', 'month'], ['2027-01-01', 'quarter'], ['2027-01-01', 'year']]) {
+  for (const [today, period] of [['2026-12-14', 'week'], ['2026-12-01', 'month'], ['2027-01-01', 'quarter'], ['2027-01-01', 'year']]) {
     const c = on(many, today, period);
     assert.equal(c?.none, true, period); assert.ok(c.columns.some((x) => x.value !== null), period); assert.ok(c.columns.every((x) => !x.hot || x.value === null), period);
   }
@@ -394,4 +394,50 @@ test('the company page shares the four quarters, and keeps its rows on the first
   // All of it in one quarter, and too long ago for weeks: its months.
   const o = page([f('sale', '2026-10-03', { amount: 20 }), f('sale', '2026-12-03', { amount: 30 })], { brief: true });
   assert.deepEqual([o.axis.weeks, o.axis.spans.map((s) => s.from), o.sections[0].row.cols], [false, ['2026-10-01', '2026-11-01', '2026-12-01'], [20, null, 30]]);
+});
+
+test('This month: one bar is a week of it, cut at its ends, and they add up to the number', () => {
+  assert.deepEqual(P.monthWeeks(TODAY).map((s) => [s.from, s.to]), [['2026-12-01', '2026-12-06'], ['2026-12-07', '2026-12-13'], ['2026-12-14', '2026-12-20'], ['2026-12-21', '2026-12-27'], ['2026-12-28', '2026-12-31']]);
+  assert.deepEqual(P.monthWeeks(TODAY, 1).map((s) => s.from), ['2026-11-01', '2026-11-02', '2026-11-09', '2026-11-16', '2026-11-23', '2026-11-30']);
+  assert.deepEqual(P.monthWeeks('2026-12-10').map((s) => s.from), ['2026-12-01', '2026-12-07'], 'no week that has not begun');
+  const facts = [['2026-02-03', 9], ['2026-11-30', 7], ['2026-12-02', 10], ['2026-12-15', 20], ['2026-12-29', 5]].map(([on, amount]) => f('sale', on, { amount }));
+  const c = card(page(facts, { period: 'month' }), 'total');
+  assert.deepEqual(c.columns.map((x) => x.value), [10, null, 20, null, 5], 'a week with nothing is a gap, and no other month is there');
+  assert.ok(c.columns.every((x) => x.hot)); assert.equal(c.value, 35); assert.equal(c.before, 7); assert.equal(c.weekly, undefined);
+  assert.deepEqual(card(page([f('customer', '2026-12-05', { who: 'A', state: 'open' }), f('customer', '2026-12-16', { who: 'B', state: 'open' })], { period: 'month' }), 'running').columns.map((x) => x.value), [1, null, 1, null, null]);
+});
+
+test('a month with one week so far has the weeks of the month before beside it', () => {
+  const facts = [['2026-12-02', 10], ['2026-12-15', 20], ['2026-12-29', 5]].map(([on, amount]) => f('sale', on, { amount }));
+  const none = card(page(facts, { period: 'month', today: '2027-01-01' }), 'total');
+  assert.equal(none.none, true); assert.equal(none.before, 35);
+  assert.deepEqual(none.columns.map((x) => [x.value, x.hot]), [[10, false], [null, false], [20, false], [null, false], [5, false], [null, true]]);
+  const one = card(page([...facts, f('sale', '2027-01-01', { amount: 7 })], { period: 'month', today: '2027-01-01' }), 'total');
+  assert.deepEqual([one.value, one.columns.at(-1).value, one.columns.at(-1).hot, one.columns.length], [7, 7, true, 6]);
+  // Longer ago than that: words, with the month it was.
+  const old = card(page([f('sale', '2026-10-15', { amount: 5 })], { period: 'month' }), 'total');
+  assert.deepEqual([old.none, old.columns, old.last.from, old.last.value], [true, undefined, '2026-10-01', 5]);
+  const p = page(facts, { period: 'month', brief: true }), j = page(facts, { period: 'month', brief: true, today: '2027-01-01' });
+  assert.deepEqual([p.axis.weeks, p.axis.spans.length, p.sections[0].row.cols], [true, 5, [10, null, 20, null, 5]]);
+  assert.deepEqual([j.axis.spans.length, j.sections[0].row.cols], [6, [10, null, 20, null, 5, null]]);
+});
+
+test('a total read for the month is cut into weeks only when every week was read too', () => {
+  const month = r('website view', '2026-12-01', '2026-12-31', { count: 100 }), before = r('website view', '2026-11-01', '2026-11-30', { count: 80 });
+  const weeks = P.monthWeeks(TODAY).map((s, i) => r('website view', s.from, s.to, { count: [10, 20, 0, 30, 40][i] }));
+  const on = (readings, facts = [], more = {}) => page(facts, { readings, period: 'month', ...more });
+  const only = card(on([month, before]), 'total');
+  assert.deepEqual([only.value, only.before, only.columns], [100, 80, undefined]);
+  const all = card(on([month, before, ...weeks]), 'total');
+  assert.equal(all.value, 100, 'never counted twice'); assert.deepEqual(all.columns.map((x) => x.value), [10, 20, 0, 30, 40]);
+  // One week missing, or read before the month was: the bars would say less than the number.
+  assert.equal(card(on([month, ...weeks.slice(0, 4)]), 'total').columns, undefined);
+  assert.equal(card(on([month, ...weeks.slice(0, 4), { ...weeks[4], read: '2026-12-29' }]), 'total').columns, undefined);
+  // A few rows of its own beside the month's total are not the weeks.
+  const own = [f('website view', '2026-12-02'), f('website view', '2026-12-16')];
+  assert.equal(card(on([month], own), 'total').columns, undefined);
+  assert.deepEqual(on([month], own, { brief: true }).sections[0].row.cols, [null, null, null, null, null]);
+  for (const [period, value] of [['quarter', 180], ['year', 180]]) assert.equal(card(on([month, before, ...weeks], [], { period }), 'total').value, value);
+  // Nothing but zeros is no picture.
+  assert.equal(card(on([{ ...month, count: 0 }, ...weeks.map((x) => ({ ...x, count: 0 }))]), 'total').columns, undefined);
 });

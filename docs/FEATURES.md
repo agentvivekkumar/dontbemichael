@@ -504,8 +504,9 @@ moving, and brings you only the decisions that need you.
   requests, unhappy customers, emails that wait for an answer, meetings ahead, stock, problems and
   more. Every KPI is on its department's page. The first page is the whole company on one screen: a row for each
   department with its main number, its bars in color and what is open now. Click a row to open the department. Pick this week, month, quarter or year.
-  - The bars are what you picked: This quarter shows Q1 to Q4, This week shows weeks, This month and This
-    year show months. When a period has just begun, a KPI says "Nothing yet" beside the bars before it.
+  - The bars are what you picked: This quarter shows Q1 to Q4, This month its weeks, This year its months and
+    This week the last 8 weeks. Members read a connected system's totals by the month, and by the week for this month
+    and the last one. When a period has just begun, a KPI says "Nothing yet" beside the bars before it.
   - What shows depends on the work a member really does (Sales and Marketing in one member shows
     both), your business and the facts your office has. No CRM, email or target is needed: tell
     Michael "Lee paid 1,200" and it counts. A number your office thinks of itself, such as cakes

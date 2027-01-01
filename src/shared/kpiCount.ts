@@ -12,7 +12,7 @@
  */
 import { isKnownKind, nameKey, type Fact, type LevelUnit, type Reading, type Work } from './kpiFacts';
 import { FOUNDATION_JOBS } from './foundations';
-import { addDays, daysBetween, inSpan, kpiColumns, kpiSpan, lastMonths, lastWeeks, type Column, type KpiPeriod, type Span } from './kpiPeriods';
+import { addDays, daysBetween, inSpan, kpiColumns, kpiSpan, lastMonths, lastWeeks, monthWeeks, type Column, type KpiPeriod, type Span } from './kpiPeriods';
 
 export interface StoredFact extends Fact { keeper: string; at: number }
 export interface StoredReading extends Reading { keeper: string; at: number }
@@ -101,7 +101,10 @@ class Kind {
   /** The spans its columns show. */
   get columns(): Column[] { return kpiColumns(this.i.period, this.i.today, this.i.yearStarts); }
   /** The same count for each of the shared months, when the page has them. */
-  row(pick: (s: Span) => number | null): { row?: Array<number | null> } { return this.i.axis ? { row: this.i.axis.map(pick) } : {}; }
+  row(pick: (s: Span) => number | null): { row?: Array<number | null> } {
+    const axis = this.i.axis;
+    return axis ? { row: this.i.period === 'month' && !this.cuts(axis) ? axis.map(() => null) : axis.map(pick) } : {};
+  }
   span(back = 0): Span { return kpiSpan(this.i.period, this.i.today, this.i.yearStarts, back); }
   cur(x: { currency?: string }): string { return x.currency ?? this.i.currency ?? ''; }
   /** The currency its picture is drawn in: the business's own when it is
@@ -138,6 +141,18 @@ class Kind {
     const known = readings.every((r) => r.count !== undefined);
     return { facts, readings, count: known ? facts.reduce((n, f) => n + (f.count ?? 1), 0) + readings.reduce((n, r) => n + (r.count ?? 0), 0) : null, money: this.money([...facts, ...readings]) };
   }
+  /** Whether its totals can be cut into these weeks: one read for a month can
+   *  only when each week of it was read as well, or the bars would say less. */
+  cuts(weeks: readonly Span[]): boolean {
+    return this.readings.every((r) => {
+      if (r.value !== undefined || r.to < weeks[0].from || r.from > weeks[weeks.length - 1].to || weeks.some((s) => r.from >= s.from && r.to <= s.to)) return true;
+      const upTo = r.read < r.to ? r.read : r.to;
+      return weeks.every((s) => {
+        const from = s.from > r.from ? s.from : r.from, to = s.to < upTo ? s.to : upTo, read = from > to ? [] : this.covering(s);
+        return from > to || (read.some((x) => x.from <= from) && read.some((x) => x.upTo >= to));
+      });
+    });
+  }
   first(): string | null { const days = [...this.facts.map((f) => f.on), ...this.readings.filter((r) => r.value === undefined).map((r) => r.from)].sort(); return days[0] ?? null; }
   open(): StoredFact[] { return this.facts.filter((f) => f.state === 'open'); }
   /** Finished in a span: the day it ended, or the day it is about. */
@@ -155,17 +170,21 @@ const WEEKS = 10;
  *  with too few months gets its weeks instead, when all it has fits in them. */
 const columns = (k: Kind, pick: (s: Span) => number | null): { columns?: Columns; weekly?: boolean } => {
   const now = k.span();
-  const make = (spans: Column[], least = 3): Columns | null => {
+  const make = (spans: Column[], least = 3, whole = false): Columns | null => {
     const cols = spans.map((s) => ({ ...s, value: pick(s), hot: s.to >= now.from && s.from <= now.to }));
-    const shown = cols.slice(Math.max(0, cols.findIndex((c) => c.value !== null)));
+    const shown = whole ? cols : cols.slice(Math.max(0, cols.findIndex((c) => c.value !== null)));
     return shown.filter((c) => c.value !== null).length >= least && shown.every((c) => (c.value ?? 0) >= 0) ? shown : null;
   };
+  if (k.period === 'month') {
+    // Its weeks; with one week so far, those of the month before stand beside it.
+    const now = k.columns, both = [...monthWeeks(k.today, 1), ...now];
+    const cols = (k.cuts(now) ? make(now, 2, true) : null) ?? (k.cuts(both) ? make(both, 2) : null);
+    return cols?.some((c) => c.value) ? { columns: cols } : {};
+  }
   const usual = k.period === 'quarter' ? make(k.columns, 2) ?? make(lastMonths(k.today)) : make(k.columns);
   if (usual || k.period === 'week') return usual ? { columns: usual } : {};
   const weeks = lastWeeks(k.today, WEEKS), first = k.first();
-  // A total read for a month can't be cut into weeks.
-  const cut = k.readings.some((r) => r.value === undefined && !weeks.some((s) => r.from >= s.from && r.to <= s.to));
-  const cols = first && first >= weeks[0].from && !cut ? make(weeks) : null;
+  const cols = first && first >= weeks[0].from && k.cuts(weeks) ? make(weeks) : null;
   // The same every week is no picture.
   return cols && new Set(cols.map((c) => c.value).filter((v) => v !== null)).size > 1 ? { columns: cols, weekly: true } : {};
 };
@@ -173,7 +192,8 @@ const columns = (k: Kind, pick: (s: Span) => number | null): { columns?: Columns
 /** Nothing yet in this period: the ones before it stay in sight, and nobody
  *  says zero. Null when there is nothing in any of its columns either. */
 const nothingYet = (k: Kind): Made => {
-  const spans = k.columns, all = k.total({ from: spans[0].from, to: k.today }), currency = all.money[0]?.currency;
+  // Only the weeks of this month are drawn: it may have been months ago.
+  const spans = k.period === 'month' ? lastMonths(k.today) : k.columns, all = k.total({ from: spans[0].from, to: k.today }), currency = all.money[0]?.currency;
   const pick = (s: Span): number | null => {
     const t = k.total(s);
     if (!t.facts.length && !t.readings.length) return null;
@@ -185,7 +205,7 @@ const nothingYet = (k: Kind): Made => {
   const cols = columns(k, pick);
   return {
     ...base(k, 'total', all.facts.length + all.readings.length), shape: 'total', none: true, value: 0, unit: currency === undefined ? 'count' : 'money',
-    ...(currency !== undefined ? { currency } : {}), ...(cols.columns ? cols : justBefore ? { before: last.value } : { last }), ...k.row(pick)
+    ...(currency !== undefined ? { currency } : {}), ...cols, ...(cols.columns && k.period !== 'month' ? {} : justBefore ? { before: last.value } : { last }), ...k.row(pick)
   };
 };
 
@@ -472,10 +492,11 @@ export function openFirst(cards: readonly KpiCard[]): KpiCard | undefined {
 function axisOf(i: CountInput): { spans: Column[]; weeks: boolean } {
   const usual = kpiColumns(i.period, i.today, i.yearStarts);
   if (i.period === 'week') return { spans: usual, weeks: true };
-  const weeks = lastWeeks(i.today, WEEKS), totals = i.readings.filter((r) => r.value === undefined);
-  const young = i.facts.every((f) => f.on >= weeks[0].from) && totals.every((r) => weeks.some((s) => r.from >= s.from && r.to <= s.to));
-  if (young && i.facts.length + totals.length > 0) return { spans: weeks, weeks: true };
-  const has = (s: Span): boolean => i.facts.some((f) => inSpan(f.on, s) && f.on <= i.today) || totals.some((r) => r.from >= s.from && r.to <= s.to);
+  const all = i.readings.filter((r) => r.value === undefined), has = (s: Span): boolean => i.facts.some((f) => inSpan(f.on, s) && f.on <= i.today) || all.some((r) => r.from >= s.from && r.to <= s.to);
+  if (i.period === 'month') return { spans: usual.filter(has).length > 1 ? usual : [...monthWeeks(i.today, 1), ...usual], weeks: true };
+  const weeks = lastWeeks(i.today, WEEKS);
+  const young = i.facts.every((f) => f.on >= weeks[0].from) && all.every((r) => weeks.some((s) => r.from >= s.from && r.to <= s.to));
+  if (young && i.facts.length + all.length > 0) return { spans: weeks, weeks: true };
   if (i.period !== 'quarter' || usual.filter(has).length !== 1) return { spans: usual, weeks: false };
   const months = lastMonths(i.today);
   return { spans: months.slice(Math.max(0, months.findIndex(has))), weeks: false };
