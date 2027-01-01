@@ -28,7 +28,7 @@ let joining: Record<string, unknown>[] = [];
 let stop: Record<string, unknown> | null = null;
 const stopHears = new Set<(v: unknown) => void>();
 const base: Record<string, unknown> = {
-  doorState: () => Promise.resolve({ doors: [], joining: [...joining], others: [], elsewhere: [] }),
+  doorState: () => Promise.resolve({ doors: [], joining: [...joining], others: [], elsewhere: [], late: {}, rule: [] }),
   officeBreakView: () => Promise.resolve(stop), onOfficeBreak: (hear: (v: unknown) => void) => { stopHears.add(hear); return () => { stopHears.delete(hear); }; },
   rosterReadSync: none, harnessHomeSync: none, askFileNames: () => Promise.resolve({}),
   hiveTasks: () => Promise.resolve({ tasks: JSON.parse(JSON.stringify(cards)) }),

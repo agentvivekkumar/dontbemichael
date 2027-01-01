@@ -11,7 +11,7 @@ import { ALWAYS_OPEN, CardPart, CardSide, FoldBody, FoldHeader, foldCardClass, f
 import { WideGone, WideSlot, useGoneLine, useKeepWide } from '@/shell/wideCard';
 import { goneReason } from '@/shell/wideCenter';
 import { GrowingTextarea } from './GrowingTextarea';
-import { HoldsLine } from './HoldsLine';
+import { HoldsLine, WarnLine } from './HoldsLine';
 import { blankHeld, heldKinds } from '@shared/outgoingSecrets';
 import { WordsHere } from './DictionaryLookup';
 import { PixelButton } from './PixelButton';
@@ -218,6 +218,7 @@ function ProposalCard({ p, all, refresh, look: lk, hide, fold: f, gone = false }
       <CardPart n={0}>
       {/* What it holds, while the email still holds it: gone once the owner edits it out. */}
       <HoldsLine words="askMe.mailHolds" kinds={group ? p.holds : p.holds?.filter((k) => heldKinds(`${subject}\n${body}`).includes(k))} />
+      {p.filesForOwner && <WarnLine>{t('askMe.mailFileHolds')}</WarnLine>}
       <div style={wide ? metaWide : meta}>
         {/* Addresses isolated, so they read left to right inside an Arabic line. */}
         <div>{t('askMe.mailFrom', { from: isolate(from) })}</div>

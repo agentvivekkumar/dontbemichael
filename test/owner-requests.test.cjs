@@ -157,7 +157,7 @@ test('the Tasks view reads open owner requests from the shared feed and badges t
   const feed = fs.readFileSync(path.resolve(__dirname, '../src/renderer/src/shell/useNeedsYou.ts'), 'utf8');
   assert.match(feed, /window\.cth\.hiveOwnerRequests\?\.\(\)/);
   assert.match(feed, /count: ownerItems\(merged\),/);
-  assert.match(feed, /return f\.tasks\.reduce\(\(n, t\) => n \+ shownQuestions\(t, f\.foundations, now, f\.door\?\.elsewhere\)\.length, 0\) \+ \(f\.door\?\.joining\.length \?\? 0\) \+ f\.requests\.length \+ f\.researchKept\.length \+ \(f\.areaHeld\?\.length \?\? 0\) \+ \(f\.personAsks\?\.length \?\? 0\) \+ f\.offers\.length \+ f\.proposals\.length \+ f\.githubHeld\.length \+ \(f\.memberAsks\?\.length \?\? 0\) \+ f\.calendarHeld\.length;/, 'they wait on Michael, not the owner');
+  assert.match(feed, /return f\.tasks\.reduce\(\(n, t\) => n \+ shownQuestions\(t, f\.foundations, now, f\.door\?\.elsewhere\)\.length, 0\) \+ \(f\.door\?\.joining\.length \?\? 0\) \+ \(f\.door\?\.rule\?\.length \? 1 : 0\) \+ f\.requests\.length \+ f\.researchKept\.length \+ \(f\.areaHeld\?\.length \?\? 0\) \+ \(f\.personAsks\?\.length \?\? 0\) \+ f\.offers\.length \+ f\.proposals\.length \+ f\.githubHeld\.length \+ \(f\.memberAsks\?\.length \?\? 0\) \+ f\.calendarHeld\.length;/, 'they wait on Michael, not the owner');
   const kanban = fs.readFileSync(path.resolve(__dirname, '../src/renderer/src/components/TasksKanban.tsx'), 'utf8');
   assert.match(kanban, /michaelCardState\(r\.createdAt, now, office\.days, office\.work\)/);
   assert.match(kanban, /pack\?\.officeHours\?\.days/);

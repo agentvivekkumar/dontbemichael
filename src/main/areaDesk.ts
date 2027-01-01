@@ -9,6 +9,8 @@
  * him (`onOneJob`). `tick` runs the checks, and `boards` keeps each person's copy
  * of the task board and roster. With nobody but the owner running an area it
  * does nothing and writes nothing.
+ * A card over one department's facts is its own person's to decide (`facts`,
+ * main/doorDesk.ts), once the check has said they may read its words.
  */
 import { createHash, randomBytes } from 'node:crypto';
 import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync } from 'node:fs';

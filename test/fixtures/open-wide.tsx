@@ -57,7 +57,7 @@ const base: Record<string, unknown> = {
   platform: 'darwin', rosterReadSync: () => ({ agents, archived: [], restorable: [], queues: {}, selectedId: 'god' }), harnessHomeSync: () => '/office',
   getConfig: () => quiet(config), updateConfig: () => quiet(config), hiveRegistry: () => quiet({ agents: { god: { name: 'Morgan', isGod: true } } }),
   hiveTasks: () => quiet({ tasks: JSON.parse(JSON.stringify(cards)) }), mailProposals: () => quiet([...mail]), listMailProposals: () => quiet([...mail]),
-  mailProposalState: () => quiet(null), askFileNames: () => quiet({}), doorState: () => quiet({ doors: [], joining: [], others: [], elsewhere: [] }),
+  mailProposalState: () => quiet(null), askFileNames: () => quiet({}), doorState: () => quiet({ doors: [], joining: [], others: [], elsewhere: [], late: {}, rule: [] }),
   pathForFile: () => '',
   onCloseRequested: (cb: () => void) => { closeAsks.add(cb); return () => closeAsks.delete(cb); },
   onClosingTime: (cb: (e: unknown) => void) => { closingEvents.add(cb); return () => closingEvents.delete(cb); },

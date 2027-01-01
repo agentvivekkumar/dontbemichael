@@ -37,7 +37,7 @@ const base: Record<string, unknown> = {
   startClosingTime: () => quiet({ ok: true }),
   homeStatus: () => quiet({ path: '/office', exists: true, hasOffice: !setup, held }),
   hiveRegistry: () => quiet({ agents: {} }), hiveTasks: () => quiet({ tasks: [] }), hiveGodId: () => quiet('god'),
-  doorState: () => quiet({ doors: [], joining: [], others: [], elsewhere: [] }),
+  doorState: () => quiet({ doors: [], joining: [], others: [], elsewhere: [], late: {}, rule: [] }),
   spawnPty: (o: { id: string }) => { spawned.push(o.id); return quiet({ ok: true, cwd: '/office' }); }
 };
 (window as unknown as { cth: unknown }).cth = new Proxy(base, { get: (t, k: string) => (k in t ? t[k] : () => quiet(lists.has(k) ? [] : null)) });

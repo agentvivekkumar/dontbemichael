@@ -215,3 +215,21 @@ test('Michael hears that this yes is enough, and who still comes first', () => {
   assert.match(all, /"forOwner": true/);
   assert.doesNotMatch(D.personAnswered(p).body, /money included/, 'not before the owner said OK');
 });
+
+test('the one time card counts as one thing for the owner, however many people it names', () => {
+  const { ownerItems } = loadTs('src/renderer/src/shell/useNeedsYou.ts');
+  const none = { tasks: [], foundations: null, requests: [], researchKept: [], offers: [], proposals: [], githubHeld: [], calendarHeld: [] };
+  const door = (rule) => ({ joining: [], others: [], elsewhere: [], late: {}, rule });
+  const who = (id) => ({ personId: id, person: id, areas: ['Finance'] });
+  assert.deepEqual([[], [who('a')], [who('a'), who('b')]].map((rule) => ownerItems({ ...none, door: door(rule) })), [0, 1, 1]);
+  assert.equal(ownerItems(none), 0, 'an office without people');
+});
+
+test('a file that may hold a password says so to whoever decides, on both cards', (t) => {
+  const o = office(t);
+  o.mail = [mail('file', 'mia', { filesForOwner: true }), mail('plain', 'mia')];
+  const marked = Object.fromEntries(o.desk.view('p-dana').needs.map((n) => [n.id, n.item.filesForOwner === true]));
+  assert.deepEqual(marked, { file: true, plain: false });
+  const card = fs.readFileSync(path.join(__dirname, '../src/renderer/src/components/MailProposalCards.tsx'), 'utf8');
+  assert.match(card, /p\.filesForOwner && <WarnLine>\{t\('askMe\.mailFileHolds'\)\}/);
+});

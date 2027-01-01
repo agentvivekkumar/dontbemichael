@@ -917,7 +917,7 @@ function mailNeed(p: MailProposal, address: string): OfficeNeed {
       ...(p.approved ? { approved: { subject: p.approved.subject, body: p.approved.body } } : {}),
       ...(p.files ? { files: { key: '', items: p.files.items.map((f) => ({ name: f.name, size: f.size, kind: f.kind, sha256: '', from: last(f.from) })) } } : {}),
       ...(isGroup(p) ? { people: p.people, removedBefore: p.removedBefore } : {}), ...(answers ? { answers: { mailbox: '', messageId: '', label: line(answers, 300) } } : {}),
-      ...(p.holds?.length ? { holds: p.holds } : {}), ...(p.forward ? { forward: passedRefFor(p, 0) } : {}),
+      ...(p.holds?.length ? { holds: p.holds } : {}), ...(p.filesForOwner ? { filesForOwner: true } : {}), ...(p.forward ? { forward: passedRefFor(p, 0) } : {}),
       ...(p.attachFrom?.length ? { attachFrom: p.attachFrom.map((_, i) => passedRefFor(p, i + (p.forward ? 1 : 0))) } : {}),
       leftOut: p.leftOut, promises: p.promises, offersTimes: p.offersTimes, parts: p.parts, partsUnchecked: p.partsUnchecked,
       ...(isWhatsApp(p) ? { channel: 'whatsapp', contact: p.contact, why: p.why, lastInboundAt: p.lastInboundAt } : {})

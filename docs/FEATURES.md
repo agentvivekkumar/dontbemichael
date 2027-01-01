@@ -449,10 +449,15 @@ moving, and brings you only the decisions that need you.
   may not see is not there at all.
 - Still one office, one team and one Michael, on your computer. It checks every request, and it has to
   be on with the app open.
-- Cards from the agents a person runs wait for them, and you see one line that says how many. Money,
-  anything suspicious, hiring and commands outside an agent's limits stay yours. Decisions lists who
-  decided what.
-- What passes between two people's areas is checked first, and what one may not share waits for you.
+- Cards from the agents a person runs wait for them, and you see one line that says how many. They
+  decide everything in their department, money and suspicious requests included. Payments and changed
+  bank details go to whoever runs the agent that handles payments. A card nobody answers for two days
+  shows on your list too, and the first answer counts.
+- Hiring, who has access, company rules and answers, standing approvals and commands outside an
+  agent's limits stay yours. A rule you wrote, such as "nothing over $500 without me", comes first.
+  Decisions lists who decided what.
+- What passes between two people's areas is checked first. What one may not share waits for the
+  person whose facts they are, or for you when it holds several areas' facts.
 - They connect on the office's own network. From outside only if you allow that person, through a
   relay that passes on encrypted data it can't read. Sign out ends their access at once.
 - The office needs a Mac, or a Linux computer with bubblewrap and socat; people can join from Windows
@@ -636,6 +641,9 @@ moving, and brings you only the decisions that need you.
   whole company is on one screen. Members send the app small dated facts, the app does every sum, and "Update
   the KPIs" in Schedules checks them once a week. A lesson and a tip come from the office's own facts.
 - An employee sees the KPIs of the areas they run or can view. Both apps need 0.7.9 for it.
+- A department with its own person decides for itself, money and suspicious requests included. An office that
+  already has people is asked once. After two days without an answer, the owner sees the card too.
+- The person who runs a department reads the emails a card passes on, and the warnings, before they decide.
 - A member with several jobs is asked the company foundations questions of each.
 - The box for new offices in the EU, the UK, Norway, Iceland and Liechtenstein says in one line that we may
   use the details and show the business on our site, so nobody is asked a second time.

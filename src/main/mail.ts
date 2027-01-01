@@ -2420,7 +2420,7 @@ function goesOutside(cfg: MailAccessConfig, line: string): boolean {
   return !found.length || (line.match(/@/g) ?? []).length !== found.length || outsideGuests(cfg, found).length > 0;
 }
 
-/** Whether a file that goes with an email holds what only the owner lets out
+/** Whether a file that goes with an email holds what only a person lets out
  *  (outgoingSecrets.ts), or is a document that can't be read to know. A photo
  *  is not read. */
 async function filesForOwner(files: OutgoingFile[], docText: MailRequestDeps['fileText']): Promise<boolean> {

@@ -156,6 +156,7 @@
     "mailFrom": "From: {{from}}",
     "mailTo": "To: {{to}}",
     "mailHolds": "This email holds {{what}}, so it goes out only if you approve it.",
+    "mailFileHolds": "An attached file may hold a password, card number or ID. Check it before you approve.",
     "holds": {
       "secrets": "a password or key",
       "card": "a card number",
@@ -320,8 +321,8 @@
     "others_one": "{{count}} waiting for {{person}}, {{areas}}",
     "others_other": "{{count}} waiting for {{person}}, {{areas}}",
     "alsoWaiting": "Also waiting for {{person}}",
-    "ruleTitle": "Each department's person now decides",
-    "ruleLine": "{{person}} decides everything in {{areas}}, money included.",
+    "ruleTitle": "Who decides in each department",
+    "ruleLine": "From now on {{person}} decides everything in {{areas}}, money included.",
     "ruleStays": "Hiring, who has access and company rules stay with you.",
     "ruleOk": "OK",
     "ruleChange": "Change who runs what",

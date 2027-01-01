@@ -16,6 +16,11 @@ Don't Be Michael keeps its own version line, starting at 0.0.1.
 - **The people you work with see the KPIs of their own areas,** the ones they run and the ones they can view, money included. Both their app and the office's app need 0.7.9 for it; with 0.7.8 on one side, everything else keeps working.
 
 ### Changed
+- **A department with its own person decides for itself, money included.** Until now every card about money, and every one that looked suspicious, came to you, even when someone else runs Finance. Now it goes to the person who runs that department: invoices, refunds, spending, scam warnings, emails that hold a password or pass on another email, GitHub warnings, and whether their department's facts go to another. A question about a payment or changed bank details goes to whoever runs the agent that handles payments. One person's yes is enough, and Decisions lists it with their name.
+- **What stays with you:** hiring, who has access, company rules and answers, standing approvals, and commands outside an agent's own limits. A rule you wrote, such as "nothing over $500 without me", comes first. An office with only an owner works as before.
+- **If people already joined your office, you're asked once** on Needs you, and nothing changes for them until you press OK. Their app needs 0.7.9 to decide on emails that pass on another email and on their department's facts; until then those come to you.
+- **An email card warns when an attached file may hold a password, card number or ID,** or can't be read to know.
+- **A card nobody answers for two days shows on your list too,** with who it waits for. The first answer counts.
 - **Several jobs in one team member count as several.** The app reads the whole job, so "Sales and Marketing" is asked the company foundations questions of both, not only of Sales.
 - **The box for new offices in Europe is shorter and covers everything.** One tick lets us use your business details and show your business, and any testimonial you give us, on our website. We never sell them, and you can stop in Settings. If you ticked it before, we still ask you before we list you.
 

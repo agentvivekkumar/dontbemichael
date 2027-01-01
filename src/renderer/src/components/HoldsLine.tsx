@@ -7,5 +7,10 @@ export function HoldsLine({ words, kinds }: { words: 'askMe.mailHolds' | 'calend
   const { t, i18n } = useTranslation();
   if (!kinds?.length) return null;
   const what = new Intl.ListFormat(i18n.language || 'en', { type: 'conjunction' }).format(kinds.map((k) => t(`askMe.holds.${k}`)));
-  return <div role="note" data-holds style={{ fontSize: 12, lineHeight: '17px', color: 'var(--cth-coral-text)' }}>⚠ {t(words, { what })}</div>;
+  return <WarnLine>{t(words, { what })}</WarnLine>;
+}
+
+/** One line of warning on a card, for whoever decides it. */
+export function WarnLine({ children }: { children: string }): JSX.Element {
+  return <div role="note" data-holds style={{ fontSize: 12, lineHeight: '17px', color: 'var(--cth-coral-text)' }}>⚠ {children}</div>;
 }
