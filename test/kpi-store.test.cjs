@@ -385,6 +385,16 @@ test('a fact sent through the hive reaches the writer, never the mail, and only 
   assert.equal(total(kpis.page(null, 'quarter')).value, 100, 'Research sends none');
 });
 
+test('last year can be compared in December too', (t) => {
+  const { kpis, s } = setup(t);
+  kpis.handle('ada', { facts: [sale('old', { on: '2025-01-03', amount: 5 }), sale('mid', { on: '2025-06-03', amount: 6 }), sale('last', { on: '2026-05-03', amount: 20 })] });
+  s.now = new Date(2027, 11, 31, 10).getTime();
+  const p = kpis.page('ada', 'last-year');
+  assert.deepEqual([p.last, p.span.from, total(p).value, total(p).before], [true, '2026-01-01', 20, 11]);
+  assert.equal(total(kpis.page('ada', 'year')), undefined, 'nothing in any of this year\'s bars');
+  assert.equal(kpis.page('ada', 'last-month').last, true);
+});
+
 test('a department page is its members together, their other work included, and never more than the viewer may see', (t) => {
   const { kpis, s } = setup(t);
   s.team = { ada: ['sales', 'marketing'], ben: ['finance'], cat: ['sales'], god: [] };

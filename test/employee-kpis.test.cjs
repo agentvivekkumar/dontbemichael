@@ -19,6 +19,8 @@ test('the job decides whose numbers someone sees: areas they run or can view', a
   assert.equal(viewer.id, 'p-dana');
   assert.deepEqual(['mia', 'sol', 'wes', 'ty', 'god', 'nobody'].filter(viewer.keeper), ['mia', 'sol']);
   assert.deepEqual(['a-mkt', 'a-sales', 'a-web', 'a-tech'].filter(viewer.area), ['a-mkt', 'a-sales']);
+  await o.as('dana', 'kpis', { who: ['sol', 'wes'], period: 'last-quarter' });
+  assert.equal(o.kpiAsked.period, 'last-quarter', 'the period before is theirs to pick too'); assert.equal(o.kpiAsked.viewer.keeper('wes'), false, 'and opens nothing more');
   assert.equal((await o.as('dana', 'kpis', { period: 'nonsense' })).kpis.readOnly, undefined, 'runs one of them');
   assert.equal(o.kpiAsked.who, null); assert.equal(o.kpiAsked.period, 'quarter');
   assert.equal((await o.as('al', 'kpis', {})).kpis.readOnly, true, 'Al runs nothing');

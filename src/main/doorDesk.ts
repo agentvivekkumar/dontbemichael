@@ -42,7 +42,7 @@ import { ownerOf, type ScheduledMission } from '../shared/missions';
 import { pulseFor } from '../shared/pulseForPerson';
 import type { PulseView } from '../shared/pulseView';
 import type { KpiPage } from '../shared/kpiCount';
-import { isKpiPeriod } from '../shared/kpiPeriods';
+import { isKpiPick } from '../shared/kpiPeriods';
 import type { Kpis, Viewer } from './kpis';
 import { isPeriod, type Period } from '../shared/teamPerformance';
 import type { DeskAgent } from './areaDesk';
@@ -596,7 +596,7 @@ export class DoorDesk {
     return { id: personId, keeper: (id) => personMay(org, personId, 'seeKpis', id), area: (id) => [...areasRunBy(org, personId), ...areasViewedBy(org, personId)].some((a) => a.id === id) };
   }
   private kpis(org: OfficePeople, personId: string, who: string[] | null, period: unknown): KpiPage {
-    const page = this.deps.kpis.page(who, isKpiPeriod(period) ? period : 'quarter', this.viewer(org, personId));
+    const page = this.deps.kpis.page(who, isKpiPick(period) ? period : 'quarter', this.viewer(org, personId));
     const runs = areasRunBy(org, personId).some((a) => (who ? who.some((id) => a.members.includes(id)) : true));
     return runs ? page : { ...page, readOnly: true };
   }

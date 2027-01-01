@@ -3,9 +3,10 @@
  * numbers the app counted put in, so no agent words a headline. Pure.
  */
 import type { TFunction } from 'i18next';
-import type { KpiCard, KpiNeed, KpiShape, KpiSources, Money } from '@shared/kpiCount';
+import type { KpiCard, KpiNeed, KpiPage, KpiShape, KpiSources, Money } from '@shared/kpiCount';
 import { isKnownKind } from '@shared/kpiFacts';
-import type { Column, KpiPeriod, Span } from '@shared/kpiPeriods';
+import { monthSpan } from '@shared/kpiPeriods';
+import type { Column, KpiPick, Span } from '@shared/kpiPeriods';
 
 export interface Words {
   money: (m: Money) => string;
@@ -19,6 +20,8 @@ export interface Words {
   quarterMonths: (c: Span, name: string) => string;
   /** "Dec 1 to Dec 6", or one day alone. */
   spanOf: (c: Span) => string;
+  /** "Oct 1 to Dec 31, 2026": which days a last period was. */
+  days: (c: Span) => string;
   list: (names: string[]) => string;
   kind: (kind: string) => string;
 }
@@ -45,6 +48,7 @@ export function kpiWords(t: TFunction, lang: string): Words {
     month: (d) => month.format(at(d)),
     quarter: (c, last) => (c.quarter! > last.quarter! ? t('kpis.quarterOf', { n: c.quarter, year: at(c.from).getUTCFullYear() }) : t('kpis.quarter', { n: c.quarter })),
     spanOf: (c) => (c.from === c.to ? short.format(at(c.from)) : t('kpis.fromTo', { from: short.format(at(c.from)), to: short.format(at(c.to)) })),
+    days: (c) => t('kpis.fromTo', { from: (c.from.slice(0, 4) === c.to.slice(0, 4) ? short : long).format(at(c.from)), to: long.format(at(c.to)) }),
     quarterMonths: (c, name) => t('kpis.quarterMonths', { name, from: month.format(at(c.from)), to: month.format(at(c.to)) }),
     list: (names) => { try { return new Intl.ListFormat(lang, { type: 'conjunction' }).format(names); } catch { return names.join(', '); } },
     kind: (kind) => (isKnownKind(kind) ? t(`kpis.kind.${kind}`) : kind.charAt(0).toLocaleUpperCase(lang) + kind.slice(1))
@@ -83,11 +87,11 @@ const several = (c: KpiCard): boolean => {
 export const capital = (s: string, lang = 'en'): string => (/^\p{Ll}[^\s\p{Lu}.@]*(?:[\s:,]|$)/u.test(s) ? s.charAt(0).toLocaleUpperCase(lang) + s.slice(1) : s);
 
 /** A card's title: it starts with a capital, also with a member's word first. */
-export function headline(c: KpiCard, t: TFunction, w: Words, period: KpiPeriod, lang = 'en'): string {
+export function headline(c: KpiCard, t: TFunction, w: Words, period: KpiPick, lang = 'en'): string {
   return capital(sentence(c, t, w, period), lang);
 }
 
-function sentence(c: KpiCard, t: TFunction, w: Words, period: KpiPeriod): string {
+function sentence(c: KpiCard, t: TFunction, w: Words, period: KpiPick): string {
   const many = !isKnownKind(c.kind) && several(c);
   const kind = w.kind(many ? manyOf(c.kind) : c.kind);
   switch (c.shape) {
@@ -119,6 +123,18 @@ function sentence(c: KpiCard, t: TFunction, w: Words, period: KpiPeriod): string
     case 'away': { const now = c.rows.filter((r) => r.late).length; return now ? t('kpis.head.away', { count: now }) : t('kpis.head.awaySoon', { count: c.rows.length }); }
     case 'again': return head(t, 'again', c.kind, { count: c.rows.length, kind });
   }
+}
+
+export const pickOf = (p: Pick<KpiPage, 'period' | 'last'>): KpiPick => (p.last ? `last-${p.period}` : p.period);
+
+/** A total read before its days were over is not whole. One that reaches the end
+ *  of the period says when it was read; others say which part it is. */
+export function earlyLine(c: KpiCard, page: Pick<KpiPage, 'span'>, t: TFunction, w: Words): string {
+  const e = c.shape === 'total' ? c.early ?? [] : [];
+  if (!e.length) return '';
+  if (e.length === 1 && e[0].to >= page.span.to) return t('kpis.readOn', { day: w.day(e[0].read) });
+  const whole = (s: Span): boolean => s.from.endsWith('-01') && s.to === monthSpan(s.from).to;
+  return t('kpis.notWhole', { names: w.list(e.map((s) => (whole(s) ? w.month(s.from) : w.spanOf(s)))) });
 }
 
 /** Beside what is open on the company page: the one to look at first. */

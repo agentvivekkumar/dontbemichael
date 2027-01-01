@@ -9,7 +9,7 @@ import type { CheckedList } from '../shared/checkedRecord';
 import type { OrganizedList } from '../shared/organizedRecord';
 import type { PulseView } from '../shared/pulseView';
 import type { KpiPage } from '../shared/kpiCount';
-import type { KpiPeriod } from '../shared/kpiPeriods';
+import type { KpiPick } from '../shared/kpiPeriods';
 import type { CaseDraftResult, CaseInput, CaseOpen, CasePrep, CaseSaveResult, CaseSendOutcome } from '../shared/caseStudy';
 import type { FoundationsView } from '../shared/foundations';
 import type { OntologyView } from '../shared/ontology';
@@ -1474,7 +1474,7 @@ const api = {
 
   // ─── KPIs (docs/designs/role-kpis.md) ──────────────────────────────────────
   /** One member's page; null is the whole company. */
-  kpiPage: (who: string[] | null, period: KpiPeriod): Promise<KpiPage> => ipcRenderer.invoke('kpis:page', who, period),
+  kpiPage: (who: string[] | null, period: KpiPick): Promise<KpiPage> => ipcRenderer.invoke('kpis:page', who, period),
   kpiHide: (id: string, hidden: boolean): Promise<void> => ipcRenderer.invoke('kpis:hide', id, hidden),
   /** Asks the members that keep these numbers to look again; how many were asked. */
   kpiUpdate: (who: string[] | null): Promise<number> => ipcRenderer.invoke('kpis:update', who),

@@ -6,7 +6,14 @@
  */
 export const KPI_PERIODS = ['week', 'month', 'quarter', 'year'] as const;
 export type KpiPeriod = (typeof KPI_PERIODS)[number];
-export const isKpiPeriod = (v: unknown): v is KpiPeriod => (KPI_PERIODS as readonly unknown[]).includes(v);
+/** What the owner picks: one of these, or the one before it (owner, 2027-01-01). */
+export type KpiPick = KpiPeriod | `last-${KpiPeriod}`;
+export const KPI_LAST = KPI_PERIODS.map((p) => `last-${p}` as const);
+export const isKpiPick = (v: unknown): v is KpiPick => ([...KPI_PERIODS, ...KPI_LAST] as unknown[]).includes(v);
+export const readPick = (pick: KpiPick): { period: KpiPeriod; last: boolean } => {
+  const last = pick.startsWith('last-');
+  return { period: (last ? pick.slice(5) : pick) as KpiPeriod, last };
+};
 
 export interface Span { from: string; to: string }
 

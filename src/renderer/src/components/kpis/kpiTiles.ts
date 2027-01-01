@@ -30,6 +30,10 @@ export const isTall = (c: KpiCard): boolean => ('columns' in c && !!c.columns) |
 export const isSentence = (c: KpiCard): boolean => c.shape === 'time' || c.shape === 'latest';
 const rowsOf = (c: KpiCard): number => (c.shape === 'top' ? c.parts.length + 2 : c.shape === 'mood' ? c.rows.length + 2 : c.shape === 'outcome' ? 2 : 'rows' in c && Array.isArray(c.rows) ? c.rows.length : 0);
 
+/** A last period's own cards, and those about today: they stand apart, or what
+ *  waits now would pass for what waited then. Nothing is left out. */
+export const apartNow = (cards: readonly KpiCard[]): { own: KpiCard[]; now: KpiCard[] } => ({ own: cards.filter((c) => !c.now), now: cards.filter((c) => c.now) });
+
 /** What stands in one place: a card, what was learned, or the sentences. */
 export type Item = { is: 'card'; card: KpiCard; lead?: boolean } | { is: 'learned' } | { is: 'know' };
 export type Tile = { is: 'cell'; span: number; items: Item[] } | { is: 'tips' };

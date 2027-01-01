@@ -28,7 +28,7 @@ import { attachmentKind } from '../shared/attachmentKind';
 import { Foundations, publishCopy } from './foundations';
 import { Ontology, publishOntologyCopy } from './ontology';
 import { Kpis } from './kpis';
-import { isKpiPeriod } from '../shared/kpiPeriods';
+import { isKpiPick } from '../shared/kpiPeriods';
 import { handbookHtml, readHandbook } from '../shared/ontologyPlain';
 import { KnowledgeEdits } from './knowledgeEdits';
 import { FOUNDATION_JOBS, FOUNDATION_QUESTIONS, holdsSystem, isFoundationId, jobsAsking, knowledgeNoticeDue, michaelFoundations, namedFolders, readFoldersFor, sectionFor, settledAnswers, type FoundationId, type FoundationJob } from '../shared/foundations';
@@ -8252,7 +8252,7 @@ ipcMain.handle('pulse:snapshot', (_evt, period: unknown, compare: unknown) => pu
 // ─── IPC: KPIs (docs/designs/role-kpis.md) ───────────────────────────────────
 /** The members a KPIs page is about; null is the whole company. */
 const kpiWho = (v: unknown): string[] | null => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : null);
-ipcMain.handle('kpis:page', (_evt, who: unknown, period: unknown) => kpis.page(kpiWho(who), isKpiPeriod(period) ? period : 'quarter'));
+ipcMain.handle('kpis:page', (_evt, who: unknown, period: unknown) => kpis.page(kpiWho(who), isKpiPick(period) ? period : 'quarter'));
 ipcMain.handle('kpis:hide', (evt, id: unknown, hidden: unknown) => { if (fromAppPage(evt) && typeof id === 'string') kpis.hide(id, hidden === true); });
 ipcMain.handle('kpis:update', (evt, who: unknown) => (fromAppPage(evt) ? kpis.update(kpiWho(who) ?? kpis.keepers().map((k) => k.id)) : 0));
 ipcMain.handle('pulse:apply', (_evt, id: unknown, expected: unknown) => (typeof id === 'string' ? pulse.apply(id, expected) : { ok: false, error: 'stale' }));

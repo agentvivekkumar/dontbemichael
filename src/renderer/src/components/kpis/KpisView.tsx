@@ -6,8 +6,8 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { KpiPage, KpiSection, StoredNote } from '@shared/kpiCount';
-import { KPI_PERIODS, isKpiPeriod, type KpiPeriod } from '@shared/kpiPeriods';
+import type { KpiCard, KpiPage, KpiSection, StoredNote } from '@shared/kpiCount';
+import { KPI_LAST, KPI_PERIODS, isKpiPick, type KpiPick } from '@shared/kpiPeriods';
 import { dayKey } from '@shared/teamPerformance';
 import { useStore } from '@/store/store';
 import { useAppTheme } from '@/design/theme';
@@ -20,7 +20,7 @@ import { InfoTip } from '../InfoTip';
 import { PixelButton } from '../PixelButton';
 import { KpiBoard } from './KpiBoard';
 import { KnowTile, KpiTile } from './KpiCards';
-import { byDepartment, homeOf, isSentence, ownFirst, tilesOf } from './kpiTiles';
+import { apartNow, byDepartment, homeOf, isSentence, ownFirst, tilesOf } from './kpiTiles';
 import { kpiWords, needLine, shortName, sourceLine, type Words } from './kpiWords';
 
 const LS_DEPT = 'cth.kpiDept';
@@ -46,13 +46,12 @@ function Tip({ note, w }: { note: StoredNote; w: Words }) {
 function Section({ s, page, w, dark, name, onHide }: { s: KpiSection; page: KpiPage; w: Words; dark: boolean; /** Its heading; none where the picked department already says it. */ name?: ReactNode; onHide: (id: string) => void }) {
   const { t } = useTranslation();
   const f = family(s.work, dark);
-  return (
-    <section aria-label={t(`studio.dept.${s.work}`)} style={{ '--k': f.acc, '--km': f.m, '--kw': f.wash } as CSSProperties}>
-      {name}
+  const { own, now } = apartNow(s.cards);
+  const tiles = (cards: KpiCard[], notes: boolean): ReactNode => (
       <div className="cth-kpi-grid">
-        {tilesOf(s.cards, s.learned.length).map((x, i) => x.is === 'tips' ? s.tips.map((n) => <Tip key={n.id} note={n} w={w} />) : <div key={i} className={`cth-kpi-cell${x.span === 12 ? ' cth-kpi-cell-wide' : ''}`} style={{ '--span': x.span } as CSSProperties}>{x.items.map((y) => {
-          if (y.is === 'card') return <KpiTile key={y.card.id} card={y.card} period={page.period} w={w} lead={y.lead} onHide={onHide} />;
-          if (y.is === 'know') return <KnowTile key="know" cards={s.cards.filter(isSentence)} period={page.period} w={w} onHide={onHide} />;
+        {tilesOf(cards, notes ? s.learned.length : 0).map((x, i) => x.is === 'tips' ? notes && s.tips.map((n) => <Tip key={n.id} note={n} w={w} />) : <div key={i} className={`cth-kpi-cell${x.span === 12 ? ' cth-kpi-cell-wide' : ''}`} style={{ '--span': x.span } as CSSProperties}>{x.items.map((y) => {
+          if (y.is === 'card') return <KpiTile key={y.card.id} card={y.card} page={page} w={w} lead={y.lead} onHide={onHide} />;
+          if (y.is === 'know') return <KnowTile key="know" cards={cards.filter(isSentence)} page={page} w={w} onHide={onHide} />;
           return (
             <article key="learned" className="cth-kpi-card">
               <h3>{t('kpis.learned')}</h3>
@@ -67,6 +66,15 @@ function Section({ s, page, w, dark, name, onHide }: { s: KpiSection; page: KpiP
           );
         })}</div>)}
       </div>
+  );
+  return (
+    <section aria-label={t(`studio.dept.${s.work}`)} style={{ '--k': f.acc, '--km': f.m, '--kw': f.wash } as CSSProperties}>
+      {name}
+      {!page.last ? tiles(s.cards, true) : <>
+        {own.length ? tiles(own, false) : <p className="cth-kpi-nothing">{t('kpis.nothingThen')}</p>}
+        {now.length > 0 && <h3 className="cth-kpi-now">{t('kpis.now')}</h3>}
+        {(now.length > 0 || s.learned.length > 0 || s.tips.length > 0) && tiles(now, true)}
+      </>}
     </section>
   );
 }
@@ -88,7 +96,7 @@ export function KpisView() {
   const who = one ? one.id : dept ? dept.members.map((a) => a.id).join() : null;
   const pickDept = (d: string | null): void => { setPickedDept(d); save(LS_DEPT, d ?? ''); setPicked(null); save(LS_WHO, ''); };
   const pickOne = (id: string | null): void => { setPicked(id); save(LS_WHO, id ?? ''); };
-  const [period, setPeriod] = useState<KpiPeriod>(() => { const v = saved(LS_PERIOD); return isKpiPeriod(v) ? v : 'quarter'; });
+  const [period, setPeriod] = useState<KpiPick>(() => { const v = saved(LS_PERIOD); return isKpiPick(v) ? v : 'quarter'; });
   const [got, setGot] = useState<{ key: string; page: KpiPage } | null>(null);
   const [failed, setFailed] = useState(false);
   const [notice, setNotice] = useState('');
@@ -159,11 +167,12 @@ export function KpisView() {
       <div className="cth-kpi-head">
         <h1>{t('floorView.kpis')}</h1>
         <span className="cth-kpi-period">
-          <select aria-label={t('kpis.period')} value={period} onChange={(e) => { if (isKpiPeriod(e.target.value)) { setPeriod(e.target.value); save(LS_PERIOD, e.target.value); } }}>
-            {KPI_PERIODS.map((p) => <option key={p} value={p}>{t(`kpis.periods.${p}`)}</option>)}
+          <select aria-label={t('kpis.period')} value={period} onChange={(e) => { if (isKpiPick(e.target.value)) { setPeriod(e.target.value); save(LS_PERIOD, e.target.value); } }}>
+            {[KPI_PERIODS, KPI_LAST].map((group, i) => <optgroup key={i} label={t(i ? 'kpis.pickLast' : 'kpis.pickThis')}>{group.map((p) => <option key={p} value={p}>{t(`kpis.periods.${p}`)}</option>)}</optgroup>)}
           </select>
           <svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M2.5 4.5 6 8l3.5-3.5" /></svg>
         </span>
+        {page?.last && <span className="cth-kpi-days">{w.days(page.span)}</span>}
         {page && <div className="cth-kpi-state">
           <span role="status">{notice}</span>
           {late.length > 0 && !nothing && <span dir="auto" className="cth-kpi-wait">{late.length > 2 ? t('kpis.collectingCount', { count: late.length }) : t('kpis.collectingFrom', { names: w.list(late) })}<InfoTip text={t('kpis.collectingTip')} align="end" /></span>}

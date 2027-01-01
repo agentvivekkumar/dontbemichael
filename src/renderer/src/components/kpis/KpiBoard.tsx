@@ -8,7 +8,7 @@ import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { KpiCard, KpiPage, KpiSection } from '@shared/kpiCount';
 import { family } from '@/scene/studio/theme';
-import { firstOpen, headline, type Words } from './kpiWords';
+import { earlyLine, firstOpen, headline, pickOf, type Words } from './kpiWords';
 
 /** The number a row leads with; null for a card that is only a sentence. */
 function numberOf(c: KpiCard, w: Words): string | null {
@@ -22,6 +22,7 @@ function numberOf(c: KpiCard, w: Words): string | null {
 
 export function KpiBoard({ rows, page, w, dark, onOpen }: { rows: KpiSection[]; page: KpiPage; w: Words; dark: boolean; onOpen: (s: KpiSection) => void }) {
   const { t } = useTranslation();
+  const pick = pickOf(page), empty = t(page.last ? 'kpis.nothingRecorded' : 'kpis.nothingYet');
   const axis = page.axis ?? { spans: [], weeks: false };
   const name = (i: number): string => (axis.spans[i].quarter ? w.quarter(axis.spans[i], axis.spans[axis.spans.length - 1]) : axis.weeks ? w.day(axis.spans[i].from) : w.month(axis.spans[i].from));
   // One column has nothing to be taller than.
@@ -35,8 +36,8 @@ export function KpiBoard({ rows, page, w, dark, onOpen }: { rows: KpiSection[]; 
       </div>
       {rows.map((s) => {
         const f = family(s.work, dark), { main, open, cols } = s.row!;
-        const number = main ? numberOf(main, w) : null, title = main ? headline(main, t, w, page.period) : '';
-        const waits = open ? headline(open, t, w, page.period) : '', first = open ? firstOpen(open, t, w) : '';
+        const number = main ? numberOf(main, w) : null, title = main ? headline(main, t, w, pick) : '', early = main ? earlyLine(main, page, t, w) : '';
+        const waits = open ? headline(open, t, w, pick) : '', first = open ? firstOpen(open, t, w) : '';
         const money = main?.shape === 'total' && main.unit === 'money' ? main.currency ?? '' : null;
         const say = (v: number): string => (money === null ? w.number(v) : w.money({ amount: v, currency: money }));
         const max = Math.max(0, ...cols.map((v) => v ?? 0)), none = main?.shape === 'total' && !!main.none;
@@ -45,9 +46,9 @@ export function KpiBoard({ rows, page, w, dark, onOpen }: { rows: KpiSection[]; 
         const dept = t(`studio.dept.${s.work}`);
         return (
           <button key={s.work} type="button" className="cth-kpi-line cth-kpi-dept" onClick={() => onOpen(s)} style={{ '--k': f.acc, '--km': f.m, '--kw': f.wash } as CSSProperties}
-            aria-label={[dept, none ? `${title}: ${t('kpis.nothingYet')}` : [number, title].filter(Boolean).join(' '), waits, first, t('kpis.row.open', { name: dept })].filter(Boolean).join('. ')}>
+            aria-label={[dept, none ? `${title}: ${empty}` : [number, title].filter(Boolean).join(' '), early, waits, first, t('kpis.row.open', { name: dept })].filter(Boolean).join('. ')}>
             <span className="cth-kpi-dept-name"><i aria-hidden />{dept}</span>
-            <span dir="auto" className="cth-kpi-dept-main">{none ? <b className="cth-kpi-none">{t('kpis.nothingYet')}</b> : number !== null && <b>{number}</b>}<span className={number === null && !none ? 'cth-kpi-says' : undefined}>{title}</span></span>
+            <span dir="auto" className="cth-kpi-dept-main">{none ? <b className="cth-kpi-none">{empty}</b> : number !== null && <b>{number}</b>}<span className={number === null && !none ? 'cth-kpi-says' : undefined}>{title}</span>{early && <span>{early}</span>}</span>
             {drawn && (
               <span className="cth-kpi-dept-cols">
                 {cols.map((v, i) => <span key={axis.spans[i].from} {...(v === null ? {} : { 'data-kpi-tip': `${axis.spans[i].quarter ? w.quarterMonths(axis.spans[i], name(i)) : page.period === 'month' ? w.spanOf(axis.spans[i]) : axis.weeks ? t('kpis.weekOf', { day: name(i) }) : name(i)}: ${say(v)}` })}>

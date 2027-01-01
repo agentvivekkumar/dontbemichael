@@ -14,7 +14,7 @@ import { randomBytes } from 'node:crypto';
 import type Database from 'better-sqlite3';
 import { FACTS_MAX, isKnownKind, KNOWN_KINDS, NO_ROW_KINDS, kindName, kindStem, nameKey, readFact, readNote, readReading, readWatch, wholeWords, type Fact, type Part, type Reading, type Sender, type Work } from '../shared/kpiFacts';
 import { countPage, LEARNED_DAYS, type KpiPage, type StoredFact, type StoredNote, type StoredReading } from '../shared/kpiCount';
-import { addDays, monthWeeks, type KpiPeriod, type Span } from '../shared/kpiPeriods';
+import { addDays, monthWeeks, readPick, type KpiPick, type Span } from '../shared/kpiPeriods';
 import { dayKey } from '../shared/teamPerformance';
 import { KPI_FORMAT, lookAgainNote, watchNote, weeklyNote } from '../shared/kpiRules';
 
@@ -42,6 +42,8 @@ const ASKS_MAX = 3;
 const UPDATE_GAP_MS = 10 * 60_000;
 /** Older days are only read for what is still going on. */
 const YEARS_DAYS = 800;
+/** In December, the year before last year began this long ago. */
+const LAST_YEARS_DAYS = 1130;
 /** Things that are one of a kind on a day: sent again word for word under a new
  *  id, it is the same one. */
 const ONCE_KINDS = new Set(['post', 'draft', 'project', 'job application', 'improvement', 'security risk', 'problem', 'mistake', 'quality check', 'safety check', 'access review', 'backup test']);
@@ -338,7 +340,7 @@ export class Kpis {
 
   /** The page of these members together (one, or all of a department), or
    *  everything this viewer may see (`who` null). */
-  page(who: string | readonly string[] | null, period: KpiPeriod, viewer: Viewer | null = null): KpiPage {
+  page(who: string | readonly string[] | null, period: KpiPick, viewer: Viewer | null = null): KpiPage {
     const o = this.at(), today = this.today(), god = this.d.godId();
     const settings = this.d.settings();
     const named = who === null ? [] : [...new Set(typeof who === 'string' ? [who] : who)];
@@ -359,7 +361,7 @@ export class Kpis {
     const onPage = (keeper: string, work: Work): boolean => whole || group.some((id) => onPageOf(id, keeper, work));
     const may = (r: { keeper: string; area: string | null; work: string }): boolean => mayKeep(r.keeper, r.area) && onPage(r.keeper, r.work as Work);
     if (!o || (!whole && !group.length)) return countPage({ facts: [], readings: [], period, today });
-    const since = addDays(today, -YEARS_DAYS);
+    const since = addDays(today, -(readPick(period).last ? LAST_YEARS_DAYS : YEARS_DAYS));
     const facts = (o.db.prepare(`SELECT * FROM kpi_facts WHERE office = ? AND (day >= ? OR state = 'open' OR ended >= ? OR kind IN ('plan', 'customer', 'two step login', 'computer up to date', 'backup test', 'contact')) AND (held IS NULL OR at < ?)`)
       .all(o.office, since, since, this.now() - HELD_MS) as FactRow[]).filter(may);
     const readings = (o.db.prepare('SELECT * FROM kpi_readings WHERE office = ? AND to_day >= ?').all(o.office, since) as ReadingRow[]).filter(may);

@@ -3186,13 +3186,23 @@
       "week": "This week",
       "month": "This month",
       "quarter": "This quarter",
-      "year": "This year"
+      "year": "This year",
+      "last-week": "Last week",
+      "last-month": "Last month",
+      "last-quarter": "Last quarter",
+      "last-year": "Last year"
     },
+    "pickThis": "Current",
+    "pickLast": "Previous",
     "before": {
       "week": "Last week",
       "month": "Last month",
       "quarter": "Last quarter",
-      "year": "Last year"
+      "year": "Last year",
+      "last-week": "The week before",
+      "last-month": "The month before",
+      "last-quarter": "The quarter before",
+      "last-year": "The year before"
     },
     "updated": "Last updated {{day}}",
     "updatedToday": "Last updated today",
@@ -3204,7 +3214,7 @@
     "empty": "No numbers yet. Tell {{god}} about a sale, a payment or a new customer, and it shows here.",
     "emptyView": "No numbers yet. They show here as the work is recorded.",
     "emptyMember": "No numbers from {{name}} yet. They show here once {{name}} records something that can be counted.",
-    "emptyPeriod": "Nothing recorded in this period. Pick a longer one above.",
+    "emptyPeriod": "Nothing recorded in this period. Pick another one above.",
     "failed": "The numbers couldn't be read.",
     "retry": "Try again",
     "hide": "Hide",
@@ -3229,6 +3239,12 @@
     "quarterOf": "Q{{n}} {{year}}",
     "quarterMonths": "{{name}}, {{from}} to {{to}}",
     "nothingYet": "Nothing yet",
+    "nothingRecorded": "Nothing recorded",
+    "nothingThen": "Nothing recorded in this period.",
+    "now": "Now",
+    "readOn": "Read on {{day}}",
+    "notWhole": "Not complete for {{names}}",
+    "during": "{{what}} {{period}}",
     "name": "Name",
     "ofTotal": "{{part}} of {{total}}",
     "others_one": "{{count}} other",
@@ -3368,7 +3384,11 @@
         "week": "{{kind}} this week",
         "month": "{{kind}} this month",
         "quarter": "{{kind}} this quarter",
-        "year": "{{kind}} this year"
+        "year": "{{kind}} this year",
+        "last-week": "{{kind}} last week",
+        "last-month": "{{kind}} last month",
+        "last-quarter": "{{kind}} last quarter",
+        "last-year": "{{kind}} last year"
       },
       "open": {
         "email_one": "{{count}} email waits for an answer",

@@ -12,7 +12,7 @@
  */
 import { isKnownKind, nameKey, type Fact, type LevelUnit, type Reading, type Work } from './kpiFacts';
 import { FOUNDATION_JOBS } from './foundations';
-import { addDays, daysBetween, inSpan, kpiColumns, kpiSpan, lastMonths, lastWeeks, monthWeeks, type Column, type KpiPeriod, type Span } from './kpiPeriods';
+import { addDays, daysBetween, inSpan, kpiColumns, kpiSpan, lastMonths, lastWeeks, monthWeeks, readPick, type Column, type KpiPeriod, type KpiPick, type Span } from './kpiPeriods';
 
 export interface StoredFact extends Fact { keeper: string; at: number }
 export interface StoredReading extends Reading { keeper: string; at: number }
@@ -29,11 +29,13 @@ interface Base {
   from: number;
   /** A currency other than the one drawn was left out of the picture. */
   apart?: Money[];
+  /** On the page of a last period: about today, not about that period. */
+  now?: true;
 }
 /** `row`: the same on the company page's shared months. `weekly` beside columns: weeks, because there are too few months yet. */
 export type Columns = Array<Column & { value: number | null; hot: boolean }>;
 export type KpiCard = Base & (
-  | { shape: 'total'; unit: 'money' | 'count'; /** 0 with `none`, and then never shown. */ value: number; /** Nothing yet in this period, only in the ones before it. */ none?: boolean; /** With `none`, no columns and nothing in the period before (`before`): the last one with something. */ last?: Column & { value: number }; currency?: string; also?: number; before?: number; span?: Span; /** The first day there is anything for, when that is well into the period and no columns show it. */ since?: string; columns?: Columns; weekly?: boolean; row?: Array<number | null>; /** Of one. */ average?: number; second?: { kind: string; value: number; currency: string } }
+  | { shape: 'total'; unit: 'money' | 'count'; /** 0 with `none`, and then never shown. */ value: number; /** Nothing yet in this period, only in the ones before it. */ none?: boolean; /** With `none`, no columns and nothing in the period before (`before`): the last one with something. */ last?: Column & { value: number }; currency?: string; also?: number; before?: number; span?: Span; /** In a last period: totals of a system read before their own days were over. */ early?: Array<Span & { read: string }>; /** The first day there is anything for, when that is well into the period and no columns show it. */ since?: string; columns?: Columns; weekly?: boolean; row?: Array<number | null>; /** Of one. */ average?: number; second?: { kind: string; value: number; currency: string } }
   | { shape: 'open'; n: number; /** Those without a row here. */ more: number; money?: Money; late: number; rows: Row[]; /** Rows stand for many each: the most first, and the bar is how many. */ many?: boolean }
   | { shape: 'outcome'; yes: number; no: number; yesMoney?: Money; noMoney?: Money; yesNames: string[]; noNames: string[] }
   | { shape: 'top'; parts: Array<{ name: string; value: number }>; others: { n: number; value: number }; unit: 'money' | 'count'; currency?: string; total: number }
@@ -58,13 +60,13 @@ export interface KpiNeed { kind: string; field: 'who' | 'what' | 'why' | 'due' |
 export interface KpiRow { main?: KpiCard; open?: KpiCard; cols: Array<number | null>; /** Who keeps it, the most first. */ keepers: string[] }
 export interface KpiSection { work: Work; cards: KpiCard[]; learned: StoredNote[]; tips: StoredNote[]; row?: KpiRow }
 export interface KpiSources { told: boolean; toldBy: string[]; work: boolean; systems: Array<{ name: string; day: string }> }
-export interface KpiPage { /** The quarters, months or weeks the rows of the company page share. */ axis?: { spans: Column[]; weeks: boolean }; /** Members whose earlier work is not in yet: their numbers are not whole. */ collecting?: string[]; period: KpiPeriod; span: Span; sections: KpiSection[]; needs: KpiNeed[]; hidden: Array<{ id: string; kind: string; shape: KpiShape }>; sources: KpiSources; updatedAt: number | null; /** Something is recorded, only not in this period. */ elsewhere: boolean; /** What this member follows and has nothing recorded for yet. */ watching?: string[]; /** Someone who only looks: no "Update now". */ readOnly?: true }
+export interface KpiPage { /** The quarters, months or weeks the rows of the company page share. */ axis?: { spans: Column[]; weeks: boolean }; /** Members whose earlier work is not in yet: their numbers are not whole. */ collecting?: string[]; period: KpiPeriod; /** The one before this one: "Last month". */ last?: true; span: Span; sections: KpiSection[]; needs: KpiNeed[]; hidden: Array<{ id: string; kind: string; shape: KpiShape }>; sources: KpiSources; updatedAt: number | null; /** Something is recorded, only not in this period. */ elsewhere: boolean; /** What this member follows and has nothing recorded for yet. */ watching?: string[]; /** Someone who only looks: no "Update now". */ readOnly?: true }
 
 export interface CountInput {
   facts: readonly StoredFact[];
   readings: readonly StoredReading[];
   notes?: readonly StoredNote[];
-  period: KpiPeriod;
+  period: KpiPick;
   /** Local day. */
   today: string;
   yearStarts?: number;
@@ -94,18 +96,22 @@ const byName = <T extends { name: string }>(rows: Array<T & { value: number }>):
 
 /** One kind, in one kind of work, as the counting needs it. */
 class Kind {
-  constructor(readonly kind: string, readonly work: Work, readonly facts: StoredFact[], readonly readings: StoredReading[], private readonly i: Required<Pick<CountInput, 'today' | 'period' | 'yearStarts'>> & { currency?: string; axis?: readonly Span[] }) {}
+  constructor(readonly kind: string, readonly work: Work, readonly facts: StoredFact[], readonly readings: StoredReading[], private readonly i: Required<Pick<CountInput, 'today' | 'yearStarts'>> & { period: KpiPeriod; last: boolean; upTo: string; currency?: string; axis?: readonly Span[] }) {}
   of(facts: StoredFact[]): Kind { return new Kind(this.kind, this.work, facts, this.readings, this.i); }
+  /** What stands now is counted on this day, also on the page of a last period. */
   get today(): string { return this.i.today; }
+  /** What a period adds up is drawn up to here: today, or its last day when it is over. */
+  get upTo(): string { return this.i.upTo; }
+  get last(): boolean { return this.i.last; }
   get period(): KpiPeriod { return this.i.period; }
   /** The spans its columns show. */
-  get columns(): Column[] { return kpiColumns(this.i.period, this.i.today, this.i.yearStarts); }
+  get columns(): Column[] { return kpiColumns(this.i.period, this.i.upTo, this.i.yearStarts); }
   /** The same count for each of the shared months, when the page has them. */
   row(pick: (s: Span) => number | null): { row?: Array<number | null> } {
     const axis = this.i.axis;
     return axis ? { row: this.i.period === 'month' && !this.cuts(axis) ? axis.map(() => null) : axis.map(pick) } : {};
   }
-  span(back = 0): Span { return kpiSpan(this.i.period, this.i.today, this.i.yearStarts, back); }
+  span(back = 0): Span { return kpiSpan(this.i.period, this.i.upTo, this.i.yearStarts, back); }
   cur(x: { currency?: string }): string { return x.currency ?? this.i.currency ?? ''; }
   /** The currency its picture is drawn in: the business's own when it is
    *  there, else the one used most. Others are shown apart, never added. */
@@ -136,7 +142,7 @@ class Kind {
    *  reading covers, only the reading counts. */
   total(s: Span): { facts: StoredFact[]; readings: StoredReading[]; count: number | null; money: Money[] } {
     const readings = this.covering(s);
-    const facts = this.facts.filter((f) => inSpan(f.on, s) && f.on <= this.today && !readings.some((r) => f.on >= r.from && f.on <= r.upTo));
+    const facts = this.facts.filter((f) => inSpan(f.on, s) && f.on <= this.upTo && !readings.some((r) => f.on >= r.from && f.on <= r.upTo));
     // A reading of money alone doesn't say how many there were.
     const known = readings.every((r) => r.count !== undefined);
     return { facts, readings, count: known ? facts.reduce((n, f) => n + (f.count ?? 1), 0) + readings.reduce((n, r) => n + (r.count ?? 0), 0) : null, money: this.money([...facts, ...readings]) };
@@ -162,6 +168,8 @@ class Kind {
 type Made = KpiCard | null;
 type Maker = (k: Kind) => Made;
 const base = (k: Kind, q: string, from: number, apart: Money[] = []): Base => ({ id: `${k.work}:${k.kind}:${q}`, kind: k.kind, from, ...(apart.length ? { apart } : {}) });
+/** One that says how things stand today. */
+const nowBase = (k: Kind, q: string, from: number, apart: Money[] = []): Base => ({ ...base(k, q, from, apart), ...(k.last ? { now: true as const } : {}) });
 
 /** Two months and the days around them: longer than that has three months. */
 const WEEKS = 10;
@@ -177,13 +185,13 @@ const columns = (k: Kind, pick: (s: Span) => number | null): { columns?: Columns
   };
   if (k.period === 'month') {
     // Its weeks; with one week so far, those of the month before stand beside it.
-    const now = k.columns, both = [...monthWeeks(k.today, 1), ...now];
+    const now = k.columns, both = [...monthWeeks(k.upTo, 1), ...now];
     const cols = (k.cuts(now) ? make(now, 2, true) : null) ?? (k.cuts(both) ? make(both, 2) : null);
     return cols?.some((c) => c.value) ? { columns: cols } : {};
   }
-  const usual = k.period === 'quarter' ? make(k.columns, 2) ?? make(lastMonths(k.today)) : make(k.columns);
+  const usual = k.period === 'quarter' ? make(k.columns, 2) ?? make(lastMonths(k.upTo)) : make(k.columns);
   if (usual || k.period === 'week') return usual ? { columns: usual } : {};
-  const weeks = lastWeeks(k.today, WEEKS), first = k.first();
+  const weeks = lastWeeks(k.upTo, WEEKS), first = k.first();
   const cols = first && first >= weeks[0].from && k.cuts(weeks) ? make(weeks) : null;
   // The same every week is no picture.
   return cols && new Set(cols.map((c) => c.value).filter((v) => v !== null)).size > 1 ? { columns: cols, weekly: true } : {};
@@ -193,7 +201,7 @@ const columns = (k: Kind, pick: (s: Span) => number | null): { columns?: Columns
  *  says zero. Null when there is nothing in any of its columns either. */
 const nothingYet = (k: Kind): Made => {
   // Only the weeks of this month are drawn: it may have been months ago.
-  const spans = k.period === 'month' ? lastMonths(k.today) : k.columns, all = k.total({ from: spans[0].from, to: k.today }), currency = all.money[0]?.currency;
+  const spans = k.period === 'month' ? lastMonths(k.upTo) : k.columns, all = k.total({ from: spans[0].from, to: k.upTo }), currency = all.money[0]?.currency;
   const pick = (s: Span): number | null => {
     const t = k.total(s);
     if (!t.facts.length && !t.readings.length) return null;
@@ -235,12 +243,13 @@ const total = (k: Kind): Made => {
   // Only when the records go back to its start: half a quarter would look like a jump.
   const was = !span && daysBetween(before.from, first) <= 7 ? pick(before) : null;
   const cols = span ? {} : columns(k, pick), from = k.span().from;
+  const early = k.last ? used.readings.filter((r) => r.read <= r.to).map((r) => ({ from: r.from, to: r.to, read: r.read })).sort((a, b) => a.from.localeCompare(b.from)) : [];
   return {
     ...base(k, 'total', used.facts.length + used.readings.length, used.money.slice(1)), shape: 'total', unit, value,
     ...(currency !== undefined ? { currency } : {}), ...(unit === 'money' && used.count !== null && used.count > 1 ? { also: used.count } : {}),
     ...(k.kind === 'sale' && unit === 'money' && (used.count ?? 0) >= 5 ? { average: Math.round((value / used.count!) * 100) / 100 } : {}),
-    ...(was !== null ? { before: was } : {}), ...(span ? { span } : cols), ...k.row(pick),
-    ...(!span && !cols.columns && k.period !== 'week' && daysBetween(from, first) > 7 && first <= k.today ? { since: first } : {})
+    ...(was !== null ? { before: was } : {}), ...(early.length ? { early } : {}), ...(span ? { span } : cols), ...k.row(pick),
+    ...(!span && !cols.columns && k.period !== 'week' && daysBetween(from, first) > 7 && first <= k.upTo ? { since: first } : {})
   };
 };
 
@@ -258,7 +267,7 @@ const open: Maker = (k) => {
   const all = rows.map((f) => ({ f, r: { ...row(k, f, daysBetween(late(f) ? f.due! : f.on, k.today), late(f)), ...(many([f]) > 1 ? { n: many([f]) } : {}) } })).filter((x) => x.r.name)
     .sort((a, b) => Number(b.r.late) - Number(a.r.late) || (bulk ? (b.r.n ?? 1) - (a.r.n ?? 1) : 0) || (b.r.days ?? 0) - (a.r.days ?? 0));
   const shown = all.slice(0, ROWS);
-  return { ...base(k, 'open', rows.length, money.slice(1)), shape: 'open', n: many(rows), more: many(rows) - many(shown.map((x) => x.f)), ...(money[0] ? { money: money[0] } : {}), late: rows.filter(late).length, rows: shown.map((x) => x.r), ...(bulk ? { many: true } : {}) };
+  return { ...nowBase(k, 'open', rows.length, money.slice(1)), shape: 'open', n: many(rows), more: many(rows) - many(shown.map((x) => x.f)), ...(money[0] ? { money: money[0] } : {}), late: rows.filter(late).length, rows: shown.map((x) => x.r), ...(bulk ? { many: true } : {}) };
 };
 
 const names = (fs: StoredFact[]): string[] => [...new Map(fs.map(label).filter(Boolean).map((n) => [nameKey(n), n])).values()].slice(0, 8);
@@ -311,7 +320,7 @@ const rhythm: Maker = (k) => {
     return [{ name: d.name, usual: Math.round(usual), since, late: since >= usual * 1.25 && since >= usual + 3 }];
   }).sort((a, b) => Number(b.late) - Number(a.late) || (b.since - b.usual) - (a.since - a.usual));
   const late = rows.filter((r) => r.late).length;
-  return late ? { ...base(k, 'rhythm', rows.length), shape: 'rhythm', late, rows: rows.slice(0, Math.max(ROWS, Math.min(late, 8))) } : null;
+  return late ? { ...nowBase(k, 'rhythm', rows.length), shape: 'rhythm', late, rows: rows.slice(0, Math.max(ROWS, Math.min(late, 8))) } : null;
 };
 
 /** What comes next, by its day. */
@@ -324,7 +333,7 @@ const dates = (field: 'due' | 'on'): Maker => (k) => {
   const near = rows.filter((f) => day(f)! <= until && (field === 'due' || day(f)! >= k.today)).sort((a, b) => day(a)!.localeCompare(day(b)!));
   if (!near.length) return null;
   const all = near.map((f): Row => ({ name: f.what ?? f.who!, ...(f.what && f.who ? { more: f.who } : {}), day: day(f)!, days: daysBetween(k.today, day(f)!), late: day(f)! < k.today, ...(f.amount !== undefined ? { money: { amount: f.amount, currency: k.cur(f) } } : {}) }));
-  return { ...base(k, 'dates', near.length), shape: 'dates', days: AHEAD_DAYS, past: all.filter((r) => r.late).length, rows: all.slice(0, 8), more: Math.max(0, all.length - 8) };
+  return { ...nowBase(k, 'dates', near.length), shape: 'dates', days: AHEAD_DAYS, past: all.filter((r) => r.late).length, rows: all.slice(0, 8), more: Math.max(0, all.length - 8) };
 };
 /** The same, beside a card of what is open: once every date has passed, that
  *  card already names them all as late. */
@@ -356,7 +365,7 @@ const time: Maker = (k) => {
 /** How many of a list are in order now, with the others named. */
 const share: Maker = (k) => {
   const yes = k.facts.filter((f) => f.state === 'done'), no = k.open();
-  return yes.length + no.length >= 2 ? { ...base(k, 'share', yes.length + no.length), shape: 'share', done: yes.length, total: yes.length + no.length, missing: names(no) } : null;
+  return yes.length + no.length >= 2 ? { ...nowBase(k, 'share', yes.length + no.length), shape: 'share', done: yes.length, total: yes.length + no.length, missing: names(no) } : null;
 };
 /** The same for things that happen: done and missed in the period. */
 const kept: Maker = (k) => {
@@ -384,7 +393,7 @@ const onTime: Maker = (k) => {
 
 const latest: Maker = (k) => {
   const f = [...k.facts].filter((x) => x.on <= k.today).sort((a, b) => b.on.localeCompare(a.on))[0];
-  return f ? { ...base(k, 'latest', 1), shape: 'latest', day: f.on, days: daysBetween(f.on, k.today), ...(f.what ? { what: f.what } : {}) } : null;
+  return f ? { ...nowBase(k, 'latest', 1), shape: 'latest', day: f.on, days: daysBetween(f.on, k.today), ...(f.what ? { what: f.what } : {}) } : null;
 };
 
 /** Everyone on a list now, and who came and went in the period. */
@@ -394,7 +403,9 @@ const running: Maker = (k) => {
   if (!here.length && !ended.length) return null;
   const money = k.money(here);
   const news = (c: Span): StoredFact[] => k.facts.filter((f) => inSpan(f.on, c) && f.on <= k.today);
-  return { ...base(k, 'running', here.length, money.slice(1)), shape: 'running', n: here.length, ...(money[0] ? { money: money[0] } : {}), started: news(s).length, ended: ended.length, endedNames: names(ended), ...columns(k, (c) => news(c).length || null), ...k.row((c) => news(c).length || null) };
+  // Nobody came or went in it: only how many there are today.
+  const of = news(s).length || ended.length ? base : nowBase;
+  return { ...of(k, 'running', here.length, money.slice(1)), shape: 'running', n: here.length, ...(money[0] ? { money: money[0] } : {}), started: news(s).length, ended: ended.length, endedNames: names(ended), ...columns(k, (c) => news(c).length || null), ...k.row((c) => news(c).length || null) };
 };
 
 /** Those not heard from for longest. */
@@ -402,19 +413,19 @@ const since: Maker = (k) => {
   const last = new Map<string, { name: string; on: string }>();
   for (const f of k.facts) if (f.who && f.on <= k.today) { const had = last.get(nameKey(f.who)); if (!had || f.on > had.on) last.set(nameKey(f.who), { name: f.who, on: f.on }); }
   const rows = [...last.values()].map((r) => ({ name: r.name, days: daysBetween(r.on, k.today) })).sort((a, b) => b.days - a.days);
-  return rows.length >= 3 && rows[0].days >= 30 ? { ...base(k, 'since', rows.length), shape: 'since', rows: rows.slice(0, ROWS) } : null;
+  return rows.length >= 3 && rows[0].days >= 30 ? { ...nowBase(k, 'since', rows.length), shape: 'since', rows: rows.slice(0, ROWS) } : null;
 };
 
 const away: Maker = (k) => {
   const until = addDays(k.today, 14);
   const rows = k.facts.filter((f) => f.who && f.state !== 'lost' && f.on <= until && (f.end ?? f.on) >= k.today).sort((a, b) => a.on.localeCompare(b.on));
-  return rows.length ? { ...base(k, 'away', rows.length), shape: 'away', rows: rows.slice(0, 8).map((f) => ({ name: f.who!, day: f.on, to: f.end ?? f.on, late: f.on <= k.today })) } : null;
+  return rows.length ? { ...nowBase(k, 'away', rows.length), shape: 'away', rows: rows.slice(0, 8).map((f) => ({ name: f.who!, day: f.on, to: f.end ?? f.on, late: f.on <= k.today })) } : null;
 };
 
 /** The same thing twice or more in 90 days. */
 const again: Maker = (k) => {
   const rows = byName(k.facts.filter((f) => f.what && f.on <= k.today && daysBetween(f.on, k.today) <= 90).map((f) => ({ name: f.what!, value: 1 }))).filter((r) => r.n >= 2);
-  return rows.length ? { ...base(k, 'again', rows.reduce((a, r) => a + r.n, 0)), shape: 'again', rows: rows.slice(0, ROWS).map((r) => ({ name: r.name, n: r.n })) } : null;
+  return rows.length ? { ...nowBase(k, 'again', rows.reduce((a, r) => a + r.n, 0)), shape: 'again', rows: rows.slice(0, ROWS).map((r) => ({ name: r.name, n: r.n })) } : null;
 };
 
 /** How many checks took place. Not how many things were looked at: only some
@@ -489,16 +500,16 @@ export function openFirst(cards: readonly KpiCard[]): KpiCard | undefined {
 
 /** The quarters or months every row of the company page shares; the last weeks
  *  while the office has nothing older, and months when it is all in one quarter. */
-function axisOf(i: CountInput): { spans: Column[]; weeks: boolean } {
-  const usual = kpiColumns(i.period, i.today, i.yearStarts);
+function axisOf(i: Pick<CountInput, 'facts' | 'readings' | 'yearStarts'> & { period: KpiPeriod; upTo: string }): { spans: Column[]; weeks: boolean } {
+  const usual = kpiColumns(i.period, i.upTo, i.yearStarts);
   if (i.period === 'week') return { spans: usual, weeks: true };
-  const all = i.readings.filter((r) => r.value === undefined), has = (s: Span): boolean => i.facts.some((f) => inSpan(f.on, s) && f.on <= i.today) || all.some((r) => r.from >= s.from && r.to <= s.to);
-  if (i.period === 'month') return { spans: usual.filter(has).length > 1 ? usual : [...monthWeeks(i.today, 1), ...usual], weeks: true };
-  const weeks = lastWeeks(i.today, WEEKS);
+  const all = i.readings.filter((r) => r.value === undefined), has = (s: Span): boolean => i.facts.some((f) => inSpan(f.on, s) && f.on <= i.upTo) || all.some((r) => r.from >= s.from && r.to <= s.to);
+  if (i.period === 'month') return { spans: usual.filter(has).length > 1 ? usual : [...monthWeeks(i.upTo, 1), ...usual], weeks: true };
+  const weeks = lastWeeks(i.upTo, WEEKS);
   const young = i.facts.every((f) => f.on >= weeks[0].from) && all.every((r) => weeks.some((s) => r.from >= s.from && r.to <= s.to));
   if (young && i.facts.length + all.length > 0) return { spans: weeks, weeks: true };
   if (i.period !== 'quarter' || usual.filter(has).length !== 1) return { spans: usual, weeks: false };
-  const months = lastMonths(i.today);
+  const months = lastMonths(i.upTo);
   return { spans: months.slice(Math.max(0, months.findIndex(has))), weeks: false };
 }
 
@@ -512,7 +523,7 @@ function level(k: Kind, events: StoredFact[]): Made {
   // Something that happened while it was measured, on the line as a mark. It
   // is only when, never why.
   const e = drawn ? events.filter((f) => f.on > points[0].day && f.on < last.from && (f.what || f.who)).sort((a, b) => b.on.localeCompare(a.on))[0] : undefined;
-  return { ...base(k, 'level', same.length), shape: 'level', unit: last.unit ?? 'number', ...(last.unit === 'money' ? { currency: k.cur(last) } : {}), day: last.from, value: last.value!, points: drawn ? points : [], ...(e ? { event: { day: e.on, text: e.what ?? e.who! } } : {}) };
+  return { ...nowBase(k, 'level', same.length), shape: 'level', unit: last.unit ?? 'number', ...(last.unit === 'money' ? { currency: k.cur(last) } : {}), day: last.from, value: last.value!, points: drawn ? points : [], ...(e ? { event: { day: e.on, text: e.what ?? e.who! } } : {}) };
 }
 
 /** Customers, not messages: one who wrote three times is one happy customer. */
@@ -542,10 +553,11 @@ function needsOf(facts: readonly StoredFact[], today: string): KpiNeed[] {
 }
 
 export function countPage(i: CountInput): KpiPage {
-  const yearStarts = i.yearStarts ?? 1, span = kpiSpan(i.period, i.today, yearStarts), hidden = new Set(i.hidden ?? []);
-  const out: KpiPage = { period: i.period, span, sections: [], needs: [], hidden: [], sources: { told: false, toldBy: [], work: false, systems: [] }, updatedAt: null, elsewhere: i.facts.length + i.readings.length > 0 };
+  const { period, last } = readPick(i.period);
+  const yearStarts = i.yearStarts ?? 1, span = kpiSpan(period, i.today, yearStarts, last ? 1 : 0), upTo = last ? span.to : i.today, hidden = new Set(i.hidden ?? []);
+  const out: KpiPage = { period, ...(last ? { last: true as const } : {}), span, sections: [], needs: [], hidden: [], sources: { told: false, toldBy: [], work: false, systems: [] }, updatedAt: null, elsewhere: i.facts.length + i.readings.length > 0 };
   const events = i.facts.filter((f) => f.kind === 'price change');
-  if (i.brief) out.axis = axisOf(i);
+  if (i.brief) out.axis = axisOf({ facts: i.facts, readings: i.readings, yearStarts, period, upTo });
   for (const work of FOUNDATION_JOBS) {
     const facts = i.facts.filter((f) => f.work === work), readings = i.readings.filter((r) => r.work === work);
     const kinds = [...new Set([...facts, ...readings].map((x) => x.kind))];
@@ -556,7 +568,7 @@ export function countPage(i: CountInput): KpiPage {
     if (kinds.includes('praise') && !kinds.includes('complaint')) kinds.splice(kinds.indexOf('praise'), 0, 'complaint');
     const cards: KpiCard[][] = [];
     for (const kind of kinds) {
-      const k = new Kind(kind, work, facts.filter((f) => f.kind === kind), readings.filter((r) => r.kind === kind), { today: i.today, period: i.period, yearStarts, currency: i.currency, ...(out.axis ? { axis: out.axis.spans } : {}) });
+      const k = new Kind(kind, work, facts.filter((f) => f.kind === kind), readings.filter((r) => r.kind === kind), { today: i.today, period, last, upTo, yearStarts, currency: i.currency, ...(out.axis ? { axis: out.axis.spans } : {}) });
       const made = [...(isKnownKind(kind) ? LIST[kind] ?? ANY : ANY).map((m) => m(k)), kind === 'complaint' ? mood(k, facts.filter((f) => f.kind === 'praise')) : null, level(k, events)].filter((c): c is KpiCard => !!c);
       cards.push(made);
     }
@@ -565,16 +577,17 @@ export function countPage(i: CountInput): KpiPage {
     for (let n = 0; n < Math.max(0, ...cards.map((c) => c.length)); n++) for (const c of cards) if (c[n]) row.push(c[n]);
     // Money out stands beside money in, not under it.
     const inn = row.find((c) => c.shape === 'total' && c.kind === 'money in' && !c.span && !c.none), outt = row.find((c) => c.shape === 'total' && c.kind === 'money out' && !c.span && !c.none);
-    if (inn?.shape === 'total' && outt?.shape === 'total' && inn.currency === outt.currency && !hidden.has(inn.id) && !hidden.has(outt.id)) { inn.second = { kind: outt.kind, value: outt.value, currency: outt.currency ?? '' }; row.splice(row.indexOf(outt), 1); }
+    if (inn?.shape === 'total' && outt?.shape === 'total' && inn.currency === outt.currency && !hidden.has(inn.id) && !hidden.has(outt.id)) { inn.second = { kind: outt.kind, value: outt.value, currency: outt.currency ?? '' }; if (!inn.early && outt.early) inn.early = outt.early; row.splice(row.indexOf(outt), 1); }
     for (const c of row) if (hidden.has(c.id)) out.hidden.push({ id: c.id, kind: c.kind, shape: c.shape });
     let shown = row.filter((c) => !hidden.has(c.id));
-    const lead = shown.find((c) => LEADS.has(c.shape));
+    // On the page of a last period, what that period adds up to comes first.
+    const lead = shown.find((c) => LEADS.has(c.shape) && !c.now) ?? (shown.every((c) => c.now) ? shown.find((c) => LEADS.has(c.shape)) : undefined);
     if (lead) shown = [lead, ...shown.filter((c) => c !== lead)];
     const notes = (i.notes ?? []).filter((n) => n.work === work).sort((a, b) => b.at - a.at);
     const now = Date.parse(`${addDays(i.today, 1)}T00:00:00Z`), fresh = (n: StoredNote, days: number): boolean => now - n.at <= (days + 1) * DAY_MS;
     const section: KpiSection = { work, cards: shown, tips: notes.filter((n) => n.type === 'tip' && fresh(n, TIP_DAYS)).slice(0, 2), learned: notes.filter((n) => n.type === 'learned' && fresh(n, LEARNED_DAYS)).slice(0, 3) };
     if (i.brief && shown.length) {
-      const waits = openFirst(shown), main = lead ?? shown.find((c) => c !== waits);
+      const waits = openFirst(shown), main = lead ?? shown.find((c) => c !== waits && !c.now) ?? shown.find((c) => c !== waits);
       const by = new Map<string, number>();
       for (const x of [...facts, ...readings]) by.set(x.keeper, (by.get(x.keeper) ?? 0) + 1);
       section.row = { ...(main ? { main } : {}), ...(waits ? { open: waits } : {}), cols: (main && 'row' in main && main.row) || out.axis!.spans.map(() => null), keepers: [...by].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([id]) => id) };

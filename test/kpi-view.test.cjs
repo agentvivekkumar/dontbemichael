@@ -43,6 +43,26 @@ test('every kind and shape has a sentence, a name and a way of counting', async 
   assert.equal(w.kind('cakes ordered'), 'Cakes ordered', 'a kind the office thought of shows under its own name');
 });
 
+test('a last period: its days, its own words, and a total that is not whole yet', async () => {
+  const m = await load(), w = m.kpiWords(m.t, 'en'), total = { id: 'x', from: 3, kind: 'sale', shape: 'total', unit: 'count', value: 5 };
+  for (const period of ['week', 'month', 'quarter', 'year']) {
+    assert.equal(m.pickOf({ period }), period); assert.equal(m.pickOf({ period, last: true }), `last-${period}`);
+    assert.equal(m.headline(total, m.t, w, `last-${period}`), `Sales last ${period}`);
+    assert.equal(clean(m.t(`kpis.before.last-${period}`), period), `The ${period} before`);
+    assert.equal(m.t(`kpis.periods.last-${period}`), `Last ${period}`);
+  }
+  assert.equal(w.days({ from: '2026-10-01', to: '2026-12-31' }), 'Oct 1 to Dec 31, 2026');
+  assert.equal(w.days({ from: '2025-04-01', to: '2026-03-31' }), 'Apr 1, 2025 to Mar 31, 2026');
+  const page = { span: { from: '2026-10-01', to: '2026-12-31' } }, early = (...e) => m.earlyLine({ ...total, early: e }, page, m.t, w);
+  const oct = { from: '2026-10-01', to: '2026-10-31', read: '2026-10-30' }, dec = { from: '2026-12-01', to: '2026-12-31', read: '2026-12-26' };
+  assert.equal(early(dec), 'Read on Dec 26'); assert.equal(early(oct), 'Not complete for Oct'); assert.equal(early(oct, dec), 'Not complete for Oct and Dec');
+  assert.equal(early({ from: '2026-12-21', to: '2026-12-27', read: '2026-12-25' }), 'Not complete for Dec 21 to Dec 27');
+  assert.equal(early(), ''); assert.equal(m.earlyLine({ shape: 'open' }, page, m.t, w), '');
+  const cards = [{ id: 'a' }, { id: 'b', now: true }, { id: 'c' }];
+  const { own, now } = m.apartNow(cards);
+  assert.deepEqual([own.map((c) => c.id), now.map((c) => c.id)], [['a', 'c'], ['b']]);
+});
+
 test('a kind the office named itself is said for one and for many', async () => {
   const m = await load(), w = m.kpiWords(m.t, 'en');
   const say = (kind, value) => m.headline({ id: 'x', from: 1, shape: 'total', unit: 'count', kind, value }, m.t, w, 'year');

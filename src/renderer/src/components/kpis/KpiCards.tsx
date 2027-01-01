@@ -6,12 +6,12 @@
  */
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { KpiCard, Money } from '@shared/kpiCount';
+import type { KpiCard, KpiPage, Money } from '@shared/kpiCount';
 import type { KpiPeriod } from '@shared/kpiPeriods';
 import { InfoTip } from '../InfoTip';
-import { capital, headline, howCounted, type Words } from './kpiWords';
+import { capital, earlyLine, headline, howCounted, pickOf, type Words } from './kpiWords';
 
-export interface CardProps { card: KpiCard; period: KpiPeriod; w: Words; lead?: boolean; onHide?: (id: string) => void }
+export interface CardProps { card: KpiCard; page: KpiPage; w: Words; lead?: boolean; onHide?: (id: string) => void }
 
 const sub: CSSProperties = { fontSize: 12, lineHeight: '16px', color: 'var(--cth-ink-3)' };
 const nums: CSSProperties = { fontVariantNumeric: 'tabular-nums' };
@@ -178,8 +178,9 @@ function DateLine({ c, w }: { c: Extract<KpiCard, { shape: 'dates' }>; w: Words 
 const Fact = ({ v, children }: { v: string; children: ReactNode }) => <span style={{ color: 'var(--cth-ink-2)' }}><b style={{ ...nums, fontWeight: 600, color: 'var(--cth-ink)' }}>{v}</b> {children}</span>;
 const beside: CSSProperties = { display: 'flex', flexWrap: 'wrap', gap: '4px 20px' };
 
-function Body({ card: c, period, w, lead }: CardProps) {
+function Body({ card: c, page, w, lead }: CardProps) {
   const { t } = useTranslation();
+  const period = page.period, pick = pickOf(page), early = earlyLine(c, page, t, w);
   const amount = (v: number, unit: 'money' | 'count', currency = ''): string => (unit === 'money' ? w.money({ amount: v, currency }) : w.number(v));
   switch (c.shape) {
     case 'total': {
@@ -187,13 +188,14 @@ function Body({ card: c, period, w, lead }: CardProps) {
       return (
         <div className="cth-kpi-lead">
           <div>
-            {c.none ? <span className="cth-kpi-none">{t('kpis.nothingYet')}</span> : <span className={lead ? 'cth-kpi-big' : 'cth-kpi-mid'} style={nums}>{fmt(c.value)}</span>}
+            {c.none ? <span className="cth-kpi-none">{t(page.last ? 'kpis.nothingRecorded' : 'kpis.nothingYet')}</span> : <span className={lead ? 'cth-kpi-big' : 'cth-kpi-mid'} style={nums}>{fmt(c.value)}</span>}
             <div style={beside}>
               {c.last && <span style={{ color: 'var(--cth-ink-2)' }}>{c.last.quarter ? t('kpis.quarterOf', { n: c.last.quarter, year: c.last.from.slice(0, 4) }) : period === 'week' ? t('kpis.weekOf', { day: w.day(c.last.from) }) : w.month(c.last.from)} <b style={{ ...nums, fontWeight: 600, color: 'var(--cth-ink)' }}>{fmt(c.last.value)}</b></span>}
               {c.second && <Fact v={w.money({ amount: c.second.value, currency: c.second.currency })}>{w.kind(c.second.kind).toLocaleLowerCase()}</Fact>}
               {c.average !== undefined && <span style={{ color: 'var(--cth-ink-2)' }}>{t('kpis.average')} <b style={{ ...nums, fontWeight: 600, color: 'var(--cth-ink)' }}>{fmt(c.average)}</b></span>}
               {c.since && <span style={{ color: 'var(--cth-ink-2)' }}>{t('kpis.sinceDay', { day: w.day(c.since) })}</span>}
-              {c.before !== undefined && !c.columns?.[0].quarter && <span style={{ color: 'var(--cth-ink-2)' }}>{t(`kpis.before.${period}`)} <b style={{ ...nums, fontWeight: 600, color: 'var(--cth-ink)' }}>{fmt(c.before)}</b></span>}
+              {c.before !== undefined && !c.columns?.[0].quarter && <span style={{ color: 'var(--cth-ink-2)' }}>{t(`kpis.before.${pick}`)} <b style={{ ...nums, fontWeight: 600, color: 'var(--cth-ink)' }}>{fmt(c.before)}</b></span>}
+              {early && <span style={{ color: 'var(--cth-ink-2)' }}>{early}</span>}
               {c.also !== undefined && <span style={{ color: 'var(--cth-ink-2)' }}>{t([`kpis.also.${c.kind}`, 'kpis.also.any'], { count: c.also, n: w.number(c.also) })}</span>}
             </div>
             <Apart list={c.apart} w={w} />
@@ -260,7 +262,7 @@ function Body({ card: c, period, w, lead }: CardProps) {
       );
     }
     case 'by': return <Bars rows={[...c.rows.map((r, i) => ({ name: r.name, value: r.n, text: w.number(r.n), strong: i === 0 && r.n > (c.rows[1]?.n ?? 0) })), ...(c.others > 0 ? [{ name: t('kpis.others', { count: c.others }), value: c.others, text: w.number(c.others), strong: false }] : []), ...(c.none ? [{ name: t([`kpis.none.${c.field}.${c.kind}`, `kpis.none.${c.field}.any`]), value: c.none, text: w.number(c.none), faint: true }] : [])]} />;
-    case 'time': return c.before === undefined ? null : <span style={{ color: 'var(--cth-ink-2)' }}>{t(`kpis.before.${period}`)} <b style={{ fontWeight: 600, color: 'var(--cth-ink)' }}>{t('kpis.daysAgo', { count: Math.round(c.before) })}</b></span>;
+    case 'time': return c.before === undefined ? null : <span style={{ color: 'var(--cth-ink-2)' }}>{t(`kpis.before.${pick}`)} <b style={{ fontWeight: 600, color: 'var(--cth-ink)' }}>{t('kpis.daysAgo', { count: Math.round(c.before) })}</b></span>;
     case 'share': return (
       <>
         <span aria-hidden style={{ display: 'flex', gap: c.total <= 24 ? 4 : 0, height: 18 }}>
@@ -279,12 +281,14 @@ function Body({ card: c, period, w, lead }: CardProps) {
     }
     case 'running': {
       const week = period === 'week' || period === 'month' || !!c.weekly;
+      // The number is today's, so who came and went says when.
+      const during = (what: string): string => (page.last ? t('kpis.during', { what, period: t(`kpis.periods.${pick}`) }) : what).toLocaleLowerCase();
       return (
       <div className="cth-kpi-lead">
         <div>
         {!c.money && <span className={lead ? 'cth-kpi-big' : 'cth-kpi-mid'} style={nums}>{w.number(c.n)}</span>}
         {c.money && <span style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}><span className={lead ? 'cth-kpi-big' : 'cth-kpi-mid'} style={nums}>{w.money(c.money)}</span><span style={{ color: 'var(--cth-ink-2)' }}>{t('kpis.perMonth')}</span></span>}
-        <div style={beside}>{c.started > 0 && <Fact v={w.number(c.started)}>{t('kpis.started').toLocaleLowerCase()}</Fact>}{c.ended > 0 && <Fact v={w.number(c.ended)}>{t('kpis.ended').toLocaleLowerCase()}</Fact>}</div>
+        <div style={beside}>{c.started > 0 && <Fact v={w.number(c.started)}>{during(t('kpis.started'))}</Fact>}{c.ended > 0 && <Fact v={w.number(c.ended)}>{during(t('kpis.ended'))}</Fact>}</div>
         {c.endedNames.length > 0 && <span dir="auto" style={{ color: 'var(--cth-ink-2)' }}>{t('kpis.left', { names: w.list(c.endedNames) })}</span>}
         <Apart list={c.apart} w={w} />
         </div>
@@ -316,7 +320,7 @@ function Apart({ list, w }: { list?: Money[]; w: Words }) {
 /** The title, the (i) right after its last word, and Hide. */
 function Title({ p, as: As = 'h3' }: { p: CardProps; as?: 'h3' | 'span' }) {
   const { t, i18n } = useTranslation();
-  const title = headline(p.card, t, p.w, p.period, i18n.language);
+  const title = headline(p.card, t, p.w, pickOf(p.page), i18n.language);
   return (
     <div className="cth-kpi-title">
       <div style={{ minWidth: 0 }}><As dir="auto">{title}</As>{'\u00A0'}<InfoTip text={howCounted(p.card, t)} />{As === 'span' && <Body {...p} />}</div>

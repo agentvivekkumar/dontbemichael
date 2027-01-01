@@ -348,7 +348,7 @@ The owner picked This quarter and saw 12 months. The bars now are what was picke
 
 ### The period before (owner, 2027-01-01)
 
-**Planned, not built.** The owner: at the start of a month, all four periods can show no data, so add last week, last month,
+**Built 2027-01-01, for 0.7.9.** The owner: at the start of a month, all four periods can show no data, so add last week, last month,
 last quarter and last year.
 
 **Why it's needed.** On January 1 a month, a quarter and a year begin together. Counted that day on a real office: of the 25
@@ -374,24 +374,25 @@ never changes the choice by itself: This quarter stays This quarter on its first
   period these cards stand after the period's own, under the heading **Now**. None is hidden. For This week to This year the page
   stays exactly as it is.
 - **Customers now** counts today. In a last period, "new" and "left" beside it say which: "3 new last month".
+- **Tips and what was learned** rest on today's facts, so they stand with Now too.
 - **A total read before the period was over is not whole.** Members read connected systems once a week, so the last days of a
   month can be missing until the next update. Such a number says "Read on Dec 26". The note goes once it has been read after
-  the period ended. In a quarter or year made of months, any month read before it was over counts, also one in the middle. Numbers counted from facts have no such note: "Last updated" in the header is theirs.
+  the period ended. In a quarter or year made of months, any month read before it was over counts, also one in the middle: "Not complete for Oct". Numbers counted from facts have no such note: "Last updated" in the header is theirs.
 - **Nothing in a last period** says "Nothing recorded", never "Nothing yet" and never 0. The bars before it stay.
 - **The comparison has its own words.** "Last quarter 22" under Last quarter would be wrong: "The quarter before 22".
 - **Last year stays comparable all year.** The page reads 800 days back. In December, the year before last began about 1,095
-  days ago, so the comparison would vanish during the year. It reads 1,130 days.
+  days ago, so the comparison would vanish during the year. A last period reads 1,130 days.
 
 **Steps**
 
 1. `src/shared/kpiPeriods.ts`: eight picks (`week` to `year`, `last-week` to `last-year`), and `readPick`, which gives the
-   period and how far back. `kpiColumns` and the helpers stay as they are and get the day they draw up to.
+   period and whether it is the last one. `kpiColumns` and the helpers stay as they are and get the day they draw up to.
 2. `src/shared/kpiCount.ts`: each kind gets two days, `today` and the day its period is drawn up to: today, or the last day of the
    last period. What adds up a period uses the second, what stands now uses the first, and marks its card `now`. A `total`
    that uses a reading taken on or before that reading's own last day carries the day it was read. On the company page the row leads with a card of the
    period when there is one.
 3. `src/main/kpis.ts`, the `kpis:page` handler in `src/main/index.ts`, `src/main/doorDesk.ts`, `src/preload/index.ts`: take the
-   eight picks. An unknown one is This quarter, as today. `YEARS_DAYS` is 1,130. An employee gets the same choices for their own areas.
+   eight picks. An unknown one is This quarter, as today. A last period reads 1,130 days back, the others 800 as before. An employee gets the same choices for their own areas.
 4. `src/renderer/src/components/kpis/`: the menu in two groups and the days beside it (`KpisView.tsx`), "Now" under the period's
    cards (`kpiTiles.ts`, `KpisView.tsx`), the words (`kpiWords.ts`, `KpiCards.tsx`, `KpiBoard.tsx`, `en.json`). "Pick a longer
    one above" becomes "Pick another one above". The choice is remembered, as today.
