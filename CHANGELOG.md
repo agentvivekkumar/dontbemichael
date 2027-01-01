@@ -25,6 +25,7 @@ Don't Be Michael keeps its own version line, starting at 0.0.1.
 - **The box for new offices in Europe is shorter and covers everything.** One tick lets us use your business details and show your business, and any testimonial you give us, on our website. We never sell them, and you can stop in Settings. If you ticked it before, we still ask you before we list you.
 
 ### Fixed
+- **The same email to many people is one approval, also with a picture or file attached.** A New Year greeting could fill Needs you with one card per customer. The app now refuses a second card with the same text and has the team member put everyone on one, and a corrected card takes the place of the older one instead of leaving it for you to decline.
 - **Ask for changes and Don't send open their text box again** on email and WhatsApp cards. In 0.7.7 and 0.7.8 the box was there but hidden, so there was no way to say what should change.
 
 ## [0.7.8] (2026-12-31)

@@ -20,7 +20,7 @@ import {
   GROUP_BODY_MAX,
   decisionMessage,
   describeEdits,
-  fileProposal,
+  fileProposal, sameTextWaiting,
   heldFileBytes,
   isWhatsApp,
   whatsappMemoryLine,
@@ -375,7 +375,7 @@ export class MailApprovals implements ProposalStore {
     return store ? liveFileKeys(store.proposals) : null;
   }
 
-  file(p: Omit<MailProposal, 'id' | 'createdAt' | 'state'>): MailProposal {
+  file(p: Omit<MailProposal, 'id' | 'createdAt' | 'state'>): MailProposal & { replacedAll?: string[]; leftOff?: string[] } {
     const list = this.read();
     const draft: MailProposal = { ...p, id: `mp_${this.now().toString(36)}_${randomBytes(3).toString('hex')}`, createdAt: this.now(), state: 'waiting' };
     // People the owner took off this member's last group come back marked (OV3).
@@ -386,13 +386,20 @@ export class MailApprovals implements ProposalStore {
     const next = fileProposal(list, draft);
     // The card it replaced (same email still waiting), so the agent is told
     // its earlier id no longer works.
-    const replaced = list.find((x) => x.state === 'waiting' && !next.some((y) => y.id === x.id));
-    const proposal: MailProposal = replaced ? { ...draft, replaces: replaced.id } : draft;
+    const gone = list.filter((x) => x.state === 'waiting' && !next.some((y) => y.id === x.id));
+    const proposal: MailProposal = gone.length ? { ...draft, replaces: gone[0].id } : draft;
     this.write(next.map((x) => (x.id === draft.id ? proposal : x)));
+    const on = new Set((p.people ?? []).map((x) => x.email.toLowerCase()));
+    const leftOff = [...new Set(gone.flatMap((x) => (x.people ?? []).map((y) => y.email)).filter((a) => !on.has(a.toLowerCase())))];
     this.deps.toast(isGroup(p)
       ? `${this.deps.agentName(p.agentId)} has an email to ${p.people!.length} people for you to approve in ASK ME.`
       : `${this.deps.agentName(p.agentId)} has an email for you to approve in ASK ME.`);
-    return proposal;
+    return { ...proposal, ...(gone.length > 1 ? { replacedAll: gone.map((x) => x.id) } : {}), ...(leftOff.length ? { leftOff } : {}) };
+  }
+
+  /** The member's waiting email this one is a copy of, for somebody else. */
+  sameText(p: Pick<MailProposal, 'agentId' | 'mailbox' | 'to' | 'subject' | 'body'> & Partial<MailProposal>): MailProposal | null {
+    return sameTextWaiting(this.read(), { ...p, id: '', createdAt: 0, state: 'waiting' });
   }
 
   /** Before an approved email goes out: throws when it can't be recorded, so

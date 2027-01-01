@@ -180,7 +180,7 @@
     "mailSendNote": "Send note",
     "mailCancel": "Cancel",
     "mailStanding": "From now on, send emails like this without asking",
-    "mailFiles": "Files: {{count}}, from {{from}}",
+    "mailFiles": "Files: {{count}}, folder: {{from}}",
     "mailFilesCount": "Files: {{count}}",
     "mailFilesTip": "Copied when {{name}} asked. These exact files go out.",
     "mailFilesAll": "Show all {{count}}",

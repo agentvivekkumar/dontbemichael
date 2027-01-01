@@ -68,7 +68,7 @@ const people = {
   type: 'array',
   minItems: 2,
   maxItems: 50,
-  description: 'Instead of "to", for the same new email to several people (2 to 50), for example an intro to each lead: the owner approves it once, and each person gets their own email. Write the subject and body once, with {name} where the person\'s name goes and {line} for their own line, if you gave one. Any other {Word} is refused. No cc, reply_to, forward or answers with it. When it is approved you get one proposal id per person: send each.',
+  description: 'Instead of "to", for the same new email to several people (2 to 50), for example an intro to each lead: the owner approves it once, and each person gets their own email. Write the subject and body once, with {name} where the person\'s name goes and {line} for their own line, if you gave one. Any other {Word} is refused. attach_files work with it: each person gets every file. No cc, reply_to, forward or answers with it. When it is approved you get one proposal id per person: send each.',
   items: {
     type: 'object',
     properties: {
@@ -138,7 +138,7 @@ const TOOLS = [
   },
   {
     name: 'propose',
-    description: 'Put an email on Needs you for the owner to approve (Send on approval only; Can send and Draft only refuse it). Nothing is sent. The owner approves it (maybe after editing it), asks for changes, or chooses not to send it, and you get a message either way. When it is approved, call send with its proposal id. Learn from their edits and notes for next time. For the same new email to several people, give "people" instead of "to": one approval covers all of them.',
+    description: 'Put an email on Needs you for the owner to approve (Send on approval only; Can send and Draft only refuse it). Nothing is sent. The owner approves it (maybe after editing it), asks for changes, or chooses not to send it, and you get a message either way. When it is approved, call send with its proposal id. Learn from their edits and notes for next time. For the same new email to several people, give "people" instead of "to", with or without attach_files: one approval covers all of them, and a second single email with the same text is refused.',
     inputSchema: { type: 'object', properties: { ...compose, offer_standing: { type: 'string', description: 'Optional. Only when your memory notes show the owner approving this kind of email unchanged again and again: one narrow plain line naming the kind, for example "order status replies to existing customers, no prices or dates". The owner may tick it to let you send that kind without approval from now on.' }, answers, promises, people, offers_times: offersTimes }, required: ['mailbox', 'subject', 'body'] }
   },
   {

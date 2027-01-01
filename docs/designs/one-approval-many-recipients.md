@@ -96,6 +96,19 @@ Keep one proposal per person; Ask me groups those filed together that differ onl
 C) Keep separate cards, add Approve all
 One button approves every waiting email from the same member. Effort S, risk high. ✅ Smallest change. ✅ Nothing new for members. ❌ Edits are still one by one, and Approve all approves what you did not read.
 
+## Later: never one card per person (owner, 2027-01-01)
+
+A New Year greeting with a picture came as 31 cards. A group has always taken files, but the tool's words for `people` didn't say so, so the
+member told Michael it couldn't, Michael told the owner "about 34 approvals", and then asked for one email per person. Words alone would leave
+the next wrong guess to fill Needs you again, so the app holds the rule:
+
+- The `people` and `propose` words say files go with it.
+- `propose` refuses (409) a single new email with the same text as one of the member's that waits for somebody else, and says how to put everyone
+  on one card. Same text: the same lines, two at most different in one short place ({name} and {line}), most of it word for word. Left alone: a
+  reply, a forward, a cc, an email that offers times or a standing approval, one with a secret, and one whose files are that person's own.
+- A group takes the place of waiting single emails with its subject to people on it, and of a waiting group with its subject that it mostly
+  repeats. The member is told which ids are gone and who is on no card any more. Two lists that share a few people stay two cards, marked (OV2).
+
 ## Mode
 
 SELECTIVE EXPANSION, chosen by the owner 2026-12-10 (answer: "Selective

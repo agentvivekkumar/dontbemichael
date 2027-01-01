@@ -185,6 +185,9 @@ moving, and brings you only the decisions that need you.
 - The same new email to several people, such as an intro to each lead, comes as one card. You
   edit the text once, take off anyone it should not go to, preview it for any one person, and
   approve it once. Each person then gets their own email with their name and their own line.
+  Attached files go with it. The app refuses a second separate email with the same text and has the
+  team member put everyone on one card, and a new card takes the place of the older ones for the
+  same email, so nothing is left to decline.
 - Don't send asks why, and the answer is optional. A reason reaches the team member with the email
   it drafted, and it acts on it like any message from you, such as dropping a follow up it planned
   for someone who turned out not to be a fit.

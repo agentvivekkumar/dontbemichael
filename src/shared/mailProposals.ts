@@ -619,7 +619,11 @@ const subjectKey = (s: string): string => norm(s).replace(/^((re|fwd?|aw|sv):\s*
 
 /**
  * Files a new proposal. One waiting from the same agent, mailbox, recipients
- * and subject is replaced by it, so the owner sees one card for one email.
+ * and subject is replaced by it, so the owner sees one card for one email. A
+ * group also takes the place of a single new email with its subject to someone
+ * on it, and of a group with its subject that it mostly repeats (owner,
+ * 2027-01-01): nobody gets the same greeting twice, and nothing old is left to
+ * decline. Two lists that share a few people stay two cards, marked.
  */
 export function fileProposal(list: MailProposal[], incoming: MailProposal): MailProposal[] {
   // A group matches only a group to the same people (eng review): its `to` is
@@ -630,7 +634,49 @@ export function fileProposal(list: MailProposal[], incoming: MailProposal): Mail
     && isGroup(p) === isGroup(incoming)
     && (isGroup(p) ? people(p) === people(incoming) : norm(p.to) === norm(incoming.to))
     && subjectKey(p.subject) === subjectKey(incoming.subject);
-  return [...list.filter((p) => !same(p)), incoming];
+  const on = new Map((incoming.people ?? []).map((x) => [x.email.toLowerCase(), x]));
+  const covered = (p: MailProposal): boolean => {
+    if (!on.size || p.state !== 'waiting' || p.agentId !== incoming.agentId || p.mailbox !== incoming.mailbox || isWhatsApp(p)) return false;
+    if (isGroup(p)) return subjectKey(p.subject) === subjectKey(incoming.subject) && p.people!.filter((x) => on.has(x.email.toLowerCase())).length * 2 > p.people!.length;
+    const person = outreach(p) ? on.get(addressKey(p.to)) : undefined;
+    return !!person && subjectKey(p.subject) === subjectKey(fillBlanks(incoming.subject, person));
+  };
+  return [...list.filter((p) => !same(p) && !covered(p)), incoming];
+}
+
+/** A new email to one person, which could as well be one on a group. */
+const outreach = (p: MailProposal): boolean => !isGroup(p) && !isWhatsApp(p) && !p.cc && !p.replyTo && !p.thread && !p.forward && !p.attachFrom?.length && !p.answers && !p.offersTimes && addressesIn(p.to).length === 1;
+
+/** Whether two texts are one text with a name and a line of its own in it,
+ *  which is what {name} and {line} fill: the same lines, two of them at most
+ *  different in one short place, and most of it word for word the same. */
+function sameText(a: string, b: string): boolean {
+  const x = a.replace(/\s+$/g, '').split(/\r?\n/), y = b.replace(/\s+$/g, '').split(/\r?\n/);
+  if (x.length !== y.length) return false;
+  let differ = 0, same = 0, own = 0;
+  for (const [i, l] of x.entries()) {
+    const m = y[i], most = Math.min(l.length, m.length);
+    if (l === m) { same += l.length; continue; }
+    let from = 0, back = 0;
+    while (from < most && l[from] === m[from]) from++;
+    while (back < most - from && l[l.length - 1 - back] === m[m.length - 1 - back]) back++;
+    const rest = Math.max(l.length, m.length) - from - back;
+    if (++differ > GROUP_BLANKS.length || rest > PERSON_LINE_MAX) return false;
+    same += from + back; own += rest;
+  }
+  return same > own;
+}
+
+/** The member's waiting email with the same text to somebody else, which
+ *  belongs with this one on one card (owner, 2027-01-01: a greeting to 31
+ *  customers came as 31 approvals). Files of their own, such as each
+ *  customer's invoice, can't go on a group, so those stay apart. */
+export function sameTextWaiting(list: readonly MailProposal[], p: MailProposal): MailProposal | null {
+  const files = (x: MailProposal): string => (x.files?.items ?? []).map((f) => f.sha256).sort().join();
+  const text = (x: MailProposal): string => `${x.subject}\n${x.body}`;
+  if (!outreach(p)) return null;
+  return list.find((x) => x.state === 'waiting' && x.agentId === p.agentId && x.mailbox === p.mailbox && outreach(x)
+    && addressKey(x.to) !== addressKey(p.to) && files(x) === files(p) && sameText(x.subject, p.subject) && sameText(text(x), text(p))) ?? null;
 }
 
 /** Drops decided proposals older than PROPOSAL_KEEP_MS. Waiting and approved

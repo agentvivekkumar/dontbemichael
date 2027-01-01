@@ -56,7 +56,7 @@ test('an email that offers times is marked on its card; one that does not, or sa
   assert.equal(approvals.get(marked.body.proposal).offersTimes, true);
   const plain = await call('propose', { ...EMAIL, to: 'lee@client.com' });
   assert.equal(approvals.get(plain.body.proposal).offersTimes, undefined);
-  const loose = await call('propose', { ...EMAIL, to: 'kim@client.com', offers_times: 'yes' });
+  const loose = await call('propose', { ...EMAIL, to: 'kim@client.com', body: 'Here is the recording you asked for.', offers_times: 'yes' });
   assert.equal(approvals.get(loose.body.proposal).offersTimes, undefined, 'only true marks it');
 });
 
