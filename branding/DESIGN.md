@@ -1954,9 +1954,9 @@ owner 2026-12-31). A view of its own beside Pulse: Pulse is about the team, this
   "Everyone" and each face; with one, key, name and agent stand in one line. The picked one has a 2 px `indigo`
   ring. With Michael alone there is no row. Content is at most 1160 px wide.
 - **Whole company (KpiBoard): one card, an 80 px row for each department**, `line` between them: key and name,
-  the main number 26/660 with its title under it, its months in color, what is open now, an arrow. One set of
-  month names on top, so the months line up; 10 weeks while the office has nothing older, 8 for This week. The best
-  month in `acc`, the rest in `m`; two equal are both strong; nothing recorded is empty. Open now is what is
+  the main number 26/660 with its title under it, its bars in color, what is open now, an arrow. One set of
+  names on top, so the bars line up: the last 4 quarters for This quarter, 8 weeks for This week, else 12 months;
+  10 weeks while the office has nothing older. The picked period in `acc`, the rest in `m`; nothing recorded is empty. Open now is what is
   past its date first, then what is open longest. The row is one button and opens its department. Work that no
   department keeps, such as Michael's own, stands in full under the rows. Then two tips at most.
 - One section for each kind of work, its color from `family()`: `acc` strong, `m` light, `wash` behind
@@ -1967,9 +1967,13 @@ owner 2026-12-31). A view of its own beside Pulse: Pulse is about the team, this
   row. Every card is there: nothing is held back behind a "Show more", which an owner can miss (owner, 2026-12-31).
 - **Good to know:** KPIs that are only a sentence ("Drafts usually go out in 1 day") share one card, each with
   its (i) and Hide.
-- Columns by month when there are three months or more: the picked period strong, the rest light, one value
-  written (two when they are equal), a table under "See the numbers". With fewer months, weeks take their place
-  under a small "Week by week"; customers and plans say "New each week" or "New each month".
+- **Columns are what was picked** (owner, 2026-12-31): This quarter shows Q1 to Q4, the last 4 with this one last,
+  up to 72 px wide, each with its figure, "Q4 2026" for one of an earlier year. This week shows weeks, This month
+  and This year months, up to 26 px, one value written (two when they are equal). The picked period strong, the
+  rest light, a table under "See the numbers". Two quarters or three months make a picture; with fewer, months and
+  then weeks take their place under a small "Week by week". Customers and plans say "New each quarter", month or week.
+- **A period that has just begun:** the KPI stays, "Nothing yet" in `ink-3` 20/600 (16 on a company row) where
+  the number goes, the earlier bars light. With one earlier bar, words: "Last quarter $12,400". Never "0".
 - Rows: name and figure (13/600) on one line, an 8 px bar under them. When rows stand for many ("missing name",
   40 of them) the most come first, the bar says how many and the age is text. A tie has no strong bar.
 - A name cut to fit ends at a whole word with "…". Titles and rows start with a capital, own spellings kept.

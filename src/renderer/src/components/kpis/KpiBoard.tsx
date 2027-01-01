@@ -13,7 +13,7 @@ import { firstOpen, headline, type Words } from './kpiWords';
 /** The number a row leads with; null for a card that is only a sentence. */
 function numberOf(c: KpiCard, w: Words): string | null {
   switch (c.shape) {
-    case 'total': return c.unit === 'money' ? w.money({ amount: c.value, currency: c.currency ?? '' }) : w.number(c.value);
+    case 'total': return c.none ? null : c.unit === 'money' ? w.money({ amount: c.value, currency: c.currency ?? '' }) : w.number(c.value);
     case 'running': return c.money ? w.money(c.money) : w.number(c.n);
     case 'level': return c.unit === 'money' ? w.money({ amount: c.value, currency: c.currency ?? '' }) : c.unit === 'percent' ? w.percent(c.value, 100) : w.number(c.value);
     default: return null;
@@ -23,7 +23,7 @@ function numberOf(c: KpiCard, w: Words): string | null {
 export function KpiBoard({ rows, page, w, dark, onOpen }: { rows: KpiSection[]; page: KpiPage; w: Words; dark: boolean; onOpen: (s: KpiSection) => void }) {
   const { t } = useTranslation();
   const axis = page.axis ?? { spans: [], weeks: false };
-  const name = (i: number): string => (axis.weeks ? w.day(axis.spans[i].from) : w.month(axis.spans[i].from));
+  const name = (i: number): string => (axis.spans[i].quarter ? w.quarter(axis.spans[i], axis.spans[axis.spans.length - 1]) : axis.weeks ? w.day(axis.spans[i].from) : w.month(axis.spans[i].from));
   // One column has nothing to be taller than.
   const drawn = rows.some((s) => s.row!.cols.filter((v) => v !== null).length > 1);
   return (
@@ -39,17 +39,19 @@ export function KpiBoard({ rows, page, w, dark, onOpen }: { rows: KpiSection[]; 
         const waits = open ? headline(open, t, w, page.period) : '', first = open ? firstOpen(open, t, w) : '';
         const money = main?.shape === 'total' && main.unit === 'money' ? main.currency ?? '' : null;
         const say = (v: number): string => (money === null ? w.number(v) : w.money({ amount: v, currency: money }));
-        const max = Math.max(0, ...cols.map((v) => v ?? 0)), best = cols.filter((v) => v === max).length;
+        const max = Math.max(0, ...cols.map((v) => v ?? 0)), none = main?.shape === 'total' && !!main.none;
+        // The strong color is the picked period, as the number beside it is.
+        const hot = (i: number): boolean => axis.spans[i].to >= page.span.from && axis.spans[i].from <= page.span.to;
         const dept = t(`studio.dept.${s.work}`);
         return (
           <button key={s.work} type="button" className="cth-kpi-line cth-kpi-dept" onClick={() => onOpen(s)} style={{ '--k': f.acc, '--km': f.m, '--kw': f.wash } as CSSProperties}
-            aria-label={[dept, [number, title].filter(Boolean).join(' '), waits, first, t('kpis.row.open', { name: dept })].filter(Boolean).join('. ')}>
+            aria-label={[dept, none ? `${title}: ${t('kpis.nothingYet')}` : [number, title].filter(Boolean).join(' '), waits, first, t('kpis.row.open', { name: dept })].filter(Boolean).join('. ')}>
             <span className="cth-kpi-dept-name"><i aria-hidden />{dept}</span>
-            <span dir="auto" className="cth-kpi-dept-main">{number !== null && <b>{number}</b>}<span className={number === null ? 'cth-kpi-says' : undefined}>{title}</span></span>
+            <span dir="auto" className="cth-kpi-dept-main">{none ? <b className="cth-kpi-none">{t('kpis.nothingYet')}</b> : number !== null && <b>{number}</b>}<span className={number === null && !none ? 'cth-kpi-says' : undefined}>{title}</span></span>
             {drawn && (
               <span className="cth-kpi-dept-cols">
-                {cols.map((v, i) => <span key={axis.spans[i].from} {...(v === null ? {} : { 'data-kpi-tip': `${axis.weeks ? t('kpis.weekOf', { day: name(i) }) : name(i)}: ${say(v)}` })}>
-                  {v !== null && <i className="cth-kpi-col" style={{ height: `${max > 0 ? Math.max(5, (v / max) * 100) : 5}%`, background: v === max && best < 3 ? 'var(--k)' : 'var(--km)' }} />}
+                {cols.map((v, i) => <span key={axis.spans[i].from} {...(v === null ? {} : { 'data-kpi-tip': `${axis.spans[i].quarter ? w.quarterMonths(axis.spans[i], name(i)) : axis.weeks ? t('kpis.weekOf', { day: name(i) }) : name(i)}: ${say(v)}` })}>
+                  {v !== null && <i className="cth-kpi-col" style={{ height: `${max > 0 ? Math.max(5, (v / max) * 100) : 5}%`, background: hot(i) ? 'var(--k)' : 'var(--km)' }} />}
                 </span>)}
               </span>
             )}

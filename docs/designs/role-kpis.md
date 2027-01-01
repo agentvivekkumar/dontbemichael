@@ -340,7 +340,7 @@ The owner picked This quarter and saw 12 months. The bars now are what was picke
 - Whole company has the same four quarters on top.
 - At least two quarters with something in them. With everything in one quarter, its months are drawn, and with too few of those, its weeks, as before.
 - **The strong color always means the picked period,** on Whole company too. There it marked the best month, while the number beside it was the picked period's.
-- **D5, nothing yet.** A KPI that had something in the bars before stays when a week, month, quarter or year has just begun: "Nothing yet" in `ink-3` 20/28 in the number's place, the earlier bars light, this one a gap. With only one earlier bar, words: "Nothing yet. Last quarter 4". Before this, a KPI left the page on the first day of a period: on January 1 nearly every chart would have gone. A KPI with nothing in any of the bars still has no card. Never "0": nobody knows that it was none.
+- **D5, nothing yet.** A KPI that had something in the bars before stays when a week, month, quarter or year has just begun: "Nothing yet" in `ink-3` 20/28 in the number's place, the earlier bars light, this one a gap. With only one earlier bar, words: "Nothing yet. Last quarter 4". When that bar is further back, its own name: "Q2 2026 4". Money in and Money out share a card only when both have something, so neither ever says 0. Before this, a KPI left the page on the first day of a period: on January 1 nearly every chart would have gone. A KPI with nothing in any of the bars still has no card. Never "0": nobody knows that it was none.
 - Read aloud: "Published this quarter, nothing yet. Q3 2026: 4, Q4 2026: 22".
 
 ### Smaller fixes, settled in the review
@@ -401,9 +401,9 @@ The owner picked This quarter and saw 12 months. The bars now are what was picke
 - [x] **T5 (P2, human: ~2h / CC: ~5min)**: One lesson and one tip once history is in. Files: `kpiRules.ts`. Verify: two tries with real agents, one of them with nothing to say
 - [x] **T6 (P2, human: ~2h / CC: ~5min)**: States and reading aloud. Files: `KpisView.tsx`
 - [x] **T7 (P2, human: ~1h / CC: ~5min)**: `branding/DESIGN.md` 7.27d, `docs/FEATURES.md`, `CHANGELOG.md`
-- [ ] **T8 (P1, human: ~4h / CC: ~10min)**: Quarters as bars (D4), on department pages and Whole company, strong color for the picked period. Files: `kpiPeriods.ts`, `kpiCount.ts`, `KpiCards.tsx`, `KpiBoard.tsx`, `kpiWords.ts`, `en.json`. Verify: unit tests for a financial year, January, one quarter only, two quarters, a month read from a connected system; pictures light, dark, narrow
-- [ ] **T9 (P1, human: ~3h / CC: ~10min)**: "Nothing yet" when a period has just begun (D5). Files: `kpiCount.ts`, `KpiCards.tsx`, `KpiBoard.tsx`, `kpiWords.ts`, `en.json`. Verify: unit tests for the first day of a week, month, quarter and year, one earlier bar, money, nothing in any bar; the page on January 1
-- [ ] **T10 (P2, human: ~30min / CC: ~3min)**: `branding/DESIGN.md` 7.27d, `docs/FEATURES.md`, `CHANGELOG.md`
+- [x] **T8 (P1, human: ~4h / CC: ~10min)**: Quarters as bars (D4), on department pages and Whole company, strong color for the picked period. Files: `kpiPeriods.ts`, `kpiCount.ts`, `KpiCards.tsx`, `KpiBoard.tsx`, `kpiWords.ts`, `en.json`. Verify: unit tests for a financial year, January, one quarter only, two quarters, a month read from a connected system; pictures light, dark, narrow
+- [x] **T9 (P1, human: ~3h / CC: ~10min)**: "Nothing yet" when a period has just begun (D5). Files: `kpiCount.ts`, `KpiCards.tsx`, `KpiBoard.tsx`, `kpiWords.ts`, `en.json`. Verify: unit tests for the first day of a week, month, quarter and year, one earlier bar, money, nothing in any bar; the page on January 1
+- [x] **T10 (P2, human: ~30min / CC: ~3min)**: `branding/DESIGN.md` 7.27d, `docs/FEATURES.md`, `CHANGELOG.md`
 
 ## Design Review Completion Summary
 

@@ -142,3 +142,12 @@ test('everyone is in one department, and its own work comes first', async () => 
   const view = read('src/renderer/src/components/kpis/KpisView.tsx');
   assert.match(view, /dept && dept\.members\.length > 1 && \(/, 'the agent filter only where there is a choice');
 });
+
+test('quarters are named, with the year when it is an earlier one, and the months they hold', async () => {
+  const m = await load(), w = m.kpiWords(m.t, 'en');
+  const names = (today, starts) => { const c = m.kpiColumns('quarter', today, starts); return c.map((x) => w.quarter(x, c[3])); };
+  assert.deepEqual(names('2026-12-31'), ['Q1', 'Q2', 'Q3', 'Q4']);
+  assert.deepEqual(names('2027-01-15'), ['Q2 2026', 'Q3 2026', 'Q4 2026', 'Q1']);
+  assert.equal(w.quarterMonths(m.kpiColumns('quarter', '2026-12-31')[3], 'Q4'), 'Q4, Oct to Dec');
+  assert.equal(clean(m.t('kpis.nothingYet'), 'nothing yet'), 'Nothing yet');
+});

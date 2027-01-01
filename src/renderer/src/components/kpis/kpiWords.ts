@@ -5,7 +5,7 @@
 import type { TFunction } from 'i18next';
 import type { KpiCard, KpiNeed, KpiShape, KpiSources, Money } from '@shared/kpiCount';
 import { isKnownKind } from '@shared/kpiFacts';
-import type { KpiPeriod } from '@shared/kpiPeriods';
+import type { Column, KpiPeriod, Span } from '@shared/kpiPeriods';
 
 export interface Words {
   money: (m: Money) => string;
@@ -13,6 +13,10 @@ export interface Words {
   percent: (part: number, whole: number) => string;
   day: (day: string) => string;
   month: (day: string) => string;
+  /** "Q4", or "Q4 2026" for one of an earlier year than the `last` beside it. */
+  quarter: (c: Column, last: Column) => string;
+  /** "Q4, Oct to Dec" */
+  quarterMonths: (c: Span, name: string) => string;
   list: (names: string[]) => string;
   kind: (kind: string) => string;
 }
@@ -37,6 +41,8 @@ export function kpiWords(t: TFunction, lang: string): Words {
     percent: (part, whole) => new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 0 }).format(whole ? part / whole : 0),
     day: (d) => (Math.abs(at(d).getUTCFullYear() - thisYear) > 0 && Math.abs(at(d).getTime() - Date.now()) > 120 * 86_400_000 ? long : short).format(at(d)),
     month: (d) => month.format(at(d)),
+    quarter: (c, last) => (c.quarter! > last.quarter! ? t('kpis.quarterOf', { n: c.quarter, year: at(c.from).getUTCFullYear() }) : t('kpis.quarter', { n: c.quarter })),
+    quarterMonths: (c, name) => t('kpis.quarterMonths', { name, from: month.format(at(c.from)), to: month.format(at(c.to)) }),
     list: (names) => { try { return new Intl.ListFormat(lang, { type: 'conjunction' }).format(names); } catch { return names.join(', '); } },
     kind: (kind) => (isKnownKind(kind) ? t(`kpis.kind.${kind}`) : kind.charAt(0).toLocaleUpperCase(lang) + kind.slice(1))
   };

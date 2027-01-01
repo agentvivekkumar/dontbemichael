@@ -36,9 +36,13 @@ function Details({ head, rows }: { head: string[]; rows: string[][] }) {
 function Columns({ cols, fmt, w, week, title }: { cols: NonNullable<Extract<KpiCard, { shape: 'total' }>['columns']>; fmt: (v: number) => string; w: Words; week: boolean; title?: string }) {
   const { t } = useTranslation();
   const max = Math.max(...cols.map((c) => c.value ?? 0), 0);
-  const name = (c: { from: string }): string => (week ? w.day(c.from) : w.month(c.from));
-  const full = (c: { from: string }): string => (week ? t('kpis.weekOf', { day: name(c) }) : name(c));
-  const best = cols.reduce((a, c, i) => (c.hot && c.value !== null && (a < 0 || c.value > (cols[a].value ?? 0)) ? i : a), -1);
+  type Col = (typeof cols)[number];
+  const quarters = !!cols[0].quarter;
+  const name = (c: Col): string => (quarters ? w.quarter(c, cols[cols.length - 1]) : week ? w.day(c.from) : w.month(c.from));
+  const full = (c: Col): string => (quarters ? w.quarterMonths(c, name(c)) : week ? t('kpis.weekOf', { day: name(c) }) : name(c));
+  const hot = cols.reduce((a, c, i) => (c.hot && c.value !== null && (a < 0 || c.value > (cols[a].value ?? 0)) ? i : a), -1);
+  // Nothing yet in the picked period: the last one that has something.
+  const best = hot >= 0 ? hot : cols.reduce((a, c, i) => (c.value !== null ? i : a), -1);
   // Two that are equal are both named; more would be a row of the same number.
   const tied = best >= 0 && cols.filter((c) => c.hot && c.value === cols[best].value).length === 2;
   return (
@@ -47,8 +51,8 @@ function Columns({ cols, fmt, w, week, title }: { cols: NonNullable<Extract<KpiC
       <div role="img" aria-label={cols.map((c) => `${full(c)}: ${c.value === null ? '-' : fmt(c.value)}`).join(', ')} className="cth-kpi-plot">
         {cols.map((c, i) => (
           <div key={c.from} {...(c.value === null ? {} : { 'data-kpi-tip': `${full(c)}: ${fmt(c.value)}` })} style={{ flex: 1, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', alignItems: 'center', minWidth: 0 }}>
-            {(i === best || (tied && c.hot && c.value === cols[best]?.value)) && <span style={{ ...nums, fontSize: 12, fontWeight: 600, marginBottom: 4, whiteSpace: 'nowrap' }}>{fmt(c.value!)}</span>}
-            {c.value !== null && <span className="cth-kpi-col" style={{ width: 'min(26px, 64%)', height: `${max ? Math.max(1, (c.value / max) * 80) : 1}%`, borderRadius: '5px 5px 0 0', background: c.hot ? 'var(--k)' : 'var(--km)' }} />}
+            {c.value !== null && (quarters || i === best || (tied && c.hot && c.value === cols[best]?.value)) && <span style={{ ...nums, fontSize: 12, fontWeight: 600, marginBottom: 4, whiteSpace: 'nowrap' }}>{fmt(c.value)}</span>}
+            {c.value !== null && <span className="cth-kpi-col" style={{ width: quarters ? 'min(72px, 64%)' : 'min(26px, 64%)', height: `${max ? Math.max(1, (c.value / max) * 80) : 1}%`, borderRadius: '5px 5px 0 0', background: c.hot ? 'var(--k)' : 'var(--km)' }} />}
           </div>
         ))}
       </div>
@@ -181,12 +185,13 @@ function Body({ card: c, period, w, lead }: CardProps) {
       return (
         <div className="cth-kpi-lead">
           <div>
-            <span className={lead ? 'cth-kpi-big' : 'cth-kpi-mid'} style={nums}>{fmt(c.value)}</span>
+            {c.none ? <span className="cth-kpi-none">{t('kpis.nothingYet')}</span> : <span className={lead ? 'cth-kpi-big' : 'cth-kpi-mid'} style={nums}>{fmt(c.value)}</span>}
             <div style={beside}>
+              {c.last && <span style={{ color: 'var(--cth-ink-2)' }}>{c.last.quarter ? t('kpis.quarterOf', { n: c.last.quarter, year: c.last.from.slice(0, 4) }) : period === 'week' ? t('kpis.weekOf', { day: w.day(c.last.from) }) : w.month(c.last.from)} <b style={{ ...nums, fontWeight: 600, color: 'var(--cth-ink)' }}>{fmt(c.last.value)}</b></span>}
               {c.second && <Fact v={w.money({ amount: c.second.value, currency: c.second.currency })}>{w.kind(c.second.kind).toLocaleLowerCase()}</Fact>}
               {c.average !== undefined && <span style={{ color: 'var(--cth-ink-2)' }}>{t('kpis.average')} <b style={{ ...nums, fontWeight: 600, color: 'var(--cth-ink)' }}>{fmt(c.average)}</b></span>}
               {c.since && <span style={{ color: 'var(--cth-ink-2)' }}>{t('kpis.sinceDay', { day: w.day(c.since) })}</span>}
-              {c.before !== undefined && <span style={{ color: 'var(--cth-ink-2)' }}>{t(`kpis.before.${period}`)} <b style={{ ...nums, fontWeight: 600, color: 'var(--cth-ink)' }}>{fmt(c.before)}</b></span>}
+              {c.before !== undefined && !c.columns?.[0].quarter && <span style={{ color: 'var(--cth-ink-2)' }}>{t(`kpis.before.${period}`)} <b style={{ ...nums, fontWeight: 600, color: 'var(--cth-ink)' }}>{fmt(c.before)}</b></span>}
               {c.also !== undefined && <span style={{ color: 'var(--cth-ink-2)' }}>{t([`kpis.also.${c.kind}`, 'kpis.also.any'], { count: c.also, n: w.number(c.also) })}</span>}
             </div>
             <Apart list={c.apart} w={w} />
@@ -281,7 +286,7 @@ function Body({ card: c, period, w, lead }: CardProps) {
         {c.endedNames.length > 0 && <span dir="auto" style={{ color: 'var(--cth-ink-2)' }}>{t('kpis.left', { names: w.list(c.endedNames) })}</span>}
         <Apart list={c.apart} w={w} />
         </div>
-        {c.columns && <Columns cols={c.columns} fmt={w.number} w={w} week={week} title={t(week ? 'kpis.newByWeek' : 'kpis.newByMonth')} />}
+        {c.columns && <Columns cols={c.columns} fmt={w.number} w={w} week={week} title={t(c.columns[0].quarter ? 'kpis.newByQuarter' : week ? 'kpis.newByWeek' : 'kpis.newByMonth')} />}
       </div>
       );
     }

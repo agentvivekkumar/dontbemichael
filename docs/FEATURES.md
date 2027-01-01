@@ -499,11 +499,13 @@ moving, and brings you only the decisions that need you.
   before. It fills in the weeks before it started from what the office already keeps, so it
   never starts at zero.
 - KPIs shows how the business is doing, by department, on its own tab beside Pulse
-  ([plan](designs/role-kpis.md)). Pick a department, then one agent when it has several, and see the work they handle: sales this quarter by
-  month, who is late to reorder, quotes waiting, who owes you, bills and renewals by their date, open
+  ([plan](designs/role-kpis.md)). Pick a department, then one agent when it has several, and see the work they handle: sales quarter by
+  quarter, who is late to reorder, quotes waiting, who owes you, bills and renewals by their date, open
   requests, unhappy customers, emails that wait for an answer, meetings ahead, stock, problems and
   more. Every KPI is on its department's page. The first page is the whole company on one screen: a row for each
-  department with its main number, its months in color and what is open now. Click a row to open the department. Pick this week, month, quarter or year.
+  department with its main number, its bars in color and what is open now. Click a row to open the department. Pick this week, month, quarter or year.
+  - The bars are what you picked: This quarter shows Q1 to Q4, This week shows weeks, This month and This
+    year show months. When a period has just begun, a KPI says "Nothing yet" beside the bars before it.
   - What shows depends on the work a member really does (Sales and Marketing in one member shows
     both), your business and the facts your office has. No CRM, email or target is needed: tell
     Michael "Lee paid 1,200" and it counts. A number your office thinks of itself, such as cakes

@@ -42,10 +42,10 @@ test('sales are the sum of the period, with the quarter before only when it was 
 });
 
 test('nothing recorded is never zero: no card, no column, and the page says it is elsewhere', () => {
-  const p = page([f('sale', '2026-03-05', { amount: 10 })]);
+  const p = page([f('sale', '2025-03-05', { amount: 10 })]);
   assert.deepEqual(p.sections, []); assert.equal(p.elsewhere, true);
   assert.equal(page([]).elsewhere, false);
-  const cols = card(page([f('sale', '2026-07-05', { amount: 10 }), f('sale', '2026-09-05', { amount: 10 }), f('sale', '2026-12-05', { amount: 10 })]), 'total').columns;
+  const cols = card(page([f('sale', '2026-07-05', { amount: 10 }), f('sale', '2026-09-05', { amount: 10 }), f('sale', '2026-12-05', { amount: 10 })], { period: 'year' }), 'total').columns;
   assert.deepEqual(cols.map((c) => c.value), [10, null, 10, null, null, 10]);
 });
 
@@ -322,4 +322,76 @@ test('bills all past their date are said once; one still to come keeps its place
   assert.equal(card(late, 'dates'), undefined); assert.deepEqual([card(late, 'open').n, card(late, 'open').late], [2, 2]);
   const next = page([bill('Power Co', '2026-09-15'), bill('Water Co', P.addDays(TODAY, 9))]);
   assert.equal(card(next, 'dates').rows.length, 2); assert.equal(card(next, 'open').n, 2);
+});
+
+test('This quarter: one bar is a quarter, the last four, and the picked one is the strong one', () => {
+  const facts = [f('sale', '2026-02-03', { amount: 10 }), f('sale', '2026-08-03', { amount: 20 }), f('sale', '2026-09-03', { amount: 5 }), f('sale', '2026-11-03', { amount: 30 })];
+  const c = card(page(facts), 'total');
+  assert.deepEqual(c.columns.map((x) => [x.quarter, x.value, x.hot]), [[1, 10, false], [2, null, false], [3, 25, false], [4, 30, true]], 'a quarter with nothing is a gap');
+  assert.equal(c.value, 30); assert.equal(c.weekly, undefined);
+  for (const period of ['month', 'year']) assert.ok(card(page(facts, { period }), 'total')?.columns.every((x) => x.quarter === undefined), `${period} keeps its months`);
+  // January: the year before is still there.
+  assert.deepEqual(P.kpiColumns('quarter', '2027-01-15').map((x) => [x.quarter, x.from]), [[2, '2026-04-01'], [3, '2026-07-01'], [4, '2026-10-01'], [1, '2027-01-01']]);
+  // A financial year from April: its first quarter is April to June.
+  assert.deepEqual(P.kpiColumns('quarter', TODAY, 4).map((x) => [x.quarter, x.from, x.to]), [[4, '2026-01-01', '2026-03-31'], [1, '2026-04-01', '2026-06-30'], [2, '2026-07-01', '2026-09-30'], [3, '2026-10-01', '2026-12-31']]);
+  assert.deepEqual(card(page(facts, { yearStarts: 4 }), 'total').columns.map((x) => x.quarter), [4, 1, 2, 3]);
+  // New customers follow it too, and a system read month by month adds up.
+  assert.deepEqual(card(page([f('customer', '2026-08-05', { who: 'A', state: 'open' }), f('customer', '2026-12-05', { who: 'B', state: 'open' })]), 'running').columns.map((x) => x.value), [1, 1]);
+  const read = ['07', '08', '10', '11'].map((m, i) => r('money in', `2026-${m}-01`, `2026-${m}-30`, { amount: 100 * (i + 1) }));
+  assert.deepEqual(card(page([], { readings: read }), 'total').columns.map((x) => x.value), [300, 700]);
+});
+
+test('everything in one quarter: its months, then its weeks, as one bar says nothing', () => {
+  const at = (...rows) => rows.map(([on, amount]) => f('sale', on, { amount }));
+  const c = card(page(at(['2026-10-05', 10], ['2026-11-05', 20], ['2026-12-05', 30])), 'total');
+  assert.deepEqual(c.columns.map((x) => [x.quarter, x.value]), [[undefined, 10], [undefined, 20], [undefined, 30]]);
+  assert.equal(card(page(at(['2026-12-08', 10], ['2026-12-15', 20], ['2026-12-22', 30])), 'total').weekly, true);
+});
+
+test('a period that has just begun: the KPI stays with the bars before it, and never says zero', () => {
+  const sold = [f('sale', '2026-08-03', { amount: 20 }), f('sale', '2026-11-03', { amount: 30 })];
+  const on = (facts, today, period, more = {}) => cards(page(facts, { today, period, ...more })).find((c) => c.shape === 'total');
+  const q = on(sold, '2027-01-01', 'quarter');
+  assert.equal(q.none, true); assert.equal(q.unit, 'money'); assert.equal(q.currency, 'USD'); assert.equal(q.from, 2); assert.equal(q.since, undefined);
+  assert.deepEqual(q.columns.map((x) => [x.quarter, x.value, x.hot]), [[3, 20, false], [4, 30, false], [1, null, true]]);
+  // The first new one, and it is an ordinary number again.
+  const n = on([...sold, f('sale', '2027-01-01', { amount: 7 })], '2027-01-01', 'quarter');
+  assert.equal(n.none, undefined); assert.equal(n.value, 7);
+  const many = ['2026-09-02', '2026-10-07', '2026-11-12', '2026-11-18', '2026-11-25', '2026-12-09'].map((d) => f('sale', d, { amount: 5 }));
+  for (const [today, period] of [['2026-12-14', 'week'], ['2027-01-01', 'month'], ['2027-01-01', 'quarter'], ['2027-01-01', 'year']]) {
+    const c = on(many, today, period);
+    assert.equal(c?.none, true, period); assert.ok(c.columns.some((x) => x.value !== null), period); assert.ok(c.columns.every((x) => !x.hot || x.value === null), period);
+  }
+  // One bar before it: words, and which one it was.
+  const one = on([f('sale', '2026-11-03', { amount: 30 })], '2027-01-01', 'quarter');
+  assert.equal(one.columns, undefined); assert.deepEqual([one.none, one.before, one.last], [true, 30, undefined]);
+  const old = on([f('sale', '2026-05-03', { amount: 30 })], '2027-01-01', 'quarter');
+  assert.equal(old.before, undefined); assert.deepEqual([old.last.quarter, old.last.value, old.last.from], [2, 30, '2026-04-01']);
+  // A month is not "last year".
+  const year = on([f('sale', '2026-12-03', { amount: 30 })], '2027-01-01', 'year');
+  assert.equal(year.before, undefined); assert.equal(year.last.from, '2026-12-01');
+  // Nothing in any of the bars, or only something still to come: no card.
+  assert.equal(on([f('sale', '2025-11-03', { amount: 30 })], '2027-01-01', 'quarter'), undefined);
+  assert.equal(on([f('sale', '2027-02-03', { amount: 30 })], '2027-01-01', 'quarter'), undefined);
+});
+
+test('money went out and none came in yet: each says its own, never a zero', () => {
+  const was = [f('money in', '2026-08-03', { amount: 20 }), f('money in', '2026-11-03', { amount: 30 }), f('money out', '2026-08-04', { amount: 6 }), f('money out', '2026-11-04', { amount: 8 })];
+  for (const [kind, other] of [['money in', 'money out'], ['money out', 'money in']]) {
+    const p = page([...was, f(kind, '2027-01-02', { amount: 9 })], { today: '2027-01-02' });
+    const a = card(p, 'total', kind), b = card(p, 'total', other);
+    assert.deepEqual([a.value, a.none, a.second, b.none, b.second], [9, undefined, undefined, true, undefined]);
+  }
+});
+
+test('the company page shares the four quarters, and keeps its rows on the first day of one', () => {
+  const facts = [f('sale', '2026-08-03', { amount: 20 }), f('sale', '2026-11-03', { amount: 30 }), f('problem', '2026-12-05', { what: 'Till', state: 'done', end: '2026-12-06' })];
+  const p = page(facts, { brief: true });
+  assert.deepEqual(p.axis.spans.map((s) => s.quarter), [1, 2, 3, 4]); assert.equal(p.axis.weeks, false);
+  assert.deepEqual(p.sections[0].row.cols, [null, null, 20, 30]);
+  const j = page(facts, { brief: true, today: '2027-01-01' });
+  assert.deepEqual(j.sections.map((s) => [s.work, s.row.main.none, s.row.cols]), [['sales', true, [null, 20, 30, null]], ['it', true, [null, null, 1, null]]]);
+  // All of it in one quarter, and too long ago for weeks: its months.
+  const o = page([f('sale', '2026-10-03', { amount: 20 }), f('sale', '2026-12-03', { amount: 30 })], { brief: true });
+  assert.deepEqual([o.axis.weeks, o.axis.spans.map((s) => s.from), o.sections[0].row.cols], [false, ['2026-10-01', '2026-11-01', '2026-12-01'], [20, null, 30]]);
 });

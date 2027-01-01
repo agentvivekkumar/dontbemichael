@@ -34,9 +34,18 @@ export function kpiSpan(period: KpiPeriod, today: string, yearStarts = 1, back =
 
 /** The last `n` weeks, this one last. */
 export const lastWeeks = (today: string, n: number): Span[] => Array.from({ length: n }, (_, i) => weekSpan(addDays(today, -7 * (n - 1 - i))));
-/** The spans its columns show: the last 8 weeks, or the last 12 months. */
-export function kpiColumns(period: KpiPeriod, today: string): Span[] {
+/** The last 12 months, this one last. */
+export const lastMonths = (today: string): Span[] => { const d = utc(today); return Array.from({ length: 12 }, (_, i) => monthSpan(ymd(d.getUTCFullYear(), d.getUTCMonth() - 11 + i, 1))); };
+/** One column: a week, a month, or a quarter with its number in the year. */
+export type Column = Span & { quarter?: number };
+/** The spans its columns show: the last 8 weeks, the last 4 quarters, or the
+ *  last 12 months. This one is always the last, so in January the quarters of
+ *  the year before are still there (owner, 2026-12-31). */
+export function kpiColumns(period: KpiPeriod, today: string, yearStarts = 1): Column[] {
   if (period === 'week') return lastWeeks(today, 8);
-  const d = utc(today);
-  return Array.from({ length: 12 }, (_, i) => monthSpan(ymd(d.getUTCFullYear(), d.getUTCMonth() - 11 + i, 1)));
+  if (period !== 'quarter') return lastMonths(today);
+  return [3, 2, 1, 0].map((back) => {
+    const s = kpiSpan('quarter', today, yearStarts, back);
+    return { ...s, quarter: Math.floor(((utc(s.from).getUTCMonth() - (yearStarts - 1) + 12) % 12) / 3) + 1 };
+  });
 }

@@ -12,7 +12,7 @@
  */
 import { isKnownKind, nameKey, type Fact, type LevelUnit, type Reading, type Work } from './kpiFacts';
 import { FOUNDATION_JOBS } from './foundations';
-import { addDays, daysBetween, inSpan, kpiColumns, lastWeeks, kpiSpan, type KpiPeriod, type Span } from './kpiPeriods';
+import { addDays, daysBetween, inSpan, kpiColumns, kpiSpan, lastMonths, lastWeeks, type Column, type KpiPeriod, type Span } from './kpiPeriods';
 
 export interface StoredFact extends Fact { keeper: string; at: number }
 export interface StoredReading extends Reading { keeper: string; at: number }
@@ -31,9 +31,9 @@ interface Base {
   apart?: Money[];
 }
 /** `row`: the same on the company page's shared months. `weekly` beside columns: weeks, because there are too few months yet. */
-export type Columns = Array<Span & { value: number | null; hot: boolean }>;
+export type Columns = Array<Column & { value: number | null; hot: boolean }>;
 export type KpiCard = Base & (
-  | { shape: 'total'; unit: 'money' | 'count'; value: number; currency?: string; also?: number; before?: number; span?: Span; /** The first day there is anything for, when that is well into the period and no columns show it. */ since?: string; columns?: Columns; weekly?: boolean; row?: Array<number | null>; /** Of one. */ average?: number; second?: { kind: string; value: number; currency: string } }
+  | { shape: 'total'; unit: 'money' | 'count'; /** 0 with `none`, and then never shown. */ value: number; /** Nothing yet in this period, only in the ones before it. */ none?: boolean; /** With `none`, no columns and nothing in the period before (`before`): the last one with something. */ last?: Column & { value: number }; currency?: string; also?: number; before?: number; span?: Span; /** The first day there is anything for, when that is well into the period and no columns show it. */ since?: string; columns?: Columns; weekly?: boolean; row?: Array<number | null>; /** Of one. */ average?: number; second?: { kind: string; value: number; currency: string } }
   | { shape: 'open'; n: number; /** Those without a row here. */ more: number; money?: Money; late: number; rows: Row[]; /** Rows stand for many each: the most first, and the bar is how many. */ many?: boolean }
   | { shape: 'outcome'; yes: number; no: number; yesMoney?: Money; noMoney?: Money; yesNames: string[]; noNames: string[] }
   | { shape: 'top'; parts: Array<{ name: string; value: number }>; others: { n: number; value: number }; unit: 'money' | 'count'; currency?: string; total: number }
@@ -58,7 +58,7 @@ export interface KpiNeed { kind: string; field: 'who' | 'what' | 'why' | 'due' |
 export interface KpiRow { main?: KpiCard; open?: KpiCard; cols: Array<number | null>; /** Who keeps it, the most first. */ keepers: string[] }
 export interface KpiSection { work: Work; cards: KpiCard[]; learned: StoredNote[]; tips: StoredNote[]; row?: KpiRow }
 export interface KpiSources { told: boolean; toldBy: string[]; work: boolean; systems: Array<{ name: string; day: string }> }
-export interface KpiPage { /** The months or weeks the rows of the company page share. */ axis?: { spans: Span[]; weeks: boolean }; /** Members whose earlier work is not in yet: their numbers are not whole. */ collecting?: string[]; period: KpiPeriod; span: Span; sections: KpiSection[]; needs: KpiNeed[]; hidden: Array<{ id: string; kind: string; shape: KpiShape }>; sources: KpiSources; updatedAt: number | null; /** Something is recorded, only not in this period. */ elsewhere: boolean; /** What this member follows and has nothing recorded for yet. */ watching?: string[]; /** Someone who only looks: no "Update now". */ readOnly?: true }
+export interface KpiPage { /** The quarters, months or weeks the rows of the company page share. */ axis?: { spans: Column[]; weeks: boolean }; /** Members whose earlier work is not in yet: their numbers are not whole. */ collecting?: string[]; period: KpiPeriod; span: Span; sections: KpiSection[]; needs: KpiNeed[]; hidden: Array<{ id: string; kind: string; shape: KpiShape }>; sources: KpiSources; updatedAt: number | null; /** Something is recorded, only not in this period. */ elsewhere: boolean; /** What this member follows and has nothing recorded for yet. */ watching?: string[]; /** Someone who only looks: no "Update now". */ readOnly?: true }
 
 export interface CountInput {
   facts: readonly StoredFact[];
@@ -98,6 +98,8 @@ class Kind {
   of(facts: StoredFact[]): Kind { return new Kind(this.kind, this.work, facts, this.readings, this.i); }
   get today(): string { return this.i.today; }
   get period(): KpiPeriod { return this.i.period; }
+  /** The spans its columns show. */
+  get columns(): Column[] { return kpiColumns(this.i.period, this.i.today, this.i.yearStarts); }
   /** The same count for each of the shared months, when the page has them. */
   row(pick: (s: Span) => number | null): { row?: Array<number | null> } { return this.i.axis ? { row: this.i.axis.map(pick) } : {}; }
   span(back = 0): Span { return kpiSpan(this.i.period, this.i.today, this.i.yearStarts, back); }
@@ -148,17 +150,17 @@ const base = (k: Kind, q: string, from: number, apart: Money[] = []): Base => ({
 
 /** Two months and the days around them: longer than that has three months. */
 const WEEKS = 10;
-/** The columns of a period, from the first one with something in it. An office
- *  with too few months for a picture gets its weeks instead, when all it has
- *  fits in them. */
+/** The columns of a period, from the first one with something in it. Two
+ *  quarters are a picture; with all of it in one, its months are. An office
+ *  with too few months gets its weeks instead, when all it has fits in them. */
 const columns = (k: Kind, pick: (s: Span) => number | null): { columns?: Columns; weekly?: boolean } => {
   const now = k.span();
-  const make = (spans: Span[]): Columns | null => {
+  const make = (spans: Column[], least = 3): Columns | null => {
     const cols = spans.map((s) => ({ ...s, value: pick(s), hot: s.to >= now.from && s.from <= now.to }));
     const shown = cols.slice(Math.max(0, cols.findIndex((c) => c.value !== null)));
-    return shown.filter((c) => c.value !== null).length >= 3 && shown.every((c) => (c.value ?? 0) >= 0) ? shown : null;
+    return shown.filter((c) => c.value !== null).length >= least && shown.every((c) => (c.value ?? 0) >= 0) ? shown : null;
   };
-  const usual = make(kpiColumns(k.period, k.today));
+  const usual = k.period === 'quarter' ? make(k.columns, 2) ?? make(lastMonths(k.today)) : make(k.columns);
   if (usual || k.period === 'week') return usual ? { columns: usual } : {};
   const weeks = lastWeeks(k.today, WEEKS), first = k.first();
   // A total read for a month can't be cut into weeks.
@@ -166,6 +168,25 @@ const columns = (k: Kind, pick: (s: Span) => number | null): { columns?: Columns
   const cols = first && first >= weeks[0].from && !cut ? make(weeks) : null;
   // The same every week is no picture.
   return cols && new Set(cols.map((c) => c.value).filter((v) => v !== null)).size > 1 ? { columns: cols, weekly: true } : {};
+};
+
+/** Nothing yet in this period: the ones before it stay in sight, and nobody
+ *  says zero. Null when there is nothing in any of its columns either. */
+const nothingYet = (k: Kind): Made => {
+  const spans = k.columns, all = k.total({ from: spans[0].from, to: k.today }), currency = all.money[0]?.currency;
+  const pick = (s: Span): number | null => {
+    const t = k.total(s);
+    if (!t.facts.length && !t.readings.length) return null;
+    return currency === undefined ? t.count : t.money.find((m) => m.currency === currency)?.amount ?? null;
+  };
+  const last = spans.map((s) => ({ ...s, value: pick(s) })).filter((s): s is Column & { value: number } => s.value !== null).pop();
+  if (!last) return null;
+  const justBefore = last.from === k.span(1).from && last.to === k.span(1).to;
+  const cols = columns(k, pick);
+  return {
+    ...base(k, 'total', all.facts.length + all.readings.length), shape: 'total', none: true, value: 0, unit: currency === undefined ? 'count' : 'money',
+    ...(currency !== undefined ? { currency } : {}), ...(cols.columns ? cols : justBefore ? { before: last.value } : { last }), ...k.row(pick)
+  };
 };
 
 /** How much, or how many, and whether it changes. */
@@ -176,7 +197,7 @@ const total = (k: Kind): Made => {
     // A connected system read only for a longer span than the one picked: that
     // span, said as such, is better than nothing.
     const wide = k.readings.filter((r) => r.value === undefined && r.from <= k.span().to && r.to >= k.span().from).sort((a, b) => b.read.localeCompare(a.read) || b.at - a.at)[0];
-    if (!wide) return null;
+    if (!wide) return nothingYet(k);
     span = { from: wide.from, to: wide.to };
     used = { facts: [], readings: [wide], count: wide.count ?? null, money: k.money([wide]) };
   }
@@ -446,14 +467,18 @@ export function openFirst(cards: readonly KpiCard[]): KpiCard | undefined {
   return cards.flatMap((c) => { const a = at(c); return a ? [{ c, a }] : []; }).sort((x, y) => y.a[0] - x.a[0] || y.a[1] - x.a[1])[0]?.c;
 }
 
-/** The months every row of the company page shares; the last weeks while the
- *  office has nothing older. */
-function axisOf(i: CountInput): { spans: Span[]; weeks: boolean } {
-  const months = kpiColumns(i.period, i.today);
-  if (i.period === 'week') return { spans: months, weeks: true };
+/** The quarters or months every row of the company page shares; the last weeks
+ *  while the office has nothing older, and months when it is all in one quarter. */
+function axisOf(i: CountInput): { spans: Column[]; weeks: boolean } {
+  const usual = kpiColumns(i.period, i.today, i.yearStarts);
+  if (i.period === 'week') return { spans: usual, weeks: true };
   const weeks = lastWeeks(i.today, WEEKS), totals = i.readings.filter((r) => r.value === undefined);
   const young = i.facts.every((f) => f.on >= weeks[0].from) && totals.every((r) => weeks.some((s) => r.from >= s.from && r.to <= s.to));
-  return young && i.facts.length + totals.length > 0 ? { spans: weeks, weeks: true } : { spans: months, weeks: false };
+  if (young && i.facts.length + totals.length > 0) return { spans: weeks, weeks: true };
+  const has = (s: Span): boolean => i.facts.some((f) => inSpan(f.on, s) && f.on <= i.today) || totals.some((r) => r.from >= s.from && r.to <= s.to);
+  if (i.period !== 'quarter' || usual.filter(has).length !== 1) return { spans: usual, weeks: false };
+  const months = lastMonths(i.today);
+  return { spans: months.slice(Math.max(0, months.findIndex(has))), weeks: false };
 }
 
 function level(k: Kind, events: StoredFact[]): Made {
@@ -518,7 +543,7 @@ export function countPage(i: CountInput): KpiPage {
     const row: KpiCard[] = [];
     for (let n = 0; n < Math.max(0, ...cards.map((c) => c.length)); n++) for (const c of cards) if (c[n]) row.push(c[n]);
     // Money out stands beside money in, not under it.
-    const inn = row.find((c) => c.shape === 'total' && c.kind === 'money in' && !c.span), outt = row.find((c) => c.shape === 'total' && c.kind === 'money out' && !c.span);
+    const inn = row.find((c) => c.shape === 'total' && c.kind === 'money in' && !c.span && !c.none), outt = row.find((c) => c.shape === 'total' && c.kind === 'money out' && !c.span && !c.none);
     if (inn?.shape === 'total' && outt?.shape === 'total' && inn.currency === outt.currency && !hidden.has(inn.id) && !hidden.has(outt.id)) { inn.second = { kind: outt.kind, value: outt.value, currency: outt.currency ?? '' }; row.splice(row.indexOf(outt), 1); }
     for (const c of row) if (hidden.has(c.id)) out.hidden.push({ id: c.id, kind: c.kind, shape: c.shape });
     let shown = row.filter((c) => !hidden.has(c.id));

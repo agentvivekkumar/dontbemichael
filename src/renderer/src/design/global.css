@@ -911,6 +911,7 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
 .cth-kpi-lead > div:only-child { grid-column: 1 / -1; }
 .cth-kpi-big { font-size: 52px; line-height: 56px; font-weight: 680; letter-spacing: -0.02em; }
 .cth-kpi-mid { font-size: 30px; line-height: 36px; font-weight: 660; letter-spacing: -0.02em; }
+.cth-kpi-none { font-size: 20px; line-height: 28px; font-weight: 600; color: var(--cth-ink-3); }
 .cth-kpi-chart { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .cth-kpi-plot { flex: 1 0 128px; display: flex; align-items: flex-end; border-bottom: 1px solid var(--cth-line-2); }
 .cth-kpi-rows { display: grid; gap: 12px; }
@@ -966,6 +967,7 @@ section > .cth-kpi-name { margin-bottom: 12px; }
 .cth-kpi-dept-main, .cth-kpi-dept-open { min-width: 0; font-size: 12px; line-height: 16px; color: var(--cth-ink-3); overflow-wrap: anywhere; }
 .cth-kpi-dept-main > *, .cth-kpi-dept-open > * { display: block; }
 .cth-kpi-dept-main b { font-size: 26px; line-height: 30px; font-weight: 660; letter-spacing: -0.02em; color: var(--cth-ink); font-variant-numeric: tabular-nums; }
+.cth-kpi-dept-main .cth-kpi-none { font-size: 16px; line-height: 24px; letter-spacing: 0; color: var(--cth-ink-3); }
 .cth-kpi-dept-main .cth-kpi-says, .cth-kpi-dept-open b { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--cth-ink); }
 .cth-kpi-dept-cols { height: 48px; }
 .cth-kpi-dept-cols > span { height: 100%; display: flex; align-items: flex-end; justify-content: center; }
