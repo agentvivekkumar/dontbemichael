@@ -395,6 +395,22 @@ test('last year can be compared in December too', (t) => {
   assert.equal(kpis.page('ada', 'last-month').last, true);
 });
 
+test('Compare reads as far back as the period before began, and only what the viewer may see', (t) => {
+  const { kpis, s } = setup(t);
+  kpis.handle('ada', { facts: [sale('a0', { on: '2025-01-02', amount: 5 }), sale('a1', { on: '2025-11-03', amount: 7 }), sale('a2', { on: '2026-05-03', amount: 20, who: 'Lee' })] });
+  kpis.handle('cat', { facts: [sale('c0', { on: '2025-01-03', amount: 1000, who: 'Secret' }), sale('c1', { on: '2026-06-03', amount: 2000, who: 'Secret' })] });
+  const own = { id: 'p1', keeper: (id) => id === 'ada', area: () => false };
+  const p = kpis.page(null, 'year', own, true);
+  assert.deepEqual([total(p).value, total(p).vs.was], [20, 12]); assert.doesNotMatch(JSON.stringify(p), /Secret|1000|2000|1012/);
+  assert.equal(total(kpis.page(null, 'year', null, true)).vs.was, 1012);
+  assert.equal(kpis.page(null, 'year').compare, undefined); assert.equal(total(kpis.page(null, 'year')).vs, undefined);
+  s.now = new Date(2027, 11, 31, 10).getTime();
+  assert.deepEqual([total(kpis.page('ada', 'last-year', null, true)).value, total(kpis.page('ada', 'last-year', null, true)).vs.was], [20, 12], 'two years back, in December');
+  kpis.hide(total(p).id, true);
+  assert.equal(total(kpis.page('ada', 'last-year', null, true)), undefined, 'hidden stays hidden');
+  assert.ok(kpis.page('nobody', 'month', null, true).compare, 'a page with nothing on it still says what it would compare');
+});
+
 test('a department page is its members together, their other work included, and never more than the viewer may see', (t) => {
   const { kpis, s } = setup(t);
   s.team = { ada: ['sales', 'marketing'], ben: ['finance'], cat: ['sales'], god: [] };

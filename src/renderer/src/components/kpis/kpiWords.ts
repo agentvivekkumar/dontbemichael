@@ -3,10 +3,10 @@
  * numbers the app counted put in, so no agent words a headline. Pure.
  */
 import type { TFunction } from 'i18next';
-import type { KpiCard, KpiNeed, KpiPage, KpiShape, KpiSources, Money } from '@shared/kpiCount';
+import type { KpiCard, KpiNeed, KpiPage, KpiShape, KpiSources, Money, Versus } from '@shared/kpiCount';
 import { isKnownKind } from '@shared/kpiFacts';
 import { monthSpan } from '@shared/kpiPeriods';
-import type { Column, KpiPick, Span } from '@shared/kpiPeriods';
+import type { Column, KpiPick, Pair, Span } from '@shared/kpiPeriods';
 
 export interface Words {
   money: (m: Money) => string;
@@ -14,6 +14,7 @@ export interface Words {
   percent: (part: number, whole: number) => string;
   day: (day: string) => string;
   month: (day: string) => string;
+  weekday: (day: string) => string;
   /** "Q4", or "Q4 2026" for one of an earlier year than the `last` beside it. */
   quarter: (c: Column, last: Column) => string;
   /** "Q4, Oct to Dec" */
@@ -46,6 +47,7 @@ export function kpiWords(t: TFunction, lang: string): Words {
     percent: (part, whole) => new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 0 }).format(whole ? part / whole : 0),
     day: (d) => (Math.abs(at(d).getUTCFullYear() - thisYear) > 0 && Math.abs(at(d).getTime() - Date.now()) > 120 * 86_400_000 ? long : short).format(at(d)),
     month: (d) => month.format(at(d)),
+    weekday: (d) => new Intl.DateTimeFormat(lang, { weekday: 'short', timeZone: 'UTC' }).format(at(d)),
     quarter: (c, last) => (c.quarter! > last.quarter! ? t('kpis.quarterOf', { n: c.quarter, year: at(c.from).getUTCFullYear() }) : t('kpis.quarter', { n: c.quarter })),
     spanOf: (c) => (c.from === c.to ? short.format(at(c.from)) : t('kpis.fromTo', { from: short.format(at(c.from)), to: short.format(at(c.to)) })),
     days: (c) => t('kpis.fromTo', { from: (c.from.slice(0, 4) === c.to.slice(0, 4) ? short : long).format(at(c.from)), to: long.format(at(c.to)) }),
@@ -130,6 +132,46 @@ function sentence(c: KpiCard, t: TFunction, w: Words, period: KpiPick): string {
 export const barsOf = <T extends { hot: boolean }>(cols: T[], none?: boolean): T[] => (none ? cols.map((c) => ({ ...c, hot: false })) : cols);
 
 export const pickOf = (p: Pick<KpiPage, 'period' | 'last'>): KpiPick => (p.last ? `last-${p.period}` : p.period);
+
+/** What stands beside what, in the same words on the chart, the line under the
+ *  number and the company page: "This month" and "Last month by Dec 10". */
+export function sides(page: KpiPage, t: TFunction, w: Words, upTo?: Versus['upTo']): { now: string; was: string } {
+  const pick = pickOf(page), c = page.compare, by = (what: string, day?: string): string => (day ? t('kpis.cmp.by', { what, day: w.spanOf({ from: day, to: day }) }) : what);
+  return { now: by(t(`kpis.periods.${pick}`), upTo?.now), was: by(t(`kpis.before.${pick}`), upTo?.was ?? (c && !c.whole ? c.was.to : undefined)) };
+}
+
+/** Which days are compared. The year only where both sides need it. */
+export function comparedDays(page: KpiPage, t: TFunction, w: Words): string {
+  const c = page.compare!, say = page.period === 'year' ? w.days : w.spanOf;
+  return t('kpis.cmp.days', { now: say(c.now), was: say(c.was) });
+}
+
+/** "8 more, 28%": never good or bad. A percent needs 20 things behind it, and
+ *  says nothing of a jump from almost none. */
+export function changed(now: number, was: number, of: number | undefined, money: boolean, fmt: (v: number) => string, t: TFunction, w: Words): string {
+  const by = Math.round(Math.abs(now - was) * 100) / 100;
+  if (!by) return t('kpis.cmp.same');
+  const diff = t(`kpis.cmp.${now > was ? 'more' : money ? 'less' : 'fewer'}`, { n: fmt(by) });
+  return (of ?? 0) >= 20 && was > 0 && now >= 0 && now < was * 3 && by / was >= 0.005 ? t('kpis.cmp.percent', { diff, percent: w.percent(by, was) }) : diff;
+}
+
+/** Why there is nothing to set beside it; '' when there is, or when the page says it once. */
+export function whyNot(vs: Versus, page: KpiPage, t: TFunction, w: Words): string {
+  const what = sides(page, t, w).was;
+  if (vs.since) return page.compare?.none ? '' : t('kpis.cmp.since', { day: w.day(vs.since) });
+  return vs.nothing ? t('kpis.cmp.nothing', { what }) : vs.few ? t('kpis.cmp.few', { what }) : vs.wait ? t(`kpis.cmp.wait.${page.period}`) : '';
+}
+
+/** Where a pair of bars stands: one name, or one for each when they differ. */
+export function pairName(p: Pair, page: KpiPage, w: Words, t: TFunction): { now: string; was: string; one?: string } {
+  const any = (p.now ?? p.was)!;
+  const same = (one: string): { now: string; was: string; one: string } => ({ now: one, was: one, one });
+  if (page.period === 'week') return same(w.weekday(any.from));
+  if (page.period === 'year') return same(w.month(any.from));
+  if (page.period === 'quarter') return { now: p.now ? w.month(p.now.from) : '', was: p.was ? w.month(p.was.from) : '' };
+  const day = (d: string): number => Number(d.slice(8)), to = Math.max(...[p.now, p.was].flatMap((s) => (s ? [day(s.to)] : [])));
+  return same(day(any.from) === to ? w.number(to) : t('kpis.fromTo', { from: w.number(day(any.from)), to: w.number(to) }));
+}
 
 /** A total read before its days were over is not whole. One that reaches the end
  *  of the period says when it was read; others say which part it is. */

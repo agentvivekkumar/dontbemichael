@@ -129,9 +129,9 @@ async function pulse(period: string, compare: boolean): Promise<PulseView> {
   return shown;
 }
 const kpiPages = new Map<string, KpiPage>();
-async function kpiPage(who: string[] | null, period: string): Promise<KpiPage> {
-  const key = `${who?.join() ?? ''} ${period}`;
-  const r = await window.staff.ask('kpis', { ...(who ? { who } : {}), period });
+async function kpiPage(who: string[] | null, period: string, compare = false): Promise<KpiPage> {
+  const key = `${who?.join() ?? ''} ${period} ${compare}`;
+  const r = await window.staff.ask('kpis', { ...(who ? { who } : {}), period, ...(compare ? { compare } : {}) });
   if (r.ok && r.kpis) kpiPages.set(key, r.kpis);
   // Kept only for while the office can't be reached: a no means no.
   else if (employeeOffice().state?.status === 'in') kpiPages.delete(key);

@@ -160,6 +160,9 @@ test('KPIs keep the last numbers while the office is away, each page its own', a
   assert.deepEqual(sent.pop(), ['kpis', { who: ['mia'], period: 'quarter' }]);
   reply = { ok: false, why: 'away' };
   await assert.rejects(cth.kpiPage(null, 'quarter'));
+  assert.equal(await cth.kpiPage(['mia'], 'quarter'), page);
+  await assert.rejects(cth.kpiPage(['mia'], 'quarter', true), 'one without Compare is never shown as compared');
+  assert.deepEqual(sent.pop(), ['kpis', { who: ['mia'], period: 'quarter', compare: true }]);
   await assert.rejects(cth.kpiHide('sales:sale:total', true));
   reply = { ok: true, asked: 2 };
   assert.equal(await cth.kpiUpdate(null), 2);

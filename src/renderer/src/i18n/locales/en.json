@@ -3194,6 +3194,42 @@
     },
     "pickThis": "Current",
     "pickLast": "Previous",
+    "compare": "Compare",
+    "compareLabel": "Compare with the period before",
+    "compareTip": "Sets each number beside the period before it, up to the same day.",
+    "cmp": {
+      "days": "{{now}} with {{was}}",
+      "by": "{{what}} by {{day}}",
+      "value": "{{what}}: {{n}}",
+      "more": "{{n}} more",
+      "fewer": "{{n}} fewer",
+      "less": "{{n}} less",
+      "same": "The same",
+      "percent": "{{diff}}, {{percent}}",
+      "all": {
+        "week": "All of last week",
+        "month": "All of last month",
+        "quarter": "All of last quarter",
+        "year": "All of last year",
+        "last-week": "All of the week before",
+        "last-month": "All of the month before",
+        "last-quarter": "All of the quarter before",
+        "last-year": "All of the year before"
+      },
+      "nothing": "{{what}}: nothing recorded",
+      "few": "{{what}}: too few to compare",
+      "since": "Recorded since {{day}}",
+      "wait": {
+        "week": "Can be compared once the week is over",
+        "month": "Can be compared once the month is over",
+        "quarter": "Can be compared once the quarter is over",
+        "year": "Can be compared once the year is over"
+      },
+      "none": "Nothing here was recorded early enough to compare with {{what}}.",
+      "notNamed": "Not among the biggest",
+      "others": "All others",
+      "sameDay": "the same day"
+    },
     "before": {
       "week": "Last week",
       "month": "Last month",

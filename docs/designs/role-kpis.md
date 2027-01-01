@@ -419,7 +419,7 @@ on a past day, and a switch to the last period by itself.
 
 ### Compare (owner, 2027-01-01)
 
-**Planned, not built.** The owner: a compare option that gives each chart a second version beside the period before it: this month
+**Built 2027-01-01, for 0.7.9.** The owner: a compare option that gives each chart a second version beside the period before it: this month
 to last month, this week to last week, this year to last year, to see growth or decline.
 
 **What is there today.** A KPI says "Last month 9" in small words, and only some do. On January 10 that sets ten days beside a whole
@@ -447,8 +447,8 @@ compared: "Jan 1 to Jan 10 with Dec 1 to Dec 10". It works on every department, 
 
 | KPI | With Compare |
 |---|---|
-| Totals, new customers | The pairs above |
-| What they were about, why, who most comes from | Each row has two bars. The rows are the biggest of either period, so a customer who stopped buying is there |
+| Totals, new customers | The pairs above. Money in and money out each have their own |
+| What they were about, why, who most comes from | Each row has two bars. The rows are the biggest of either period, so a customer who stopped buying is there. One a system doesn't name says "Not among the biggest", never zero |
 | Won and lost, happy and unhappy | Two bars each |
 | Checks kept, on time, bought before | "12 of 14", then "9 of 12" for the one before |
 | How long it takes | Both, in days |
@@ -458,14 +458,14 @@ compared: "Jan 1 to Jan 10 with Dec 1 to Dec 10". It works on every department, 
 **What a comparison must not get wrong**
 
 - **Only the same days are compared.** A connected system's total is read by the month, and for two months by the week, so it can't be
-  cut at the 10th. While a period is going on such a KPI compares only its finished months, and says how far: "Up to January". When
+  cut at the 10th. While a period is going on such a KPI compares only its finished months, and says how far: "Last quarter by Aug 31". When
   none has finished it says "All of last month 22", without a difference or bars. Last week, Last month and so on compare in full.
 - **Not recorded is not zero.** A KPI whose records begin more than a week after the earlier period did is not compared: "Recorded since
   Mar 5". Members are asked for 12 months of history, so for most of them Last year has nothing before it. When that is so for
-  every KPI on the page, one line at the top says so instead of one on each card.
+  every KPI on the page, one line at the top says so instead of one on each card. Such a KPI keeps its usual bars.
 - **Nothing yet** stays "Nothing yet", with the figure of the same days before it and no difference.
 - **Totals read before their days were over** keep their note, for both sides. Read on the last day counts as whole, with the note.
-- **Two currencies** are never added: the drawn one is compared with itself.
+- **Two currencies** are never added: the drawn one is compared with itself, and the other is shown as it is.
 - **Each viewer sees their own.** An employee compares only what they may see, and hidden KPIs stay hidden.
 
 **Steps**

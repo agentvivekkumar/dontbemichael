@@ -6,10 +6,10 @@
  */
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { KpiCard, KpiPage, Money } from '@shared/kpiCount';
+import type { KpiCard, KpiPage, Money, Versus } from '@shared/kpiCount';
 import type { KpiPeriod } from '@shared/kpiPeriods';
 import { InfoTip } from '../InfoTip';
-import { barsOf, capital, earlyLine, headline, howCounted, pickOf, type Words } from './kpiWords';
+import { barsOf, capital, changed, earlyLine, headline, howCounted, pairName, pickOf, sides, whyNot, type Words } from './kpiWords';
 
 export interface CardProps { card: KpiCard; page: KpiPage; w: Words; lead?: boolean; onHide?: (id: string) => void }
 
@@ -60,6 +60,68 @@ function Columns({ cols, fmt, w, period, weekly, title }: { cols: NonNullable<Ex
       </div>
       <div aria-hidden style={{ display: 'flex' }}>{cols.map((c, i) => <span key={c.from} style={{ ...sub, fontSize: 11, color: 'var(--cth-ink-2)', flex: 1, textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden' }}>{week && cols.length > 6 && i % 2 ? '' : name(c)}</span>)}</div>
       <Details head={[t('kpis.when'), t('kpis.howMuch')]} rows={cols.filter((c) => c.value !== null).map((c) => [full(c), fmt(c.value!)])} />
+    </div>
+  );
+}
+
+/** Which color is which period. */
+export function Which({ page, w, upTo }: { page: KpiPage; w: Words; upTo?: Versus['upTo'] }) {
+  const { t } = useTranslation(), s = sides(page, t, w, upTo);
+  return <span aria-hidden className="cth-kpi-which">{[[s.now, 'var(--k, var(--cth-ink-2))'], [s.was, 'var(--km, var(--cth-line-2))']].map(([name, c]) => <span key={name} style={key}><i style={{ width: 10, height: 10, borderRadius: 3, background: c }} />{name}</span>)}</span>;
+}
+
+/** With Compare: the picked period in the strong color, the one before to its left, on one scale. */
+function Pairs({ vs, page, fmt, w, money, title }: { vs: Versus; page: KpiPage; fmt: (v: number) => string; w: Words; money: boolean; title?: string }) {
+  const { t } = useTranslation();
+  const side = sides(page, t, w, vs.upTo), rows = vs.pairs!.map((p, i) => ({ ...p, name: pairName(page.compare!.pairs[i], page, w, t) }));
+  const max = Math.max(...rows.flatMap((r) => [r.now ?? 0, r.was ?? 0]), 0);
+  // Figures where they fit; else only on the highest.
+  const few = rows.length <= (money ? 3 : 7);
+  const say = (v: number | null): string => (v === null ? t('kpis.nothingRecorded') : fmt(v));
+  const both = (r: (typeof rows)[number]): string => (r.name.one ? `${r.name.one}: ${side.now} ${say(r.now)}, ${side.was} ${say(r.was)}` : [r.name.now && `${r.name.now}: ${say(r.now)}`, r.name.was && `${r.name.was}: ${say(r.was)}`].filter(Boolean).join(', '));
+  // An amount is wider than its bar.
+  const slot = money && few ? '0 1 62px' : '0 1 30px';
+  const bar = (v: number | null, hot: boolean) => (
+    <span style={{ flex: slot, minWidth: 0, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', alignItems: 'center' }}>
+      {v !== null && (few || v === max) && <span style={{ ...nums, fontSize: money && few ? 11 : 12, fontWeight: 600, marginBottom: 4, whiteSpace: 'nowrap', color: hot ? undefined : 'var(--cth-ink-2)' }}>{fmt(v)}</span>}
+      {v !== null && <span className="cth-kpi-col" style={{ width: 'min(30px, 100%)', height: `${max ? Math.max(1, (v / max) * 80) : 1}%`, borderRadius: '5px 5px 0 0', background: hot ? 'var(--k)' : 'var(--km)' }} />}
+    </span>
+  );
+  return (
+    <div className="cth-kpi-chart">
+      {title && <span style={sub}>{title}</span>}
+      <Which page={page} w={w} upTo={vs.upTo} />
+      <div role="img" aria-label={rows.map(both).join('; ')} className="cth-kpi-plot">
+        {rows.map((r, i) => <div key={i} data-kpi-tip={both(r)} style={{ flex: 1, minWidth: 0, height: '100%', display: 'flex', justifyContent: 'center', gap: 2, paddingInline: 2 }}>{bar(r.was, false)}{bar(r.now, true)}</div>)}
+      </div>
+      <div aria-hidden style={{ display: 'flex' }}>{rows.map((r, i) => (
+        <span key={i} style={{ ...sub, fontSize: 11, color: 'var(--cth-ink-2)', flex: 1, minWidth: 0, display: 'flex', justifyContent: 'center', gap: 2, whiteSpace: 'nowrap' }}>
+          {r.name.one ?? <><span style={{ flex: slot, textAlign: 'center' }}>{r.name.was}</span><span style={{ flex: slot, textAlign: 'center' }}>{r.name.now}</span></>}
+        </span>))}</div>
+      <Details head={[t('kpis.when'), side.now, side.was]} rows={rows.map((r) => [r.name.one ?? [r.name.now, r.name.was].filter(Boolean).join(', '), say(r.now), say(r.was)])} />
+    </div>
+  );
+}
+
+/** Names with two bars each. */
+function Twos({ rows, page, w }: { rows: Array<{ name: string; sub?: string; now: number | null; was: number | null; text: (v: number, side: 'now' | 'was') => string }>; page: KpiPage; w: Words }) {
+  const { t } = useTranslation(), side = sides(page, t, w), max = Math.max(...rows.flatMap((r) => [r.now ?? 0, r.was ?? 0]), 1);
+  // Room for the longest figure beside the longest bar.
+  const room = 18 + 7.5 * Math.max(...rows.flatMap((r) => [r.now ? r.text(r.now, 'now').length : 0, r.was ? r.text(r.was, 'was').length : 0]));
+  const say = (r: (typeof rows)[number], s: 'now' | 'was'): string => (r[s] === null ? t('kpis.cmp.notNamed') : r.text(r[s]!, s));
+  return (
+    <div className="cth-kpi-chart" style={{ gap: 12 }}>
+      <Which page={page} w={w} />
+      <div className="cth-kpi-rows">
+        {rows.map((r, i) => (
+          <div key={`${r.name}${i}`} role="group" aria-label={`${r.name}: ${side.now} ${say(r, 'now')}, ${side.was} ${say(r, 'was')}`} data-kpi-tip={`${r.name}: ${side.now} ${say(r, 'now')}, ${side.was} ${say(r, 'was')}`}>
+            <span dir="auto" style={{ display: 'block', overflowWrap: 'anywhere', marginBottom: 3 }}>{capital(r.name)}{r.sub && <span style={{ ...sub, display: 'block' }}>{r.sub}</span>}</span>
+            <span className="cth-kpi-flat" style={{ '--room': `${room}px` } as CSSProperties}>
+              {(['now', 'was'] as const).map((s) => <span key={s}>{!!r[s] && <i className="cth-kpi-bar" style={{ '--v': r[s]! / max, background: s === 'now' ? 'var(--k)' : 'var(--km)' } as CSSProperties} />}<b style={r[s] === null ? { fontWeight: 400 } : undefined}>{say(r, s)}</b></span>)}
+            </span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -176,21 +238,33 @@ function DateLine({ c, w }: { c: Extract<KpiCard, { shape: 'dates' }>; w: Words 
 }
 
 const Fact = ({ v, children }: { v: string; children: ReactNode }) => <span style={{ color: 'var(--cth-ink-2)' }}><b style={{ ...nums, fontWeight: 600, color: 'var(--cth-ink)' }}>{v}</b> {children}</span>;
+/** A value with its label before it. */
+const Was = ({ label, children }: { label: string; children: ReactNode }) => <span style={{ color: 'var(--cth-ink-2)' }}>{label} <b style={{ ...nums, fontWeight: 600, color: 'var(--cth-ink)' }}>{children}</b></span>;
+const Why = ({ text }: { text: string }) => (text ? <span style={{ color: 'var(--cth-ink-2)' }}>{text}</span> : null);
 const beside: CSSProperties = { display: 'flex', flexWrap: 'wrap', gap: '4px 20px' };
 
 function Body({ card: c, page, w, lead }: CardProps) {
   const { t } = useTranslation();
   const period = page.period, pick = pickOf(page), early = earlyLine(c, page, t, w);
+  const vs = page.compare ? c.vs : undefined, side = vs ? sides(page, t, w, vs.upTo) : { now: '', was: '' }, why = vs ? whyNot(vs, page, t, w) : '';
   const amount = (v: number, unit: 'money' | 'count', currency = ''): string => (unit === 'money' ? w.money({ amount: v, currency }) : w.number(v));
   switch (c.shape) {
     case 'total': {
       const fmt = (v: number): string => amount(v, c.unit, c.currency);
+      const now = vs?.now ?? c.value, was = c.none ? undefined : vs?.was;
+      // Too few days with anything for a chart: one bar each.
+      const flat = was !== undefined && !vs!.pairs && Math.max(now, was) > 0 && Math.min(now, was) >= 0;
       return (
         <div className="cth-kpi-lead">
           <div>
             {c.none ? <span className="cth-kpi-none">{t(page.last ? 'kpis.nothingRecorded' : 'kpis.nothingYet')}</span> : <span className={lead ? 'cth-kpi-big' : 'cth-kpi-mid'} style={nums}>{fmt(c.value)}</span>}
             <div style={beside}>
               {c.last && <span style={{ color: 'var(--cth-ink-2)' }}>{c.last.quarter ? t('kpis.quarterOf', { n: c.last.quarter, year: c.last.from.slice(0, 4) }) : period === 'week' ? t('kpis.weekOf', { day: w.day(c.last.from) }) : w.month(c.last.from)} <b style={{ ...nums, fontWeight: 600, color: 'var(--cth-ink)' }}>{fmt(c.last.value)}</b></span>}
+              {vs && !flat && vs.upTo && <Was label={side.now}>{fmt(now)}</Was>}
+              {vs && !flat && (vs.was !== undefined || vs.apart) && <Was label={side.was}>{w.list([...(vs.was !== undefined ? [fmt(vs.was)] : []), ...(vs.apart ?? []).map(w.money)])}</Was>}
+              {was !== undefined && <span style={{ color: 'var(--cth-ink-2)' }}>{changed(now, was, vs!.of, c.unit === 'money', fmt, t, w)}</span>}
+              {vs?.all !== undefined && <Was label={t(`kpis.cmp.all.${pick}`)}>{fmt(vs.all)}</Was>}
+              <Why text={why} />
               {c.second && <Fact v={w.money({ amount: c.second.value, currency: c.second.currency })}>{w.kind(c.second.kind).toLocaleLowerCase()}</Fact>}
               {c.average !== undefined && <span style={{ color: 'var(--cth-ink-2)' }}>{t('kpis.average')} <b style={{ ...nums, fontWeight: 600, color: 'var(--cth-ink)' }}>{fmt(c.average)}</b></span>}
               {c.since && <span style={{ color: 'var(--cth-ink-2)' }}>{t('kpis.sinceDay', { day: w.day(c.since) })}</span>}
@@ -200,6 +274,8 @@ function Body({ card: c, page, w, lead }: CardProps) {
             </div>
             <Apart list={c.apart} w={w} />
           </div>
+          {vs?.pairs && <Pairs vs={vs} page={page} fmt={fmt} w={w} money={c.unit === 'money'} />}
+          {flat && <div style={{ alignSelf: 'center' }}><Bars rows={[{ name: side.now, value: now, text: fmt(now) }, { name: side.was, value: was!, text: w.list([fmt(was!), ...(vs!.apart ?? []).map(w.money)]), strong: false }]} /></div>}
           {c.columns && <Columns cols={barsOf(c.columns, c.none)} fmt={fmt} w={w} period={period} weekly={c.weekly} title={c.weekly ? t('kpis.byWeek') : undefined} />}
         </div>
       );
@@ -217,8 +293,13 @@ function Body({ card: c, page, w, lead }: CardProps) {
     case 'outcome': {
       const word = (k: 'yes' | 'no'): string => t([`kpis.${k}.${c.kind}`, `kpis.${k}.any`]);
       const text = (n: number, m?: Money): string => [share(n, c.yes + c.no, w, t), m ? w.money(m) : ''].filter(Boolean).join(', ');
+      if (c.old) {
+        const o = c.old, part = (yes: boolean) => (v: number, s: 'now' | 'was'): string => (s === 'now' ? text(v, yes ? c.yesMoney : c.noMoney) : [share(v, o.yes + o.no, w, t), (yes ? o.yesMoney : o.noMoney) ? w.money((yes ? o.yesMoney : o.noMoney)!) : ''].filter(Boolean).join(', '));
+        return <><Twos page={page} w={w} rows={[{ name: word('yes'), sub: c.yesNames.slice(0, 3).join(', ') || undefined, now: c.yes, was: o.yes, text: part(true) }, { name: word('no'), sub: c.noNames.slice(0, 3).join(', ') || undefined, now: c.no, was: o.no, text: part(false) }]} /><Apart list={c.apart} w={w} /></>;
+      }
       return (
         <>
+          <Why text={why} />
           <Bars rows={[{ name: word('yes'), value: c.yes, text: text(c.yes, c.yesMoney), sub: c.yesNames.slice(0, 3).join(', ') || undefined }, { name: word('no'), value: c.no, text: text(c.no, c.noMoney), sub: c.noNames.slice(0, 3).join(', ') || undefined, strong: false }].filter((r) => r.value > 0)} />
           <Apart list={c.apart} w={w} />
         </>
@@ -226,7 +307,8 @@ function Body({ card: c, page, w, lead }: CardProps) {
     }
     case 'top': {
       const parts = [...c.parts.map((p) => ({ ...p, text: amount(p.value, c.unit, c.currency) })), ...(c.others.value > 0 ? [{ name: t('kpis.others', { count: c.others.n }), value: c.others.value, text: amount(c.others.value, c.unit, c.currency), rest: true }] : [])];
-      return <Split parts={parts} whole={c.total} />;
+      if (c.two) return <Twos page={page} w={w} rows={c.two.map((r) => ({ ...r, text: (v) => amount(v, c.unit, c.currency) }))} />;
+      return <><Why text={why} /><Split parts={parts} whole={c.total} /></>;
     }
     case 'rhythm': {
       const max = Math.max(...c.rows.map((r) => Math.max(r.since, r.usual)));
@@ -261,8 +343,12 @@ function Body({ card: c, page, w, lead }: CardProps) {
         </>
       );
     }
-    case 'by': return <Bars rows={[...c.rows.map((r, i) => ({ name: r.name, value: r.n, text: w.number(r.n), strong: i === 0 && r.n > (c.rows[1]?.n ?? 0) })), ...(c.others > 0 ? [{ name: t('kpis.others', { count: c.others }), value: c.others, text: w.number(c.others), strong: false }] : []), ...(c.none ? [{ name: t([`kpis.none.${c.field}.${c.kind}`, `kpis.none.${c.field}.any`]), value: c.none, text: w.number(c.none), faint: true }] : [])]} />;
-    case 'time': return c.before === undefined ? null : <span style={{ color: 'var(--cth-ink-2)' }}>{t(`kpis.before.${pick}`)} <b style={{ fontWeight: 600, color: 'var(--cth-ink)' }}>{t('kpis.daysAgo', { count: Math.round(c.before) })}</b></span>;
+    case 'by': {
+      const none = t([`kpis.none.${c.field}.${c.kind}`, `kpis.none.${c.field}.any`]), rest = c.twoRest;
+      if (c.two && rest) return <Twos page={page} w={w} rows={[...c.two, ...(rest.others.now + rest.others.was > 0 ? [{ name: t('kpis.cmp.others'), ...rest.others }] : []), ...(rest.none.now + rest.none.was > 0 ? [{ name: none, ...rest.none }] : [])].map((r) => ({ ...r, text: (v: number) => w.number(v) }))} />;
+      return <><Why text={why} /><Bars rows={[...c.rows.map((r, i) => ({ name: r.name, value: r.n, text: w.number(r.n), strong: i === 0 && r.n > (c.rows[1]?.n ?? 0) })), ...(c.others > 0 ? [{ name: t('kpis.others', { count: c.others }), value: c.others, text: w.number(c.others), strong: false }] : []), ...(c.none ? [{ name: t([`kpis.none.${c.field}.${c.kind}`, `kpis.none.${c.field}.any`]), value: c.none, text: w.number(c.none), faint: true }] : [])]} /></>;
+    }
+    case 'time': return c.before === undefined ? <Why text={why && ` ${why}`} /> : <span style={{ color: 'var(--cth-ink-2)' }}>{vs ? side.was : t(`kpis.before.${pick}`)} <b style={{ fontWeight: 600, color: 'var(--cth-ink)' }}>{vs && c.before < 0.5 ? t('kpis.cmp.sameDay') : t('kpis.daysAgo', { count: Math.round(c.before) })}</b></span>;
     case 'share': return (
       <>
         <span aria-hidden style={{ display: 'flex', gap: c.total <= 24 ? 4 : 0, height: 18 }}>
@@ -270,6 +356,8 @@ function Body({ card: c, page, w, lead }: CardProps) {
             ? Array.from({ length: c.total }, (_, i) => <i key={i} style={{ flex: 1, borderRadius: 4, background: i < c.done ? 'var(--km)' : 'var(--k)' }} />)
             : [c.done, c.total - c.done].map((n, i) => <i key={i} style={{ width: `${(n / c.total) * 100}%`, background: i ? 'var(--k)' : 'var(--km)', borderRadius: 4 }} />)}
         </span>
+        {c.old && <Was label={side.was}>{t('kpis.ofTotal', { part: w.number(c.old.done), total: w.number(c.old.total) })}</Was>}
+        <Why text={why} />
         {c.missed && <span style={{ color: 'var(--cth-ink-2)' }}>{t('kpis.missedLast', { day: w.day(c.missed) })}</span>}
         {c.missing.length > 0 && <span dir="auto" style={{ color: 'var(--cth-ink-2)' }}>{t([`kpis.missing.${c.kind}`, 'kpis.missing.any'], { names: w.list(c.missing) })}</span>}
       </>
@@ -288,17 +376,23 @@ function Body({ card: c, page, w, lead }: CardProps) {
         <div>
         {!c.money && <span className={lead ? 'cth-kpi-big' : 'cth-kpi-mid'} style={nums}>{w.number(c.n)}</span>}
         {c.money && <span style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}><span className={lead ? 'cth-kpi-big' : 'cth-kpi-mid'} style={nums}>{w.money(c.money)}</span><span style={{ color: 'var(--cth-ink-2)' }}>{t('kpis.perMonth')}</span></span>}
-        <div style={beside}>{c.started > 0 && <Fact v={w.number(c.started)}>{during(t('kpis.started'))}</Fact>}{c.ended > 0 && <Fact v={w.number(c.ended)}>{during(t('kpis.ended'))}</Fact>}</div>
+        {!vs && <div style={beside}>{c.started > 0 && <Fact v={w.number(c.started)}>{during(t('kpis.started'))}</Fact>}{c.ended > 0 && <Fact v={w.number(c.ended)}>{during(t('kpis.ended'))}</Fact>}</div>}
+        {vs && ([['kpis.started', c.started, c.old?.started], ['kpis.ended', c.ended, c.old?.ended]] as const).map(([what, n, o]) => (n > 0 || !!o) && (
+          <div key={what} style={beside}><Fact v={w.number(n)}>{during(t(what))}</Fact>{o !== undefined && <><Was label={side.was}>{w.number(o)}</Was><span style={{ color: 'var(--cth-ink-2)' }}>{changed(n, o, o, false, w.number, t, w)}</span></>}</div>
+        ))}
+        <Why text={why} />
         {c.endedNames.length > 0 && <span dir="auto" style={{ color: 'var(--cth-ink-2)' }}>{t('kpis.left', { names: w.list(c.endedNames) })}</span>}
         <Apart list={c.apart} w={w} />
         </div>
+        {vs?.pairs && <Pairs vs={vs} page={page} fmt={w.number} w={w} money={false} title={t('kpis.started')} />}
         {c.columns && <Columns cols={c.columns} fmt={w.number} w={w} period={period} weekly={c.weekly} title={t(c.columns[0].quarter ? 'kpis.newByQuarter' : week ? 'kpis.newByWeek' : 'kpis.newByMonth')} />}
       </div>
       );
     }
     case 'mood': return (
       <>
-        <Bars rows={[{ name: t('kpis.happy'), value: c.happy, text: w.number(c.happy), strong: false }, { name: t('kpis.unhappy'), value: c.unhappy, text: w.number(c.unhappy) }].filter((r) => r.value > 0)} />
+        <Why text={why} />
+        {c.old ? <Twos page={page} w={w} rows={[{ name: t('kpis.happy'), now: c.happy, was: c.old.happy, text: (v) => w.number(v) }, { name: t('kpis.unhappy'), now: c.unhappy, was: c.old.unhappy, text: (v) => w.number(v) }]} /> : <Bars rows={[{ name: t('kpis.happy'), value: c.happy, text: w.number(c.happy), strong: false }, { name: t('kpis.unhappy'), value: c.unhappy, text: w.number(c.unhappy) }].filter((r) => r.value > 0)} />}
         {c.rows.length > 0 && <Names rows={c.rows.map((r) => [r.name, [r.more, w.day(r.day!)].filter(Boolean).join(', ')])} />}
       </>
     );

@@ -64,3 +64,36 @@ export function kpiColumns(period: KpiPeriod, today: string, yearStarts = 1): Co
     return { ...s, quarter: Math.floor(((utc(s.from).getUTCMonth() - (yearStarts - 1) + 12) % 12) / 3) + 1 };
   });
 }
+
+/** With Compare: one place where a bar of each side stands. */
+export interface Pair { now?: Span; was?: Span }
+/** The days Compare sets beside each other (owner, 2027-01-01): up to the same
+ *  day, as Pulse does. `whole`: all of the period before. */
+export interface Compared { now: Span; was: Span; whole: boolean; pairs: Pair[] }
+
+/** The same day one period earlier, no later than the end of its month. */
+function sameDayBefore(day: string, period: KpiPeriod): string {
+  if (period === 'week') return addDays(day, -7);
+  const d = utc(day), first = ymd(d.getUTCFullYear(), d.getUTCMonth() - { month: 1, quarter: 3, year: 12 }[period], 1), end = monthSpan(first).to;
+  const same = addDays(first, d.getUTCDate() - 1);
+  return same < end ? same : end;
+}
+
+export function compareSpans(pick: KpiPick, today: string, yearStarts = 1): Compared {
+  const { period, last } = readPick(pick), back = last ? 1 : 0;
+  const all = kpiSpan(period, today, yearStarts, back), before = kpiSpan(period, today, yearStarts, back + 1);
+  const now = last ? all : { from: all.from, to: today }, was = last ? before : { from: before.from, to: sameDayBefore(today, period) };
+  const cut = (s: Span, in_: Span): Span | undefined => (s.from > in_.to ? undefined : { from: s.from, to: s.to < in_.to ? s.to : in_.to });
+  // A week by its days, a month by its days 1 to 7 and so on, the others by
+  // their months: weeks from Monday never begin on the same day of two months.
+  const nth = (s: Span, i: number): Span => {
+    if (period === 'week') { const d = addDays(s.from, i); return { from: d, to: d }; }
+    if (period === 'month') return { from: addDays(s.from, i * 7), to: i === 4 ? s.to : addDays(s.from, i * 7 + 6) };
+    const d = utc(s.from); return monthSpan(ymd(d.getUTCFullYear(), d.getUTCMonth() + i, 1));
+  };
+  const pairs = Array.from({ length: { week: 7, month: 5, quarter: 3, year: 12 }[period] }, (_, i): Pair => {
+    const a = cut(nth(all, i), now), b = cut(nth(before, i), was);
+    return { ...(a ? { now: a } : {}), ...(b ? { was: b } : {}) };
+  }).filter((p) => p.now || p.was);
+  return { now, was, whole: was.to === before.to, pairs };
+}

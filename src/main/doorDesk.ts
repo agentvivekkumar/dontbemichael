@@ -595,8 +595,8 @@ export class DoorDesk {
   private viewer(org: OfficePeople, personId: string): Viewer {
     return { id: personId, keeper: (id) => personMay(org, personId, 'seeKpis', id), area: (id) => [...areasRunBy(org, personId), ...areasViewedBy(org, personId)].some((a) => a.id === id) };
   }
-  private kpis(org: OfficePeople, personId: string, who: string[] | null, period: unknown): KpiPage {
-    const page = this.deps.kpis.page(who, isKpiPick(period) ? period : 'quarter', this.viewer(org, personId));
+  private kpis(org: OfficePeople, personId: string, who: string[] | null, period: unknown, compare: boolean): KpiPage {
+    const page = this.deps.kpis.page(who, isKpiPick(period) ? period : 'quarter', this.viewer(org, personId), compare);
     const runs = areasRunBy(org, personId).some((a) => (who ? who.some((id) => a.members.includes(id)) : true));
     return runs ? page : { ...page, readOnly: true };
   }
@@ -777,7 +777,7 @@ export class DoorDesk {
         return yes(m.mark === mark ? { mark } : { mark, messages });
       }
       case 'pulse': return yes({ pulse: this.pulse(org, me.id, isPeriod(m.period) ? m.period : 'this-week', m.compare === true) });
-      case 'kpis': return yes({ kpis: this.kpis(org, me.id, kpiWho(m.who), m.period) });
+      case 'kpis': return yes({ kpis: this.kpis(org, me.id, kpiWho(m.who), m.period, m.compare === true) });
       case 'kpiHide': { this.deps.kpis.hide(str(m.id, 90), m.hidden === true, this.viewer(org, me.id)); return yes({}); }
       case 'kpiUpdate': {
         // It is work for the agent: only for someone who may give it some.

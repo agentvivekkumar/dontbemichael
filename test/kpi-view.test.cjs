@@ -65,6 +65,46 @@ test('a last period: its days, its own words, and a total that is not whole yet'
   assert.deepEqual([own.map((c) => c.id), now.map((c) => c.id)], [['a', 'c'], ['b']]);
 });
 
+test('Compare: the difference in plain words, a percent only with enough behind it, never good or bad', async () => {
+  const m = await load(), w = m.kpiWords(m.t, 'en'), num = (v) => w.number(v), usd = (amount) => w.money({ amount, currency: 'USD' });
+  const say = (now, was, of = was, money = false) => clean(m.changed(now, was, of, money, money ? usd : num, m.t, w), `${now} ${was}`);
+  assert.equal(say(37, 29), '8 more, 28%'); assert.equal(say(4, 7), '3 fewer'); assert.equal(say(9, 9), 'The same');
+  assert.equal(say(1, 0), '1 more'); assert.equal(say(0, 1), '1 fewer'); assert.equal(say(25, 19), '6 more'); assert.equal(say(25, 20), '5 more, 25%');
+  assert.equal(say(60, 20), '40 more', 'three times as many says enough'); assert.equal(say(64800, 100, 40, true), '$64,700 more');
+  assert.equal(say(900, 1200, 30, true), '$300 less, 25%'); assert.equal(say(900, 1200, 3, true), '$300 less', 'three payments: no percent');
+  assert.equal(say(900, 1200, null, true), '$300 less', 'how many is not known'); assert.equal(say(10001, 10000, 50), '1 more', 'never 0%');
+});
+
+test('Compare: what stands beside what, and why something does not', async () => {
+  const m = await load(), w = m.kpiWords(m.t, 'en');
+  const at = (pick, today) => { const r = m.readPick(pick); return { period: r.period, ...(r.last ? { last: true } : {}), compare: m.compareSpans(pick, today) }; };
+  const both = (pick, today, upTo) => { const s = m.sides(at(pick, today), m.t, w, upTo); return [clean(s.now, pick), clean(s.was, pick)]; };
+  assert.deepEqual(both('month', '2027-01-10'), ['This month', 'Last month by Dec 10']);
+  assert.deepEqual(both('last-month', '2027-01-10'), ['Last month', 'The month before']);
+  assert.deepEqual(both('quarter', '2026-12-31'), ['This quarter', 'Last quarter'], 'its last day: both whole');
+  assert.deepEqual(both('quarter', '2026-12-14', { now: '2026-11-30', was: '2026-08-31' }), ['This quarter by Nov 30', 'Last quarter by Aug 31']);
+  assert.equal(m.comparedDays(at('month', '2027-01-10'), m.t, w), 'Jan 1 to Jan 10 with Dec 1 to Dec 10');
+  assert.equal(m.comparedDays(at('month', '2027-01-01'), m.t, w), 'Jan 1 with Dec 1');
+  assert.equal(m.comparedDays(at('last-year', '2027-01-01'), m.t, w), 'Jan 1 to Dec 31, 2026 with Jan 1 to Dec 31, 2025');
+  for (const pick of [...m.KPI_PERIODS, ...m.KPI_LAST]) for (const vs of [{ since: '2026-11-05' }, { nothing: true }, { few: true }, { wait: true }]) clean(m.whyNot(vs, at(pick, '2026-12-14'), m.t, w), `${pick} ${JSON.stringify(vs)}`);
+  for (const pick of [...m.KPI_PERIODS, ...m.KPI_LAST]) clean(m.t(`kpis.cmp.all.${pick}`), pick);
+  const none = at('month', '2026-12-14'); none.compare = { ...none.compare, none: true };
+  assert.equal(m.whyNot({ since: '2026-12-05' }, none, m.t, w), '', 'said once at the top');
+  const names = (pick, today) => { const p = at(pick, today); return p.compare.pairs.map((x) => { const r = m.pairName(x, p, w, m.t); return r.one ?? `${r.was}/${r.now}`; }); };
+  assert.deepEqual(names('last-month', '2026-12-14'), ['1 to 7', '8 to 14', '15 to 21', '22 to 28', '29 to 31']);
+  assert.deepEqual(names('last-month', '2027-03-14'), ['1 to 7', '8 to 14', '15 to 21', '22 to 28', '29 to 31'], 'February against January');
+  assert.deepEqual(names('month', '2026-12-08'), ['1 to 7', '8']);
+  assert.deepEqual(names('week', '2026-12-16'), ['Mon', 'Tue', 'Wed']);
+  assert.deepEqual(names('quarter', '2026-11-16'), ['Jul/Oct', 'Aug/Nov']);
+  assert.deepEqual(names('year', '2026-03-16'), ['Jan', 'Feb', 'Mar']);
+});
+
+test('Compare is a switch like the one in Pulse, off at first and remembered', () => {
+  const view = read('src/renderer/src/components/kpis/KpisView.tsx');
+  assert.match(view, /saved\(LS_COMPARE\) === '1'/); assert.match(view, /save\(LS_COMPARE, compare \? '0' : '1'\)/); assert.match(view, /<Toggle on=\{compare\}/);
+  assert.match(view, /kpiPage\(who\?\.split\(','\) \?\? null, period, compare\)/);
+});
+
 test('a kind the office named itself is said for one and for many', async () => {
   const m = await load(), w = m.kpiWords(m.t, 'en');
   const say = (kind, value) => m.headline({ id: 'x', from: 1, shape: 'total', unit: 'count', kind, value }, m.t, w, 'year');

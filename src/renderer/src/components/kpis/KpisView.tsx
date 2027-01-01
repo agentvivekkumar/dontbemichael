@@ -18,14 +18,16 @@ import { EMPLOYEE } from '@/shell/employee';
 import { AgentAvatar } from '../AgentAvatar';
 import { InfoTip } from '../InfoTip';
 import { PixelButton } from '../PixelButton';
+import { Toggle } from '../triggers/ui';
 import { KpiBoard } from './KpiBoard';
 import { KnowTile, KpiTile } from './KpiCards';
 import { apartNow, byDepartment, homeOf, isSentence, ownFirst, tilesOf } from './kpiTiles';
-import { kpiWords, needLine, shortName, sourceLine, type Words } from './kpiWords';
+import { comparedDays, kpiWords, needLine, pickOf, shortName, sourceLine, type Words } from './kpiWords';
 
 const LS_DEPT = 'cth.kpiDept';
 const LS_WHO = 'cth.kpiWho';
 const LS_PERIOD = 'cth.kpiPeriod';
+const LS_COMPARE = 'cth.kpiCompare';
 const saved = (k: string): string | null => { try { return window.localStorage.getItem(k); } catch { return null; } };
 const save = (k: string, v: string): void => { try { window.localStorage.setItem(k, v); } catch { /* per computer nicety */ } };
 
@@ -70,7 +72,7 @@ function Section({ s, page, w, dark, name, onHide }: { s: KpiSection; page: KpiP
   return (
     <section aria-label={t(`studio.dept.${s.work}`)} style={{ '--k': f.acc, '--km': f.m, '--kw': f.wash } as CSSProperties}>
       {name}
-      {!page.last ? tiles(s.cards, true) : <>
+      {!page.last && !page.compare ? tiles(s.cards, true) : <>
         {own.length ? tiles(own, false) : <p className="cth-kpi-nothing">{t('kpis.nothingThen')}</p>}
         {now.length > 0 && <h3 className="cth-kpi-now">{t('kpis.now')}</h3>}
         {(now.length > 0 || s.learned.length > 0 || s.tips.length > 0) && tiles(now, true)}
@@ -97,23 +99,24 @@ export function KpisView() {
   const pickDept = (d: string | null): void => { setPickedDept(d); save(LS_DEPT, d ?? ''); setPicked(null); save(LS_WHO, ''); };
   const pickOne = (id: string | null): void => { setPicked(id); save(LS_WHO, id ?? ''); };
   const [period, setPeriod] = useState<KpiPick>(() => { const v = saved(LS_PERIOD); return isKpiPick(v) ? v : 'quarter'; });
+  const [compare, setCompare] = useState(() => saved(LS_COMPARE) === '1');
   const [got, setGot] = useState<{ key: string; page: KpiPage } | null>(null);
   const [failed, setFailed] = useState(false);
   const [notice, setNotice] = useState('');
   const [hiddenOpen, setHiddenOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const key = `${who ?? ''} ${period}`;
+  const key = `${who ?? ''} ${period} ${compare}`;
   const wanted = useRef(key);
   wanted.current = key;
 
   const load = useCallback(async () => {
-    const mine = `${who ?? ''} ${period}`;
+    const mine = `${who ?? ''} ${period} ${compare}`;
     try {
-      const page = await window.cth.kpiPage(who?.split(',') ?? null, period);
+      const page = await window.cth.kpiPage(who?.split(',') ?? null, period, compare);
       // An answer for a page no longer picked is not shown.
       if (wanted.current === mine) { setGot({ key: mine, page }); setFailed(false); }
     } catch { if (wanted.current === mine) setFailed(true); }
-  }, [who, period]);
+  }, [who, period, compare]);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => window.cth.onKpisUpdated(() => { void load(); }), [load]);
   useEffect(() => { setNotice(''); setHiddenOpen(false); }, [who]);
@@ -172,7 +175,11 @@ export function KpisView() {
           </select>
           <svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M2.5 4.5 6 8l3.5-3.5" /></svg>
         </span>
-        {page?.last && <span className="cth-kpi-days">{w.days(page.span)}</span>}
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <Toggle on={compare} onClick={() => { setCompare(!compare); save(LS_COMPARE, compare ? '0' : '1'); }} onLabel={t('kpis.compare')} offLabel={t('kpis.compare')} label={t('kpis.compareLabel')} />
+          <InfoTip text={t('kpis.compareTip')} />
+        </span>
+        {page && (page.last || (page.compare && !page.compare.none)) && <span className="cth-kpi-days">{page.compare && !page.compare.none ? comparedDays(page, t, w) : w.days(page.span)}</span>}
         {page && <div className="cth-kpi-state">
           <span role="status">{notice}</span>
           {late.length > 0 && !nothing && <span dir="auto" className="cth-kpi-wait">{late.length > 2 ? t('kpis.collectingCount', { count: late.length }) : t('kpis.collectingFrom', { names: w.list(late) })}<InfoTip text={t('kpis.collectingTip')} align="end" /></span>}
@@ -201,6 +208,7 @@ export function KpisView() {
           {page.elsewhere ? t('kpis.emptyPeriod') : dept ? t('kpis.emptyMember', { name: shownWho?.name ?? t(`studio.dept.${dept.dept}`) }) : page.readOnly ? t('kpis.emptyView') : t('kpis.empty', { god })}
         </p>
       )}
+      {page?.compare?.none && <p role="status" className="cth-kpi-nothing" style={{ marginBlock: 0 }}>{t('kpis.cmp.none', { what: t(`kpis.before.${pickOf(page)}`).toLocaleLowerCase() })}</p>}
       {page && board.length > 0 && <KpiBoard rows={board} page={page} w={w} dark={dark} onOpen={(s) => pickDept(homeOf(s, depts))} />}
       {page && board.some((s) => s.tips.length > 0) && <div className="cth-kpi-grid">{board.flatMap((s) => s.tips).map((n) => <Tip key={n.id} note={n} w={w} />)}</div>}
       {page && shown.map((s) => <Section key={`${who ?? ''}${s.work}`} s={s} page={page} w={w} dark={dark} onHide={(id) => hide(id, true)}

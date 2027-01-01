@@ -25,12 +25,13 @@ export function homeOf<T extends DepartmentSource & { id: string }>(s: KpiSectio
 }
 
 /** Columns or a line: much taller than a list of a few rows. */
-export const isTall = (c: KpiCard): boolean => ('columns' in c && !!c.columns) || (c.shape === 'level' && c.points.length > 0);
+export const isTall = (c: KpiCard): boolean => ('columns' in c && !!c.columns) || !!c.vs?.pairs || (c.shape === 'level' && c.points.length > 0);
 /** Only a sentence: it stands with the others under "Good to know". */
 export const isSentence = (c: KpiCard): boolean => c.shape === 'time' || c.shape === 'latest';
-const rowsOf = (c: KpiCard): number => (c.shape === 'top' ? c.parts.length + 2 : c.shape === 'mood' ? c.rows.length + 2 : c.shape === 'outcome' ? 2 : 'rows' in c && Array.isArray(c.rows) ? c.rows.length : 0);
+/** With Compare a row has two bars; a number with only two stands on them. */
+const rowsOf = (c: KpiCard): number => ('two' in c && c.two ? Math.ceil(c.two.length * 1.7) : 'old' in c && c.old && c.shape !== 'share' ? 4 + (c.shape === 'mood' ? c.rows.length : 0) : c.shape === 'total' && c.vs?.was !== undefined && !c.none ? 3 : c.shape === 'top' ? c.parts.length + 2 : c.shape === 'mood' ? c.rows.length + 2 : c.shape === 'outcome' ? 2 : 'rows' in c && Array.isArray(c.rows) ? c.rows.length : 0);
 
-/** A last period's own cards, and those about today: they stand apart, or what
+/** A last period's own cards, or those compared, and those about today: they stand apart, or what
  *  waits now would pass for what waited then. Nothing is left out. */
 export const apartNow = (cards: readonly KpiCard[]): { own: KpiCard[]; now: KpiCard[] } => ({ own: cards.filter((c) => !c.now), now: cards.filter((c) => c.now) });
 

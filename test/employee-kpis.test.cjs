@@ -23,6 +23,10 @@ test('the job decides whose numbers someone sees: areas they run or can view', a
   assert.equal(o.kpiAsked.period, 'last-quarter', 'the period before is theirs to pick too'); assert.equal(o.kpiAsked.viewer.keeper('wes'), false, 'and opens nothing more');
   assert.equal((await o.as('dana', 'kpis', { period: 'nonsense' })).kpis.readOnly, undefined, 'runs one of them');
   assert.equal(o.kpiAsked.who, null); assert.equal(o.kpiAsked.period, 'quarter');
+  assert.equal(o.kpiAsked.compare, false, 'compared only when asked');
+  await o.as('dana', 'kpis', { period: 'month', compare: true });
+  assert.equal(o.kpiAsked.compare, true); assert.deepEqual(['mia', 'sol', 'wes'].filter(o.kpiAsked.viewer.keeper), ['mia', 'sol'], 'and opens nothing more');
+  await o.as('dana', 'kpis', { compare: 'yes' }); assert.equal(o.kpiAsked.compare, false);
   assert.equal((await o.as('al', 'kpis', {})).kpis.readOnly, true, 'Al runs nothing');
   assert.equal((await o.as('dana', 'kpis', { who: ['sol', 'mia'] })).kpis.readOnly, undefined, 'a department with one agent they run');
   assert.equal(o.kpiAsked.viewer.keeper('wes'), false, 'asking for more names opens nothing');

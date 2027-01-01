@@ -515,6 +515,11 @@ moving, and brings you only the decisions that need you.
   - Last week, Last month, Last quarter and Last year show the whole finished period, its days and how the one before it
     went. What is about today, such as open quotes and late bills, stands under "Now", as the app doesn't keep how it stood then.
     A connected system's total that was read before the period was over says so ("Read on Dec 26") until it is read again.
+  - Compare, a switch beside the period, puts each KPI beside the period before it: two bars side by side, both
+    numbers and the difference in words ("8 more, 28%"). Only the same days count, so January 1 to 10 stands beside December 1 to
+    10. It works for all eight periods, every department and the whole company, and is off until you turn it on.
+    A connected system's totals compare by finished months, as they can't be cut in the middle. Where the
+    records don't go back far enough it says since when they do, never zero. What is open today stays under "Now".
   - What shows depends on the work a member really does (Sales and Marketing in one member shows
     both), your business and the facts your office has. No CRM, email or target is needed: tell
     Michael "Lee paid 1,200" and it counts. A number your office thinks of itself, such as cakes
@@ -641,7 +646,7 @@ moving, and brings you only the decisions that need you.
 ### 0.7.9 (2026-12-31)
 
 - KPIs, a new tab beside Pulse: how the business is doing, by department and agent, with nothing to set up. The
-  whole company is on one screen. Pick this week, month, quarter or year, or the last one. Members send the app small dated facts, the app does every sum, and "Update
+  whole company is on one screen. Pick this week, month, quarter or year, or the last one, and switch on Compare to see it beside the one before. Members send the app small dated facts, the app does every sum, and "Update
   the KPIs" in Schedules checks them once a week. A lesson and a tip come from the office's own facts.
 - An employee sees the KPIs of the areas they run or can view. Both apps need 0.7.9 for it.
 - A department with its own person decides for itself, money and suspicious requests included. An office that

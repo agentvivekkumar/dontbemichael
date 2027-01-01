@@ -8,7 +8,8 @@ import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { KpiCard, KpiPage, KpiSection } from '@shared/kpiCount';
 import { family } from '@/scene/studio/theme';
-import { earlyLine, firstOpen, headline, pickOf, type Words } from './kpiWords';
+import { changed, earlyLine, firstOpen, headline, pickOf, sides, whyNot, type Words } from './kpiWords';
+import { Which } from './KpiCards';
 
 /** The number a row leads with; null for a card that is only a sentence. */
 function numberOf(c: KpiCard, w: Words): string | null {
@@ -20,18 +21,27 @@ function numberOf(c: KpiCard, w: Words): string | null {
   }
 }
 
+/** Both sides of a row's main number, when they can stand beside each other. */
+function bothOf(c: KpiCard | undefined): { now: number; was: number; of?: number } | null {
+  if (!c?.vs || c.vs.was === undefined) return null;
+  if (c.shape === 'running') return { now: c.started, was: c.vs.was, of: c.vs.of };
+  return c.shape === 'total' && !c.none ? { now: c.vs.now ?? c.value, was: c.vs.was, of: c.vs.of } : null;
+}
+
 export function KpiBoard({ rows, page, w, dark, onOpen }: { rows: KpiSection[]; page: KpiPage; w: Words; dark: boolean; onOpen: (s: KpiSection) => void }) {
   const { t } = useTranslation();
   const pick = pickOf(page), empty = t(page.last ? 'kpis.nothingRecorded' : 'kpis.nothingYet');
   const axis = page.axis ?? { spans: [], weeks: false };
   const name = (i: number): string => (axis.spans[i].quarter ? w.quarter(axis.spans[i], axis.spans[axis.spans.length - 1]) : axis.weeks ? w.day(axis.spans[i].from) : w.month(axis.spans[i].from));
   // One column has nothing to be taller than.
-  const drawn = rows.some((s) => s.row!.cols.filter((v) => v !== null).length > 1);
+  const cmp = !!page.compare && !page.compare.none;
+  const drawn = cmp ? rows.some((s) => bothOf(s.row!.main)) : rows.some((s) => s.row!.cols.filter((v) => v !== null).length > 1);
   return (
-    <div role="group" aria-label={t('kpis.board')} className={`cth-kpi-board${drawn ? '' : ' cth-kpi-board-plain'}`}>
+    <div role="group" aria-label={t('kpis.board')} className={`cth-kpi-board${drawn ? '' : ' cth-kpi-board-plain'}${drawn && cmp ? ' cth-kpi-board-two' : ''}`}>
       <div aria-hidden className="cth-kpi-line cth-kpi-axis">
         <span /><span />
-        {drawn && <span className="cth-kpi-months">{axis.spans.map((s, i) => <span key={s.from}>{axis.weeks && axis.spans.length > 6 && i % 2 ? '' : name(i)}</span>)}</span>}
+        {drawn && cmp && <span><Which page={page} w={w} /></span>}
+        {drawn && !cmp && <span className="cth-kpi-months">{axis.spans.map((s, i) => <span key={s.from}>{axis.weeks && axis.spans.length > 6 && i % 2 ? '' : name(i)}</span>)}</span>}
         <span>{t('kpis.openNow')}</span><span />
       </div>
       {rows.map((s) => {
@@ -44,12 +54,24 @@ export function KpiBoard({ rows, page, w, dark, onOpen }: { rows: KpiSection[]; 
         // The strong color is the picked period, as the number beside it is.
         const hot = (i: number): boolean => axis.spans[i].to >= page.span.from && axis.spans[i].from <= page.span.to;
         const dept = t(`studio.dept.${s.work}`);
+        const both = cmp ? bothOf(main) : null, side = sides(page, t, w, main?.vs?.upTo), top = both ? Math.max(both.now, both.was) : 0;
+        const vs = main?.vs, was = !cmp || !vs ? '' : both ? changed(both.now, both.was, both.of, money !== null, say, t, w)
+          : vs.was !== undefined ? t('kpis.cmp.value', { what: side.was, n: say(vs.was) }) : vs.all !== undefined ? t('kpis.cmp.value', { what: t(`kpis.cmp.all.${pick}`), n: say(vs.all) }) : vs.apart ? t('kpis.cmp.value', { what: side.was, n: w.list(vs.apart.map(w.money)) }) : whyNot(vs, page, t, w);
+        // A list of customers: what is compared is how many were new.
+        const line = was && both && main?.shape === 'running' ? `${t('kpis.started')}: ${was.toLocaleLowerCase()}` : was;
         return (
           <button key={s.work} type="button" className="cth-kpi-line cth-kpi-dept" onClick={() => onOpen(s)} style={{ '--k': f.acc, '--km': f.m, '--kw': f.wash } as CSSProperties}
-            aria-label={[dept, none ? `${title}: ${empty}` : [number, title].filter(Boolean).join(' '), early, waits, first, t('kpis.row.open', { name: dept })].filter(Boolean).join('. ')}>
+            aria-label={[dept, none ? `${title}: ${empty}` : [number, title].filter(Boolean).join(' '), both ? `${side.now} ${say(both.now)}, ${side.was} ${say(both.was)}` : '', line, early, waits, first, t('kpis.row.open', { name: dept })].filter(Boolean).join('. ')}>
             <span className="cth-kpi-dept-name"><i aria-hidden />{dept}</span>
-            <span dir="auto" className="cth-kpi-dept-main">{none ? <b className="cth-kpi-none">{empty}</b> : number !== null && <b>{number}</b>}<span className={number === null && !none ? 'cth-kpi-says' : undefined}>{title}</span>{early && <span>{early}</span>}</span>
-            {drawn && (
+            <span dir="auto" className="cth-kpi-dept-main">{none ? <b className="cth-kpi-none">{empty}</b> : number !== null && <b>{number}</b>}<span className={number === null && !none ? 'cth-kpi-says' : undefined}>{title}</span>{line && <span className="cth-kpi-change">{line}</span>}{early && <span>{early}</span>}</span>
+            {drawn && cmp && (
+              <span className="cth-kpi-flat">
+                {both && top > 0 && both.now >= 0 && both.was >= 0 && [both.now, both.was].map((v, i) => (
+                  <span key={i} data-kpi-tip={`${i ? side.was : side.now}: ${say(v)}`}>{v > 0 && <i className="cth-kpi-bar" style={{ '--v': v / top, background: i ? 'var(--km)' : 'var(--k)' } as CSSProperties} />}<b>{say(v)}</b></span>
+                ))}
+              </span>
+            )}
+            {drawn && !cmp && (
               <span className="cth-kpi-dept-cols">
                 {cols.map((v, i) => <span key={axis.spans[i].from} {...(v === null ? {} : { 'data-kpi-tip': `${axis.spans[i].quarter ? w.quarterMonths(axis.spans[i], name(i)) : page.period === 'month' ? w.spanOf(axis.spans[i]) : axis.weeks ? t('kpis.weekOf', { day: name(i) }) : name(i)}: ${say(v)}` })}>
                   {v !== null && <i className="cth-kpi-col" style={{ height: `${max > 0 ? Math.max(5, (v / max) * 100) : 5}%`, background: hot(i) && !none ? 'var(--k)' : 'var(--km)' }} />}
