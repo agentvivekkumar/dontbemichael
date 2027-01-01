@@ -5,6 +5,7 @@ import type { KpiPage } from '@shared/kpiCount';
 import { kindOf } from '@shared/askFiles';
 import type { DockItem, OwnerDock } from '@shared/ownerRequests';
 import type { PersonTurn } from '@shared/personAsk';
+import { PASSED_ON, parseEmailHref, type OpenAttachmentResult, type OriginalResult } from '@shared/emailLink';
 import { employeeOffice, holdFile, officeFile, officeFileId, onEmployeeOffice, refused } from '../shell/employee';
 
 /**
@@ -58,6 +59,28 @@ async function decide(kind: NeedKind, id: string, how: string, rest: Record<stri
   const r: StaffAnswer = CHOICE[how] ? await window.staff.ask('decide', { kind, id, choice: CHOICE[how], ...rest }) : { ok: false };
   if (!r.ok) refused(id, r.why, r.words);
   return { ok: r.ok };
+}
+
+/** An email their card passes on, by its place on that card: `<card.place@…>`. */
+function passedOn(href: string): { id: string; index: number } | null {
+  const ref = parseEmailHref(href);
+  const at = ref?.mailbox === PASSED_ON ? /^<(.+)\.(\d+)@passed-on\.office>$/.exec(ref.messageId) : null;
+  return at ? { id: at[1], index: Number(at[2]) } : null;
+}
+async function original(href: string): Promise<OriginalResult> {
+  const at = passedOn(href);
+  const r: StaffAnswer = at ? await window.staff.ask('passedOn', at) : { ok: false };
+  return r.ok && r.email ? { ok: true, email: r.email, gmailUrl: null } : { ok: false, reason: r.why === 'away' ? 'network' : 'unknown', gmailUrl: null };
+}
+async function originalFile(href: string, file: number): Promise<OpenAttachmentResult> {
+  const at = passedOn(href);
+  const r: StaffAnswer = at ? await window.staff.get('passedOnFile', { ...at, file }) : { ok: false };
+  return r.ok || r.why === 'cancelled' ? { ok: true } : { ok: false, reason: r.why === 'runs' ? 'kind' : 'failed', gmailUrl: null };
+}
+/** A yes or no on their department's own facts. */
+async function decideFact(kind: 'areaHeld' | 'personAsk', id: string, yes: boolean): Promise<{ ok: true } | { ok: false; why: 'missing' | 'failed' }> {
+  const r: StaffAnswer = await window.staff.ask('decide', { kind, id, choice: yes ? 'approve' : 'decline' });
+  return r.ok ? { ok: true } : { ok: false, why: r.why === 'gone' ? 'missing' : 'failed' };
 }
 
 // — the conversation with Michael —
@@ -219,6 +242,12 @@ const known = {
   listGitHubHeld: async () => items('github'),
   listCalendarHeld: async () => items('calendar'),
   listMemberAsks: async () => items('command'),
+  areaHeld: async () => items('areaHeld'),
+  personAsksHeld: async () => items('personAsk'),
+  areaHeldDecide: (id: string, send: boolean) => decideFact('areaHeld', id, send),
+  personAskAnswer: (id: string, how: string) => decideFact('personAsk', id, how === 'approve'),
+  mailOriginal: original,
+  mailOpenAttachment: originalFile,
   decideMailProposal: (id: string, how: string, left: Record<string, unknown>, note?: string) => decide('email', id, how, { ...left, ...(note ? { note } : {}) }),
   decideWhatsApp: (id: string, how: string, body?: string, note?: string) => decide('whatsapp', id, how, { ...(body !== undefined ? { body } : {}), ...(note ? { note } : {}) }),
   decideGitHubHeld: (id: string, how: string, note?: string) => decide('github', id, how, note ? { note } : {}),

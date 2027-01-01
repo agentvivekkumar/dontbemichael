@@ -996,6 +996,7 @@ const api = {
   doorLetIn: (id: string, ok: boolean): Promise<{ ok: boolean }> => ipcRenderer.invoke('door:letIn', id, ok),
   doorOutside: (personId: string, on: boolean): Promise<{ ok: boolean }> => ipcRenderer.invoke('door:outside', personId, on),
   doorSignOut: (personId: string): Promise<{ ok: boolean }> => ipcRenderer.invoke('door:signOut', personId),
+  doorRule: (ids: string[]): Promise<{ ok: boolean }> => ipcRenderer.invoke('door:rule', ids),
   doorShow: (personId: string, on: boolean): Promise<void> => ipcRenderer.invoke('door:show', personId, on),
   doorConversation: (personId: string): Promise<PersonTurn[]> => ipcRenderer.invoke('door:conversation', personId),
   doorLooks: (looks: Array<{ id: string; character?: string; dept?: string }>): Promise<void> => ipcRenderer.invoke('door:looks', looks),

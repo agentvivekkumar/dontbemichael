@@ -180,7 +180,7 @@ function HeldCard({ h, refresh, look: lk, hide, fold: f }: { h: HeldCalendarChan
       className={foldCardClass(f.open)}
       style={foldCardStyle(f.open, hide)}
     >
-      <FoldHeader open={f.open} toggle={f.toggle} summary={<>{isolate(blankHeld(h.title) || h.account)}{when ? <><br />{when}</> : null}</>} title={
+      <FoldHeader open={f.open} toggle={f.toggle} late={f.late} summary={<>{isolate(blankHeld(h.title) || h.account)}{when ? <><br />{when}</> : null}</>} title={
         <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12.5, fontWeight: 600, lineHeight: '17px', color: 'var(--cth-ink)' }}>
           <AgentAvatar id={h.agentId} name={name} size={17} />
           <span>{title}<DeptTag dept={lk?.dept} /></span>

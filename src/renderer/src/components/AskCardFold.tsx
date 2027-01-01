@@ -23,6 +23,9 @@ export interface FoldControl {
   /** Open wide (docs/designs/needs-you-card-wide.md, 1A): only the board sets
    *  it, and only for the long kinds; a card draws the button when given it. */
   wide?: FoldWide;
+  /** The person this card also waits for: they have not answered in two days
+   *  (main/doorDesk.ts), so the owner has it too. */
+  late?: string;
 }
 
 /** A long card's Open wide state: its board key, whether it is in the center
@@ -75,20 +78,27 @@ export interface WideHead { photo: ReactNode; title: string; line?: string; badg
 
 /** The shared header on a wide card. A card that scrolls as one page pins it
  *  at the top; its ground covers the card's own side padding. */
-export function CardWideHeader({ head, wide, pinned }: { head: WideHead; wide: FoldWide; pinned: boolean }) {
+export function CardWideHeader({ head, wide, pinned, late }: { head: WideHead; wide: FoldWide; pinned: boolean; late?: string }) {
+  const { t } = useTranslation();
   return (
-    <WideHeader photo={head.photo} title={head.title} badge={head.badge} line={head.line} back={<WideButton on onToggle={wide.toggle} />}
+    <WideHeader photo={head.photo} title={head.title} badge={head.badge} line={[head.line, late && t('askMe.alsoWaiting', { person: late })].filter(Boolean).join(', ')} back={<WideButton on onToggle={wide.toggle} />}
       style={pinned ? { position: 'sticky', top: 0, zIndex: 1, margin: '1px -23px 0' } : undefined} />
   );
 }
 
 /** The header that folds and opens the card: the title row, the summary while
  *  folded, and the chevron. Enter and Space work like a click. */
-export function FoldHeader({ open, toggle, title, summary, wide, head, sides = false }: {
-  open: boolean; toggle: () => void; title: ReactNode; summary: ReactNode; wide?: FoldWide; head?: WideHead; sides?: boolean;
+/** "Also waiting for Dana": the first answer counts, theirs or the owner's. */
+export function LateLine({ late }: { late?: string }) {
+  const { t } = useTranslation();
+  return late ? <div dir="auto" style={{ marginTop: 4, fontSize: 11.5, lineHeight: '16px', color: 'var(--cth-ink-3)', overflowWrap: 'anywhere' }}>{t('askMe.alsoWaiting', { person: late })}</div> : null;
+}
+
+export function FoldHeader({ open, toggle, title, summary, wide, head, sides = false, late }: {
+  open: boolean; toggle: () => void; title: ReactNode; summary: ReactNode; wide?: FoldWide; head?: WideHead; sides?: boolean; late?: string;
 }) {
   // Wide, everything's shared header; it does not fold the card (M1).
-  if (wide?.on && head) return <CardWideHeader head={head} wide={wide} pinned={!sides} />;
+  if (wide?.on && head) return <CardWideHeader head={head} wide={wide} pinned={!sides} late={late} />;
   return (
     <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
       <div
@@ -101,6 +111,7 @@ export function FoldHeader({ open, toggle, title, summary, wide, head, sides = f
         style={{ flex: 1, minWidth: 0, cursor: 'pointer' }}
       >
         {title}
+        <LateLine late={late} />
         {!open && (
           <div dir="auto" style={{
             marginTop: 7, fontSize: 12.5, lineHeight: '18px', color: 'var(--cth-ink-2)', overflowWrap: 'anywhere',

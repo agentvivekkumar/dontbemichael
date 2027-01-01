@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { JoinWaiting, OthersWaiting } from '@shared/officeDoor';
+import type { DoorState, JoinWaiting, OthersWaiting } from '@shared/officeDoor';
 import { PixelButton } from './PixelButton';
 import { foldCardStyle } from './AskCardFold';
 import { WAITING_PERSON_ATTR } from './useHeldPlace';
@@ -41,6 +41,37 @@ export function JoinCards({ joining, refresh }: { joining: JoinWaiting[]; refres
         );
       })}
     </>
+  );
+}
+
+/** Once, for people who had joined while money still waited for the owner
+ *  (owner, 2026-12-31): from OK on, each decides everything in their
+ *  departments. Until then their sensitive cards stay the owner's. */
+export function RuleCard({ rule, refresh }: { rule: DoorState['rule']; refresh: () => void }) {
+  const { t, i18n } = useTranslation();
+  const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle');
+  if (!rule.length) return null;
+  const list = new Intl.ListFormat(i18n.language, { type: 'conjunction' });
+  const title = t('askMe.ruleTitle');
+  const ok = async (): Promise<void> => {
+    if (state === 'busy') return;
+    setState('busy');
+    // Only who the card names: someone could be added while it is read.
+    const r = await window.cth.doorRule(rule.map((x) => x.personId)).catch(() => ({ ok: false }));
+    setState(r.ok ? 'idle' : 'failed');
+    refresh();
+  };
+  return (
+    <section aria-label={title} style={foldCardStyle(true, false)}>
+      <div style={{ fontSize: 12.5, fontWeight: 600, lineHeight: '17px', color: 'var(--cth-ink)' }}>{title}</div>
+      {rule.map((x) => <div key={x.personId} dir="auto" style={{ fontSize: 12.5, lineHeight: '18px', color: 'var(--cth-ink)', overflowWrap: 'anywhere' }}>{t('askMe.ruleLine', { person: x.person, areas: list.format(x.areas) })}</div>)}
+      <div style={{ fontSize: 12, lineHeight: '17px', color: 'var(--cth-ink-2)' }}>{t('askMe.ruleStays')}</div>
+      {state === 'failed' && <div role="alert" style={{ fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>{t('askMe.joinFailed')}</div>}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, justifyContent: 'flex-end' }}>
+        <PixelButton variant="secondary" size="sm" disabled={state === 'busy'} onClick={() => window.dispatchEvent(new CustomEvent('cth:open-settings', { detail: { section: 'People' } }))}>{t('askMe.ruleChange')}</PixelButton>
+        <PixelButton variant="primary" size="sm" disabled={state === 'busy'} onClick={() => void ok()}>{t('askMe.ruleOk')}</PixelButton>
+      </div>
+    </section>
   );
 }
 

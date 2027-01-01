@@ -21,6 +21,9 @@ export const MESSAGE_ID_MAX = 998;
 export const EMAIL_LABEL_MAX = 60;
 
 export interface EmailRef { mailbox: string; messageId: string }
+/** The mailbox of an email that a card on an employee's screen passes on: not a
+ *  real one, so nothing of the office's mailbox is named there. */
+export const PASSED_ON = 'passed-on';
 
 /** What the owner's tab receives for one email (main to renderer). */
 export interface OriginalEmail {

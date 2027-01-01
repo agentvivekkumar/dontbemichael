@@ -164,6 +164,13 @@ export class AreaDesk {
     return root && person ? { person: person.name, dir: join(root, AREAS_DIR, person.id) } : null;
   }
 
+  /** The person whose yes is enough for this agent's work, money included; null
+   *  while that is the owner's. */
+  decidesFor(agentId: string): string | null {
+    const person = personBehind(this.deps.org(), agentId);
+    return person && this.deps.decidesAll?.(person.id) ? person.name : null;
+  }
+
   // — small files in the app's private folder —
 
   private file(name: string): string | null { const h = this.deps.home(); return h ? join(privateRoot(h), name) : null; }

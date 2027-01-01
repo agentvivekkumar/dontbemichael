@@ -91,7 +91,7 @@ function AskCard({ a, refresh, look: lk, hide, fold: f }: { a: MemberAsk; refres
       className={foldCardClass(f.open)}
       style={foldCardStyle(f.open, hide)}
     >
-      <FoldHeader open={f.open} toggle={f.toggle} summary={loss || words || title} title={
+      <FoldHeader open={f.open} toggle={f.toggle} late={f.late} summary={loss || words || title} title={
         <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12.5, fontWeight: 600, lineHeight: '17px', color: 'var(--cth-ink)' }}>
           <AgentAvatar id={a.agentId} name={name} size={17} />
           <span>{title}<DeptTag dept={lk?.dept} /></span>

@@ -131,7 +131,7 @@ const CLI_LATER_KEY = 'cth.cliUpdateLaterFor';
 function readCliLater(): string | null {
   try { return window.localStorage.getItem(CLI_LATER_KEY); } catch { return null; }
 }
-const NO_DOOR: DoorState = { doors: [], joining: [], others: [], elsewhere: [] };
+const NO_DOOR: DoorState = { doors: [], joining: [], others: [], elsewhere: [], late: {}, rule: [] };
 let feed: NeedsYouFeed = { status: 'unknown', tasks: [], requests: [], researchKept: [], areaHeld: [], personAsks: [], door: NO_DOOR, ownerRequests: [], offers: [], proposals: [], githubHeld: [], memberAsks: [], calendarHeld: [], engineSetup: null, stop: null, silent: [], update: null, updateLater: null, cliUpdate: null, cliUpdateLater: readCliLater(), newModels: null, industryAsk: null, contactAsk: null, caseStudyWaiting: false, caseStudyOpen: false, updateRestarting: false, count: 0, reports: 0, researchNotice: false, knowledgeNotice: false, setupNotice: false, degraded: [], foundations: null, ontology: null };
 // The offers need the team and the packs, which this module does not import;
 // the app hands it the reader at start (App.tsx).
@@ -249,7 +249,7 @@ function publish(next: Partial<Pick<NeedsYouFeed, 'status' | 'tasks' | 'requests
  *  which `count` adds on top. The closed business reminder saves this number
  *  (docs/designs/idle-business-reminder.md, D9 and D10). */
 export function ownerItems(f: Pick<NeedsYouFeed, 'tasks' | 'foundations' | 'requests' | 'researchKept' | 'offers' | 'proposals' | 'githubHeld' | 'calendarHeld'> & Partial<Pick<NeedsYouFeed, 'memberAsks' | 'areaHeld' | 'personAsks' | 'door'>>, now = Date.now()): number {
-  return f.tasks.reduce((n, t) => n + shownQuestions(t, f.foundations, now, f.door?.elsewhere).length, 0) + (f.door?.joining.length ?? 0) + f.requests.length + f.researchKept.length + (f.areaHeld?.length ?? 0) + (f.personAsks?.length ?? 0) + f.offers.length + f.proposals.length + f.githubHeld.length + (f.memberAsks?.length ?? 0) + f.calendarHeld.length;
+  return f.tasks.reduce((n, t) => n + shownQuestions(t, f.foundations, now, f.door?.elsewhere).length, 0) + (f.door?.joining.length ?? 0) + (f.door?.rule?.length ? 1 : 0) + f.requests.length + f.researchKept.length + (f.areaHeld?.length ?? 0) + (f.personAsks?.length ?? 0) + f.offers.length + f.proposals.length + f.githubHeld.length + (f.memberAsks?.length ?? 0) + f.calendarHeld.length;
 }
 
 /** When each owner item hidden now comes back on its own (a foundation card's
@@ -344,7 +344,7 @@ function readTasks(): void {
 // A small file in the app's private folder, read with every poll.
 let keptReads = 0;
 /** Who joined, waits or answered: their cards move between the lists. */
-function readDoor(): void { readTasks(); readProposals(); readGitHubHeld(); readMemberAsks(); readCalendarHeld(); }
+function readDoor(): void { readTasks(); readProposals(); readGitHubHeld(); readMemberAsks(); readCalendarHeld(); readKept(); }
 function readKept(): void {
   const mine = ++keptReads;
   void window.cth.researchKept?.()

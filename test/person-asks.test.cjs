@@ -450,3 +450,25 @@ test('a draft for the owner\'s card is told to give only what was asked', async 
   assert.match(o.wrote.at(-1), /or a figure that bears on it, give that/);
   assert.equal(P.parseReply('The notes do not say. NOT FOUND.'), null);
 });
+
+// Value: who runs an area gives out its facts; the card never leaves the owner over anything else.
+test('an answer with one area\'s facts is for that area\'s person, and their no carries their name', async (t) => {
+  const o = await office(t);
+  const mine = o.file('mia', 'budget.md', 'We have $240 left');
+  const hr = o.file('hal', 'pay.md', 'Sam gets 61,000');
+  const ask = async (text, files) => { const id = o.ask(text, 'p-lee'); await o.decide(id, { choice: 'answer', files }); await o.route(); return id; };
+  const one = await ask('What is the marketing budget?', [mine]);
+  const two = await ask('And what is Sam paid out of it?', [mine, hr]);
+  assert.equal(o.desk.held().length, 2);
+  const [f, ...rest] = o.desk.facts();
+  assert.deepEqual([f.areaId, f.item.id, f.item.answer, f.item.advice, rest.length], ['a-mkt', one, 'It is $240.', null, 0], 'facts of two areas stay the owner\'s; Michael\'s advice is for the owner');
+  assert.match(f.text, /marketing budget\?\n\nIt is \$240\./);
+  assert.deepEqual(o.desk.answer(one, 'reject', undefined, 'Dana'), { ok: true });
+  assert.equal(o.last(one, 'p-lee'), 'Dana said no to this.');
+  assert.deepEqual(o.desk.answer(two, 'reject'), { ok: true });
+  assert.equal(o.last(two, 'p-lee'), 'The owner said no to this.');
+  // Kept from before this version, with no area on it: the owner's.
+  const three = await ask('What is left of the budget today?', [mine]);
+  const row = o.desk.rows().find((r) => r.id === three);
+  if (row.state === 'owner') { o.desk.set(three, { hidden: row.hidden.map(({ areaId: _a, ...x }) => x) }); assert.deepEqual(o.desk.facts(), []); }
+});

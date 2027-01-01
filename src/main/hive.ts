@@ -381,6 +381,15 @@ export const CONFLICT_HOUSE_RULE = '13. When things you rely on disagree, stop b
  *  which the app's check of each reply uses. */
 export const EVERY_PART_HOUSE_RULE = '14. A message can hold several unrelated parts, from anyone (the owner, Michael, a teammate, a customer) and on any channel. Handle every part: do it, hand it on, ask about it, say when it will be done, or skip it and say why. A part skipped with no reason is the failure. A reply to a person covers every part that looks for a response, in one reply: answer it; say what happens next and when (a bare "we got your message" is not enough); or say no to it and why. A part an earlier reply in the same conversation already answered needs nothing new. A question of your own in the reply is fine and is never a skipped part. A part sent as a picture, voice note or file still counts; say what you did with it. The app checks replies to people outside and Michael\'s answers to the owner against what they answer, and sends one that skips a part back to its writer, naming the part: write the whole reply again covering it.';
 
+/** With the roster, once someone who works here decides for their department
+ *  (owner, 2026-12-31): who gets a question, and whose word comes first. The
+ *  app sends each card on by its assignee (main/doorDesk.ts). */
+export const WHO_DECIDES_RULE = [
+  'Who decides: where the roster says someone decides for an agent, that person decides that agent\'s work in the owner\'s place, money, warnings and suspicious requests included. Make the card as you would for the owner, with that agent as its assignee: the app shows it to that person. Their yes is enough, so never ask the owner to confirm it.',
+  'A question about a supplier payment, changed bank details or a suspicious request for money goes on a card whose assignee is the agent who handles payments, whoever noticed it ("raisedBy" still names who did).',
+  'The owner still decides hiring, who has access, company wide answers and rules, and anything that concerns several departments: put "forOwner": true on such a question. A rule the owner wrote comes first too: when one keeps a decision for the owner, such as spending over an amount, ask with "forOwner": true and name the rule.'
+].join('\n');
+
 export const OFFICE_HOUSE_RULES = `${HOUSE_RULES}\n${RESEARCH_HOUSE_RULE}\n${CHANGES_COME_BACK_HOUSE_RULE}\n${CONNECTOR_LOOKUP_HOUSE_RULE}\n${MEETING_TIMES_HOUSE_RULE}\n${CONFLICT_HOUSE_RULE}\n${EVERY_PART_HOUSE_RULE}`;
 
 
@@ -6989,7 +6998,7 @@ export class HiveManager {
       const busyOn = (id: string) => cards.find((t) => t?.assignee === id && t.status === 'doing')?.title;
       // A member gone quiet is not busy, whatever its card says (memberQuiet.ts).
       const quiet = this.quietMemberIds();
-      const worksFor = (id: string): string => { const p = this.areaDesk?.copyFor(id)?.person; return p ? `; works for ${p}, so is told only what ${p} may see` : ''; };
+      const worksFor = (id: string): string => { const p = this.areaDesk?.copyFor(id)?.person; return p ? `; works for ${p}${this.areaDesk?.decidesFor(id) ? `, who decides for them` : ''}, so is told only what ${p} may see` : ''; };
       const lines: string[] = [];
       const tagged: string[] = [];
       const layout: string[] = [];
@@ -7003,6 +7012,8 @@ export class HiveManager {
         else if (busy) { tags.push(`busy: ${busy}`); tagged.push(`${a.name ?? a.id} busy (${busy})`); }
         lines.push(tags.length ? `${base} (${tags.join('; ')})` : base);
       }
+      // Only in an office where someone decides for their own department.
+      if (team.some((a) => this.areaDesk?.decidesFor(a.id))) { lines.push(WHO_DECIDES_RULE); layout.push(WHO_DECIDES_RULE); }
       const status = tagged.length
         ? `Status now: ${tagged.join(', ')}. Everyone else free.`
         : 'Status now: everyone is free.';

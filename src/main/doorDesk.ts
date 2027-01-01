@@ -34,7 +34,7 @@ import { areasRunBy, areasViewedBy, personMay, personMayGiveWork, personMayMessa
 import { SHELL_TOOLS } from '../shared/lossList';
 import { suspectLinks, suspectOf } from '../shared/suspect';
 import { sourcesOf } from '../shared/askSources';
-import type { OriginalEmail } from '../shared/emailLink';
+import { PASSED_ON, type OriginalEmail } from '../shared/emailLink';
 import type { AreaHeld } from '../shared/areaCheck';
 import type { PersonAskHeld, PersonTurn } from '../shared/personAsk';
 import { isRoutine } from '../shared/messageView';
@@ -895,7 +895,7 @@ function askFiles(v: unknown, bytes?: Buffer): AskFile[] | 'no' | 'kind' | 'big'
 /** The emails an email passes on or takes files from, in the card's order. */
 const passedOn = (p: MailProposal): ProposalRef[] => [...(p.forward ? [p.forward] : []), ...(p.attachFrom ?? [])];
 /** The name such an email has on someone's card: its place, never its real id. */
-const passedRefFor = (p: MailProposal, index: number): ProposalRef => ({ mailbox: 'passed-on', id: '', messageId: `<${p.id}.${index}@passed-on.office>` });
+const passedRefFor = (p: MailProposal, index: number): ProposalRef => ({ mailbox: PASSED_ON, id: '', messageId: `<${p.id}.${index}@passed-on.office>` });
 /** Small enough for one answer: pictures inside it go first, then its design. */
 const EMAIL_MAX = 6 * 1024 * 1024;
 function fitEmail(e: OriginalEmail): OriginalEmail {

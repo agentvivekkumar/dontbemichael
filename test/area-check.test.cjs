@@ -432,3 +432,64 @@ test('an area they can only view can\'t pass on what a hidden one said', async (
   assert.match(o.prompts.at(-1), /Sol, Sol work wrote the message/);
   assert.equal(o.from('mia', 'sol').length, 0);
 });
+
+// Value: the person who runs an area decides what leaves it, and never reads another's facts to do so.
+test('a message that waits over one area\'s facts is for that area\'s person, in words they may read', async (t) => {
+  const HR = { ...ORG, people: [DANA, { id: 'p-max', name: 'Max', canView: [] }], areas: ORG.areas.map((a) => (a.id === 'a-hr' ? { ...a, personId: 'p-max' } : a)) };
+  const o = await office(t, { org: HR });
+  const pay = path.join(o.folder('hal'), 'pay.txt');
+  fs.writeFileSync(pay, 'x');
+  const other = path.join(o.folder('sol'), 'deal.txt');
+  fs.writeFileSync(other, 'y');
+  o.send('hal', { to: 'mia', act: 'inform', subject: 'Pay', body: 'The designer gets 61,000' });
+  o.send('hal', { to: 'mia', act: 'inform', subject: 'With his file', body: 'see it', file: pay });
+  o.send('hal', { to: 'mia', act: 'inform', subject: 'With another\'s file', body: 'see it', file: other });
+  o.send('ivy', { to: 'mia', act: 'inform', subject: 'Loose', body: 'from no area' });
+  await o.route();
+  assert.equal(o.desk.held().length, 4);
+  const facts = o.desk.facts();
+  assert.deepEqual(facts.map((f) => [f.areaId, f.agent, f.item.subject]).sort(), [['a-hr', 'hal', 'Pay'], ['a-hr', 'hal', 'With his file']], 'another area\'s file, or nobody\'s words, stay the owner\'s');
+  // Nobody is shown words before the check has said they may read them.
+  const text = facts.find((f) => f.item.subject === 'Pay').text;
+  const asked = o.prompts.length;
+  let told = 0;
+  o.desk.deps.changed = () => { told++; };
+  assert.equal(o.desk.factsFit('p-max', text), false);
+  assert.equal(o.desk.factsFit('p-max', text), false, 'asked once, however often the list is read');
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(o.prompts.length, asked + 1);
+  assert.equal(o.desk.factsFit('p-max', text), true);
+  assert.equal(told, 1, 'their list is read again');
+  o.verdict = { ok: false, area: 'Sales', note: 'a deal' };
+  o.desk.factsFit('p-max', 'words of a deal');
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(o.desk.factsFit('p-max', 'words of a deal'), false);
+  o.verdict = null;
+  o.desk.factsFit('p-max', 'nobody answered');
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(o.desk.factsFit('p-max', 'nobody answered'), false, 'no answer is no yes');
+  assert.equal(o.desk.factsFit('p-gone', text), false);
+  o.verdict = { ok: true };
+  // Their no carries their name, not the owner's.
+  const h = facts.find((f) => f.item.subject === 'Pay').item;
+  assert.deepEqual(o.desk.decide(h.id, false, 'Max'), { ok: true });
+  for (const id of ['hal', 'mia']) assert.ok(o.from(id, 'system').some((m) => m.body.startsWith('Max chose not to pass')), id);
+});
+
+test('Michael\'s team list says who decides, only once they do', async (t) => {
+  const o = await office(t);
+  fs.writeFileSync(path.join(o.hive.root(), 'fleet.json'), JSON.stringify({ agents: [{ id: 'mia', name: 'Mia', role: 'Marketing' }, { id: 'hal', name: 'Hal', role: 'HR' }] }));
+  let all = false;
+  o.desk.deps.decidesAll = (id) => id === 'p-dana' && all;
+  const before = o.hive.teamRoster();
+  assert.doesNotMatch(before.full, /decides/);
+  all = true;
+  const after = o.hive.teamRoster();
+  assert.match(after.full, /Mia \(mia\), Marketing; works for Dana, who decides for them, so is told only what Dana may see/);
+  assert.match(after.full, /never ask the owner to confirm it/);
+  assert.match(after.full, /changed bank details .* the agent who handles payments/);
+  assert.doesNotMatch(after.full.split('\n').find((l) => l.includes('(hal)')), /decides/);
+  assert.notEqual(after.layoutKey, before.layoutKey, 'he hears of it at once');
+  o.org = OWNER_ONLY;
+  assert.doesNotMatch(o.hive.teamRoster().full, /decides/);
+});

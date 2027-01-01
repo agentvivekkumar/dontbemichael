@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useResolvedGodName } from '@/hooks/useResolvedGodName';
+import { EMPLOYEE } from '@/shell/employee';
 import { PixelButton } from './PixelButton';
 import { ALWAYS_OPEN, FoldBody, FoldHeader, foldCardClass, foldCardStyle, type FoldControl } from './AskCardFold';
 import type { PersonAskAnswer, PersonAskHeld, PersonAskResult } from '@shared/personAsk';
@@ -57,7 +58,7 @@ export function PersonAskCards({ held, refresh, hiddenIds, fold }: {
             className={foldCardClass(f.open)}
             style={foldCardStyle(f.open, !!hiddenIds?.has(h.id))}
           >
-            <FoldHeader open={f.open} toggle={f.toggle} summary={h.question} title={
+            <FoldHeader open={f.open} toggle={f.toggle} late={f.late} summary={h.question} title={
               <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12.5, fontWeight: 600, lineHeight: '17px', color: 'var(--cth-ink)' }}>
                 <span aria-hidden="true" style={{ width: 17, height: 17, borderRadius: '50%', flexShrink: 0, display: 'grid', placeItems: 'center', fontSize: 9.5, fontWeight: 600, background: 'var(--cth-indigo-soft)', color: 'var(--cth-indigo-text)' }}>{[...h.person][0]?.toUpperCase()}</span>
                 <span dir="auto">{title}</span>
@@ -93,7 +94,7 @@ export function PersonAskCards({ held, refresh, hiddenIds, fold }: {
               {failed?.id === h.id && <div role="alert" style={{ fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>{t(`askMe.personFailed.${failed.why}`)}</div>}
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, justifyContent: 'flex-end' }}>
                 <PixelButton variant={outside ? 'primary' : 'secondary'} size="sm" disabled={busy} onClick={() => void answer(h.id, 'reject')}>{t('askMe.personReject')}</PixelButton>
-                {outside && h.answer !== null && <PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => void answer(h.id, 'always')}>{t('askMe.personAlways')}</PixelButton>}
+                {outside && h.answer !== null && !EMPLOYEE && <PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => void answer(h.id, 'always')}>{t('askMe.personAlways')}</PixelButton>}
                 <PixelButton variant={outside ? 'secondary' : 'primary'} size="sm" disabled={busy || (writes && !own[h.id]?.trim())} onClick={() => void answer(h.id, 'approve')}>{t(writes ? 'askMe.areaSend' : 'askMe.personApprove')}</PixelButton>
               </div>
             </FoldBody>

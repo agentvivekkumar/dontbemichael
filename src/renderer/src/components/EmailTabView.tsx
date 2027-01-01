@@ -18,6 +18,7 @@ import { emailIsSuspect } from '@shared/suspect';
 import { refreshNeedsYou, useNeedsYou } from '@/shell/useNeedsYou';
 import { buildEmailFrame, remotePictureUrls } from '@shared/emailFrame';
 import { useStore } from '@/store/store';
+import { EMPLOYEE } from '@/shell/employee';
 import type { FileTab } from '@/store/fileTabs';
 import { openPlace } from '@/markdown/PlaceChip';
 import { Icon } from './Icon';
@@ -91,7 +92,8 @@ export function EmailTabView({ tab }: { tab: FileTab }) {
   const cards = useNeedsYou();
   useEffect(() => { refreshNeedsYou(); }, [tab.id]);
   const known = cards.status === 'ready';
-  const suspect = useMemo(() => !!tab.email && emailIsSuspect(cards.tasks, tab.email.messageId), [cards.tasks, tab.email]);
+  const email = load.status === 'ok' ? load.email : null;
+  const suspect = useMemo(() => !!email?.suspect || (!!tab.email && emailIsSuspect(cards.tasks, tab.email.messageId)), [cards.tasks, tab.email, email]);
   const locked = !known || suspect;
   // Each attachment the owner opened: opening, or why it did not open
   // (docs/designs/source-attachments.md). Whether it opens is known only once
@@ -128,7 +130,6 @@ export function EmailTabView({ tab }: { tab: FileTab }) {
     return () => cancelAnimationFrame(frame);
   }, []);
 
-  const email = load.status === 'ok' ? load.email : null;
   const hasWebPictures = !!email?.html && remotePictureUrls(email.html).length > 0;
   const srcDoc = useMemo(() => (email
     ? buildEmailFrame({ html: email.html, text: email.text, inline: email.inline, pictures: pics.status === 'shown' && !locked ? pics.pictures : null, locked })
@@ -189,7 +190,7 @@ export function EmailTabView({ tab }: { tab: FileTab }) {
             {t(suspect ? 'emailTab.suspectOff' : 'emailTab.suspectUnknown')}
           </div>
         )}
-        {(e.large || (!locked && hasWebPictures && !(pics.status === 'shown' && pics.failed === 0))) && (
+        {(e.large || (!EMPLOYEE && !locked && hasWebPictures && !(pics.status === 'shown' && pics.failed === 0))) && (
           <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 20px', fontSize: 12, color: 'var(--cth-ink-2)', background: 'var(--cth-card-2)', borderBottom: '1px solid var(--cth-line)' }}>
             {!e.large && <span aria-hidden style={{ color: 'var(--cth-ink-3)', display: 'grid' }}><Icon name="image" size={0.875} /></span>}
             <span style={{ flex: 1 }}>{e.large ? t('emailTab.tooLarge') : pics.status === 'shown' ? t('emailTab.somePicturesFailed') : t('emailTab.picturesHidden')}</span>

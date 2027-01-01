@@ -56,7 +56,7 @@ export function AreaHeldCards({ held, refresh, look, hiddenIds, fold }: {
             className={foldCardClass(f.open)}
             style={foldCardStyle(f.open, !!hiddenIds?.has(h.id))}
           >
-            <FoldHeader open={f.open} toggle={f.toggle} summary={h.subject || h.body} title={
+            <FoldHeader open={f.open} toggle={f.toggle} late={f.late} summary={h.subject || h.body} title={
               <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12.5, fontWeight: 600, lineHeight: '17px', color: 'var(--cth-ink)' }}>
                 <AgentAvatar id={h.from} name={h.fromName} size={17} />
                 <span>{title}<DeptTag dept={lk?.dept} /></span>
