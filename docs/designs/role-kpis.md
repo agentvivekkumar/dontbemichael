@@ -376,7 +376,7 @@ never changes the choice by itself: This quarter stays This quarter on its first
 - **Customers now** counts today. In a last period, "new" and "left" beside it say which: "3 new last month".
 - **A total read before the period was over is not whole.** Members read connected systems once a week, so the last days of a
   month can be missing until the next update. Such a number says "Read on Dec 26". The note goes once it has been read after
-  the period ended. Numbers counted from facts have no such note: "Last updated" in the header is theirs.
+  the period ended. In a quarter or year made of months, any month read before it was over counts, also one in the middle. Numbers counted from facts have no such note: "Last updated" in the header is theirs.
 - **Nothing in a last period** says "Nothing recorded", never "Nothing yet" and never 0. The bars before it stay.
 - **The comparison has its own words.** "Last quarter 22" under Last quarter would be wrong: "The quarter before 22".
 - **Last year stays comparable all year.** The page reads 800 days back. In December, the year before last began about 1,095
@@ -388,7 +388,7 @@ never changes the choice by itself: This quarter stays This quarter on its first
    period and how far back. `kpiColumns` and the helpers stay as they are and get the day they draw up to.
 2. `src/shared/kpiCount.ts`: each kind gets two days, `today` and the day its period is drawn up to: today, or the last day of the
    last period. What adds up a period uses the second, what stands now uses the first, and marks its card `now`. A `total`
-   from a reading taken on or before the last day carries the day it was read. On the company page the row leads with a card of the
+   that uses a reading taken on or before that reading's own last day carries the day it was read. On the company page the row leads with a card of the
    period when there is one.
 3. `src/main/kpis.ts`, the `kpis:page` handler in `src/main/index.ts`, `src/main/doorDesk.ts`, `src/preload/index.ts`: take the
    eight picks. An unknown one is This quarter, as today. `YEARS_DAYS` is 1,130. An employee gets the same choices for their own areas.
@@ -405,7 +405,7 @@ Members do nothing new: no new question, no extra AI use, and the weekly update 
 - January 1, a Monday, March 1 in a leap year, and a financial year from April: the days, bars and strong color of each last pick.
 - A sale today, one on the last day of the period and one on the first: each in the right pick, never in two.
 - A quote opened in November and still open: under Now in Last month, not in its numbers. One lost in December is in them.
-- A month read on the 26th says so; read again on the 2nd, it doesn't. Read on its last day, it says so. The same for a week read on a Friday.
+- A month read on the 26th says so; read again on the 2nd, it doesn't. Read on its last day, it says so. October read on the 30th and never again: Last quarter says so. The same for a week read on a Friday.
 - Nothing in the last period, with and without bars before it, and an office that began this month: "Nothing recorded in this period".
 - Last year in January and in December, with two full years recorded: both compare with the year before.
 - A customer who left last month, and one who came today.
