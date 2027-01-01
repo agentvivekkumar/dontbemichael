@@ -3,6 +3,9 @@
 Owner, 2027-01-01: customers are frustrated that they have to update by hand. Install a new version when the app closes, keep the one click for
 anyone who wants it sooner, and add a switch to turn it off.
 
+Decided by the owner the same day: Windows keeps the one click until the installer is safe there; the card comes once a week at most where a click is
+needed; the employee's app is included.
+
 ## Why people are frustrated
 
 A new version came out on most days of December (30 releases in a month). Each one put a card on Needs you, "Update downloaded", with Later and
