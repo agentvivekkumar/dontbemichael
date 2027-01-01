@@ -1,0 +1,47 @@
+# Test branch only: do Codex's walls keep two team members apart on Windows?
+# Made up folders, a fake model, no sign in, no secrets. See lab/codex-walls/walls.mjs.
+name: Codex walls
+on:
+  push:
+    branches: [mit/codex-windows-wall-test]
+permissions:
+  contents: read
+concurrency:
+  group: codex-walls
+  cancel-in-progress: true
+jobs:
+  walls:
+    name: ${{ matrix.wall }} on ${{ matrix.os }}, part ${{ matrix.part }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-11-arm, windows-2025]
+        wall: [mxc, elevated]
+        part: [one, both, stop]
+        include:
+          # No MXC on this Windows: nothing should run at all.
+          - { os: windows-2022, wall: mxc, part: one }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Get Codex 0.180.0
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory "$env:RUNNER_TEMP\codex" | Out-Null
+          Set-Location "$env:RUNNER_TEMP\codex"
+          npm init -y | Out-Null
+          npm install --ignore-scripts --no-audit --no-fund '@openai/codex@0.180.0'
+          $exe = Get-ChildItem node_modules -Recurse -Filter codex.exe | Select-Object -First 1
+          Get-AuthenticodeSignature $exe.FullName | Format-List Status, SignerCertificate
+          "CODEX_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
+      - name: Test the walls
+        shell: pwsh
+        run: node lab/codex-walls/walls.mjs --codex "$env:CODEX_EXE" --wall ${{ matrix.wall }} --part ${{ matrix.part }} --out results.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.os }}-${{ matrix.wall }}-${{ matrix.part }}
+          path: results.json
