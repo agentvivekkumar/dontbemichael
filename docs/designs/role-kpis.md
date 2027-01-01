@@ -417,6 +417,91 @@ Members do nothing new: no new question, no extra AI use, and the weekly update 
 **Not included:** picking any two dates, periods further back (the bars show four quarters and twelve months), how open work stood
 on a past day, and a switch to the last period by itself.
 
+### Compare (owner, 2027-01-01)
+
+**Planned, not built.** The owner: a compare option that gives each chart a second version beside the period before it: this month
+to last month, this week to last week, this year to last year, to see growth or decline.
+
+**What is there today.** A KPI says "Last month 9" in small words, and only some do. On January 10 that sets ten days beside a whole
+month, so nearly everything looks like a decline. Pulse has had a Compare switch since 2026-10-16: two bars, the same days on both
+sides. KPIs gets the same switch with the same rule, not a second way to compare.
+
+**What the owner gets.** A **Compare** switch beside the period, off at first and remembered on that computer. Beside it stands what is
+compared: "Jan 1 to Jan 10 with Dec 1 to Dec 10". It works on every department, agent and the whole company, for all eight periods.
+
+| Picked | Compared with | One pair of bars is |
+|---|---|---|
+| This week | Last week, Monday to the same weekday | A weekday |
+| This month | Last month, the 1st to the same date | Days 1 to 7, 8 to 14, 15 to 21, 22 to 28, and the rest |
+| This quarter | Last quarter, up to the same day of it | The first, second and third month |
+| This year | Last year, up to the same date | A month |
+| A last one | The whole one before it | The same |
+
+- **Side by side.** The picked period in the strong color, the one before in the light one to its left, one scale, a line that says
+  which is which, and both figures in "See the numbers".
+- **The month is cut into days 1 to 7 and so on,** not Monday weeks: December begins with a week of six days and January with one
+  of three, so those weeks can't stand beside each other.
+- **The difference in words:** "8 more, 28%", "3 fewer", "the same". A percent only when the one before counted at least 20 things and the
+  change is less than three times. No green and no red: more complaints is not growth.
+- **Too few for pairs** (fewer than two with something in them): two flat bars, one for each period, with their figures.
+
+| KPI | With Compare |
+|---|---|
+| Totals, new customers | The pairs above |
+| What they were about, why, who most comes from | Each row has two bars. The rows are the biggest of either period, so a customer who stopped buying is there |
+| Won and lost, happy and unhappy | Two bars each |
+| Checks kept, on time, bought before | "12 of 14", then "9 of 12" for the one before |
+| How long it takes | Both, in days |
+| Whole company | Each row: its number, the difference, and two flat bars. What is open stays |
+| Open work, late bills, dates ahead, cash and others about today | As they are, under **Now**. The app doesn't keep how they stood before |
+
+**What a comparison must not get wrong**
+
+- **Only the same days are compared.** A connected system's total is read by the month, and for two months by the week, so it can't be
+  cut at the 10th. While a period is going on such a KPI compares only its finished months, and says how far: "Up to January". When
+  none has finished it says "All of last month 22", without a difference or bars. Last week, Last month and so on compare in full.
+- **Not recorded is not zero.** A KPI whose records begin more than a week after the earlier period did is not compared: "Recorded since
+  Mar 5". Members are asked for 12 months of history, so for most of them Last year has nothing before it. When that is so for
+  every KPI on the page, one line at the top says so instead of one on each card.
+- **Nothing yet** stays "Nothing yet", with the figure of the same days before it and no difference.
+- **Totals read before their days were over** keep their note, for both sides. Read on the last day counts as whole, with the note.
+- **Two currencies** are never added: the drawn one is compared with itself.
+- **Each viewer sees their own.** An employee compares only what they may see, and hidden KPIs stay hidden.
+
+**Steps**
+
+1. `src/shared/kpiPeriods.ts`: `compareSpans(pick, today, yearStarts)` gives the days of both sides and the pairs, capped at the end of a
+   shorter month.
+2. `src/shared/kpiCount.ts`: `compare` in `CountInput`. Each maker that adds up a period counts both sides with the code it has, and the card
+   carries `was`, `pairs` or the reason there is none. Without it a page is what it is today. Cards about today are marked `now`, as
+   for a last period.
+3. `src/main/kpis.ts`, `src/main/index.ts`, `src/preload/index.ts`, `src/main/doorDesk.ts`, `src/renderer/src/staff/bridge.ts`: a true or false beside the
+   period, and in the key under which an employee's page is kept. An earlier period is read as far back as it began.
+4. `src/renderer/src/components/kpis/`: Pulse's `Toggle` in `KpisView.tsx`, a `Pairs` chart and two flat bars in `KpiCards.tsx`, the rows in `KpiBoard.tsx`,
+   the words in `kpiWords.ts` and `en.json`.
+5. `docs/FEATURES.md`, `CHANGELOG.md`, row 25 of `docs/website-changes.md`.
+
+Members do nothing new: no new question and no extra AI use.
+
+**Tests**
+
+- Compare off: every page is the same as before, byte for byte, on the saved made up offices.
+- The days of both sides on January 1, March 31 (February has 28), February 29, a Sunday, the last day of a quarter, and with a financial
+  year from April. The pairs hold every day once and add up to the number on both sides.
+- A sale on the 11th of last month is not compared on the 10th, and is on the 11th.
+- A system's month while it goes on: no difference. Two finished months of a quarter: compared, and said how far.
+- A month read on the 26th: not compared as whole. Read on its last day: compared, with the note.
+- Records that begin halfway, never, or a week after the start. Every KPI without an earlier period: one line.
+- Nothing in this period, nothing in the one before, the same in both, 1 against 0, 19 and 20, a jump from $100 to $64,800, two currencies.
+- A customer who bought last month and not this month has a row.
+- An employee gets no name, number or row from an area they can't see, on either side.
+- The choice is remembered, and a page kept from before the switch is never shown as compared.
+- Pictures of every kind of card and the whole company, light, dark and narrow, with a real office's numbers. Read aloud, each pair
+  says both figures.
+
+**Not included:** the same month or quarter a year earlier (useful for a seasonal business, and possible once an office has two years), any
+two periods of your own choice, and alerts when something falls.
+
 ### Smaller fixes, settled in the review
 
 1. The collecting notice is a pill in the header line, beside "Updated today" and Update now, so nothing moves down when it comes or goes. "Still collecting from Ryan", or "from 3 members". On a page with nothing yet it stays a sentence on the page.
