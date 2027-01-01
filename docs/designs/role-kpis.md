@@ -346,6 +346,76 @@ The owner picked This quarter and saw 12 months. The bars now are what was picke
 - **D5, nothing yet.** A KPI that had something in the bars before stays when a week, month, quarter or year has just begun: "Nothing yet" in `ink-3` 20/28 in the number's place, the earlier bars light, this one a gap. With only one earlier bar, words: "Nothing yet. Last quarter 4". When that bar is further back, its own name: "Q2 2026 4". Money in and Money out share a card only when both have something, so neither ever says 0. Before this, a KPI left the page on the first day of a period: on January 1 nearly every chart would have gone. A KPI with nothing in any of the bars still has no card. Never "0": nobody knows that it was none.
 - Read aloud: "Published this quarter, nothing yet. Q3 2026: 4, Q4 2026: 22".
 
+### The period before (owner, 2027-01-01)
+
+**Planned, not built.** The owner: at the start of a month, all four periods can show no data, so add last week, last month,
+last quarter and last year.
+
+**Why it's needed.** On January 1 a month, a quarter and a year begin together. Counted that day on a real office: of the 25
+KPIs that count a period, 24 said "Nothing yet" for This month, This quarter and This year, and 10 of 27 for This week. The same
+office had 37 KPIs with numbers for the quarter that had just ended. D5 kept those cards and their bars in sight, but the
+number, the names, the reasons and the comparison of the finished period could not be opened anywhere.
+
+**What the owner gets.** The period menu has eight choices, in two groups: This week, This month, This quarter, This year, then
+Last week, Last month, Last quarter, Last year. Beside the menu, a last one says its days: "Oct 1 to Dec 31, 2026". The page
+never changes the choice by itself: This quarter stays This quarter on its first day (owner, 2026-12-31).
+
+| Picked | The number | Compared with | Bars | Strong color |
+|---|---|---|---|---|
+| Last week | Monday to Sunday | The week before | 8 weeks, up to last week | Last week |
+| Last month | The whole month | The month before | All its weeks | All of them |
+| Last quarter | The whole quarter | The quarter before | 4 quarters, up to that one: in January, Q1 to Q4 | That quarter |
+| Last year | The whole year, by the financial year in the company profile | The year before | Its 12 months | All of them |
+
+**What a finished period must not get wrong**
+
+- **What waits now is not what waited then.** Open quotes, late bills, what is due, who is away, stock, how long since a talk and
+  levels such as cash are about today. The app keeps no copy of how they stood at the end of a month, and doesn't guess. For a last
+  period these cards stand after the period's own, under the heading **Now**. None is hidden. For This week to This year the page
+  stays exactly as it is.
+- **Customers now** counts today. In a last period, "new" and "left" beside it say which: "3 new last month".
+- **A total read before the period was over is not whole.** Members read connected systems once a week, so the last days of a
+  month can be missing until the next update. Such a number says "Read on Dec 26". The note goes once it has been read after
+  the period ended. Numbers counted from facts have no such note: "Last updated" in the header is theirs.
+- **Nothing in a last period** says "Nothing recorded", never "Nothing yet" and never 0. The bars before it stay.
+- **The comparison has its own words.** "Last quarter 22" under Last quarter would be wrong: "The quarter before 22".
+- **Last year stays comparable all year.** The page reads 800 days back. In December, the year before last began about 1,095
+  days ago, so the comparison would vanish during the year. It reads 1,130 days.
+
+**Steps**
+
+1. `src/shared/kpiPeriods.ts`: eight picks (`week` to `year`, `last-week` to `last-year`), and `readPick`, which gives the
+   period and how far back. `kpiColumns` and the helpers stay as they are and get the day they draw up to.
+2. `src/shared/kpiCount.ts`: each kind gets two days, `today` and the day its period is drawn up to: today, or the last day of the
+   last period. What adds up a period uses the second, what stands now uses the first, and marks its card `now`. A `total`
+   from a reading taken on or before the last day carries the day it was read. On the company page the row leads with a card of the
+   period when there is one.
+3. `src/main/kpis.ts`, the `kpis:page` handler in `src/main/index.ts`, `src/main/doorDesk.ts`, `src/preload/index.ts`: take the
+   eight picks. An unknown one is This quarter, as today. `YEARS_DAYS` is 1,130. An employee gets the same choices for their own areas.
+4. `src/renderer/src/components/kpis/`: the menu in two groups and the days beside it (`KpisView.tsx`), "Now" under the period's
+   cards (`kpiTiles.ts`, `KpisView.tsx`), the words (`kpiWords.ts`, `KpiCards.tsx`, `KpiBoard.tsx`, `en.json`). "Pick a longer
+   one above" becomes "Pick another one above". The choice is remembered, as today.
+5. `docs/FEATURES.md`, `CHANGELOG.md`, row 25 of `docs/website-changes.md`.
+
+Members do nothing new: no new question, no extra AI use, and the weekly update stays when it is.
+
+**Tests**
+
+- The four existing picks give the same page as before, word for word, for every made up office in the tests.
+- January 1, a Monday, March 1 in a leap year, and a financial year from April: the days, bars and strong color of each last pick.
+- A sale today, one on the last day of the period and one on the first: each in the right pick, never in two.
+- A quote opened in November and still open: under Now in Last month, not in its numbers. One lost in December is in them.
+- A month read on the 26th says so; read again on the 2nd, it doesn't. Read on its last day, it says so. The same for a week read on a Friday.
+- Nothing in the last period, with and without bars before it, and an office that began this month: "Nothing recorded in this period".
+- Last year in January and in December, with two full years recorded: both compare with the year before.
+- A customer who left last month, and one who came today.
+- The midnight that ends a month while the page is open on Last month: it moves on.
+- An employee asks for a last pick: only their own areas. A made up pick: This quarter.
+- Pictures of each last pick, one department and the whole company, wide, narrow and dark, with a real office's numbers on January 1.
+
+**Not included:** picking any two dates, periods further back (the bars show four quarters and twelve months), how open work stood
+on a past day, and a switch to the last period by itself.
+
 ### Smaller fixes, settled in the review
 
 1. The collecting notice is a pill in the header line, beside "Updated today" and Update now, so nothing moves down when it comes or goes. "Still collecting from Ryan", or "from 3 members". On a page with nothing yet it stays a sentence on the page.
