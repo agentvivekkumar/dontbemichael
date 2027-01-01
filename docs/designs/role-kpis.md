@@ -91,7 +91,7 @@ colors on the floor keep the single department.
 
 **The whole company page** is one row for each department, then the 2 newest tips (see Page design, second round).
 **A page with nothing yet** has one quiet line and no empty charts.
-**Too few months for columns:** when a month, quarter or year has under three months to draw, and everything recorded fits in the last 10 weeks, the weeks are drawn instead, marked "Week by week". Not when every week is the same, or when a connected system was read only by the month. Customers and plans show how many were new. A week with nothing recorded is a gap, never a zero.
+**Too few months for columns:** when a month or year has under three months to draw, or a quarter has neither two quarters nor three months, and everything recorded fits in the last 10 weeks, the weeks are drawn instead, marked "Week by week". Not when every week is the same, or when a connected system was read only by the month. Customers and plans show how many were new. A week with nothing recorded is a gap, never a zero.
 **Pictures:** columns, one bar per customer against their usual time, one bar split into parts, a line with an event on it, dates along a line, or the number alone.
 Color says which work it is and where to look first, never good or bad. Coral stays with Needs you.
 Different currencies are shown apart, never added.
@@ -312,8 +312,8 @@ KPIs [This year v]   (Still collecting..) Updated [Update now]
 ```
 
 - **Row on Whole company:** 80 px, one `card` surface with `line` between rows, no card for each. Number 26/660 with its
-  title under it in `ink-3` 12. The best month in `acc`, the others in `m`. One set of month names on top, so months line up
-  across departments: the last 12 months, 8 weeks when the period is a week, or 10 weeks while the office has nothing older. A month with nothing recorded is empty.
+  title under it in `ink-3` 12. The picked period in `acc`, the others in `m`. One set of month names on top, so months line up
+  across departments: the last 12 months, the last 4 quarters when the period is a quarter, 8 weeks when it is a week, or 10 weeks while the office has nothing older. A month with nothing recorded is empty.
   "Open now" is what is past its date first, then what has been open longest. Nothing open: empty, never "0 open".
   No total: the first other card's sentence stands in the number's place.
   A row is for each kind of work, so one member doing sales and marketing gives two, both opening its department.
@@ -324,6 +324,24 @@ KPIs [This year v]   (Still collecting..) Updated [Update now]
   Rows have the name and figure on one line and the bar under them: beside the bar, names broke over four lines.
 - **Good to know:** a KPI that is only a sentence ("Drafts usually go out in 1 day") has no card of its own. They stand
   together in one card at the end, all visible, each still with its (i) and Hide.
+
+### Bars that match the period, and a period that has just begun (owner, 2026-12-31)
+
+The owner picked This quarter and saw 12 months. The bars now are what was picked: **Q1 to Q4**.
+
+| Picked | One bar is | Strong color |
+|---|---|---|
+| This week | A week, the last 8 | This week |
+| This month | A month, the last 12 | This month |
+| This quarter | **A quarter, the last 4** (was a month, the last 12) | This quarter |
+| This year | A month, as one year alone has nothing to be taller than | The months of this year |
+
+- **D4, quarters.** The last 4, this one last, so in January the year before is still there. A quarter of an earlier year carries it: "Q4 2026". Quarters follow the financial year in the company profile; the hover text and "See the numbers" name the months: "Q4, Oct to Dec". Four bars, up to 72 px wide, each with its figure on top. "Last quarter 4" goes where the bars show it.
+- Whole company has the same four quarters on top.
+- At least two quarters with something in them. With everything in one quarter, its months are drawn, and with too few of those, its weeks, as before.
+- **The strong color always means the picked period,** on Whole company too. There it marked the best month, while the number beside it was the picked period's.
+- **D5, nothing yet.** A KPI that had something in the bars before stays when a week, month, quarter or year has just begun: "Nothing yet" in `ink-3` 20/28 in the number's place, the earlier bars light, this one a gap. With only one earlier bar, words: "Nothing yet. Last quarter 4". Before this, a KPI left the page on the first day of a period: on January 1 nearly every chart would have gone. A KPI with nothing in any of the bars still has no card. Never "0": nobody knows that it was none.
+- Read aloud: "Published this quarter, nothing yet. Q3 2026: 4, Q4 2026: 22".
 
 ### Smaller fixes, settled in the review
 
@@ -343,6 +361,7 @@ KPIs [This year v]   (Still collecting..) Updated [Update now]
 
 | Part | Loading | Empty | Error | Partly there |
 |---|---|---|---|---|
+| A period just begun | As the page | "Nothing yet" with the earlier bars (D5) | As the page | The number so far |
 | Whole company | Header and pills at once. For another period, the page before stays until the new one is counted; first time, rows in `line` after 300 ms | "Nothing here yet" line as today | "Couldn't load", Try again, with the last page kept | Pill in the header; a department with nothing has no row |
 | Department | The same | Names who it waits for | The same | Pill names the member |
 | Update now | Button off, "Asking 3 members" beside it | "Nobody to ask" | Try again | Pill until they answered |
@@ -382,6 +401,9 @@ KPIs [This year v]   (Still collecting..) Updated [Update now]
 - [x] **T5 (P2, human: ~2h / CC: ~5min)**: One lesson and one tip once history is in. Files: `kpiRules.ts`. Verify: two tries with real agents, one of them with nothing to say
 - [x] **T6 (P2, human: ~2h / CC: ~5min)**: States and reading aloud. Files: `KpisView.tsx`
 - [x] **T7 (P2, human: ~1h / CC: ~5min)**: `branding/DESIGN.md` 7.27d, `docs/FEATURES.md`, `CHANGELOG.md`
+- [ ] **T8 (P1, human: ~4h / CC: ~10min)**: Quarters as bars (D4), on department pages and Whole company, strong color for the picked period. Files: `kpiPeriods.ts`, `kpiCount.ts`, `KpiCards.tsx`, `KpiBoard.tsx`, `kpiWords.ts`, `en.json`. Verify: unit tests for a financial year, January, one quarter only, two quarters, a month read from a connected system; pictures light, dark, narrow
+- [ ] **T9 (P1, human: ~3h / CC: ~10min)**: "Nothing yet" when a period has just begun (D5). Files: `kpiCount.ts`, `KpiCards.tsx`, `KpiBoard.tsx`, `kpiWords.ts`, `en.json`. Verify: unit tests for the first day of a week, month, quarter and year, one earlier bar, money, nothing in any bar; the page on January 1
+- [ ] **T10 (P2, human: ~30min / CC: ~3min)**: `branding/DESIGN.md` 7.27d, `docs/FEATURES.md`, `CHANGELOG.md`
 
 ## Design Review Completion Summary
 
@@ -397,6 +419,8 @@ KPIs [This year v]   (Still collecting..) Updated [Update now]
 
 3 decisions by the owner, 11 smaller fixes settled under the owner's standing rule (2026-10-27: decide small choices), 0 deferred, no TODOs.
 
+**Second review, 2026-12-31, the period only:** what is seen first 6 to 9 (bars that were not what was picked), states 3 to 9 (the first day of a period was an empty page), design rules 7 to 9 (the strong color meant two things). The other checks were looked at again in pictures and stand. 2 decisions by the owner (D4, D5), 1 smaller fix settled (the strong color), 0 deferred.
+
 ## Approved Mockups
 
 | Screen | Mockup | Notes |
@@ -411,7 +435,7 @@ KPIs [This year v]   (Still collecting..) Updated [Update now]
 | CEO Review | `/plan-ceo-review` | Scope & strategy | 0 | none | none |
 | Outside Review | none | Independent 2nd opinion | 0 | skipped | The owner keeps outside models for adversarial code review |
 | Eng Review | `/plan-eng-review` | Architecture & tests (required) | 0 | none | none |
-| Design Review | `/plan-design-review` | UI/UX gaps | 1 | clean | score: 4/10 → 8/10, 3 decisions |
+| Design Review | `/plan-design-review` | UI/UX gaps | 2 | clean | score: 3/10 → 8/10, 2 decisions; before: 4/10 → 8/10, 3 decisions |
 | DX Review | `/plan-devex-review` | Developer experience gaps | 0 | none | none |
 
 **OUTSIDE COVERAGE:** skipped for design, by the owner's standing rule.
