@@ -22,6 +22,15 @@ try { localStorage.getItem('cth.theme'); } catch {
 }
 try { localStorage.setItem('cth.theme', location.hash.includes('dark') ? 'dark' : 'light'); } catch { /* private window */ }
 
+/** `#who=priya` or `#who=sam`: the office as that employee sees it. In the hash, so every view is one cached file.
+ *  `window.staff` is what turns the app's EMPLOYEE on, so it must exist before shell/employee loads. */
+const PEOPLE: Record<string, { name: string; runs: string[]; views: string[] }> = {
+  priya: { name: 'Priya', runs: ['ryan'], views: ['dwight'] },
+  sam: { name: 'Sam', runs: ['oscar'], views: [] }
+};
+export const WHO = PEOPLE[new URLSearchParams(location.hash.slice(1)).get('who') ?? ''] ?? null;
+export const SEES: string[] | null = WHO && ['god', ...WHO.runs, ...WHO.views];
+if (WHO) (window as unknown as Record<string, unknown>).staff = { ask: async () => ({ ok: false }) };
 const now = new Date().toISOString();
 const ago = (h: number) => new Date(Date.now() - h * 3600e3).toISOString();
 const tasks = { tasks: [
@@ -40,6 +49,13 @@ const tasks = { tasks: [
     ['Sort ceo@ inbox', 'pam'], ['Reply to Bayside Books', 'kelly'], ['Vendor invoice batch', 'oscar'], ['Renew domain', 'nick'], ['New hire checklist', 'toby'], ['Lakeview proposal', 'dwight']] as const)
     .map(([title, assignee], i) => ({ id: `T${140 + i}`, title, status: 'done', assignee }))
 ] };
+/** `#who=shared`: the owner's office once Priya and Sam run their parts. What their agents ask waits for them, not for the owner. */
+if (new URLSearchParams(location.hash.slice(1)).get('who') === 'shared') {
+  const theirs = Object.values(PEOPLE).flatMap((p) => p.runs);
+  tasks.tasks = tasks.tasks.map((t) => ('humanQA' in t && theirs.includes(t.assignee as string) ? { ...t, humanQA: undefined } : t)) as never;
+}
+if (WHO) tasks.tasks = tasks.tasks.filter((t) => SEES!.includes(t.assignee as string))
+  .map((t) => ('humanQA' in t && !WHO!.runs.includes(t.assignee as string) ? { ...t, humanQA: undefined } : t)) as never;
 const pairs: [string, string, string, number][] = [['god', 'kelly', 'request', 9], ['god', 'dwight', 'request', 7], ['god', 'pam', 'request', 4], ['god', 'oscar', 'request', 3], ['dwight', 'oscar', 'query', 6], ['kelly', 'god', 'query', 2], ['god', 'nick', 'request', 2], ['god', 'ryan', 'request', 1], ['god', 'toby', 'request', 1], ['pam', 'oscar', 'inform', 2]];
 /** What each pair talks about, so the graph's topics read like a real week. */
 const topics: Record<string, string> = {
@@ -130,7 +146,8 @@ export const agent = ({ id, name, character, status, action = '', extra = {} }: 
   ({ id, name, character, status, action, description: '', accent: 'sky', project: '', cwd: '/tmp', progress: 3, ...extra });
 
 /** Everyone on a normal mid-morning: most at work, a few idle. */
-export const roster = () => [
+export const roster = () => everyone().filter((a) => !SEES || SEES.includes(a.id));
+const everyone = () => [
   agent({ id: 'god', name: 'Michael', character: 'michael', status: 'working', action: 'Routing 2 new support emails', extra: { isGod: true, contextTokens: 84000, contextLimit: 200000 } }),
   agent({ id: 'pam', name: 'Pam', character: 'pam', status: 'working', action: 'Sorting 4 ceo@ emails' }),
   agent({ id: 'kelly', name: 'Kelly', character: 'kelly', status: 'working', action: 'Replying to Invoice #4471', extra: { progress: 6 } }),
@@ -171,3 +188,6 @@ export const officeConfig = {
   connectorsOn: { HubSpot: true, 'Google Drive': true },
   connectorsSeen: ['Gmail', 'Google Drive', 'HubSpot', 'Intuit QuickBooks']
 };
+
+// The employee's app gets no mailboxes, channels or access settings (staff/bridge.ts, config).
+if (WHO) for (const k of Object.keys(officeConfig)) delete (officeConfig as Record<string, unknown>)[k];

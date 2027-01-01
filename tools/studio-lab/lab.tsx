@@ -10,13 +10,14 @@
  *
  * URL options, for scripted shots:
  *   #dark            dark theme
+ *   #who=priya       the office as Priya or Sam sees it, or `shared`: the owner's, once they run their parts
  *   ?hour=22         time of day (8 morning, 12 day, 17 evening, 22 night)
  *   ?play=<label>    fire one button after load, by its label
  *   ?autoplay        start autoplay on load (closed office, opening, then
  *                    everyday events in random order)
  *   ?clean           hide the controls (press H to toggle them any time)
  */
-import { agent, officeConfig, roster, WA_PROPOSAL } from './mock';
+import { agent, officeConfig, roster, SEES, WHO, WA_PROPOSAL } from './mock';
 import '@/design/global.css';
 import '@/i18n';
 import { Component, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
@@ -24,6 +25,7 @@ import { createRoot } from 'react-dom/client';
 import { useStore } from '@/store/store';
 import { StudioStage } from '@/scene/studio/StudioStage';
 import { NeedsYouButton } from '@/shell/TopBar';
+import { setEmployeeOffice } from '@/shell/employee';
 import { ClosingTimeBar, type ClosingTimeState } from '@/components/ClosingTimeBar';
 import { ALL_SET_MS } from '@/shell/firstDay';
 import { SetupCard, setupStart, type SetupScript } from './setupCard';
@@ -53,6 +55,7 @@ function closeOffice() {
 if (params.has('autoplay')) closeOffice();
 
 const config = officeConfig as never;
+if (WHO) setEmployeeOffice({ view: { me: { id: 'p1', name: WHO.name, business: 'Harbor & Pine', michael: 'Michael', michaelStatus: 'working', mayAsk: true, runs: true }, areas: [], agents: [], cards: [], needs: [], turns: [], jobs: [] } as never, state: { status: 'in' } });
 
 /* ── Events, as the app receives them ─────────────────────────────────────── */
 
@@ -115,6 +118,9 @@ function runSetup() {
 }
 
 interface Play { group: string; label: string; run: () => void; loop?: boolean }
+/** In an employee's office only plays whose people are all there. */
+const CAST: Record<string, string[]> = { 'Someone starts working': ['ryan'], 'Mail sent (out)': ['dwight'], 'A task reaches Done': ['dwight'], 'Michael points, then delegates': ['dwight'], 'A scheduled job starts': ['ryan'], 'Someone idle says something': [] };
+const fits = (p: Play) => !SEES || (CAST[p.label]?.every((id) => SEES!.includes(id)) ?? false);
 const PLAYS: Play[] = [
   { group: 'Everyday work', label: 'Someone starts working', loop: true, run: () => {
     const s = useStore.getState();
@@ -212,7 +218,7 @@ function Lab() {
     setAuto(true);
     const timers: number[] = [];
     w.__auto = { loop: undefined, timers };
-    const steps = PLAYS.filter((p) => p.loop);
+    const steps = PLAYS.filter((p) => p.loop && fits(p));
     let last = -1;
     const tick = () => {
       let k = Math.floor(Math.random() * steps.length);
@@ -252,7 +258,7 @@ function Lab() {
         </div>
       )}
       <div style={{ flex: 1, position: 'relative', minWidth: 0 }}>
-        <div style={{ position: 'absolute', top: 14, right: 18, zIndex: 5 }}><NeedsYouButton /></div>
+        {!WHO && <div style={{ position: 'absolute', top: 14, right: 18, zIndex: 5 }}><NeedsYouButton /></div>}
         <StudioStage config={config} quietCards />
         {setup && <SetupCard s={setup} team={team()} firstTasks={FIRST_TASKS} schedules={1} />}
         {closing && <ClosingTimeBar closing={closing} onCancel={() => fire('onClosingTime', { phase: 'cancelled' })} onForceQuit={() => {}} onRetry={() => {}} />}
@@ -279,3 +285,6 @@ class Boundary extends Component<{ children: ReactNode }, { error: unknown }> {
 }
 
 createRoot(document.getElementById('root')!).render(<Boundary><Lab /></Boundary>);
+// Tell the page that frames the lab once the office is drawn. A timer, not requestAnimationFrame: browsers stop that for a frame
+// below the fold, so the office would never say it is ready there.
+if (window.parent !== window) { const seen = () => (document.querySelector('#root svg') ? window.parent.postMessage('dbm-lab-ready', '*') : setTimeout(seen, 50)); setTimeout(seen, 50); }
