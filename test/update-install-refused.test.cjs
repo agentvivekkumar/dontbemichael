@@ -49,14 +49,10 @@ test('a refused install replaces the staged update, and the same download again 
   assert.equal(describeUpdate(s, '0.2.4').action, 'manual');
 });
 
-test('main moves a refused install to the manual download, and the toast keeps what main pushed', () => {
-  // Value: protects=the wiring: the error event settles the restart and offers the download, and the toast never restores the old Restart over it; fails_when=the updater emits error only for a refusal, or the toast puts back its old status after a failed restart; why_new=new behavior; seam=none (source pins, no Electron or DOM harness)
-  const updater = read('src/main/updater.ts');
-  assert.match(updater, /if \(pendingRestart && lastStatus\?\.state === 'downloaded' && isInstallRefusal\(message\)\) \{/);
-  const branch = updater.slice(updater.indexOf('isInstallRefusal(message)) {'), updater.indexOf("emit({ state: 'error', message });", updater.indexOf('isInstallRefusal(message)) {')));
-  assert.match(branch, /state: 'available-manual', version, notes, reason: message, installFailed: true,/);
-  assert.match(branch, /downloadUrl: installerUrl\(version, process\.platform, process\.arch, isDebianFamily\(\)\)/);
-  assert.match(branch, /failPendingRestart\(message\);\s*return;/);
+test('the card keeps what main pushed', () => {
+  // Value: protects=the card never restores the old Restart over the download; fails_when=the card puts back its old status after a failed restart; why_new=new behavior; seam=none (source pins, no Electron or DOM harness)
+  // The refusal ends the close; the next start remembers it (run for real in
+  // update-install-at-close.test.cjs).
   // Michael's update card keeps no copy of the old status: it shows the feed,
   // where each actionable push from main replaces the last (owner, 2026-11-04).
   const card = read('src/renderer/src/components/UpdateCard.tsx');

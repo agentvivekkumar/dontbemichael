@@ -18,11 +18,11 @@ test('updater.ts still logs each step of an update to updater.log', () => {
     'updater.ts no longer logs "update downloaded: <version>"'
   );
   assert.ok(
-    src.includes("logLine('quitAndInstall requested by the user')"),
+    src.includes("logLine('restart to install requested by the user')"),
     'updater.ts no longer logs the restart request'
   );
   assert.ok(
-    src.includes('logLine(`quitAndInstall failed:'),
+    src.includes('logLine(`closing without installing ${version}: ${why}`)'),
     'updater.ts no longer logs the failed attempt'
   );
   assert.ok(
@@ -30,7 +30,7 @@ test('updater.ts still logs each step of an update to updater.log', () => {
     'updater.ts no longer names the launching version'
   );
   assert.ok(
-    src.includes("logLine('quitAndInstall cancelled by the user at the quit warning')"),
+    src.includes("logLine('restart to install called off while closing')"),
     'updater.ts no longer logs the refused quit'
   );
 });

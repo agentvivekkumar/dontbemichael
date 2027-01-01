@@ -6,7 +6,8 @@
  *
  * Top row: the name, the version once, the plan pill (its blurb behind an info
  * icon), then the update buttons. Under it the update status, the manual
- * install steps and release notes when there are any, then hero.json's notice
+ * install steps and release notes when there are any, the switch for
+ * installing on close (docs/designs/update-on-close.md), then hero.json's notice
  * and sponsor when set. A quiet footer carries the app level links.
  *
  * The plan, notice and sponsor come from docs/hero.json IN THIS REPO, fetched
@@ -19,6 +20,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PixelButton } from './PixelButton';
 import { InfoTip } from './InfoTip';
+import { InstallOnCloseSwitch } from './updatePlan';
 import { useWhatsNew, WhatsNewPopover } from './WhatsNewPopover';
 import { useUpdates, UpdateButtons, UpdateDetails, UpdateStatusLine } from './UpdatesSection';
 import { DEFAULT_HERO, type HeroPayload } from '@shared/heroPayload';
@@ -79,6 +81,8 @@ export function SettingsHeroCard() {
         </div>
 
         <UpdateDetails u={u} />
+
+        <InstallOnCloseSwitch />
 
         {/* A one line notice (an incident, a migration heads up), when set. */}
         {hero.notice && (

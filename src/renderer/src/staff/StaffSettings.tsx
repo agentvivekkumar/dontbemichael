@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fieldLabel } from '@/components/fieldText';
 import { PixelButton } from '@/components/PixelButton';
+import { InstallOnCloseSwitch } from '@/components/updatePlan';
 import { RadioRows } from '@/components/CapabilitiesTab';
 import { setAppTheme, useAppTheme } from '@/design/theme';
 import { Dialog } from '@/shell/Dialog';
@@ -46,6 +47,7 @@ export function StaffSettings({ onClose }: { onClose: () => void }) {
           {!here && <PixelButton variant="secondary" size="sm" onClick={() => void window.staff.again()}>{t('staff.tryNow')}</PixelButton>}
         </div>
       ))}
+      <InstallOnCloseSwitch />
       <LeaveOffice office={view.me.business} />
     </Dialog>
   );

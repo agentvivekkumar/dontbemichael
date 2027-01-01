@@ -72,7 +72,7 @@ export function TopBar({ onOpenSettings }: { onOpenSettings: () => void }) {
         </span>
         <DictionaryLookup />
         </>}
-        {EMPLOYEE && <ReportProblemButton />}
+        {EMPLOYEE && <span className="cth-titlebar-nodrag" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><UpdateBadge /><ReportProblemButton /></span>}
         <IconButton label={theme === 'dark' ? t('shell.themeLight') : t('shell.themeDark')} onClick={toggleTheme}>
           {theme === 'dark' ? <SunGlyph /> : <MoonGlyph />}
         </IconButton>

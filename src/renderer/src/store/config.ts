@@ -157,6 +157,7 @@ export interface HarnessConfig {
   strongKeepalive?: boolean;
   /** @deprecated Ignored since 2026-10-02: updates are always checked. */
   autoUpdate?: boolean;
+  installOnClose?: boolean;
   autoDeliveryPausedAgents?: string[];
   /** Company knowledge (the Knowledge Graph store). Default ON. */
   knowledgeGraph?: KnowledgeGraphConfig;

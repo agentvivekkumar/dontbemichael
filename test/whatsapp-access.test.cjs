@@ -90,7 +90,7 @@ test('index.ts starts the poller with the hive, stops it on quit, reset and offi
     return src.slice(at, next < 0 ? undefined : next);
   };
   assert.match(body('bootstrapHiveServices'), /if \(SHOW_WHATSAPP\) whatsappService\.start\(\)/);
-  for (const fn of ['teardownAndQuit', 'stopForReset', 'switchOffice']) assert.match(body(fn), /whatsappService\.stop\(\)/, fn);
+  for (const fn of ['stopTheOffice', 'stopForReset', 'switchOffice']) assert.match(body(fn), /whatsappService\.stop\(\)/, fn);
   assert.match(body('onSystemResume'), /whatsappService\.poke\(\)/);
   assert.match(src, /\[WHATSAPP_MCP_SERVER\]: \{ command: hive\.nodeCommand\(\), args: \[mdWhatsAppScriptPath\(\)\], env \}/, 'the holder gets md-whatsapp at spawn');
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'electron-builder.yml'), 'utf8'), /from: resources\/md-whatsapp-mcp\.cjs/, 'the server is packaged');

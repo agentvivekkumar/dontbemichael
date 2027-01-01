@@ -18,6 +18,8 @@ import { silentCards, type SilentEpisode } from '@shared/silentEngine';
 import { foundationAsk, isSettled, isSnoozed, returnsAt, type FoundationsView } from '@shared/foundations';
 import type { OntologyView } from '@shared/ontology';
 import { updateCardShown, updateNeed, type UpdateNeed } from '@shared/updateState';
+import type { UpdatePlan } from '@shared/updateOnClose';
+import { EMPLOYEE } from './employee';
 import { cliUpdateToastVisible, type CliUpdateStatus } from '@shared/cliUpdate';
 import { newModelsShown, type NewModelsView } from '@shared/newModels';
 import type { DegradedNotice } from '@shared/degradedNotices';
@@ -72,8 +74,12 @@ export interface NeedsYouFeed {
    *  update card (UpdateCard). Kept until a newer actionable status replaces
    *  it, so a re-check never takes it away; null until one arrives. */
   update: UpdateNeed | null;
-  /** The version the owner put off with Later, until the app starts again. */
-  updateLater: string | null;
+  /** Main's plan for it says the card is due, and that the last install of it
+   *  did not take (shared/updateOnClose.ts). */
+  updateDue: boolean;
+  updateFailed: boolean;
+  /** Closing the office installs it. */
+  updateOnClose: boolean;
   /** Claude Code updated underneath the team: live agents still run the older
    *  version (src/shared/cliUpdate.ts). Michael's team upgrade card on Ask me
    *  (docs/designs/team-upgrade-card.md); null when nobody is behind. */
@@ -132,7 +138,7 @@ function readCliLater(): string | null {
   try { return window.localStorage.getItem(CLI_LATER_KEY); } catch { return null; }
 }
 const NO_DOOR: DoorState = { doors: [], joining: [], others: [], elsewhere: [], late: {}, rule: [] };
-let feed: NeedsYouFeed = { status: 'unknown', tasks: [], requests: [], researchKept: [], areaHeld: [], personAsks: [], door: NO_DOOR, ownerRequests: [], offers: [], proposals: [], githubHeld: [], memberAsks: [], calendarHeld: [], engineSetup: null, stop: null, silent: [], update: null, updateLater: null, cliUpdate: null, cliUpdateLater: readCliLater(), newModels: null, industryAsk: null, contactAsk: null, caseStudyWaiting: false, caseStudyOpen: false, updateRestarting: false, count: 0, reports: 0, researchNotice: false, knowledgeNotice: false, setupNotice: false, degraded: [], foundations: null, ontology: null };
+let feed: NeedsYouFeed = { status: 'unknown', tasks: [], requests: [], researchKept: [], areaHeld: [], personAsks: [], door: NO_DOOR, ownerRequests: [], offers: [], proposals: [], githubHeld: [], memberAsks: [], calendarHeld: [], engineSetup: null, stop: null, silent: [], update: null, updateDue: false, updateFailed: false, updateOnClose: false, cliUpdate: null, cliUpdateLater: readCliLater(), newModels: null, industryAsk: null, contactAsk: null, caseStudyWaiting: false, caseStudyOpen: false, updateRestarting: false, count: 0, reports: 0, researchNotice: false, knowledgeNotice: false, setupNotice: false, degraded: [], foundations: null, ontology: null };
 // The offers need the team and the packs, which this module does not import;
 // the app hands it the reader at start (App.tsx).
 let offersSource: (() => Promise<WorkStyleOffer[]>) | null = null;
@@ -205,7 +211,7 @@ let taskReads = 0;
 let requestReads = 0;
 let ownerReads = 0;
 
-function publish(next: Partial<Pick<NeedsYouFeed, 'status' | 'tasks' | 'requests' | 'researchKept' | 'areaHeld' | 'personAsks' | 'door' | 'ownerRequests' | 'offers' | 'proposals' | 'githubHeld' | 'memberAsks' | 'calendarHeld' | 'engineSetup' | 'stop' | 'silent' | 'researchNotice' | 'knowledgeNotice' | 'setupNotice' | 'degraded' | 'foundations' | 'ontology' | 'update' | 'updateLater' | 'cliUpdate' | 'cliUpdateLater' | 'newModels' | 'industryAsk' | 'contactAsk' | 'caseStudyWaiting' | 'caseStudyOpen' | 'updateRestarting'>>): void {
+function publish(next: Partial<Pick<NeedsYouFeed, 'status' | 'tasks' | 'requests' | 'researchKept' | 'areaHeld' | 'personAsks' | 'door' | 'ownerRequests' | 'offers' | 'proposals' | 'githubHeld' | 'memberAsks' | 'calendarHeld' | 'engineSetup' | 'stop' | 'silent' | 'researchNotice' | 'knowledgeNotice' | 'setupNotice' | 'degraded' | 'foundations' | 'ontology' | 'update' | 'updateDue' | 'updateFailed' | 'updateOnClose' | 'cliUpdate' | 'cliUpdateLater' | 'newModels' | 'industryAsk' | 'contactAsk' | 'caseStudyWaiting' | 'caseStudyOpen' | 'updateRestarting'>>): void {
   // A poll that brings nothing new changes nothing, so nobody re-renders.
   const changed = (Object.keys(next) as Array<keyof typeof next>).some((k) => JSON.stringify(next[k]) !== JSON.stringify(feed[k]));
   if (!changed) return;
@@ -225,7 +231,7 @@ function publish(next: Partial<Pick<NeedsYouFeed, 'status' | 'tasks' | 'requests
   const silent = silentCards(merged.silent).length;
   if (silent) feed = { ...feed, count: feed.count + silent };
   // The update and case study cards count only while Ask me shows them.
-  if (updateCardShown(merged.update, merged.updateLater) && !merged.updateRestarting) feed = { ...feed, count: feed.count + 1 };
+  if (updateCardShown(merged.update, merged.updateDue) && !merged.updateRestarting) feed = { ...feed, count: feed.count + 1 };
   if (cliUpdateToastVisible(merged.cliUpdate, merged.cliUpdateLater)) feed = { ...feed, count: feed.count + 1 };
   if (newModelsShown(merged.newModels)) feed = { ...feed, count: feed.count + 1 };
   if (merged.industryAsk) feed = { ...feed, count: feed.count + 1 };
@@ -462,10 +468,14 @@ function takeUpdate(s: unknown): void {
   if (need) publish({ update: need });
 }
 
-/** Later on Michael's update card: off Ask me for this version until the app
- *  starts again. The title bar badge and Settings still offer it. */
-export function putOffUpdate(version: string): void {
-  publish({ updateLater: version });
+function takePlan(p: UpdatePlan): void {
+  publish({ updateDue: p.cardDue, updateFailed: p.failed, updateOnClose: p.notOnClose === null });
+}
+/** Later on Michael's update card: off Ask me for a week. The title bar badge
+ *  and Settings still offer it. */
+export function putOffUpdate(): void {
+  publish({ updateDue: false });
+  void window.cth.updateLater?.().catch(() => { /* it is back at the next start */ });
 }
 
 /** The case study screen opened or closed: the card steps aside while it is open. */
@@ -512,6 +522,16 @@ function onVisible(): void {
   if (!document.hidden) readTasks();
 }
 
+/** Michael's update card is the office's own; someone who works in it has the
+ *  version in the top bar and Settings (update-on-close.md). */
+function followUpdates(): void {
+  const offStatus = window.cth.onUpdateStatus?.(takeUpdate);
+  let planned = false;
+  const offPlan = window.cth.onUpdatePlan?.((p) => { planned = true; takePlan(p); });
+  offUpdate = () => { offStatus?.(); offPlan?.(); };
+  void window.cth.updatePlan?.().then((p) => { if (!planned) takePlan(p); }).catch(() => { /* the push still works */ });
+  void window.cth.updateCurrent?.().then((cur) => { if (!feed.update) takeUpdate(cur); }).catch(() => { /* nothing to show */ });
+}
 /** Listen for changes; the first listener starts the poll, the last stops it. */
 export function subscribeNeedsYou(listener: () => void): () => void {
   listeners.add(listener);
@@ -546,8 +566,7 @@ export function subscribeNeedsYou(listener: () => void): () => void {
     // Main may have found the update before this window listened: read the
     // last status once, then follow each push. A push that lands first wins
     // over the read, which may be older.
-    offUpdate = window.cth.onUpdateStatus?.(takeUpdate) ?? null;
-    void window.cth.updateCurrent?.().then((cur) => { if (!feed.update) takeUpdate(cur); }).catch(() => { /* nothing to show */ });
+    if (!EMPLOYEE) followUpdates();
     readCaseStudy();
     offCaseStudy = window.cth.onCaseStudyWaiting?.(readCaseStudy) ?? null;
     // The team upgrade: follow each push; read the last status once in case

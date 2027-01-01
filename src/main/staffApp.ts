@@ -6,6 +6,7 @@
  * this computer.
  */
 import { BrowserWindow, app, dialog, ipcMain, powerMonitor, safeStorage, shell } from 'electron';
+import type { WebContents } from 'electron';
 import { randomBytes } from 'node:crypto';
 import { readFileSync, rmSync } from 'node:fs';
 import { hostname } from 'node:os';
@@ -34,6 +35,8 @@ const GETS: readonly string[] = ['download', 'attachment', 'passedOnFile'];
 
 let win: BrowserWindow | null = null;
 let wired = false;
+/** Their window, for what the updater has to say. */
+export const staffContents = (): WebContents | null => (win && !win.isDestroyed() ? win.webContents : null);
 
 export function openStaffApp(o: { title: string; preload: string; page: { url?: string; file: string }; relay: string | null }): void {
   if (win && !win.isDestroyed()) { win.show(); win.focus(); return; }

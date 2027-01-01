@@ -45,6 +45,7 @@ export type { HireManifest } from '../shared/hire';
 import type { IntegrationRecord, IntegrationTemplate } from '../shared/integrations';
 export type { IntegrationRecord, IntegrationTemplate } from '../shared/integrations';
 import type { UpdateStatus } from '../shared/updateState';
+import type { UpdatePlan } from '../shared/updateOnClose';
 import type { CliUpdateStatus } from '../shared/cliUpdate';
 import type { NewModelContext } from '../shared/newModels';
 import type { OfficeBreakView } from '../shared/officeBreak';
@@ -332,6 +333,7 @@ export interface HarnessConfig {
   strongKeepalive?: boolean;
   /** @deprecated Ignored since 2026-10-02: updates are always checked. */
   autoUpdate?: boolean;
+  installOnClose?: boolean;
   autoDeliveryPausedAgents?: string[];
   /** Company knowledge (the Knowledge Graph store). Default ON. */
   knowledgeGraph?: KnowledgeGraphConfig;
@@ -1773,8 +1775,27 @@ const api = {
     ipcRenderer.on('office:break', listener);
     return () => ipcRenderer.removeListener('office:break', listener);
   },
-  /** Quit and install the downloaded update — only ever called from an explicit
-   *  "restart to update" click. */
+  /** What happens to a waiting update: whether closing installs it, and whether
+   *  Michael's card is due (docs/designs/update-on-close.md). */
+  updatePlan: (): Promise<UpdatePlan> => ipcRenderer.invoke('update:plan'),
+  onUpdatePlan: (cb: (plan: UpdatePlan) => void): (() => void) => {
+    const listener = (_e: IpcRendererEvent, plan: UpdatePlan): void => cb(plan);
+    ipcRenderer.on('update:plan', listener);
+    return () => ipcRenderer.removeListener('update:plan', listener);
+  },
+  /** Later on the card: quiet for a week. */
+  updateLater: (): Promise<UpdatePlan> => ipcRenderer.invoke('update:later'),
+  updateNewsSeen: (): Promise<UpdatePlan> => ipcRenderer.invoke('update:newsSeen'),
+  updateSetOnClose: (on: boolean): Promise<UpdatePlan> => ipcRenderer.invoke('update:setOnClose', on),
+  /** Everything is stopped and the update is going in; the app ends after it. */
+  onUpdateInstalling: (cb: (now: { version: string; reopen: boolean }) => void): (() => void) => {
+    const listener = (_e: IpcRendererEvent, now: { version: string; reopen: boolean }): void => cb(now);
+    ipcRenderer.on('update:installing', listener);
+    return () => ipcRenderer.removeListener('update:installing', listener);
+  },
+  updateSkipInstall: (): Promise<void> => ipcRenderer.invoke('update:skipInstall'),
+  /** Close the office, then install the downloaded update and reopen — only
+   *  ever called from an explicit "restart to update" click. */
   updateRestartAndInstall: (): Promise<{ ok: boolean; error?: string }> =>
     ipcRenderer.invoke('update:restartAndInstall'),
   /** Manual re-check. */

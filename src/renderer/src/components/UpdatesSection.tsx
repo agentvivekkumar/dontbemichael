@@ -16,6 +16,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { summarizeReleaseNotes } from '@shared/releaseNotes';
 import { describeUpdateSettings, manualDownloadUrl, pendingVersion, reduceStatus, clampPercent, type UpdateStatus } from '@shared/updateState';
+import { useUpdatePlan } from './updatePlan';
 import { installSteps } from './updateWords';
 import { PixelButton } from './PixelButton';
 
@@ -64,6 +65,7 @@ export function useUpdates() {
   // re-derive the three prose fields from the status through i18n, keeping the
   // shared function as the single source of truth for tone/action/busy.
   const v = __APP_VERSION__;
+  const onClose = useUpdatePlan()?.notOnClose === null;
   const localized: { headline: string; detail: string; button: string | null } = (() => {
     switch (status?.state) {
       case 'checking':
@@ -71,19 +73,19 @@ export function useUpdates() {
       case 'available':
         return {
           headline: t('updatesSection.availableHeadline', { version: status.version }),
-          detail: t('updatesSection.availableDetail', { v }),
+          detail: t(onClose ? 'updatesSection.availableOnClose' : 'updatesSection.availableDetail', { v }),
           button: t('updatesSection.downloadBtn', { version: status.version })
         };
       case 'downloading':
         return {
           headline: t('updatesSection.downloadingHeadline', { version: status.version }),
-          detail: t('updatesSection.downloadingDetail', { percent: clampPercent(status.percent) }),
+          detail: t(onClose ? 'updatesSection.downloadingOnClose' : 'updatesSection.downloadingDetail', { percent: clampPercent(status.percent) }),
           button: null
         };
       case 'downloaded':
         return {
           headline: t('updatesSection.downloadedHeadline', { version: status.version }),
-          detail: t('updatesSection.downloadedDetail', { v }),
+          detail: onClose ? t('updatesSection.downloadedOnClose') : t('updatesSection.downloadedDetail', { v }),
           button: t('updatesSection.restartBtn')
         };
       case 'available-manual':

@@ -7,6 +7,7 @@ import '../design/global.css';
 import '../i18n';
 import { setAppTheme } from '../design/theme';
 import { themeKept } from '@/shell/employee';
+import { InstallingGate } from '@/components/updatePlan';
 import { StaffApp, StaffCrash } from './StaffApp';
 
 // Light or dark as the computer is, until they choose in the top bar.
@@ -21,4 +22,4 @@ icon.type = 'image/svg+xml';
 icon.href = brandMark;
 document.head.appendChild(icon);
 
-createRoot(document.getElementById('root')!).render(<StrictMode><StaffCrash><StaffApp marks={{ light: brandMark, dark: brandMarkDark }} /></StaffCrash></StrictMode>);
+createRoot(document.getElementById('root')!).render(<StrictMode><StaffCrash><InstallingGate><StaffApp marks={{ light: brandMark, dark: brandMarkDark }} /></InstallingGate></StaffCrash></StrictMode>);

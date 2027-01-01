@@ -7,14 +7,14 @@ import type { TFunction } from 'i18next';
 import { APP_NAME } from '@shared/appName';
 import { clampPercent, manualInstallSteps, pendingVersion, type UpdateStatus } from '@shared/updateState';
 
-export function badgeWords(status: UpdateStatus | null, v: string, t: TFunction): { label: string | null; title: string } {
+export function badgeWords(status: UpdateStatus | null, v: string, t: TFunction, onClose = false): { label: string | null; title: string } {
   if (status?.state === 'downloading') {
     const percent = clampPercent(status.percent);
     return { label: t('updateBadge.downloadingLabel', { percent }), title: t('updateBadge.downloadingTitle', { version: status.version, percent }) };
   }
   const version = pendingVersion(status, v);
   if (version) {
-    if (status?.state === 'downloaded') return { label: t('updateBadge.restartLabel', { version }), title: t('updateBadge.restartTitle', { version }) };
+    if (status?.state === 'downloaded') return { label: t('updateBadge.restartLabel', { version }), title: t(onClose ? 'updateBadge.restartTitleOnClose' : 'updateBadge.restartTitle', { version }) };
     if (status?.state === 'available') return { label: t('updateBadge.updateLabel', { version }), title: t('updateBadge.updateTitle', { version }) };
     const reason = status?.state === 'available-manual' ? status.reason : undefined;
     return {

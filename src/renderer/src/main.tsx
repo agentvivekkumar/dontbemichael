@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { InstallingGate } from './components/updatePlan';
 import { ErrorBoundary, reportRendererFailure } from './components/ErrorBoundary';
 // The brand kit's Struck M (branding/logo/mark), for the window icon and the
 // loading screen. It replaced the old Michael portrait (owner, 2026-09-25).
@@ -39,7 +40,7 @@ if (!root) throw new Error('No root element');
 createRoot(root).render(
   <StrictMode>
     <ErrorBoundary>
-      <App />
+      <InstallingGate><App /></InstallingGate>
     </ErrorBoundary>
   </StrictMode>
 );

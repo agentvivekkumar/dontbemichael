@@ -12,11 +12,13 @@
  * src/shared/updateState.ts so it can be unit-tested without Electron; this file
  * is wiring and pixels.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { describeUpdate, manualDownloadUrl, pendingVersion, reduceStatus, type UpdateStatus } from '@shared/updateState';
 import { PixelButton } from './PixelButton';
+import { useUpdatePlan } from './updatePlan';
 import { badgeWords, installSteps } from './updateWords';
+import { useWhatsNew, WhatsNewPopover } from './WhatsNewPopover';
 
 declare const __APP_VERSION__: string;
 
@@ -52,10 +54,20 @@ export function UpdateBadge() {
     return () => clearTimeout(t);
   }, [checkedOk]);
 
-  const view = describeUpdate(status, __APP_VERSION__);
-  const words = badgeWords(status, __APP_VERSION__, t);
+  const plan = useUpdatePlan();
+  // After an update the notes are one click away, until they are opened once:
+  // a version that went in as the office closed had no card to show them.
+  const whatsNew = useWhatsNew();
+  const [notesOpen, setNotesOpen] = useState(false);
+  const button = useRef<HTMLButtonElement | null>(null);
+  const plain = describeUpdate(status, __APP_VERSION__);
+  const news = plan?.whatsNew === true && plain.tone === 'idle';
+  const view = news ? { ...plain, label: 'what’s new', tone: 'ready' as const } : plain;
+  const words = news ? { label: t('updateBadge.newsLabel'), title: t('updateBadge.newsTitle', { v: __APP_VERSION__ }) }
+    : badgeWords(status, __APP_VERSION__, t, plan?.notOnClose === null);
 
   const onClick = useCallback(async () => {
+    if (news) { whatsNew.load(); setNotesOpen(true); void window.cth.updateNewsSeen(); return; }
     if (view.action === 'none' || busy) return;
     setBusy(true);
     try {
@@ -83,7 +95,7 @@ export function UpdateBadge() {
       }
     } catch { /* the emitted status carries the failure — nothing to do here */ }
     setBusy(false);
-  }, [view.action, busy, status]);
+  }, [view.action, busy, status, news, whatsNew]);
 
   const interactive = view.action !== 'none' && !view.busy;
   // The chip only earns colour when it wants something: ready = mint (act on
@@ -105,6 +117,7 @@ export function UpdateBadge() {
       onMouseLeave={() => setHover(false)}
     >
     <button
+      ref={button}
       className="cth-titlebar-nodrag"
       onClick={() => { void onClick(); }}
       disabled={!interactive}
@@ -135,6 +148,12 @@ export function UpdateBadge() {
         </>
       )}
     </button>
+
+    {notesOpen && (
+      <span className="cth-titlebar-nodrag" style={{ position: 'absolute', top: 'calc(100% + 8px)', left: 0, zIndex: 400 }}>
+        <WhatsNewPopover notes={whatsNew.notes} loading={whatsNew.loading} anchor={button} onClose={() => setNotesOpen(false)} />
+      </span>
+    )}
 
     {/* Hover card: what the click does and what to do with the file, for this OS. */}
     {view.action === 'manual' && hover && !started && (

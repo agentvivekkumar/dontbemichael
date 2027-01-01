@@ -49,7 +49,8 @@ import { decodeCaseLogo, drawCaseSvg } from './caseLogoImage';
 import { handOverResearchFiles } from './researchFiles';
 import { flagInstructionLike } from '../shared/untrustedText';
 import { RESEARCH_DESK_DIR, RESEARCH_ID, RESEARCH_NAME, RESEARCH_WORK_STYLE } from '../shared/research';
-import { initAutoUpdater, abortPendingRestart } from './updater';
+import { initAutoUpdater, abortPendingRestart, installAtEnd, installThenQuit, restartWanted } from './updater';
+import { installsOnClose } from '../shared/updateOnClose';
 import {
   readConfig, readStoredConfig, officeDataPath, businessDataPath, openOfficeId, forgetOffice, damagedConfigCopy, writeConfig, resetConfig, onConfigWritten, ensureHarnessHome, ensureClaudePermissionsAccepted, approveClaudeApiKey,
   modelForRole, OPS_STANDUP_MISSION, OPS_STANDUP_BUILT_IN_BODIES, OPS_STANDUP_FOCUS, OPS_STANDUP_BUILT_IN_FOCUSES, HEARTBEAT_MISSION, heartbeatMessage, FOUNDATIONS_CHECK_MISSION, KPIS_MISSION, FOUNDATIONS_CHECK_BUILT_IN_FOCUSES, FOUNDATIONS_CHECK_FOCUS, type HarnessConfig, type ScheduledMission
@@ -92,7 +93,7 @@ import { dropCopies, readBytes } from './steadyFile';
 import { DoorServer } from './doorServer';
 import { RelayWait } from './relayWire';
 import { localNets } from './doorWire';
-import { isStaffComputer, openStaffApp } from './staffApp';
+import { isStaffComputer, openStaffApp, staffContents } from './staffApp';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { HookServer, type PlanSignal } from './hooks';
 import { OfficeBreak, type OfficeBreakState } from './officeBreak';
@@ -2036,6 +2037,7 @@ function elsewhere(kind: OfficeNeed['kind'], id: string): boolean {
 let staffWindow = false;
 /** The app as an employee's window (main/staffApp.ts). */
 function openStaff(): void {
+  if (ending) return;
   installAppMenu(true);
   staffWindow = true;
   openStaffApp({
@@ -7791,10 +7793,29 @@ ipcMain.handle('clipboard:saveImage', async () => {
 });
 
 // ─── IPC: quit confirmation ─────────────────────────────────────────────────
+/** What the updater needs from here (update-on-close.md). */
+const updaterHost = {
+  askToClose: (): void => app.quit(),
+  installOnClose: { get: (): boolean => installsOnClose(readStoredConfig()), set: (on: boolean): void => { writeConfig({ installOnClose: on }); } }
+};
 /** Tear the harness down and quit. Shared by the hard "kill all & quit" path
  *  and the closing-time conclusion (after the god confirmed the floor saved). */
-function teardownAndQuit(): void {
+function teardownAndQuit(opts: { onlyAskedUpdate?: boolean } = {}): void {
+  if (ending) return;
+  ending = true;
   allowQuit = true;
+  // A waiting update installs as the very last step (update-on-close.md).
+  const update = installAtEnd(opts.onlyAskedUpdate === true);
+  if (!staffWindow) stopTheOffice();
+  if (!update) { app.quit(); return; }
+  // Installing takes a moment: nobody reaches an office that has stopped.
+  relayWait.close();
+  void doorServer.close();
+  void installThenQuit(update, (reopen) => { if (reopen) app.relaunch(); app.quit(); });
+}
+/** The app is on its way out: nothing opens or starts again. */
+let ending = false;
+function stopTheOffice(): void {
   try { closedReminder.closeNow(); } catch (e) { console.error('[quit] closed reminder:', e); }
   try { noteOfficeClosed(); } catch (e) { console.error('[quit] note closed:', e); }
   // Each teardown step is best-effort: a throw here (e.g. a dying child or a
@@ -7813,7 +7834,6 @@ function teardownAndQuit(): void {
   try { pulseTelemetry.runningPause(officeStopped()); pulseTelemetry.flush(); } catch (e) { console.error('[quit] pulse flush:', e); }
   try { persist.close(); } catch (e) { console.error('[quit] persist.close:', e); }
   try { ptyManager.killAll(); } catch (e) { console.error('[quit] killAll:', e); }
-  app.quit();
 }
 // The clock menu's Closing time: the same path as Cmd-Q. before-quit starts
 // closing time when terminals are running and lets the app quit when none are
@@ -7824,7 +7844,7 @@ ipcMain.handle('app:requestQuit', () => {
 ipcMain.handle('app:confirmClose', () => {
   pendingSwitch = null; // a quit is a quit, not a switch
   closingTime.cancel(); // a hard quit overrides a closing time in progress
-  teardownAndQuit();
+  teardownAndQuit({ onlyAskedUpdate: true });
 });
 ipcMain.handle('app:cancelClose', () => {
   // The modal closes on the renderer side. The one thing main owes anybody here
@@ -7856,8 +7876,10 @@ const closingTime = new ClosingTimeController(
       console.error('[switch] could not switch after closing time:', r.error);
     }
     // Same dev-mode caveat as restart.ts: a relaunched dev build opens blank.
-    if (relaunch && canRelaunch()) app.relaunch();
-    teardownAndQuit();
+    // After a restart to update the installer reopens it.
+    const reopen = relaunch && !restartWanted();
+    if (reopen && canRelaunch()) app.relaunch();
+    teardownAndQuit({ onlyAskedUpdate: reopen });
   },
   // #7C.2 steering — the graceful interrupt that reaches deeply busy agents
   // at their next hook boundary instead of waiting for a Stop.
@@ -7887,9 +7909,9 @@ hookServer.onStuckReport = (agentId, facts) =>
 hive.setRoutedObserver((msg, targets) => closingTime.onRouted(msg, targets));
 // A dev build quits instead of reopening, so the dialog must not say "Reopening".
 ipcMain.handle('app:startClosingTime', (_evt, opts?: { relaunch?: boolean }) =>
-  closingTime.start({ relaunch: opts?.relaunch === true && canRelaunch() }));
+  closingTime.start({ relaunch: (opts?.relaunch === true || restartWanted()) && canRelaunch() }));
 // Cancel switch is this Cancel too: the open office stays open (D20).
-ipcMain.handle('app:cancelClosingTime', () => { pendingSwitch = null; closingTime.cancel(); });
+ipcMain.handle('app:cancelClosingTime', () => { pendingSwitch = null; closingTime.cancel(); abortPendingRestart(); });
 /** The closing-time dialog's Remind and Close without them (owner, 2026-09-29). */
 ipcMain.handle('app:closingTimeRemind', (_evt, id: unknown) => closingTime.remind(id));
 ipcMain.handle('app:closingTimeExcuse', (_evt, id: unknown) => closingTime.excuse(id));
@@ -9400,7 +9422,7 @@ function onSystemResume(reason: string): void {
   console.log(`[power] ${reason} — re-arming scheduler, beats, router, keep-awake`);
   // A window caught loading at sleep is looked at again (bootWatchdog.ts).
   for (const dog of bootWatchdogs.values()) dog.resumed();
-  if (officeHeld) return; // waking must not start what the start held back
+  if (officeHeld || ending) return; // waking must not start what the start held back, or what closing stopped
   try { syncMissions(); } catch (e) { console.error('[power] syncMissions on resume', e); }
   try { armAlwaysOnBeats(); } catch (e) { console.error('[power] armAlwaysOnBeats on resume', e); }
   // The hive message router (outbox→inbox drain) is a setInterval that freezes
@@ -9436,6 +9458,7 @@ app.whenReady().then(() => {
   if (peopleOn() && isStaffComputer()) {
     openStaff();
     app.on('activate', openStaff);
+    initAutoUpdater(staffContents, updaterHost);
     return;
   }
   // The closed business reminder: shortly after launch, then every 15 minutes.
@@ -9469,7 +9492,7 @@ app.whenReady().then(() => {
   // 2026-10-02). Download-in-background + restart-to-apply toast;
   // never restarts on its own. Falls back to a notify-only releases/latest
   // check where native updating isn't possible (win-portable, dev-ish builds).
-  initAutoUpdater(() => liveWebContents());
+  initAutoUpdater(() => (staffWindow ? staffContents() : liveWebContents()), updaterHost);
   // Bootstrap the hive (if harnessHome is configured) and start the message router,
   // but only when the office is really there. If the owner moved or deleted the
   // folder, bootstrapping would quietly rebuild an EMPTY office at the old path;
@@ -9519,7 +9542,7 @@ app.whenReady().then(() => {
   doorSync();
   createWindow();
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    if (!ending && BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 });
 
@@ -9529,7 +9552,12 @@ app.on('before-quit', (e) => {
   failures.flush(true);
   if (allowQuit) return;
   const count = ptyManager.list().length;
-  if (count === 0) return;
+  if (count === 0) {
+    // Nobody to wait for. With an update to install the app closes the long
+    // way, so the install comes last there too.
+    if (installAtEnd(false)) { e.preventDefault(); teardownAndQuit(); }
+    return;
+  }
   e.preventDefault();
   if (mainWindow) {
     mainWindow.focus();

@@ -152,7 +152,9 @@ export const APP_DATA_KEPT = [
   'failures.jsonl', 'failures.1.jsonl',
   // Which office on another computer this one is a window into (staffApp.ts).
   // Such a computer has no office of its own to reset; leaving it is its way out.
-  'staff-office.json'
+  'staff-office.json',
+  // Which update waits here and what was tried (updater.ts).
+  'update-wait.json'
 ] as const;
 
 /** Is this folder an office the app made, and not the owner's home folder or a

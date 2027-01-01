@@ -938,7 +938,7 @@ test('the app drives the running clock: a beat each minute, paused and saved bef
   const main = fs.readFileSync(path.resolve(__dirname, '../src/main/index.ts'), 'utf8');
   const body = (start, end) => main.slice(main.indexOf(start), main.indexOf(end, main.indexOf(start)));
   const saveThenFlush = 'pulseTelemetry.runningPause(officeStopped()); pulseTelemetry.flush();';
-  assert.ok(body('function teardownAndQuit', '\n}\n').includes(saveThenFlush), 'quit saves the running minutes before the flush');
+  assert.ok(body('function stopTheOffice', '\n}\n').includes(saveThenFlush), 'quit saves the running minutes before the flush');
   assert.ok(body("ipcMain.handle('app:resetMemory'", 'persist.close()').includes(saveThenFlush), 'a memory reset does too, before the database closes');
   // An office switch or a start over relaunches too (adversarial review, ship 2026-10-26).
   const change = body("writeConfig(movedOffices", 'restartApp(app)');

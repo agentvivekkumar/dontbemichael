@@ -429,6 +429,9 @@ export interface HarnessConfig {
    *  updates (updater.ts), and the switch is gone. Kept so older config files
    *  still read. (Mirrored in preload + renderer config.) */
   autoUpdate?: boolean;
+  /** Install a downloaded update when the office closes (Settings, General).
+   *  Unset means on, unless the old switch above was off (updateOnClose.ts). */
+  installOnClose?: boolean;
   /** Terminal theme — mirrored into each agent's per-session Claude settings
    *  ("theme" key) at spawn so the TUI's truecolor palette matches. Scoped to
    *  harness agents only; the user's global Claude theme is never touched. */

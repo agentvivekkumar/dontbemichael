@@ -654,6 +654,9 @@ moving, and brings you only the decisions that need you.
   whole company is on one screen. Pick this week, month, quarter or year, or the last one, and switch on Compare to see it beside the one before. Members send the app small dated facts, the app does every sum, and "Update
   the KPIs" in Schedules checks them once a week. A lesson and a tip come from the office's own facts.
 - An employee sees the KPIs of the areas they run or can view. Both apps need 0.7.9 for it.
+- On a Mac an update installs when the office closes, after everyone has saved, and the card for every
+  version is gone. Windows and Linux keep the one click, with a card once a week at most. Restart to
+  update never starts the installer before the team has saved, and the employee's app looks for updates.
 - A department with its own person decides for itself, money and suspicious requests included. An office that
   already has people is asked once. After two days without an answer, the owner sees the card too.
 - The person who runs a department reads the emails a card passes on, and the warnings, before they decide.
@@ -1350,7 +1353,13 @@ moving, and brings you only the decisions that need you.
   text.
 - A new version of the app arrives as a card from Michael on Ask me, with Later and Restart to
   update (or Download, for an install that can't update itself), in place of the popup in the
-  corner of the office. Later puts it off for that version until the app starts again.
+  corner of the office. Since 0.7.9 that card is rare, see the next item.
+- Updates install when the office closes, on a Mac: a new version downloads in the background and
+  goes in once everyone has saved. The top bar keeps one click to restart and have it sooner, and
+  offers "what's new" once after an update. The card comes only when an update has waited a week or
+  didn't install, and once a week at most on Windows and Linux, where you still click. "Install
+  updates when the office closes" in Settings, General turns it off. The app of someone who works
+  in your office updates the same way.
 - A case study prepared in the background says it is ready as a card from Michael on Ask me, with
   View and Later, and stays until you open it or choose Later. Before, a popup in the corner left
   after 15 seconds.

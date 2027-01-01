@@ -119,13 +119,13 @@ export function AskMeTab({ onNewAbove }: {
   const agents = useStore((s) => s.agents);
   const restorable = useStore((s) => s.restorableAgents);
   // One shared read with the pill, the strip and the chips (D3, eng R4).
-  const { tasks, requests: scheduleRequests, researchKept, areaHeld, personAsks, door, offers, proposals, githubHeld, memberAsks, calendarHeld, engineSetup, stop, researchNotice, knowledgeNotice, setupNotice, degraded, silent, foundations, ontology, update, updateLater, cliUpdate, cliUpdateLater, newModels, industryAsk, contactAsk, caseStudyWaiting, count: needsCount, reports: noticeCount } = useNeedsYou();
+  const { tasks, requests: scheduleRequests, researchKept, areaHeld, personAsks, door, offers, proposals, githubHeld, memberAsks, calendarHeld, engineSetup, stop, researchNotice, knowledgeNotice, setupNotice, degraded, silent, foundations, ontology, update, updateDue, cliUpdate, cliUpdateLater, newModels, industryAsk, contactAsk, caseStudyWaiting, count: needsCount, reports: noticeCount } = useNeedsYou();
   // Michael's team upgrade card (docs/designs/team-upgrade-card.md) keeps All clear away too.
   const cliShown = cliUpdateToastVisible(cliUpdate, cliUpdateLater);
   // Michael's card for a new version (UpdateCard) keeps All clear away too.
   // An update still waits while its restart is pending, so the board is not
   // all clear (the card itself steps aside for the quit warning).
-  const updateWaiting = updateCardShown(update, updateLater);
+  const updateWaiting = updateCardShown(update, updateDue);
   // And a case study ready to view (CaseStudyCard).
   const caseScreenOpen = useStore((s) => s.caseStudyOpen);
   const caseShown = caseStudyWaiting && !caseScreenOpen;
@@ -626,7 +626,7 @@ export function AskMeTab({ onNewAbove }: {
       {/* The owner's day (docs/designs/today-calendar.md): never counted, first above the feed, outside the lock. */}
       <TodayCard hidden={boardHidden} mail={proposals} holds={calendarHeld} locked={!!askLock} onWaiting={openWaiting} />
       <SilentEngineCards />
-      <UpdateCard update={update} later={updateLater} />
+      <UpdateCard update={update} due={updateDue} />
       <CaseStudyCard waiting={caseStudyWaiting} />
       <CliUpdateCard status={cliUpdate} later={cliUpdateLater} />
       <OthersLine others={door.others} refresh={refreshNeedsYou} />

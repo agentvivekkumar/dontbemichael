@@ -16,7 +16,7 @@ About two thirds of the updates are on Macs and one third on Windows, going by t
 ## What the owner sees
 
 - **On a Mac, nothing to do.** A new version downloads in the background, as today. When the owner closes the office and everyone has saved their
-  work, the closing bar says "Installing v0.8.0. This closes by itself." and the app closes. The next start is the new version.
+  work, the window says "Installing v0.8.0. This closes by itself." and the app closes. The next start is the new version.
 - **No daily card.** While an update waits for the next close, Needs you stays quiet. The card comes only when one has waited 7 days (an office that
   never closes, or a Mac that is always shut down with the office open) or when installing failed twice.
 - **The one click stays** in the top bar ("v0.8.0 · restart") and in Settings. It closes the office properly first, then installs and reopens.
@@ -32,7 +32,7 @@ All of these, else the app closes as it does today:
 1. The switch is on. It is the new setting `installOnClose`. Someone who had turned the old, hidden `autoUpdate` off starts with it off.
 2. It is a Mac, and the app's folder can be replaced without a password: the app and the folder it is in are writable, and on the same disk as the
    owner's home folder. No other user of this Mac has the app open.
-3. The downloaded version is still the newest release. The app asks GitHub at close, for 3 seconds at most. A release that was taken back, or no
+3. The downloaded version is still the newest release. The app asks GitHub at close, for 5 seconds at most. A release that was taken back, or no
    answer, means no install this time.
 4. It is a real close. Not a switch of business, a reset, a restore, "Close office and reopen", Force quit now, or the Mac shutting down.
 5. This version has not failed twice here.
@@ -43,11 +43,11 @@ The update library's own "install on quit" stays off. On a Mac it hands the upda
 called back: the switch would do nothing, and a switch of business, which restarts the app, would race the install and might not come back. On
 Windows it is what removes the app (below).
 
-Instead there is one last step for closing, `finishClose(reopen)` in `updater.ts`, run by `teardownAndQuit` once every agent has saved and
+Instead there is one last step for closing, `installThenQuit` in `updater.ts`, run by `teardownAndQuit` once every agent has saved and
 everything is stopped. Both ways use it: closing (`reopen` false) and the one click (`reopen` true). On a Mac it sets `autoRunAppAfterInstall` to
 `reopen` and calls `quitAndInstall()`, the same call as today's Restart.
 
-- It waits 60 seconds at most, then closes without installing. The bar has "Close without installing".
+- It waits 60 seconds at most, then closes without installing. The window has "Close without installing".
 - If the one click can't install after the office has stopped, the app reopens on the old version and says so. It never stays open with a dead office.
 
 **This also repairs today's one click.** Restart to update now starts the install before the office has closed. On Windows the installer waits about
@@ -72,18 +72,19 @@ on close on a Mac. It has no agents, so it closes at once. An office and an empl
 
 ## Steps
 
-1. **Decide in one place.** `src/shared/updateOnClose.ts`, no Electron: `mayInstallOnClose(facts)` with the reasons above, `cardDue(facts)` for the
+1. **Decide in one place.** `src/shared/updateOnClose.ts`, no Electron: `notOnClose(facts)` with the reasons above, `cardDue(facts)` for the
    7 days, the weekly card and the two failures. Tests first.
 2. **Remember across starts.** `update-wait.json` in the app's data folder: since when an update waits, which version was tried and how often, and
    when the card was last shown. Cleared when the running version changes. Missing or unreadable means nothing was tried.
-3. **The last step.** `src/main/updater.ts`: `finishClose(reopen)`, the check for the newest release, the 60 second limit, and the note of a try
+3. **The last step.** `src/main/updater.ts`: `installThenQuit`, the check for the newest release, the 60 second limit, and the note of a try
    before it starts. `update:restartAndInstall` asks for closing first and no longer calls `quitAndInstall` itself.
 4. **Every way out.** `src/main/index.ts`: `teardownAndQuit` takes what to do at the end; `before-quit` with no agents running goes through it too;
    `app:cancelClose` and `app:cancelClosingTime` both call off a restart; the Mac's shutdown notice means no install; `activate` opens no window
    while it installs. The restarts in `restart.ts` stay as they are.
 5. **The setting.** `installOnClose` in `config.ts` and `INSTALL_KEYS`; the switch in `SettingsHeroCard.tsx`; its state says why when this computer
    can't (for example "This Mac asks for a password to replace the app").
-6. **What is shown.** `UpdateCard.tsx` and `useNeedsYou.ts` follow `cardDue`; `ClosingTimeBar` gets the installing state; `UpdateBadge.tsx` gets
+6. **What is shown.** `UpdateCard.tsx` and `useNeedsYou.ts` follow `cardDue`; `updatePlan.tsx` has the installing screen, which takes the
+   whole window's place because nothing behind it works any more; `UpdateBadge.tsx` gets
    "what's new". Words in `en.json`.
 7. **The employee's app.** `staffApp.ts`, `preload/staff.ts`, `staff/bridge.ts`, `TopBar.tsx`.
 8. **Docs.** README, FEATURES.md, CHANGELOG.md, ARCHITECTURE.md, about-updates-card.md; a row in website-changes.md if the site says updates wait
@@ -94,7 +95,7 @@ It helps from the version after the one that carries it: people still click once
 ## Tests
 
 - Each condition alone stops the install: switch off, old switch off, not a Mac, folder not writable, other disk, open for another user, newer
-  release out, release taken back, no answer in 3 seconds, two failures.
+  release out, release taken back, no answer in 5 seconds, two failures.
 - Each way out: close with agents, close with none, red button, Cancel in both states, Force quit now, switch of business, reset, restore, close and
   reopen, Mac shutdown.
 - The one click: nothing is installed before the last agent has saved; cancelled and pressed again works; an install that fails brings the office

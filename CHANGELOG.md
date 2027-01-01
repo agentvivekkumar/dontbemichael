@@ -16,6 +16,9 @@ Don't Be Michael keeps its own version line, starting at 0.0.1.
 - **The people you work with see the KPIs of their own areas,** the ones they run and the ones they can view, money included. Both their app and the office's app need 0.7.9 for it; with 0.7.8 on one side, everything else keeps working.
 
 ### Changed
+- **On a Mac, updates install when you close the office.** A new version downloads in the background and goes in once everyone has saved, so the next start is the new version and there is nothing to click. To have it sooner, click the version in the top bar. To keep clicking yourself, turn off "Install updates when the office closes" in Settings, General.
+- **No more update card for every version.** Where closing installs it, the card comes only when an update has waited a week or didn't install. On Windows and Linux, where you still click, it comes once a week at most. After an update the top bar offers "what's new" until you open it.
+- **The people you work with get updates too.** Their app never looked for a new version. Now it does, the same way as yours.
 - **A department with its own person decides for itself, money included.** Until now every card about money, and every one that looked suspicious, came to you, even when someone else runs Finance. Now it goes to the person who runs that department: invoices, refunds, spending, scam warnings, emails that hold a password or pass on another email, GitHub warnings, and whether their department's facts go to another. A question about a payment or changed bank details goes to whoever runs the agent that handles payments. One person's yes is enough, and Decisions lists it with their name.
 - **What stays with you:** hiring, who has access, company rules and answers, standing approvals, and commands outside an agent's own limits. A rule you wrote, such as "nothing over $500 without me", comes first. An office with only an owner works as before.
 - **If people already joined your office, you're asked once** on Needs you, and nothing changes for them until you press OK. Their app needs 0.7.9 to decide on emails that pass on another email and on their department's facts; until then those come to you.
@@ -25,6 +28,7 @@ Don't Be Michael keeps its own version line, starting at 0.0.1.
 - **The box for new offices in Europe is shorter and covers everything.** One tick lets us use your business details and show your business, and any testimonial you give us, on our website. We never sell them, and you can stop in Settings. If you ticked it before, we still ask you before we list you.
 
 ### Fixed
+- **Restart to update waits until everyone has saved.** On Windows the installer could start, and end the app, while the team was still saving. After a cancelled restart, pressing it again could hang.
 - **The same email to many people is one approval, also with a picture or file attached.** A New Year greeting could fill Needs you with one card per customer. The app now refuses a second card with the same text and has the team member put everyone on one, and a corrected card takes the place of the older one instead of leaving it for you to decline.
 - **Ask for changes and Don't send open their text box again** on email and WhatsApp cards. In 0.7.7 and 0.7.8 the box was there but hidden, so there was no way to say what should change.
 

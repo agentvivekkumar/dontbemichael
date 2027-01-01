@@ -80,7 +80,7 @@ test('an office in a place not served shows the note and starts nobody, and setu
 test('main starts nothing of an office that is held back, and only a new start lifts it', () => {
   const main = fs.readFileSync(path.join(root, 'src/main/index.ts'), 'utf8');
   const after = (start, ...parts) => { let at = main.indexOf(start); assert.ok(at > 0, start); for (const p of parts) { const next = main.indexOf(p, at); assert.ok(next > at && next - at < 1500, `${start}: ${p}`); at = next; } };
-  after('function onSystemResume(', 'if (officeHeld) return;', 'syncMissions()');
+  after('function onSystemResume(', 'if (officeHeld || ending) return;', 'syncMissions()');
   after("ipcMain.handle('pty:spawn'", 'if (officeHeld) return { ok: false', 'return spawnAgentCore(');
   after('if (!hiveWasEnabled && hive.enabled()) {', 'officeHeld = !officeMayOpen(next);', 'if (officeHeld) return next;', 'bootstrapHiveServices()');
   after('function doorSync()', 'if (!peopleOn() || officeHeld) return;');

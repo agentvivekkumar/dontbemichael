@@ -8,6 +8,9 @@
  * app carried on living, and the button sat on "restarting…" forever with
  * nothing left to resolve it.
  *
+ * Since 2027-01-01 the installer starts as the last step of closing
+ * (docs/designs/update-on-close.md; test/update-install-at-close.test.cjs runs it).
+ *
  * The fix is a wiring one and lives across two files, which is exactly why it is
  * worth pinning: the handler waits for an outcome, and the cancel path is the
  * thing that supplies it. Delete either half and the bug returns silently, with
@@ -26,8 +29,8 @@ test('the restart handler waits for an outcome instead of assuming one', () => {
   const body = handler.slice(0, handler.indexOf('\n  });'));
 
   assert.ok(body.includes('await cancelled'),
-    'the handler must await the cancellation signal — returning straight after '
-    + 'quitAndInstall() is what told the renderer a refused quit had succeeded');
+    'the handler must await the cancellation signal: returning straight after '
+    + 'asking is what told the renderer a refused quit had succeeded');
   assert.ok(!/return \{ ok: true \}/.test(body),
     'there is no success to report here: either the process dies, or the quit was called off');
   assert.ok(/export function abortPendingRestart\(\): void/.test(src),
@@ -36,13 +39,13 @@ test('the restart handler waits for an outcome instead of assuming one', () => {
 
 test('cancelling the quit warning is wired to the restart handler', () => {
   const src = read('src/main/index.ts');
-  assert.ok(src.includes("import { initAutoUpdater, abortPendingRestart } from './updater';"),
-    'index.ts must import the abort');
-  const handler = src.slice(src.indexOf("ipcMain.handle('app:cancelClose'"));
-  const body = handler.slice(0, handler.indexOf('\n});'));
-  assert.ok(body.includes('abortPendingRestart()'),
-    'app:cancelClose is the ONLY place that knows a requested quit was refused; '
-    + 'if it stops calling this, the restart button goes back to hanging');
+  assert.match(src, /import \{[^}]*\babortPendingRestart\b[^}]*\} from '\.\/updater';/, 'index.ts must import the abort');
+  // Both ways out of a close: the quit warning, and closing time once it runs.
+  for (const channel of ['app:cancelClose', 'app:cancelClosingTime']) {
+    const handler = src.slice(src.indexOf(`ipcMain.handle('${channel}'`));
+    assert.ok(handler.slice(0, handler.indexOf('});')).includes('abortPendingRestart()'),
+      `${channel} knows a requested quit was called off; if it stops calling this, the restart button hangs`);
+  }
 });
 
 test('the renderer restores its notice when the restart reports a cancel', () => {
@@ -59,23 +62,8 @@ test('a re-entry guard refuses a duplicate restart instead of firing quitAndInst
   const src = read('src/main/updater.ts');
   const handler = src.slice(src.indexOf("ipcMain.handle('update:restartAndInstall'"));
   const body = handler.slice(0, handler.indexOf('\n  });'));
-  assert.ok(/if \(pendingRestart\) return/.test(body),
-    'a second restart-to-install while one is pending must be refused; firing '
-    + 'quitAndInstall again hits the native command Squirrel has already disabled '
-    + '("The command is disabled and cannot be executed"), the recurring install wedge');
-  assert.ok(!body.includes('abortPendingRestart()'),
-    'the handler must NOT abort-and-refire a pending restart, that abort-then-new '
-    + 'quitAndInstall WAS the double fire; the guard replaces it');
-});
-
-test('a failed quit settles the pending restart so the button stops spinning', () => {
-  const src = read('src/main/updater.ts');
-  assert.ok(/function failPendingRestart\(error: string\): void/.test(src),
-    'a restart the native updater refuses reports via the error event, not a throw; '
-    + 'without a way to settle the pending restart the handler awaits forever');
-  const onErrorIdx = src.indexOf("autoUpdater.on('error'");
-  const settleIdx = src.indexOf('failPendingRestart(message)');
-  assert.ok(onErrorIdx !== -1 && settleIdx > onErrorIdx && settleIdx - onErrorIdx < 900,
-    'the autoUpdater error handler is where a failed quit surfaces, so it must settle '
-    + 'the pending restart there (failPendingRestart), or the handler hangs');
+  assert.ok(/if \(pendingRestart\) return/.test(body), 'a second restart while one is pending must be refused');
+  assert.ok(!body.includes('quitAndInstall'),
+    'the handler only asks the app to close: the installer is started once, as the last step '
+    + '(installThenQuit), so a cancelled restart leaves nothing behind that wedges the next one (issue 732)');
 });

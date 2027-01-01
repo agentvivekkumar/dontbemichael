@@ -50,7 +50,7 @@ test('a healthy screen passes straight through', () => {
 
 test('the whole app sits inside the boundary', () => {
   const main = read('src/renderer/src/main.tsx');
-  assert.match(main, /<ErrorBoundary>\s*<App \/>\s*<\/ErrorBoundary>/);
+  assert.match(main, /<ErrorBoundary>\s*<InstallingGate><App \/><\/InstallingGate>\s*<\/ErrorBoundary>/);
 });
 
 test('the recovery screen has its words in every language, with no dashes', () => {

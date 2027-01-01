@@ -1,5 +1,5 @@
 - **KPIs: see how each department is doing.**
 - People you work with see the KPIs of their own areas.
 - Whoever runs a department decides everything in it.
-- Several jobs in one team member count as several.
+- On a Mac, updates install when you close the office.
 - Ask for changes shows its text box again.

@@ -40,7 +40,7 @@ export const BUSINESS_KEYS = [
  *  model choices stay here until a login per office lands (plan, T4). */
 export const INSTALL_KEYS = [
   'harnessHome', 'recentHives', 'offices', 'officesMigrated', 'audience', 'notifications',
-  'strongKeepalive', 'autoUpdate', 'terminalTheme', 'tvShowOffices',
+  'strongKeepalive', 'autoUpdate', 'installOnClose', 'terminalTheme', 'tvShowOffices',
   'godProvider', 'godModel', 'defaultModel', 'defaultCommand', 'providerDefaultModels'
 ] as const satisfies readonly (keyof HarnessConfig)[];
 

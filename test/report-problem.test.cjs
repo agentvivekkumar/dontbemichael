@@ -200,5 +200,5 @@ test("an employee's report opens from their own computer and says only that it i
   assert.match(read('src/preload/staff.ts'), /report: .*ipcRenderer\.invoke\('app:reportProblem'\)/);
   const app = read('src/renderer/src/staff/StaffApp.tsx');
   assert.equal(app.split('<ReportProblemButton />').length - 1, 2, 'also before they are in, and after a crash');
-  assert.match(read('src/renderer/src/shell/TopBar.tsx'), /\{EMPLOYEE && <ReportProblemButton \/>\}/);
+  assert.match(read('src/renderer/src/shell/TopBar.tsx'), /\{EMPLOYEE && <span[^\n]*<UpdateBadge \/><ReportProblemButton \/><\/span>\}/);
 });

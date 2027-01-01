@@ -98,5 +98,5 @@ test("an employee's menu never says it closes the office, and has no Find", () =
   assert.deepEqual(labels('darwin', true), ['Hide', 'Close', 'Report a problem…']);
   assert.deepEqual(labels('win32', true), ['Close', 'Report a problem…']);
   // Both ways in: the app opened as theirs, and Join an office in setup.
-  assert.match(main, /function openStaff\(\): void \{\n  installAppMenu\(true\);/);
+  assert.match(main, /function openStaff\(\): void \{\n  if \(ending\) return;\n  installAppMenu\(true\);/);
 });

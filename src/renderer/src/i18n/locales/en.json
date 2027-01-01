@@ -1059,7 +1059,10 @@
     "downloadManually": "Download manually",
     "downloadManuallyTitle": "Download the v{{version}} installer and replace the app yourself",
     "manualDownloadingTitle": "<b>v{{version}} is downloading in your browser.</b>",
-    "manualDownloadingBody": "When it lands, quit this app, install the new version over the current one, open it and pick the same project. On {{os}}:"
+    "manualDownloadingBody": "When it lands, quit this app, install the new version over the current one, open it and pick the same project. On {{os}}:",
+    "downloadedOnClose": "It installs when you close the office. Or restart now.",
+    "downloadingOnClose": "{{percent}}% done. It installs when you close the office.",
+    "availableOnClose": "You're on v{{v}}. It installs when you close the office."
   },
   "updateToast": {
     "downloadedTitle": "Update v{{version}} downloaded",
@@ -1072,7 +1075,9 @@
     "later": "Later",
     "restart": "Restart to update",
     "download": "Download {{version}}",
-    "openReleases": "Open releases"
+    "openReleases": "Open releases",
+    "onCloseBody": "It installs when you close the office. You can also restart now.",
+    "failedBody": "The last try to install it didn't work. Try again, or download it in Settings, General."
   },
   "cliUpdate": {
     "title": "Your team has an upgrade waiting",
@@ -1136,7 +1141,10 @@
     "whenItLands": "When it lands, quit this app and install the new version over the current one. Open it and pick the same project. Your agents, memory and settings stay where they are.",
     "gotIt": "got it",
     "latestFlash": "You are on the latest version.",
-    "latestFlashDetail": "v{{v}} is the newest release. Checked just now."
+    "latestFlashDetail": "v{{v}} is the newest release. Checked just now.",
+    "restartTitleOnClose": "v{{version}} installs when you close the office. Click to restart and install it now",
+    "newsLabel": "what's new",
+    "newsTitle": "Updated to v{{v}}. Click to see what's new"
   },
   "updateSteps": {
     "mac1": "Open the .dmg and drag {{app}} onto Applications. Choose Replace when asked.",
@@ -4826,5 +4834,14 @@
     "workTip": "Working time runs from each request a member takes to its last reply, up to an hour each.",
     "workRow": "{{name}}: {{time}} of work",
     "keptTip": "Drafts sent as written and finished cards never reopened."
+  },
+  "updateOnClose": {
+    "switch": "Install updates when the office closes",
+    "folder": "This Mac can't replace the app by itself, so updates wait for your click.",
+    "installing": "Installing v{{version}}",
+    "closes": "This closes by itself.",
+    "reopens": "The office reopens by itself.",
+    "closeWithout": "Close without installing",
+    "reopenWithout": "Reopen without installing"
   }
 }

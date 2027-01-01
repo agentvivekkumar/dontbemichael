@@ -229,6 +229,8 @@ const known = {
   onAskFileChanged: listen(fileListeners),
   openExternal: async (url: string) => { if (/^https?:\/\//i.test(url)) window.open(url, '_blank'); },
   reportProblem: () => window.staff.report(),
+  ...window.staff.updates,
+  arch: 'x64', // only names a download, and every one is for both
   copyToClipboard: (text: string) => copied(() => navigator.clipboard.writeText(text)),
   copyRich: (d: { text: string; html?: string }) => clip({ 'text/plain': new Blob([d.text], { type: 'text/plain' }), ...(d.html ? { 'text/html': new Blob([d.html], { type: 'text/html' }) } : {}) }),
   copyImage: (png: Uint8Array<ArrayBuffer>) => clip({ 'image/png': new Blob([png], { type: 'image/png' }) }),
