@@ -7796,6 +7796,7 @@ ipcMain.handle('clipboard:saveImage', async () => {
 /** What the updater needs from here (update-on-close.md). */
 const updaterHost = {
   askToClose: (): void => app.quit(),
+  tellEveryWindow: (channel: string, payload: unknown): void => { for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send(channel, payload); },
   installOnClose: { get: (): boolean => installsOnClose(readStoredConfig()), set: (on: boolean): void => { writeConfig({ installOnClose: on }); } }
 };
 /** Tear the harness down and quit. Shared by the hard "kill all & quit" path

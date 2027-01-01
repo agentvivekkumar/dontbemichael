@@ -95,10 +95,12 @@ export const restartWanted = (): boolean => pendingRestart !== null;
 export interface UpdaterHost {
   /** Ask the app to close the way Cmd-Q does. */
   askToClose: () => void;
+  /** Every open window, not only the first: none of them works while it installs. */
+  tellEveryWindow: (channel: string, payload: unknown) => void;
   /** The switch in Settings. */
   installOnClose: { get: () => boolean; set: (on: boolean) => void };
 }
-let host: UpdaterHost = { askToClose: () => app.quit(), installOnClose: { get: () => false, set: () => undefined } };
+let host: UpdaterHost = { askToClose: () => app.quit(), tellEveryWindow: () => undefined, installOnClose: { get: () => false, set: () => undefined } };
 
 const memoryFile = (): string => join(app.getPath('userData'), 'update-wait.json');
 let memory: UpdateMemory = startMemory(null, '', null, Date.now());
@@ -144,15 +146,18 @@ function sendPlan(): UpdatePlan {
 /** The computer is shutting down: an update is never started then. Ends by
  *  itself, since the owner can still call the shutdown off. */
 let shutdownAt = 0;
-const SHUTDOWN_MS = 5 * 60 * 1000;
+/** Longer than any closing time, which has no end of its own. */
+const SHUTDOWN_MS = 30 * 60 * 1000;
+const shuttingDown = (): boolean => Date.now() - shutdownAt < SHUTDOWN_MS;
 
 /** What the last step of this close installs: the owner's click, an update that
  *  waited for a close, or nothing. `onlyAsked` is a close that is not a close
  *  (Force quit now, reopening after a Claude Code update). */
 export function installAtEnd(onlyAsked: boolean): 'restart' | 'close' | null {
-  if (!app.isPackaged || !waiting()) return null;
+  if (!app.isPackaged) return null;
+  // Asked for, so it reopens even if a newer version took the waiting one's place.
   if (pendingRestart) return 'restart';
-  return onlyAsked || Date.now() - shutdownAt < SHUTDOWN_MS || closesWithout() !== null ? null : 'close';
+  return !waiting() || onlyAsked || shuttingDown() || closesWithout() !== null ? null : 'close';
 }
 
 /** Another user of this computer has this same app open, which the swap would
@@ -206,11 +211,12 @@ export async function installThenQuit(end: 'restart' | 'close', quit: (reopen: b
     fail: (message) => without(message, isInstallRefusal(message) ? { refused: { version, reason: message } } : tried()),
     skip: () => without('the owner did not want to wait')
   };
-  try { sendTo?.()?.send('update:installing', { version, reopen }); } catch { /* no window: closed already */ }
+  try { host.tellEveryWindow('update:installing', { version, reopen }); } catch { /* no window: closed already */ }
   try {
     if (!reopen) {
       if (!(await stillNewest(version))) { without('it is not the newest release, or the check got no answer'); return; }
       if (await openElsewhere()) { without('another user of this computer has the app open'); return; }
+      if (shuttingDown()) { without('the computer is shutting down'); return; }
     }
     if (over) return;
     const autoUpdater = await loadAutoUpdater();

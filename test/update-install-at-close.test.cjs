@@ -35,7 +35,7 @@ async function start({ platform = 'darwin', on = true, dir, running = '0.8.0', n
   const native = new EventEmitter();
   const power = new EventEmitter();
   const lib = new EventEmitter();
-  const a = { root, asked: 0, handed: [], sent, native, power, lib, on, newest, ended: null, call: (c, ...x) => handlers.get(c)({}, ...x) };
+  const a = { root, asked: 0, windows: [sent, []], handed: [], sent, native, power, lib, on, newest, ended: null, call: (c, ...x) => handlers.get(c)({}, ...x) };
   lib.checkForUpdates = async () => { if (a.newest instanceof Error) throw a.newest; return { isUpdateAvailable: a.newest !== running, updateInfo: { version: a.newest } }; };
   lib.quitAndInstall = () => { a.handed.push(lib.autoRunAppAfterInstall); };
   for (const [name, exports] of [['electron', { app, autoUpdater: native, powerMonitor: power, ipcMain: { handle: (c, fn) => handlers.set(c, fn) }, shell: {} }], ['electron-updater', { autoUpdater: lib }]]) {
@@ -47,7 +47,7 @@ async function start({ platform = 'darwin', on = true, dir, running = '0.8.0', n
   delete require.cache[require.resolve('./load-ts.cjs')];
   a.updater = require('./load-ts.cjs')('src/main/updater.ts');
   fs.writeFileSync(path.join(root, 'data/last-run-version'), `${running}\n`);
-  a.updater.initAutoUpdater(() => ({ send: (c, p) => sent.push([c, p]) }), { askToClose: () => { a.asked += 1; }, installOnClose: { get: () => a.on, set: (v) => { a.on = v; } } });
+  a.updater.initAutoUpdater(() => ({ send: (c, p) => sent.push([c, p]) }), { askToClose: () => { a.asked += 1; }, tellEveryWindow: (c, p) => { for (const w of a.windows) w.push([c, p]); }, installOnClose: { get: () => a.on, set: (v) => { a.on = v; } } });
   await settle();
   if (download) lib.emit('update-downloaded', { version: download });
   /** What index.ts does at the end of a close. */
@@ -83,6 +83,38 @@ test('what never installs at a close: switched off, Windows, Linux, nothing wait
   assert.equal(a.close(true), null, 'Force quit now, or reopening after a Claude Code update');
   a.power.emit('shutdown');
   assert.equal(a.close(), null, 'the computer is shutting down');
+});
+
+test('closing down the computer can take long: the guard outlasts closing time, and is asked again at the last step', posix, async (t) => {
+  const a = await start();
+  const now = Date.now;
+  t.after(() => { Date.now = now; });
+  a.power.emit('shutdown');
+  Date.now = () => now() + 20 * 60_000;
+  assert.equal(a.close(), null, '20 minutes later, still closing');
+  Date.now = now;
+  const b = await start();
+  b.lib.checkForUpdates = async () => { b.power.emit('shutdown'); return { isUpdateAvailable: true, updateInfo: { version: '0.8.1' } }; };
+  b.close();
+  await until(() => b.ended);
+  assert.deepEqual([b.handed, b.ended], [[], { reopen: false }]);
+});
+
+test('a click is never lost to a newer version found while the office closes: it reopens', async () => {
+  const a = await start({ platform: 'win32' });
+  void a.call('update:restartAndInstall');
+  await settle();
+  a.lib.emit('update-available', { version: '0.8.2' });
+  assert.equal(a.close(), 'restart');
+  await until(() => a.ended);
+  assert.deepEqual([a.handed, a.ended], [[], { reopen: true }]);
+});
+
+test('every window says it is installing, not only the first', posix, async () => {
+  const a = await start();
+  a.close();
+  await until(() => a.handed.length > 0);
+  for (const w of a.windows) assert.ok(w.some(([c]) => c === 'update:installing'));
 });
 
 test('switching it off counts at once, also for an update already downloaded', posix, async () => {
@@ -228,6 +260,9 @@ test('index.ts: every way out either installs last or not at all', () => {
   assert.match(at("app.on('before-quit'", '\n});'), /if \(count === 0\) \{[\s\S]*if \(installAtEnd\(false\)\) \{ e\.preventDefault\(\); teardownAndQuit\(\); \}\s*return;/, 'with no agents too');
   for (const fn of ['function switchOffice(', 'function stopForReset(']) assert.doesNotMatch(at(fn, '\n}\n'), /installThenQuit|installAtEnd|teardownAndQuit/, fn);
   assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '../src/main/restart.ts'), 'utf8'), /updater/);
+  // Leaving for an office of their own is a restart, not a close: no install races the reopening.
+  assert.match(fs.readFileSync(path.join(__dirname, '../src/main/staffApp.ts'), 'utf8'), /'staff:own'[^\n]*await link\.leave\(\); restartApp\(app\); \}\)/);
+  assert.match(main, /tellEveryWindow: [^\n]*BrowserWindow\.getAllWindows\(\)/);
 });
 
 test('an employee\'s app has the same updates, without the office\'s card', () => {
