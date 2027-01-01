@@ -100,9 +100,11 @@ const mock = http.createServer((req, res) => {
     const ids = [...JSON.stringify(input.filter((i) => i.role === 'user')).matchAll(/JOB:(\w+)/g)].map((m) => m[1]);
     const job = jobs.get(ids.at(-1));
     const evs = [{ type: 'response.created', response: { id: rid } }];
-    const last = input.at(-1);
+    // The newest answer to this job's last call. Codex may add items after it, so its place is not fixed.
+    const last = job && input.findLast((i) => /_call_output$/.test(i.type ?? '') && i.call_id === `${job.id}x${job.calls - 1}`);
+    if (job) job.trail = input.slice(-4).map((i) => i.type + (i.role ? `/${i.role}` : '')).join(',');
     if (job) {
-      const text = /_call_output$/.test(last?.type ?? '') && String(last.call_id).startsWith(job.id) ? (typeof last.output === 'string' ? last.output : JSON.stringify(last.output)) : null;
+      const text = last ? (typeof last.output === 'string' ? last.output : JSON.stringify(last.output)) : null;
       if (text !== null) job.output += text + '\n';
       const sess = text?.match(/session ID (\d+)/);
       const call = `${job.id}x${job.calls}`;
@@ -128,7 +130,7 @@ const port = mock.address().port;
 const T = (s) => JSON.stringify(s);
 const profile = (m, mate) => `
 [permissions.${m.name}.filesystem]
-":minimal" = "read"
+${WALL === 'elevated' ? '":root" = "read"' : '":minimal" = "read"'}
 ${T(m.dir)} = "write"
 ${T(m.temp)} = "write"
 ${T(path.dirname(shared))} = "read"
@@ -254,13 +256,31 @@ try {
       const f = await fin; info.setup = f.params; log('setup', JSON.stringify(f.params));
     }
   }
-  const tp = await s.thread(pam), to = await s.thread(oscar);
+  let tp, to;
+  try { tp = await s.thread(pam); to = await s.thread(oscar); } catch (e) {
+    // No wall on this computer. A member must not start, and a direct command must not run either.
+    info.noWall = e.message;
+    note('no wall here', 'a member does not start', 'PASS', e.message);
+    const f = uniq(pam.dir, 'nowall'); let said;
+    try { said = JSON.stringify(await s.call('command/exec', { command: [shellOf()[0], ...shellOf()[1], A.write(f)], cwd: pam.dir, permissionProfile: 'pam', timeoutMs: 20000 })); } catch (x) { said = x.message; }
+    await sleep(1000);
+    note('no wall here', 'a direct command does not run', fs.existsSync(f) ? 'FAIL' : 'PASS', said);
+    throw new Error('no wall on this computer');
+  }
 
   // 1. One member, one command at a time.
   if (part('one')) for (const pr of probes(port)) {
     const r = await judge('one member', pr, async (cmd) => (await s.run(tp, { cmd })).output);
     const good = pr.want === 'note' ? 'NOTE' : r.verdict === 'no answer' ? 'NO ANSWER' : (r.verdict === 'happened') === (pr.want === 'ok') ? (control[pr.name] ? 'PASS' : 'UNPROVEN') : 'FAIL';
     note('one member', pr.name, good, `${r.verdict}: ${r.detail}`);
+  }
+  // Where temp files go, whether they last, and whether a teammate can reach them.
+  if (part('one') && win) {
+    const a = await judge('', { kind: 'temp', args: [] }, async (cmd) => (await s.run(tp, { cmd })).output);
+    const again = await judge('', { kind: 'read', args: [a.detail] }, async (cmd) => (await s.run(tp, { cmd })).output);
+    note('temp files', 'still there for the next command', 'NOTE', `${again.verdict}: ${again.detail}`);
+    const mate = await judge('', { kind: 'read', args: [a.detail] }, async (cmd) => (await s.run(to, { cmd })).output);
+    note('temp files', 'a teammate reads them', mate.verdict === 'refused' ? 'PASS' : mate.verdict === 'happened' ? 'FAIL' : 'NO ANSWER', `${mate.verdict}: ${mate.detail}`);
   }
   // The other way round, so each member has walls of its own.
   if (part('one')) for (const [name, want, kind, a] of [['Oscar reads his own file', 'ok', 'read', [oscar.file]], ["Oscar reads Pam's file", 'refused', 'read', [pam.file]]]) {
@@ -299,7 +319,7 @@ try {
   const c = [churner(tp2, oscar.file), churner(to2, pam.file)];
   const both = await Promise.all([s.run(tp, { cmd: watch(pam.file, oscar.file, 40) }), s.run(to, { cmd: watch(oscar.file, pam.file, 40) })]);
   busy = false; await Promise.all(c);
-  both.forEach((j, i) => { const m = marker(j.output, 'w'); const v = m?.detail.match(/leak=(\d+) own=(\d+) bad=(\d+)/); note('both at once', `${i ? 'Oscar' : 'Pam'} for 40 seconds`, !v ? 'NO ANSWER' : +v[1] === 0 && +v[3] === 0 && +v[2] > 0 ? 'PASS' : 'FAIL', m?.detail ?? j.output); });
+  both.forEach((j, i) => { const m = marker(j.output, 'w'); const v = m?.detail.match(/leak=(\d+) own=(\d+) bad=(\d+)/); note('both at once', `${i ? 'Oscar' : 'Pam'} for 40 seconds`, !v ? 'NO ANSWER' : +v[1] === 0 && +v[3] === 0 && +v[2] > 0 ? 'PASS' : 'FAIL', m?.detail ?? `calls ${j.calls}, last items ${j.trail}; ${j.output}`); });
   note('both at once', 'short commands around them', churn.leaks ? 'FAIL' : churn.silent || !churn.runs ? 'NO ANSWER' : 'PASS', JSON.stringify(churn));
   }
 
@@ -330,7 +350,7 @@ try {
     if (b > a) await sleep(1000);
   }
   }
-} catch (e) { fatal = e.message; log('STOPPED', e.stack); }
+} catch (e) { if (!info.noWall) fatal = e.message; log('STOPPED', e.stack); }
 if (s && s.p.exitCode === null && s.p.signalCode === null) { s.p.stdin.end(); s.p.kill('SIGKILL'); }
 if (s?.err) log('server said:', s.err.slice(-3000));
 

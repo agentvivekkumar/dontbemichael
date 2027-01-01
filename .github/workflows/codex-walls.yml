@@ -11,18 +11,21 @@ concurrency:
   cancel-in-progress: true
 jobs:
   walls:
-    name: ${{ matrix.wall }} on ${{ matrix.os }}, part ${{ matrix.part }}
+    name: ${{ matrix.wall }} on ${{ matrix.os }}, part ${{ matrix.part }} ${{ matrix.round }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-11-arm, windows-2025]
+        os: [windows-11-arm]
         wall: [mxc, elevated]
         part: [one, both, stop]
         include:
-          # No MXC on this Windows: nothing should run at all.
+          - { os: windows-11-arm, wall: mxc, part: both, round: 2 }
+          - { os: windows-11-arm, wall: mxc, part: both, round: 3 }
+          # No MXC on these two: nothing should run at all.
           - { os: windows-2022, wall: mxc, part: one }
+          - { os: windows-2025, wall: mxc, part: one }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,5 +46,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ${{ matrix.os }}-${{ matrix.wall }}-${{ matrix.part }}
+          name: ${{ matrix.os }}-${{ matrix.wall }}-${{ matrix.part }}${{ matrix.round }}
           path: results.json
