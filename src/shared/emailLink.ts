@@ -41,6 +41,8 @@ export interface OriginalEmail {
   inline: Record<string, string>;
   /** Over the size the app parses whole: headers and text only. */
   large: boolean;
+  /** Passed on by an email about someone suspected: nothing in it opens. */
+  suspect?: true;
 }
 
 export type OriginalFailure = 'broken' | 'mailbox' | 'message' | 'auth' | 'blocked' | 'network' | 'unknown';

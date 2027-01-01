@@ -89,7 +89,7 @@ test('words from an area the person can\'t see wait for the owner; those from on
   const held = o.desk.held();
   assert.deepEqual(held.map((h) => [h.fromName, h.toNames[0], h.person, h.because, h.hidden]).sort(), [['Hal', 'Mia', 'Dana', 'area', 'HR'], ['Ivy', 'Mia', 'Dana', 'area', 'Ivy']]);
   assert.equal(held.find((h) => h.fromName === 'Hal').body, 'The designer gets 61,000', 'the owner sees the exact words');
-  assert.ok(o.notes('hal').some((s) => s.startsWith('Waiting for the owner')));
+  assert.ok(o.notes('hal').some((s) => s.startsWith('Waiting for a yes')));
   const told = o.inbox('mia').filter((m) => m.from === 'system');
   assert.equal(told.length, 2);
   assert.ok(!JSON.stringify(told).includes('61,000') && !JSON.stringify(told).includes('Pay'), 'the wait gives nothing away, subject included');

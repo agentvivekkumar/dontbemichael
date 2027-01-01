@@ -1836,8 +1836,11 @@ const areaDesk = new AreaDesk({
   }, 'system').id,
   mailOf: (id) => hive.michaelsMail(id),
   check: (prompt) => areaFit(prompt),
+  work: (id) => { const m = workingMembers().find((x) => x.id === id); return m ? jobReader.of(m) : []; },
+  // Not known just now: as strict as before.
+  decidesAll: (id) => { try { return doorDesk.decidesAll(id); } catch { return false; } },
   log: (e) => { try { hive.appendLog(e); } catch { /* best-effort */ } },
-  changed: () => { try { liveWebContents()?.send('areaHeld:updated'); } catch { /* window gone */ } }
+  changed: () => { doorServer.wake(); try { liveWebContents()?.send('areaHeld:updated'); liveWebContents()?.send('door:updated'); } catch { /* window gone */ } }
 });
 hive.setAreaDesk(areaDesk);
 /** Whether a file is the office's work, never the app's own. */
@@ -1936,7 +1939,7 @@ const doorDesk: DoorDesk = new DoorDesk({
   suspectMail: (p) => {
     const tasks = hive.boardCards() as HiveTask[] | null;
     // The board can't be read just now: the owner's.
-    return !tasks || [p.answers?.messageId, p.replyTo?.messageId, p.forward?.messageId, p.theirLast?.messageId].some((id) => !!id && emailIsSuspect(tasks, id));
+    return !tasks || [p.answers?.messageId, p.replyTo?.messageId, p.forward?.messageId, p.theirLast?.messageId, ...(p.attachFrom ?? []).map((r) => r.messageId)].some((id) => !!id && emailIsSuspect(tasks, id));
   },
   attachment: (id, index) => {
     const p = mailApprovals.get(id);
@@ -1945,6 +1948,13 @@ const doorDesk: DoorDesk = new DoorDesk({
     const r = meta && at ? readOneFile(at, meta.size) : null;
     return meta && r?.ok && createHash('sha256').update(r.bytes).digest('hex') === meta.sha256 ? { name: meta.name, bytes: r.bytes } : null;
   },
+  original: (ref) => mailService.original(ref.mailbox, ref.messageId),
+  originalFile: async (ref, index) => {
+    const got = await mailService.originalAttachment(ref.mailbox, ref.messageId, index);
+    return attachmentKind(got.bytes, got.name) ? got : null;
+  },
+  facts: () => [...areaDesk.facts().map((f) => ({ ...f, kind: 'areaHeld' as const })), ...personDesk.facts().map((f) => ({ ...f, kind: 'personAsk' as const }))],
+  factsFit: (personId, text) => areaDesk.factsFit(personId, text),
   money: async (text) => readMoney(await personReply(moneyPrompt(text, randomBytes(6).toString('hex')))),
   decide: (person, area, kind, id, choice, said) => {
     const words = {
@@ -1962,9 +1972,11 @@ const doorDesk: DoorDesk = new DoorDesk({
     if (kind === 'github') return as('githubHeld:decide', [id, choice, words.note], () => ({ ok: githubHeld.decide(id, choice, words.note) }));
     if (kind === 'calendar') return as('calendarHeld:decide', [id, choice, words.note], () => calendarHeld.decide(id, choice, words.note)).then(r);
     if (kind === 'command' && choice !== 'changes') { const how = choice === 'approve' ? 'allow' : 'deny'; return as('memberAsks:decide', [id, how, words.note], () => ({ ok: memberAsks.decide(id, how, words.note) })); }
+    if (kind === 'areaHeld' && choice !== 'changes') return as('areas:decide', [id, choice === 'approve'], () => areaDesk.decide(id, choice === 'approve', person.name)).then((x) => ({ ok: x.ok }));
+    if (kind === 'personAsk' && choice !== 'changes') { const how = choice === 'approve' ? 'approve' : 'reject'; return as('personAsks:answer', [id, how], () => personDesk.answer(id, how, undefined, person.name)).then((x) => ({ ok: x.ok })); }
     return Promise.resolve({ ok: false });
   },
-  answer: (person, area, card, index, words, picked) => {
+  answer: (person, area, card, index, words, picked, all) => {
     const now = (hive.boardCards() as HiveTask[] | null)?.filter((t) => t?.id === card.id);
     const qa = now?.length === 1 ? now[0].humanQA : undefined;
     const open = qa?.[index];
@@ -1976,7 +1988,7 @@ const doorDesk: DoorDesk = new DoorDesk({
     const god = hive.registry().godId ?? 'god';
     const asked = askAsText(open.q, readAskShape(open as never));
     hive.send({ to: god, act: 'request', requires_reply: true, conversation: cardConversation(card.id), ...personAnswered({
-      person: person.name, area, card: cardText(card.id, 60), title: cardText(card.title), raiser: raiser === god ? 'you' : foundationsNameOf(raiser), q: cardText(asked, 1200), a: words, nonce: randomBytes(6).toString('hex')
+      person: person.name, area, card: cardText(card.id, 60), title: cardText(card.title), raiser: raiser === god ? 'you' : foundationsNameOf(raiser), q: cardText(asked, 1200), a: words, nonce: randomBytes(6).toString('hex'), all
     }) }, 'system');
     decisionBook.record({ by: person.id, name: person.name }, { kind: 'question', did: 'answered', about: card.title ?? card.id, saw: asked, wrote: words });
     try { liveWebContents()?.send('door:updated'); } catch { /* window gone */ }
@@ -8675,7 +8687,7 @@ peopleCall('people:removePerson', (arg) => officePeople.removePerson(String(arg)
 // Messages waiting on Needs you because of who they are for.
 ipcMain.handle('areas:held', (evt): AreaHeld[] => {
   if (!fromAppPage(evt)) return [];
-  try { return areaDesk.ready() ? areaDesk.held() : []; } catch (e) { console.error('[areas] held', e); return []; }
+  try { return areaDesk.ready() ? areaDesk.held().filter((h) => !elsewhere('areaHeld', h.id)) : []; } catch (e) { console.error('[areas] held', e); return []; }
 });
 ipcMain.handle('areas:decide', (evt, id: unknown, send: unknown): AreaHeldResult => {
   if (!fromAppPage(evt) || typeof id !== 'string' || typeof send !== 'boolean') return { ok: false, why: 'missing' };
@@ -8691,7 +8703,7 @@ ipcMain.handle('personAsks:claim', (evt, id: unknown) => {
 });
 ipcMain.handle('personAsks:held', (evt): PersonAskHeld[] => {
   if (!fromAppPage(evt)) return [];
-  try { return personDesk.held(); } catch (e) { console.error('[people] held', e); return []; }
+  try { return personDesk.held().filter((h) => !elsewhere('personAsk', h.id)); } catch (e) { console.error('[people] held', e); return []; }
 });
 ipcMain.handle('personAsks:answer', (evt, id: unknown, what: unknown, own: unknown): PersonAskResult => {
   if (!fromAppPage(evt) || typeof id !== 'string' || !['approve', 'reject', 'always'].includes(what as string)) return { ok: false, why: 'missing' };
@@ -8719,9 +8731,9 @@ ipcMain.handle('personAsks:disallow', (evt, personId: unknown, kind: unknown, re
 });
 // Letting people in from their own computers (main/doorDesk.ts): the owner's side.
 ipcMain.handle('door:state', (evt): DoorState => {
-  const none: DoorState = { doors: [], joining: [], others: [], elsewhere: [] };
+  const none: DoorState = { doors: [], joining: [], others: [], elsewhere: [], late: {}, rule: [] };
   if (!fromAppPage(evt) || !peopleOn()) return none;
-  try { const o = doorDesk.others(); return { doors: doorDesk.doors().map((d) => (relayUrl() ? d : { ...d, outside: null })), joining: doorDesk.joining(), others: o.people, elsewhere: o.hidden.question }; } catch (e) { console.error('[door] state', e); return none; }
+  try { const o = doorDesk.others(); return { doors: doorDesk.doors().map((d) => (relayUrl() ? d : { ...d, outside: null })), joining: doorDesk.joining(), others: o.people, elsewhere: o.hidden.question, late: o.late, rule: doorDesk.rule() }; } catch (e) { console.error('[door] state', e); return none; }
 });
 ipcMain.handle('door:invite', async (evt, personId: unknown): Promise<{ ok: true; code: string } | { ok: false; why: 'network' | CantHost | 'failed' }> => {
   if (!fromAppPage(evt) || !peopleOn() || typeof personId !== 'string') return { ok: false, why: 'failed' };
@@ -8750,6 +8762,11 @@ ipcMain.handle('door:signOut', (evt, personId: unknown): { ok: boolean } => {
 ipcMain.handle('door:outside', (evt, personId: unknown, on: unknown): { ok: boolean } => {
   if (!fromAppPage(evt) || !peopleOn() || typeof personId !== 'string' || typeof on !== 'boolean' || (on && !relayUrl())) return { ok: false };
   try { return { ok: doorDesk.setOutside(personId, on) }; } catch (e) { console.error('[door] outside', e); return { ok: false }; }
+});
+/** The one card that says each of these people now decides everything in their departments. */
+ipcMain.handle('door:rule', (evt, ids: unknown): { ok: boolean } => {
+  if (!fromAppPage(evt) || !peopleOn() || !Array.isArray(ids)) return { ok: false };
+  try { doorDesk.acceptRule(ids.filter((x): x is string => typeof x === 'string')); return { ok: true }; } catch (e) { console.error('[door] rule', e); return { ok: false }; }
 });
 ipcMain.handle('door:show', (evt, personId: unknown, on: unknown): void => { if (fromAppPage(evt) && typeof personId === 'string') doorDesk.show(personId, on === true); });
 ipcMain.handle('door:conversation', (evt, personId: unknown): PersonTurn[] => {

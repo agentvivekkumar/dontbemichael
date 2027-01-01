@@ -234,7 +234,7 @@ export class DoorServer {
         try {
           st.respond({ ':status': 200 });
           const m = await within(readHead(st, ASK_MAX), STRANGER_MS);
-          if (m.do === 'watch' && m.v === DOOR_VERSION) { await this.watch(line, st, (w) => { wake = w; }); return; }
+          if (m.do === 'watch' && m.v === DOOR_VERSION) { await this.watch(line, st, (w) => { wake = w; }, m.can); return; }
           // One copy at a time: it is held here until they have taken it.
           const copy = line.personId && (m.do === 'download' || m.do === 'attachment') ? line.personId : null;
           if (copy && this.sending.has(copy)) { await writeHead(st, { ok: false, why: 'busy' }); st.end(); return; }
@@ -267,12 +267,13 @@ export class DoorServer {
   }
 
   /** Sends each part of what they see when it changed, for as long as they are here. */
-  private async watch(line: Line, send: Duplex, onWake: (w: () => void) => void): Promise<void> {
+  private async watch(line: Line, send: Duplex, onWake: (w: () => void) => void, can?: unknown): Promise<void> {
     if (!line.personId) { await writeHead(send, { ok: false, why: 'unknown' }); send.end(); return; }
     // Their app came back: the line it had is gone. Not before it asks, so a
     // connection it gave up on never ends the one it uses.
     for (const l of [...this.lines]) if (l !== line && l.personId === line.personId) this.hangUp(l);
     line.watching = send;
+    this.deps.desk.appCan(line.personId, can);
     const sent = new Map<OfficePart, string>();
     let last = 0;
     let room: string | null | undefined;

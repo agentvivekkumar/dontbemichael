@@ -76,7 +76,7 @@ interface AskRow {
   because?: AskBecause;
   draft?: string | null;
   /** What the draft used that they can't see: what Always allow opens. */
-  hidden?: Array<{ kind: 'file' | 'card'; ref: string; name: string; area: string | null }>;
+  hidden?: Array<{ kind: 'file' | 'card'; ref: string; name: string; area: string | null; areaId?: string }>;
   /** How it ended, when that matters to the next message. */
   ended?: 'no' | 'rejected';
   canAskOwner?: boolean;
@@ -87,7 +87,7 @@ interface AskRow {
 }
 
 type Card = Record<string, unknown> & { id: string; title?: string; status?: string; assignee?: string; result?: string; closedBy?: string };
-interface Ref extends Source { kind: 'file' | 'card' | 'doc'; ref: string; seen: boolean; area: string | null }
+interface Ref extends Source { kind: 'file' | 'card' | 'doc'; ref: string; seen: boolean; area: string | null; areaId?: string }
 
 export interface PersonDeskDeps {
   home: () => string | null;
@@ -203,7 +203,7 @@ export class PersonDesk {
     }
     this.deps.personAsked(id, personId, words);
     if (last?.ended === 'rejected' && now - last.since < REJECTED_FOR_MS) {
-      this.add({ ...row, state: 'closed', ended: 'rejected', replies: [{ at: now, text: personWords.rejected }] });
+      this.add({ ...row, state: 'closed', ended: 'rejected', replies: [{ at: now, text: last.replies[last.replies.length - 1]?.text ?? personWords.rejected }] });
       this.deps.changed?.();
     } else {
       this.add(row);
@@ -342,13 +342,26 @@ export class PersonDesk {
     }).sort((a, b) => b.at - a.at);
   }
 
-  /** The owner's answer. What a yes sends is the reply the card showed, or the
+  /** Answers that wait because they use one department's facts, with that
+   *  area: its own person decides them (main/doorDesk.ts). Without a written
+   *  answer, with files, or with work in it, it is the owner's. */
+  facts(): Array<{ areaId: string; agent: string; item: PersonAskHeld; text: string }> {
+    const rows = new Map(this.rows().map((r) => [r.id, r]));
+    return this.held().flatMap((h) => {
+      const r = rows.get(h.id);
+      const at = new Set(r?.hidden?.map((x) => x.areaId));
+      const areaId = at.size === 1 ? [...at][0] : undefined;
+      return r?.draft && !r.decision?.agent && !r.files?.length && areaId ? [{ areaId, agent: '', item: { ...h, advice: null }, text: `${h.question}\n\n${r.draft}` }] : [];
+    });
+  }
+
+  /** The answer, the owner's unless `by` names the department's person. What a yes sends is the reply the card showed, or the
    *  one the owner wrote when there was none. */
-  answer(id: string, what: PersonAskAnswer, own?: string): PersonAskResult {
+  answer(id: string, what: PersonAskAnswer, own?: string, by?: string): PersonAskResult {
     const r = this.row(id);
     if (!r || r.state !== 'owner') return { ok: false, why: 'missing' };
     const agent = personMayGiveWork(this.deps.org(), r.personId) ? r.decision?.agent : undefined;
-    if (what === 'reject') this.set(id, { state: 'closed', ended: 'rejected' }, personWords.rejected);
+    if (what === 'reject') this.set(id, { state: 'closed', ended: 'rejected' }, by ? personWords.rejectedBy(by) : personWords.rejected);
     else if (what === 'approve' && agent && !own?.trim()) {
       if (!this.canWork(agent)) return { ok: false, why: 'gone' };
       this.set(id, { state: 'working', given: false }, personWords.working(this.nameOf(agent)));
@@ -364,7 +377,7 @@ export class PersonDesk {
       this.set(id, { state: 'closed' }, reply);
     }
     // What Michael would have done beside what the owner did: his mistakes are counted.
-    this.deps.log({ kind: 'person-owner-answered', id, because: r.because, choice: r.decision?.choice ?? null, owner: what });
+    this.deps.log({ kind: 'person-owner-answered', id, because: r.because, choice: r.decision?.choice ?? null, owner: what, ...(by ? { by: 'person' } : {}) });
     return { ok: true };
   }
 
@@ -380,6 +393,7 @@ export class PersonDesk {
     const always = this.allowed(person.id);
     const agents = this.deps.agents();
     const seenAgents = new Set(agentsSeenBy(org, person.id));
+    const idOf = (agentId?: string): { areaId?: string } => { const a = org.areas.find((x) => !!agentId && x.members.includes(agentId)); return a ? { areaId: a.id } : {}; };
     const areaOf = (agentId?: string): string | null => org.areas.find((a) => !!agentId && a.members.includes(agentId))?.name ?? (agentId ? agents.find((a) => a.id === agentId)?.name ?? null : null);
     const out: Ref[] = [];
     const board = this.deps.boardOf(person.id) as Card[];
@@ -390,7 +404,7 @@ export class PersonDesk {
       // Their own copy: a word added since its check is not in it yet.
       const copy = board.find((c) => c?.id === ref);
       const seen = !!copy || always.some((a) => a.kind === 'card' && a.ref === ref);
-      out.push({ kind: 'card', ref, seen, area: areaOf(card.assignee), name: card.title || ref, text: JSON.stringify({ ...(copy ?? card), assignee: card.assignee && this.nameOf(card.assignee) }, null, 1) });
+      out.push({ kind: 'card', ref, seen, area: areaOf(card.assignee), ...idOf(card.assignee), name: card.title || ref, text: JSON.stringify({ ...(copy ?? card), assignee: card.assignee && this.nameOf(card.assignee) }, null, 1) });
     }
     const base = agents.find((a) => a.id === this.deps.godId())?.cwd ?? '/';
     const folders = agents.filter((a) => a.cwd && a.id !== this.deps.godId()).map((a) => ({ id: a.id, dir: real(a.cwd!) }));
@@ -399,7 +413,8 @@ export class PersonDesk {
       try { if (!lstatSync(path).isFile() || !this.deps.isWork(path)) continue; } catch { continue; }
       const inside = closestFolders(folders, (dir) => within(dir, path));
       const seen = inside.some((x) => seenAgents.has(x.id)) || always.some((a) => a.kind === 'file' && a.ref === path);
-      out.push({ kind: 'file', ref: path, seen, area: areaOf(inside[0]?.id), name: basename(path), text: '' });
+      const where = new Set(inside.map((x) => idOf(x.id).areaId));
+      out.push({ kind: 'file', ref: path, seen, area: areaOf(inside[0]?.id), ...(where.size === 1 ? idOf(inside[0].id) : {}), name: basename(path), text: '' });
     }
     for (const ref of d.docs) {
       const doc = this.deps.knowledge(ref);
@@ -473,7 +488,7 @@ export class PersonDesk {
     }
     const reply = parseReply(said);
     if (r.because) {
-      const hidden = refs.filter((x) => !x.seen).map(({ kind, ref, name, area }) => ({ kind: kind as 'file' | 'card', ref, name, area }));
+      const hidden = refs.filter((x) => !x.seen).map(({ kind, ref, name, area, areaId }) => ({ kind: kind as 'file' | 'card', ref, name, area, ...(areaId ? { areaId } : {}) }));
       this.set(r.id, { state: 'owner', draft: reply, hidden });
     } else if (reply) this.set(r.id, { state: 'closed' }, reply);
     else this.set(r.id, { state: 'closed', ended: 'no', canAskOwner: true }, personWords.notFound);
