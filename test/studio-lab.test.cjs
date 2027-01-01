@@ -8,6 +8,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
@@ -184,4 +185,49 @@ test('the /whatsapp social card comes from the real whatsapp reference screen, 1
     assert.equal(png.readUInt32BE(16), w, `${f} width`);
     assert.equal(png.readUInt32BE(20), h, `${f} height`);
   }
+});
+
+test('#who shows an employee\'s office, or the owner\'s once others run parts of it (website home, 2026-12-31)', async () => {
+  // Value: protects=an employee's picture never shows an agent, a question, a mailbox or a channel the app would not give them; fails_when=#who keeps too much, or changes the owner's office; why_new=the website shows these offices; seam=mock.ts bundled and run with a fake window; no_claim=what the browser draws
+  const vm = require('node:vm');
+  const { build } = require('esbuild');
+  const root = path.resolve(__dirname, '..');
+  const out = await build({
+    entryPoints: [path.join(root, 'tools/studio-lab/mock.ts')], bundle: true, write: false, format: 'cjs', target: 'node20',
+    alias: { '@': path.join(root, 'src/renderer/src'), '@shared': path.join(root, 'src/shared'), '@brandkit': path.join(root, 'branding') }
+  });
+  const office = async (hash) => {
+    const window = {};
+    const module = { exports: {} };
+    const localStorage = { getItem: () => null, setItem: () => {} };
+    vm.runInNewContext(out.outputFiles[0].text, { window, module, exports: module.exports, location: { hash, search: '' }, localStorage, URLSearchParams, Date, console, setTimeout });
+    const tasks = (await window.cth.hiveTasks()).tasks;
+    return {
+      staff: !!window.staff,
+      ids: module.exports.roster().map((a) => a.id).sort().join(),
+      asks: tasks.filter((t) => t.humanQA).map((t) => t.assignee).sort().join(),
+      tasks: Array.from(tasks, (t) => t.assignee), // a list of this context's, so equal lists compare equal
+      config: Object.keys(module.exports.officeConfig).length
+    };
+  };
+  const plain = await office('');
+  assert.equal(plain.staff, false);
+  assert.ok(plain.config > 0 && plain.ids.includes('kelly') && /dwight.*oscar/.test(plain.asks), JSON.stringify(plain));
+  assert.deepEqual(await office('#who=nobody'), plain, 'an unknown name is the owner\'s office');
+  assert.deepEqual(await office('#dark'), plain);
+
+  const shared = await office('#who=shared');
+  assert.equal(shared.staff, false);
+  assert.equal(shared.ids, plain.ids, 'the owner still sees everyone');
+  assert.doesNotMatch(shared.asks, /oscar|ryan/, 'their questions wait for Sam and Priya');
+
+  const priya = await office('#who=priya');
+  assert.deepEqual([priya.staff, priya.ids, priya.config], [true, 'dwight,god,ryan', 0]);
+  assert.doesNotMatch(priya.asks, /dwight|god/, 'no question on an agent Priya can only view');
+  assert.ok(priya.tasks.every((a) => priya.ids.split(',').includes(a)));
+  const sam = await office('#who=sam&dark');
+  assert.deepEqual([sam.staff, sam.ids, sam.config], [true, 'god,oscar', 0]);
+
+  const lab = fs.readFileSync(path.join(root, 'tools/studio-lab/lab.tsx'), 'utf8');
+  assert.match(lab, /window\.parent !== window\) \{ const seen = .*postMessage\('dbm-lab-ready', '\*'\) : setTimeout\(seen, 50\)/, 'says it is drawn, by a timer that also runs below the fold');
 });

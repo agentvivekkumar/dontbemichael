@@ -51,12 +51,17 @@ two files from one folder, the fit page as that folder's `index.html`.
   events in random order every 2.6 s, never the same one twice running.
 - URL options for scripted shots:
   - `#dark`: dark theme
+  - `#who=priya` or `#who=sam`: the office as that employee sees it (Priya runs Marketing and can view Sales, Sam runs
+    Finance). `#who=shared`: the owner's office once those two run their parts, so what Oscar and Ryan ask waits for them
+    and not for you. After `#`, so a page showing several views loads the file once. With another: `#who=sam&dark`
   - `?hour=22`: time of day (8 morning, 12 day, 17 evening, 22 night)
   - `?play=Closing time, lights out`: fire one button after load, by its label
   - `?autoplay`: start autoplay on load
   - `?clean`: start with the controls hidden
 
 For example: `studio-lab.html?hour=22&clean&autoplay#dark`.
+
+Inside another page (the website's home), the lab posts `dbm-lab-ready` to the page around it once the office is drawn.
 
 ## Reference screens
 
