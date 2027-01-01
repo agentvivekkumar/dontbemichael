@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; };
-const CODEX = arg('codex'), WALL = arg('wall', 'mxc'), OUT = arg('out', 'results.json'), PART = arg('part', 'all');
+const CODEX = arg('codex'), WALL = arg('wall', 'mxc'), OUT = arg('out', 'results.json'), PART = arg('part', 'all').split('-')[0]; // both-2 is a repeat of both
 const part = (x) => PART === 'all' || PART === x;
 const win = process.platform === 'win32';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

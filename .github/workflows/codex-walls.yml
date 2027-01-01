@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   walls:
-    name: ${{ matrix.wall }} on ${{ matrix.os }}, part ${{ matrix.part }} ${{ matrix.round }}
+    name: ${{ matrix.wall }} on ${{ matrix.os }}, part ${{ matrix.part }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
@@ -19,10 +19,8 @@ jobs:
       matrix:
         os: [windows-11-arm]
         wall: [mxc, elevated]
-        part: [one, both, stop]
+        part: [one, both, both-2, both-3, stop]
         include:
-          - { os: windows-11-arm, wall: mxc, part: both, round: 2 }
-          - { os: windows-11-arm, wall: mxc, part: both, round: 3 }
           # No MXC on these two: nothing should run at all.
           - { os: windows-2022, wall: mxc, part: one }
           - { os: windows-2025, wall: mxc, part: one }
@@ -46,5 +44,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ${{ matrix.os }}-${{ matrix.wall }}-${{ matrix.part }}${{ matrix.round }}
+          name: ${{ matrix.os }}-${{ matrix.wall }}-${{ matrix.part }}
           path: results.json
