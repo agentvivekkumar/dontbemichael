@@ -45,6 +45,9 @@ Unchanged from `UpdatesSection`: idle, checking, available, downloading, downloa
 available-manual, error, not-available; the busy button disables; manual download stays beside
 the main button whenever a newer version is known.
 
+Since 0.7.9 the card also holds the switch "Install updates when the office closes" under the status, on Macs
+([plan](update-on-close.md)).
+
 ## NOT in scope
 
 - Changing update behavior, the 6 hour check, or the toolbar update chip.

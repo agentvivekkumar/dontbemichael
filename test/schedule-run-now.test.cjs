@@ -139,7 +139,7 @@ test('the preload bridge exposes runMissionNow on the missions:runNow channel', 
 test('the row offers Run now on jobs only, and only once its edits are saved', () => {
   // Value: protects=Run now never sends the old text while the owner's edit sits unsaved, and never shows on the heartbeat; fails_when=the guard or the disabled state is dropped
   const row = src('src/renderer/src/components/triggers/ScheduleList.tsx');
-  assert.match(row, /const canRunNow = !heartbeat && \(mission\.kind \?\? 'dispatch'\) === 'dispatch';/);
+  assert.match(row, /const canRunNow = kpis \|\| !heartbeat && \(mission\.kind \?\? 'dispatch'\) === 'dispatch';/);
   assert.match(row, /disabled=\{busy \|\| runState === 'sending' \|\| dirty\}/);
   assert.match(row, /window\.cth\.runMissionNow\(mission\.id\)/);
 });

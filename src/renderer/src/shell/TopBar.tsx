@@ -72,7 +72,7 @@ export function TopBar({ onOpenSettings }: { onOpenSettings: () => void }) {
         </span>
         <DictionaryLookup />
         </>}
-        {EMPLOYEE && <ReportProblemButton />}
+        {EMPLOYEE && <span className="cth-titlebar-nodrag" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><UpdateBadge /><ReportProblemButton /></span>}
         <IconButton label={theme === 'dark' ? t('shell.themeLight') : t('shell.themeDark')} onClick={toggleTheme}>
           {theme === 'dark' ? <SunGlyph /> : <MoonGlyph />}
         </IconButton>
@@ -158,6 +158,7 @@ export function ViewTabs() {
       {tab('tasks', t('floorView.tasks'))}
       {tab('pulse', t('floorView.pulse'))}
       {SHOW_WHO_TALKS && !EMPLOYEE && tab('graph', t('floorView.graph'))}
+      {tab('kpis', t('floorView.kpis'))}
       {/* Files opened from a reply or a card (docs/designs/open-file-tab.md):
           after a hairline, each a select button and a close button side by
           side. They shrink to fit (DD2); the fixed tabs and Needs you never move. */}

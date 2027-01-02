@@ -6,6 +6,7 @@
  * this computer.
  */
 import { BrowserWindow, app, dialog, ipcMain, powerMonitor, safeStorage, shell } from 'electron';
+import type { WebContents } from 'electron';
 import { randomBytes } from 'node:crypto';
 import { readFileSync, rmSync } from 'node:fs';
 import { hostname } from 'node:os';
@@ -14,6 +15,7 @@ import { frameNavigationAllowed } from '../shared/emailFrame';
 import { ASK_BYTES_MAX, type StaffAnswer } from '../shared/officeDoor';
 import { writeFileAtomic } from './atomicFile';
 import { saveFromElsewhere, wouldRun } from './fromElsewhere';
+import { restartApp } from './restart';
 import { StaffLink, type StaffOffice } from './staffLink';
 
 interface Saved extends StaffOffice { key?: string }
@@ -29,11 +31,13 @@ export const isStaffComputer = (): boolean => !!read();
 
 /** What the page may ask of the office; anything else stops here, and the
  *  office checks every one of them again. */
-const ASKS: readonly string[] = ['ask', 'askOwner', 'decide', 'answer', 'files', 'file', 'find', 'agent', 'messages', 'pulse'];
-const GETS: readonly string[] = ['download', 'attachment'];
+const ASKS: readonly string[] = ['ask', 'askOwner', 'decide', 'answer', 'files', 'file', 'find', 'agent', 'messages', 'pulse', 'kpis', 'kpiHide', 'kpiUpdate', 'passedOn'];
+const GETS: readonly string[] = ['download', 'attachment', 'passedOnFile'];
 
 let win: BrowserWindow | null = null;
 let wired = false;
+/** Their window, for what the updater has to say. */
+export const staffContents = (): WebContents | null => (win && !win.isDestroyed() ? win.webContents : null);
 
 export function openStaffApp(o: { title: string; preload: string; page: { url?: string; file: string }; relay: string | null }): void {
   if (win && !win.isDestroyed()) { win.show(); win.focus(); return; }
@@ -84,7 +88,7 @@ export function openStaffApp(o: { title: string; preload: string; page: { url?: 
     ipcMain.handle('staff:again', (evt) => { if (mine(evt)) link.again(); });
     ipcMain.handle('staff:leave', async (evt) => { if (mine(evt)) await link.leave(); });
     // Joining was not what they came for: back to setting up an office here.
-    ipcMain.handle('staff:own', async (evt) => { if (!mine(evt) || read()?.joined) return; await link.leave(); app.relaunch(); app.quit(); });
+    ipcMain.handle('staff:own', async (evt) => { if (!mine(evt) || read()?.joined) return; await link.leave(); restartApp(app); });
     ipcMain.handle('staff:ask', async (evt, act: unknown, args: unknown, bytes: unknown): Promise<StaffAnswer> => {
       if (!mine(evt) || typeof act !== 'string' || !ASKS.includes(act)) return { ok: false, why: 'no' };
       const files = act === 'ask' && bytes instanceof Uint8Array && bytes.length ? Buffer.from(bytes) : undefined;

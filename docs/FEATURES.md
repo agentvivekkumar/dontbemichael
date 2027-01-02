@@ -1,6 +1,6 @@
 # Don't Be Michael: features and changes
 
-Everything the app does today, and every release that got it here (0.0.1 to 0.7.8). Part 1 is
+Everything the app does today, and every release that got it here (0.0.1 to 0.7.9). Part 1 is
 written to be lifted onto the GitHub page and the website as it is; Part 2 is the full list, release
 by release.
 
@@ -185,6 +185,9 @@ moving, and brings you only the decisions that need you.
 - The same new email to several people, such as an intro to each lead, comes as one card. You
   edit the text once, take off anyone it should not go to, preview it for any one person, and
   approve it once. Each person then gets their own email with their name and their own line.
+  Attached files go with it. The app refuses a second separate email with the same text and has the
+  team member put everyone on one card, and a new card takes the place of the older ones for the
+  same email, so nothing is left to decline.
 - Don't send asks why, and the answer is optional. A reason reaches the team member with the email
   it drafted, and it acts on it like any message from you, such as dropping a follow up it planned
   for someone who turned out not to be a fit.
@@ -449,10 +452,15 @@ moving, and brings you only the decisions that need you.
   may not see is not there at all.
 - Still one office, one team and one Michael, on your computer. It checks every request, and it has to
   be on with the app open.
-- Cards from the agents a person runs wait for them, and you see one line that says how many. Money,
-  anything suspicious, hiring and commands outside an agent's limits stay yours. Decisions lists who
-  decided what.
-- What passes between two people's areas is checked first, and what one may not share waits for you.
+- Cards from the agents a person runs wait for them, and you see one line that says how many. They
+  decide everything in their department, money and suspicious requests included. Payments and changed
+  bank details go to whoever runs the agent that handles payments. A card nobody answers for two days
+  shows on your list too, and the first answer counts.
+- Hiring, who has access, company rules and answers, standing approvals and commands outside an
+  agent's limits stay yours. A rule you wrote, such as "nothing over $500 without me", comes first.
+  Decisions lists who decided what.
+- What passes between two people's areas is checked first. What one may not share waits for the
+  person whose facts they are, or for you when it holds several areas' facts.
 - They connect on the office's own network. From outside only if you allow that person, through a
   relay that passes on encrypted data it can't read. Sign out ends their access at once.
 - The office needs a Mac, or a Linux computer with bubblewrap and socat; people can join from Windows
@@ -498,6 +506,41 @@ moving, and brings you only the decisions that need you.
   and turn on Compare to see each figure next to the same days of the day, week or month
   before. It fills in the weeks before it started from what the office already keeps, so it
   never starts at zero.
+- KPIs shows how the business is doing, by department, on its own tab beside Pulse
+  ([plan](designs/role-kpis.md)). Pick a department, then one agent when it has several, and see the work they handle: sales quarter by
+  quarter, who is late to reorder, quotes waiting, who owes you, bills and renewals by their date, open
+  requests, unhappy customers, emails that wait for an answer, meetings ahead, stock, problems and
+  more. Every KPI is on its department's page. The first page is the whole company on one screen: a row for each
+  department with its main number, its bars in color and what is open now. Click a row to open the department. Pick this week, month, quarter or year, or the last one.
+  - The bars are what you picked: This quarter shows Q1 to Q4, This month its weeks, This year its months and
+    This week the last 8 weeks. Members read a connected system's totals by the month, and by the week for this month
+    and the last one. When a period has just begun, a KPI says "Nothing yet" beside the bars before it.
+  - Last week, Last month, Last quarter and Last year show the whole finished period, its days and how the one before it
+    went. What is about today, such as open quotes and late bills, stands under "Now", as the app doesn't keep how it stood then.
+    A connected system's total that was read before the period was over says so ("Read on Dec 26") until it is read again.
+  - Compare, a switch beside the period, puts each KPI beside the period before it: two bars side by side, both
+    numbers and the difference in words ("8 more, 28%"). Only the same days count, so January 1 to 10 stands beside December 1 to
+    10. It works for all eight periods, every department and the whole company, and is off until you turn it on.
+    While a period goes on, its bars stand beside all of the one before, with a dotted bar for each part still to come, so a new
+    month or quarter has its chart from the first day. Dotted bars have no figure, as they are not a forecast.
+    A connected system's totals compare by finished months, as they can't be cut in the middle. Where the
+    records don't go back far enough it says since when they do, never zero. What is open today stays under "Now".
+  - What shows depends on the work a member really does (Sales and Marketing in one member shows
+    both), your business and the facts your office has. No CRM, email or target is needed: tell
+    Michael "Lee paid 1,200" and it counts. A number your office thinks of itself, such as cakes
+    ordered, shows too.
+  - Members send the app small dated facts and the app does every sum. A connected system's rows are
+    never copied, only what they add up to. The last line says where the numbers came from.
+  - Big numbers and charts in each kind of work's own color, a tip when your own facts point to
+    something you can do, and what the team learned. A chart that adds nothing is left out. Hide any
+    KPI. An office with less than three months to show gets its growth week by week, new customers
+    included. It only shows: no cards, no alerts, and nobody asks you for a missing number.
+  - While a member's earlier work is not in yet, a small label at the top says so ("Still collecting from Ryan"). Members are asked one after another,
+    the one whose page is open first.
+  - The app keeps it up to date once a week ("Update the KPIs" in Schedules, on by default), and
+    each member decides once, from its own job, what is worth following, then sends what it already
+    has. New hires do the same, and so does anyone whose work changes. A member's page says what it
+    follows but has nothing for yet.
 - Pulse says how long the office ran in the period and how much of that you were away. Time the
   computer slept or the office was stopped (plan limit, no credit, sign in failed) doesn't count.
 - Costs are worked out at each Claude model's own list price: each Opus, Sonnet and Haiku has its
@@ -581,7 +624,8 @@ moving, and brings you only the decisions that need you.
   you typed it, once a week while the office runs, kept in our PostHog account and never sold.
   The business may be listed by name, place, website and logo on dontbemichael.com. Every office is counted; the info icon by Business name in setup and Settings says so.
   In the EU, the UK, Norway, Iceland and Liechtenstein, a new office is asked first: an empty box under the
-  country, and the same box in Settings to stop later. Without a tick we only count that one more office in
+  country, and the same box in Settings to stop later. One tick covers all of it, the listing on our site and
+  a testimonial the owner gives us included. Without a tick we only count that one more office in
   Europe is running, never which one. The box never affects failure reports.
   The owner's name and public email come with it, only to contact them about the app.
   Email hello@dontbemichael.com to be removed.
@@ -603,6 +647,24 @@ moving, and brings you only the decisions that need you.
   as a picture, and a part you select pastes as clean as the whole, in light or dark mode.
 
 ## Part 2: Every change, release by release
+
+### 0.7.9 (2027-01-01)
+
+- KPIs, a new tab beside Pulse: how the business is doing, by department and agent, with nothing to set up. The
+  whole company is on one screen. Pick this week, month, quarter or year, or the last one, and switch on Compare to see it beside the one before. Members send the app small dated facts, the app does every sum, and "Update
+  the KPIs" in Schedules checks them once a week. A lesson and a tip come from the office's own facts.
+- An employee sees the KPIs of the areas they run or can view. Both apps need 0.7.9 for it.
+- On a Mac an update installs when the office closes, after everyone has saved, and the card for every
+  version is gone. Windows and Linux keep the one click, with a card once a week at most. Restart to
+  update never starts the installer before the team has saved, and the employee's app looks for updates.
+- A department with its own person decides for itself, money and suspicious requests included. An office that
+  already has people is asked once. After two days without an answer, the owner sees the card too.
+- The person who runs a department reads the emails a card passes on, and the warnings, before they decide.
+- A member with several jobs is asked the company foundations questions of each.
+- More small talk by paper plane: Gabe is teased as the skeleton and the mantis, and Nick and Sadiq have more lines.
+  Michael joins the chats from the glass office while free.
+- The box for new offices in the EU, the UK, Norway, Iceland and Liechtenstein says in one line that we may
+  use the details and show the business on our site, so nobody is asked a second time.
 
 ### 0.7.8 (2026-12-31)
 
@@ -1293,7 +1355,13 @@ moving, and brings you only the decisions that need you.
   text.
 - A new version of the app arrives as a card from Michael on Ask me, with Later and Restart to
   update (or Download, for an install that can't update itself), in place of the popup in the
-  corner of the office. Later puts it off for that version until the app starts again.
+  corner of the office. Since 0.7.9 that card is rare, see the next item.
+- Updates install when the office closes, on a Mac: a new version downloads in the background and
+  goes in once everyone has saved. The top bar keeps one click to restart and have it sooner, and
+  offers "what's new" once after an update. The card comes only when an update has waited a week or
+  didn't install, and once a week at most on Windows and Linux, where you still click. "Install
+  updates when the office closes" in Settings, General turns it off. The app of someone who works
+  in your office updates the same way.
 - A case study prepared in the background says it is ready as a card from Michael on Ask me, with
   View and Later, and stays until you open it or choose Later. Before, a popup in the corner left
   after 15 seconds.

@@ -8,6 +8,32 @@ Don't Be Michael keeps its own version line, starting at 0.0.1.
 
 ## [Unreleased]
 
+## [0.7.9] (2027-01-01)
+
+### Added
+- **KPIs, a new tab that shows how the business is doing.** Pick a department, or one agent in it, and see the work they handle: sales, who owes you, quotes waiting, unhappy customers, emails that wait for an answer, published posts, mistakes found and fixed, stock and more. The first page is the whole company on one screen: a row for each department with its main number, its bars in color and what is open now. The bars are what you picked, so This quarter shows Q1 to Q4 and This month its weeks, and a new period says "Nothing yet" beside the ones before it. Last week, Last month, Last quarter and Last year show a finished period whole, with what is open today apart under "Now". Switch on Compare to see each KPI beside the period before it, the same days on both sides, with the difference in words. Dotted bars show the days still to come. There is nothing to set up, and no CRM, email or target is needed: tell Michael "Lee paid 1,200" and it counts.
+- **Each team member decides what is worth following in its job,** sends the app small dated facts, and checks them once a week ("Update the KPIs" in Schedules, on by default). When its earlier work is in, and then once a week, it may add one lesson and one tip that rest on your own facts, or none. The app does every sum. The tab only shows: no cards, no alerts, and nobody asks you for a missing number.
+- **The people you work with see the KPIs of their own areas,** the ones they run and the ones they can view, money included. Both their app and the office's app need 0.7.9 for it; with 0.7.8 on one side, everything else keeps working.
+- **More small talk on the floor.** Gabe, the Contracts & Compliance member, gets teased as the skeleton and the mantis, and Nick and Sadiq have more to say too. Michael joins the paper plane chats from the glass office, so "that's what she said" is back.
+
+### Changed
+- **On a Mac, updates install when you close the office.** A new version downloads in the background and goes in once everyone has saved, so the next start is the new version and there is nothing to click. To have it sooner, click the version in the top bar. To keep clicking yourself, turn off "Install updates when the office closes" in Settings, General.
+- **No more update card for every version.** Where closing installs it, the card comes only when an update has waited a week or didn't install. On Windows and Linux, where you still click, it comes once a week at most. After an update the top bar offers "what's new" until you open it.
+- **The people you work with get updates too.** Their app never looked for a new version. Now it does, the same way as yours.
+- **A department with its own person decides for itself, money included.** Until now every card about money, and every one that looked suspicious, came to you, even when someone else runs Finance. Now it goes to the person who runs that department: invoices, refunds, spending, scam warnings, emails that hold a password or pass on another email, GitHub warnings, and whether their department's facts go to another. A question about a payment or changed bank details goes to whoever runs the agent that handles payments. One person's yes is enough, and Decisions lists it with their name.
+- **What stays with you:** hiring, who has access, company rules and answers, standing approvals, and commands outside an agent's own limits. A rule you wrote, such as "nothing over $500 without me", comes first. An office with only an owner works as before.
+- **If people already joined your office, you're asked once** on Needs you, and nothing changes for them until you press OK. Their app needs 0.7.9 to decide on emails that pass on another email and on their department's facts; until then those come to you.
+- **An email card warns when an attached file may hold a password, card number or ID,** or can't be read to know.
+- **A card nobody answers for two days shows on your list too,** with who it waits for. The first answer counts.
+- **Several jobs in one team member count as several.** The app reads the whole job, so "Sales and Marketing" is asked the company foundations questions of both, not only of Sales.
+- **The box for new offices in Europe is shorter and covers everything.** One tick lets us use your business details and show your business, and any testimonial you give us, on our website. We never sell them, and you can stop in Settings. If you ticked it before, we still ask you before we list you.
+
+### Fixed
+- **Restart to update waits until everyone has saved.** On Windows the installer could start, and end the app, while the team was still saving. After a cancelled restart, pressing it again could hang.
+- **The same email to many people is one approval, also with a picture or file attached.** A New Year greeting could fill Needs you with one card per customer. The app now refuses a second card with the same text and has the team member put everyone on one, and a corrected card takes the place of the older one instead of leaving it for you to decline. An older card that says something else, or has another file, stays unless the team member says the new one replaces it.
+- **On Windows, Reset & start over removes the office's history too.** The app could not delete files marked read only there, so old messages and notes stayed in the office folder.
+- **Ask for changes and Don't send open their text box again** on email and WhatsApp cards. In 0.7.7 and 0.7.8 the box was there but hidden, so there was no way to say what should change.
+
 ## [0.7.8] (2026-12-31)
 
 ### Added

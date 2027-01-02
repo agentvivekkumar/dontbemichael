@@ -71,7 +71,7 @@ test('the case study card does not count while its screen is open', () => {
 test('the card is on Ask me from Michael, and no toast says it any more', () => {
   // Value: protects=the card sits on the board under Michael's name with View and Later, and the 15 second toast is gone; fails_when=the card is unmounted, loses Michael's chip, or a toast comes back; why_new=new behavior; seam=source pin; no_claim=the look (live check in the dev app)
   const ask = read('src/renderer/src/components/AskMeTab.tsx');
-  assert.match(ask, /<UpdateCard update=\{update\} later=\{updateLater\} \/>\s*<CaseStudyCard waiting=\{caseStudyWaiting\} \/>/);
+  assert.match(ask, /<UpdateCard update=\{update\} due=\{updateDue\} \/>\s*<CaseStudyCard waiting=\{caseStudyWaiting\} \/>/);
   assert.match(ask, /const boardEmpty = !engineCard && !updateWaiting && !caseShown &&/);
   assert.match(ask, /const showAllClear = !firstLook && boardEmpty && !onBreak/);
   const card = read('src/renderer/src/components/pulse/CaseStudyCard.tsx');

@@ -63,10 +63,18 @@ export function asksToShare(country: string | undefined, typing = false): boolea
 }
 
 /** The profile with the box ticked or not. The owner's name and email go with
- *  the rest, so the older contact card never asks an office that answered. */
+ *  the rest, so the older contact card never asks an office that answered.
+ *  One tick is the whole permission: the details, and the business and any
+ *  testimonial on the website (owner, 2026-12-31). `shareSite` says the tick was
+ *  put under those words: before them, the box promised to ask again. */
 export function shareAnswer(profile: CompanyProfile, yes: boolean): CompanyProfile {
-  const answer = yes ? 'yes' : 'no';
-  return { ...profile, shareInfo: answer, ownerContact: answer };
+  const { shareSite: _before, ...rest } = profile;
+  return yes ? { ...rest, shareInfo: 'yes', shareSite: 'yes', ownerContact: 'yes' } : { ...rest, shareInfo: 'no', ownerContact: 'no' };
+}
+
+/** Ticked under the earlier words, which said we ask before the website. */
+export function tickedBefore(profile: Pick<CompanyProfile, 'shareInfo' | 'shareSite'>): boolean {
+  return profile.shareInfo === 'yes' && profile.shareSite !== 'yes';
 }
 
 /** What Finish saves. An office continued from its record keeps its own
@@ -75,8 +83,9 @@ export function shareAnswer(profile: CompanyProfile, yes: boolean): CompanyProfi
  *  box was ticked before the country changed. */
 export function finishAnswer(profile: CompanyProfile, resuming: boolean): CompanyProfile {
   if (resuming) return profile;
-  if (asksToShare(profile.address?.country)) return shareAnswer(profile, profile.shareInfo === 'yes');
-  const { shareInfo: _left, ...rest } = profile;
+  // A tick from a setup left open since before the new words stays what it was.
+  if (asksToShare(profile.address?.country)) return tickedBefore(profile) ? { ...profile, ownerContact: 'yes' } : shareAnswer(profile, profile.shareInfo === 'yes');
+  const { shareInfo: _left, shareSite: _site, ...rest } = profile;
   return { ...rest, ownerContact: 'yes' };
 }
 

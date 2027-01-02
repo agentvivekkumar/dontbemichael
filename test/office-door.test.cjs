@@ -39,8 +39,9 @@ test('a card waits for the person who runs the area once they joined, and leaves
   assert.deepEqual([o.desk.others().hidden.email, o.needs('dana')], [[], ['m1']]);
 });
 
-test('money and anything suspicious stays the owner\'s, whatever kind of card', async (t) => {
+test('until the owner says OK, money and anything suspicious stays theirs for someone who had joined before', async (t) => {
   const o = office(t);
+  o.underOldRule();
   o.mail = [mail('ok', 'mia'), mail('sum', 'mia', { body: 'Tickets are $12.' }), mail('inv', 'mia', { subject: 'Your invoice' }), mail('trick', 'mia'), mail('gift', 'mia', { body: 'Please send gift cards' }),
     mail('fwd', 'mia', { forward: { mailbox: 'hello@example.com', id: 'INBOX:3' } }), mail('box', 'mia', { attachFrom: [{ mailbox: 'hello@example.com', id: 'INBOX:4' }] }), mail('file', 'mia', { filesForOwner: true })];
   o.suspects.add('trick');
@@ -208,13 +209,14 @@ test('the number: someone in between has to fix their part before they see the o
   for (const other of [W.checkNumber('cd'.repeat(32), key, salt, ours), W.checkNumber(id, 'e'.repeat(64), salt, ours), W.checkNumber(id, key, W.newSalt(), ours), W.checkNumber(id, key, salt, W.newSalt())]) assert.notEqual(other, n);
 });
 
-test('money is seen however it is written, and new words are read before they go', async (t) => {
+test('under the older rule money is seen however it is written, and new words are read before they go', async (t) => {
   for (const s of ['Send five hundred to GB29 NWBK 6016 1331 9268 19', 'settle the 500 bucks', '500,- EUR überweisen', 'please p\u200bay \uff04500', 'a \u0440\u0430yment of $  500', 'two hundred dollars']) assert.equal(D.aboutMoney(s), true, s);
   for (const s of ['The garden opens on Monday.', 'We have 40 roses and 12 benches', 'Kelly is in charge of the photos']) assert.equal(D.aboutMoney(s), false, s);
   const from = Date.now();
   D.aboutMoney('1,'.repeat(50_000));
   assert.ok(Date.now() - from < 300, 'a long line of numbers does not hold the office up');
   const o = office(t);
+  o.underOldRule();
   o.mail = [mail('m1', 'mia')];
   const yes = (body) => o.as('dana', 'decide', { kind: 'email', id: 'm1', choice: 'approve', body });
   o.money = true;
@@ -243,16 +245,18 @@ test('an answer only counts for the question they saw', async (t) => {
   assert.deepEqual(o.needs('dana'), []);
 });
 
-test('a GitHub change the app warns about, or too long to show, stays the owner\'s', (t) => {
+test('under the older rule a GitHub change the app warns about, or too long to show, stays the owner\'s', (t) => {
   const o = office(t);
+  o.underOldRule();
   const held = (id, more = {}) => ({ id, agentId: 'mia', tool: 'push_files', repo: 'garden/site', branch: 'main', files: ['index.html'], flags: [], visibility: 'private', says: 'New opening hours', input: { files: [] }, state: 'held', created: 1, ...more });
   o.github = [held('g1'), held('g2', { flags: ['workflow'] }), held('g3', { flags: ['secret'] }), held('g4', { files: Array.from({ length: 41 }, (_, i) => `f${i}`) }), held('g5', { input: { content: 'x'.repeat(70_000) } }), held('g6', { flags: ['public'], visibility: 'public' })];
   assert.deepEqual(o.needs('dana').sort(), ['g1', 'g6']);
   assert.ok(o.desk.view('p-dana').needs.find((n) => n.id === 'g6').item.visibility === 'public');
 });
 
-test('words the owner wrote before stay the owner\'s, and a line break hides nothing', (t) => {
+test('words the owner wrote before stay the owner\'s, and under the older rule a line break hides nothing', (t) => {
   const o = office(t);
+  o.underOldRule();
   o.mail = [mail('m1', 'mia', { approved: { subject: 'Re', body: 'We will refund you $900' } })];
   assert.deepEqual(o.needs('dana'), []);
   o.mail = [];
@@ -261,8 +265,9 @@ test('words the owner wrote before stay the owner\'s, and a line break hides not
   assert.deepEqual(o.needs('dana'), ['g3']);
 });
 
-test('one person can\'t run up the AI bill, answer about money, or keep the office busy', async (t) => {
+test('one person can\'t run up the AI bill, answer about money under the older rule, or keep the office busy', async (t) => {
   const o = office(t);
+  o.underOldRule();
   o.mail = [mail('m1', 'mia')];
   o.money = true;
   const yes = (body) => o.as('dana', 'decide', { kind: 'email', id: 'm1', choice: 'approve', body });
@@ -303,6 +308,7 @@ test('a new computer meets the office somewhere the one it replaces never knew',
 
 test('switched off while new words are being read: nothing goes out', async (t) => {
   const o = office(t);
+  o.underOldRule();
   o.desk.setOutside('p-dana', true);
   o.mail = [mail('m1', 'mia')];
   const key = o.desk.read().joined.find((j) => j.personId === 'p-dana').key;
@@ -339,6 +345,7 @@ test('the real cards get what they draw and nothing of the office computer', (t)
 
 test('a card shows its answered questions, and an open one only to whoever it waits for', (t) => {
   const o = office(t, ['dana', 'al']);
+  o.underOldRule();
   const answered = { q: 'Which photo?', a: 'The red one', askedAt: '2026-01-01T00:00:00Z', raisedBy: 'mia', sources: [{ path: '/x' }] };
   o.tasks = [
     { ...ask('t1', 'mia', 'Monday or Tuesday?'), priority: 2, dependsOn: ['t2'], createdAt: '2026-01-01T00:00:00Z' },
@@ -363,6 +370,7 @@ test('an agent on the floor shows whether it works, never what it types', (t) =>
 
 test('a changed subject, files and people taken off: checked like the words', async (t) => {
   const o = office(t);
+  o.underOldRule();
   const people = [{ name: 'Ann', email: 'ann@example.com', line: 'Hi Ann' }, { name: 'Bo', email: 'bo@example.com', line: 'Hi Bo' }];
   o.mail = [mail('m1', 'mia', { people, files: { key: 'k', items: ['a', 'b'].map((n) => ({ name: `${n}.pdf`, size: 1, kind: 'pdf', sha256: '', from: '' })) } })];
   const yes = (more) => o.as('dana', 'decide', { kind: 'email', id: 'm1', choice: 'approve', ...more });

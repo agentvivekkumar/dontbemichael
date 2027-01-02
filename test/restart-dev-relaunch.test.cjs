@@ -45,7 +45,7 @@ test('only a built app can relaunch', () => {
 test('closing time asks for a reopen only when the app can relaunch, so a dev build never says "Reopening"', () => {
   // Value: protects=the closing dialog only promises a reopen that happens; fails_when=app:startClosingTime passes relaunch through without canRelaunch; why_new=TODOS "Say closing in dev builds when reopen is skipped"; seam=none
   const main = fs.readFileSync(path.join(__dirname, '..', 'src', 'main', 'index.ts'), 'utf8');
-  assert.match(main, /closingTime\.start\(\{ relaunch: opts\?\.relaunch === true && canRelaunch\(\) \}\)/);
+  assert.match(main, /closingTime\.start\(\{ relaunch: \(opts\?\.relaunch === true \|\| restartWanted\(\)\) && canRelaunch\(\) \}\)/);
 });
 
 test('a restart runs the cleanups first, and one that throws never stops it', () => {

@@ -8,6 +8,9 @@ import type { ReplyPart } from '../shared/replyParts';
 import { readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import {
+  addressKey,
+  addressesIn,
+  alsoWaiting,
   addSendRecord,
   approvedUnsent,
   blankProblem,
@@ -20,7 +23,7 @@ import {
   GROUP_BODY_MAX,
   decisionMessage,
   describeEdits,
-  fileProposal,
+  fileProposal, sameTextWaiting,
   heldFileBytes,
   isWhatsApp,
   whatsappMemoryLine,
@@ -375,7 +378,7 @@ export class MailApprovals implements ProposalStore {
     return store ? liveFileKeys(store.proposals) : null;
   }
 
-  file(p: Omit<MailProposal, 'id' | 'createdAt' | 'state'>): MailProposal {
+  file(p: Omit<MailProposal, 'id' | 'createdAt' | 'state'>, replaces?: readonly string[]): MailProposal & { replacedAll?: string[]; leftOff?: string[]; also?: string[] } {
     const list = this.read();
     const draft: MailProposal = { ...p, id: `mp_${this.now().toString(36)}_${randomBytes(3).toString('hex')}`, createdAt: this.now(), state: 'waiting' };
     // People the owner took off this member's last group come back marked (OV3).
@@ -383,16 +386,25 @@ export class MailApprovals implements ProposalStore {
       const again = removedLastTime(list, draft);
       if (again.length) draft.removedBefore = again;
     }
-    const next = fileProposal(list, draft);
+    const next = fileProposal(list, draft, replaces);
     // The card it replaced (same email still waiting), so the agent is told
     // its earlier id no longer works.
-    const replaced = list.find((x) => x.state === 'waiting' && !next.some((y) => y.id === x.id));
-    const proposal: MailProposal = replaced ? { ...draft, replaces: replaced.id } : draft;
+    const gone = list.filter((x) => x.state === 'waiting' && !next.some((y) => y.id === x.id));
+    const proposal: MailProposal = gone.length ? { ...draft, replaces: gone[0].id } : draft;
     this.write(next.map((x) => (x.id === draft.id ? proposal : x)));
+    const to = (x: Pick<MailProposal, 'people' | 'to'>): string[] => (isGroup(x) ? x.people!.map((y) => y.email) : addressesIn(x.to));
+    const on = new Set(to(p).map(addressKey));
+    const leftOff = [...new Set(gone.flatMap(to).filter((a) => !on.has(addressKey(a))))];
+    const also = isGroup(draft) ? alsoWaiting(next, draft).map((x) => x.id) : [];
     this.deps.toast(isGroup(p)
       ? `${this.deps.agentName(p.agentId)} has an email to ${p.people!.length} people for you to approve in ASK ME.`
       : `${this.deps.agentName(p.agentId)} has an email for you to approve in ASK ME.`);
-    return proposal;
+    return { ...proposal, ...(gone.length > 1 ? { replacedAll: gone.map((x) => x.id) } : {}), ...(leftOff.length ? { leftOff } : {}), ...(also.length ? { also } : {}) };
+  }
+
+  /** The member's waiting email this one is a copy of, for somebody else. */
+  sameText(p: Pick<MailProposal, 'agentId' | 'mailbox' | 'to' | 'subject' | 'body'> & Partial<MailProposal>): MailProposal | null {
+    return sameTextWaiting(this.read(), { ...p, id: '', createdAt: 0, state: 'waiting' });
   }
 
   /** Before an approved email goes out: throws when it can't be recorded, so

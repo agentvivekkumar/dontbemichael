@@ -251,7 +251,9 @@ src/
                              app's data folder, then filed as fixed fields to the private reports repo; on in this build
                              (AUTO_FAILURE_REPORTS), and DO_NOT_TRACK stops sending
     updater.ts               auto update from GitHub releases through electron-updater: downloads in the background, installs
-                             only when the owner asks
+                             as the last step of closing (installThenQuit): on a Mac at any close, elsewhere after
+                             Restart to update; update-wait.json remembers tries and the card
+                             (docs/designs/update-on-close.md)
     restart.ts               restarts the app after a reset or a home change, and knows when a dev build cannot relaunch
     roster.ts                the roster on disk: agents, notes, worktree paths, archived entries and parked message queues, one
                              JSON file beside the hive (hive identity stays in registry.json)
@@ -363,6 +365,7 @@ src/
     firstTask.ts             a hire's first task card and Michael's request to hand it out (docs/designs/first-task-card.md);
                              legacyFirstTasks.ts holds the old First task texts the one-time cleanup matches
     workStyleUpdates.ts      a newer default job description offered on Ask me to someone already hired
+    updateOnClose.ts         when closing the office installs an update, and when its card is due
     michaelWorkStyle.ts      Michael's default Work style
     agentAccess.ts           what an agent can really reach, for its profile's Uses row
     submitConfirm.ts         confirms a line typed into an agent's terminal was submitted, pressing Enter again if not
@@ -436,7 +439,8 @@ src/
                              cards (cleared with Got it), notice cards (Got it or Don't show me these) and action
                              cards (Done); AskAnswerFields draws an ask's options and several questions
     UpdateCard,              a new version of the app as Michael's card on Ask me (Later, Restart to update or
-                             Download); the app makes it, nothing goes in tasks.json
+                             Download), only when cardDue says so; the app makes it, nothing goes in tasks.json
+    updatePlan,              the Install updates when the office closes switch, and the screen while one installs
     pulse/PulseView,         Pulse, the office's performance and cost view (branding/DESIGN.md 7.27); pulse/RunSuggestions
                              draws the run suggestion cards at the top of its Recommendations; pulse/CaseStudyScreen
                              is Get featured's tab (the page read only, with the mailbox, the permission tick, Send and

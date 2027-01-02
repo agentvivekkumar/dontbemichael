@@ -1,5 +1,5 @@
-- **People you work with can open your office.**
-- You pick what each person runs or only views.
-- Each person decides for their own agents.
-- From outside the office, only if you allow it.
-- A password in an email waits for your yes.
+- **KPIs: see how each department is doing.**
+- People you work with see the KPIs of their own areas.
+- Whoever runs a department decides everything in it.
+- On a Mac, updates install when you close the office.
+- Ask for changes shows its text box again.

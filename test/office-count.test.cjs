@@ -344,6 +344,9 @@ test('only a yes carries the proof; every other office is counted as before, and
   // Value: protects=offices already running (D4) and the proof (D8); fails_when=an older office goes silent, is counted anonymously or resends once, or proof is missing or on everyone; why_new=share box; seam=none; no_claim=real PostHog
   const yes = countEvent('phc_k', 'id', countRecord(german('yes')), '2026-W51').properties;
   assert.deepEqual([yes.agreed, yes.$set.agreed, yes.$set.owner_email], ['yes', 'yes', 'info@example.com']);
+  // The tick that also covers the website is told apart, so nobody else is listed by mistake.
+  const site = countEvent('phc_k', 'id', countRecord(german('yes', { shareSite: 'yes' })), '2026-W51').properties;
+  assert.deepEqual([site.agreed, site.$set.agreed], ['website', 'website']);
   for (const more of [{}, { ownerContact: 'yes' }, { ownerContact: 'no' }, { shareInfo: 'No' }]) {
     const s = setup({ responses: [200], config: german(undefined, more) });
     assert.equal(await s.sender.check(), 'sent');
@@ -454,9 +457,9 @@ test('index.ts wires the sender: per office state, start, saves, and stop in qui
 test('setup and Settings show the count words beside Business name, and the docs say it', () => {
   // Value: protects=the disclosure everywhere (D1, D8); fails_when=an icon or a doc still promises no usage data; why_new=D1; seam=none; no_claim=how the bubble looks
   const wizard = read('src/renderer/src/components/OnboardingWizard.tsx');
-  assert.match(wizard, /info=\{asksToShare\(profile\.address\?\.country\) \? t\('companyProfile\.shareInfoTip'\) : t\('onboarding\.business\.countInfo', \{ email: CONTACT_EMAIL \}\)\}/);
+  assert.match(wizard, /info=\{asksToShare\(profile\.address\?\.country\) \? t\('companyProfile\.shareInfoTip', \{ email: CONTACT_EMAIL \}\) : t\('onboarding\.business\.countInfo', \{ email: CONTACT_EMAIL \}\)\}/);
   const fields = read('src/renderer/src/components/CompanyProfileFields.tsx');
-  assert.match(fields, /<Field label=\{t\('onboarding\.business\.nameLabel'\)\} required info=\{share \? t\('companyProfile\.shareInfoTip'\) : t\('onboarding\.business\.countInfo', \{ email: CONTACT_EMAIL \}\)\}>/);
+  assert.match(fields, /<Field label=\{t\('onboarding\.business\.nameLabel'\)\} required info=\{share \? shareTip : t\('onboarding\.business\.countInfo', \{ email: CONTACT_EMAIL \}\)\}>/);
   const en = JSON.parse(read('src/renderer/src/i18n/locales/en.json'));
   const words = en.onboarding.business.countInfo;
   assert.equal(COUNT_REMOVAL_EMAIL, 'hello@dontbemichael.com');

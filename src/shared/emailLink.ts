@@ -21,6 +21,9 @@ export const MESSAGE_ID_MAX = 998;
 export const EMAIL_LABEL_MAX = 60;
 
 export interface EmailRef { mailbox: string; messageId: string }
+/** The mailbox of an email that a card on an employee's screen passes on: not a
+ *  real one, so nothing of the office's mailbox is named there. */
+export const PASSED_ON = 'passed-on';
 
 /** What the owner's tab receives for one email (main to renderer). */
 export interface OriginalEmail {
@@ -41,6 +44,8 @@ export interface OriginalEmail {
   inline: Record<string, string>;
   /** Over the size the app parses whole: headers and text only. */
   large: boolean;
+  /** Passed on by an email about someone suspected: nothing in it opens. */
+  suspect?: true;
 }
 
 export type OriginalFailure = 'broken' | 'mailbox' | 'message' | 'auth' | 'blocked' | 'network' | 'unknown';

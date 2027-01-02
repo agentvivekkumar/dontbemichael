@@ -159,6 +159,20 @@ export const FOUNDATIONS_CHECK_MISSION: ScheduledMission = {
   enabled: true
 };
 
+/** The weekly update of the KPIs tab (docs/designs/role-kpis.md, B4). The app
+ *  sends each member that keeps facts there its own note (main/kpis.ts). */
+export const KPIS_MISSION: ScheduledMission = {
+  id: 'kpis-weekly',
+  label: 'Update the KPIs',
+  intervalMs: 7 * 86_400_000,
+  // Fridays at 15:00.
+  weekly: { days: [5], minute: 15 * 60 },
+  to: 'god',
+  body: '',
+  enabled: true,
+  kind: 'kpis'
+};
+
 /** Standup prompts the app itself shipped. An office still carrying one of
  *  them word for word gets the current (empty) body at launch, because its
  *  content now lives in the standup's focus area; text the owner wrote is kept. */
@@ -370,6 +384,8 @@ export interface HarnessConfig {
   /** One-time guard: the weekly Foundations check was added (office-foundations.md);
    *  an owner who deletes it keeps it deleted. */
   foundationsCheckSeeded?: boolean;
+  /** One-time guard: the weekly "Update the KPIs" was added (role-kpis.md, B4). */
+  kpisSeeded?: boolean;
   /** One-time guard: the standup got its focus area (schedule-focus-areas.md
    *  F6). An owner who later edits or clears it keeps their choice. */
   standupFocusSeeded?: boolean;
@@ -413,6 +429,9 @@ export interface HarnessConfig {
    *  updates (updater.ts), and the switch is gone. Kept so older config files
    *  still read. (Mirrored in preload + renderer config.) */
   autoUpdate?: boolean;
+  /** Install a downloaded update when the office closes (Settings, General).
+   *  Unset means on, unless the old switch above was off (updateOnClose.ts). */
+  installOnClose?: boolean;
   /** Terminal theme — mirrored into each agent's per-session Claude settings
    *  ("theme" key) at spawn so the TUI's truecolor palette matches. Scoped to
    *  harness agents only; the user's global Claude theme is never touched. */

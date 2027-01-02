@@ -22,21 +22,22 @@ import { fieldLabel } from './fieldText';
  * it, and the restart stays the owner's click (the app never restarts on its
  * own). It counts in the Ask me pill like any open ask (useNeedsYou).
  *
- * Later takes it off Ask me for this version until the app starts again; a
- * newer version asks again. The title bar badge and Settings, Updates still
- * offer the restart meanwhile.
+ * It is rare on purpose (docs/designs/update-on-close.md): where closing the
+ * office installs the update it only comes after a week of waiting, elsewhere
+ * once a week at most, and Later keeps it away for a week. The title bar badge
+ * and Settings offer the restart all the while.
  *
  * The star ask is shown AT MOST ONCE EVER, not once per release: a repeated ask
  * is the kind of nagging that gets the update channel ignored (STAR_ASK_KEY).
  */
-export function UpdateCard({ update, later }: { update: UpdateNeed | null; later: string | null }) {
+export function UpdateCard({ update, due }: { update: UpdateNeed | null; due: boolean }) {
   const { t } = useTranslation();
   const godName = useResolvedGodName();
   const godId = useStore((s) => s.agents.find((a) => a.isGod)?.id);
   // While a restart is asked for, the card steps aside: the quit warning (when
   // agents are working) is the one thing to read. A cancel brings it back.
   // Kept in the feed, so the Ask me count leaves out the card while it is aside.
-  const restarting = useNeedsYou().updateRestarting;
+  const { updateRestarting: restarting, updateFailed: failed, updateOnClose: onClose } = useNeedsYou();
   // Read once per window, so persisting the flag cannot pull the link out from
   // under the cursor of the person reading it.
   const [starAsk] = useState(starAskPending);
@@ -44,7 +45,7 @@ export function UpdateCard({ update, later }: { update: UpdateNeed | null; later
   const [starSpentOn, setStarSpentOn] = useState<string | null>(null);
   const notes = useMemo(() => summarizeReleaseNotes(update?.notes), [update?.notes]);
   const version = update?.version ?? null;
-  const shown = updateCardShown(update, later) && !restarting;
+  const shown = updateCardShown(update, due) && !restarting;
   // Shown = spent: an ask read and ignored is an answer too.
   const showStar = shown && starAsk && notes.length > 0 && (starSpentOn === null || starSpentOn === version);
   useEffect(() => {
@@ -88,7 +89,7 @@ export function UpdateCard({ update, later }: { update: UpdateNeed | null; later
         <span style={personChip}><AgentAvatar id={godId} name={godName} size={16} />{godName}</span>
       </div>
       <p style={{ margin: '10px 0 0', fontSize: 12.5, lineHeight: '18px', color: 'var(--cth-ink)' }}>
-        {update.state === 'downloaded' ? t('updateToast.downloadedBody', { app: APP_NAME }) : t('updateToast.manualBody')}
+        {update.state !== 'downloaded' ? t('updateToast.manualBody') : failed ? t('updateToast.failedBody') : onClose ? t('updateToast.onCloseBody') : t('updateToast.downloadedBody', { app: APP_NAME })}
       </p>
 
       {notes.length > 0 && (
@@ -116,7 +117,7 @@ export function UpdateCard({ update, later }: { update: UpdateNeed | null; later
       )}
 
       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap', marginTop: 12 }}>
-        <PixelButton variant="secondary" size="sm" onClick={() => putOffUpdate(update.version)}>{t('updateToast.later')}</PixelButton>
+        <PixelButton variant="secondary" size="sm" onClick={putOffUpdate}>{t('updateToast.later')}</PixelButton>
         {update.state === 'downloaded' ? (
           <PixelButton variant="primary" size="sm" onClick={() => void restart()}>{t('updateToast.restart')}</PixelButton>
         ) : (

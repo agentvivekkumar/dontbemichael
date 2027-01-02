@@ -407,7 +407,7 @@ test('a switch saves what waits before noting the office closed; Open it goes th
   assert.match(idx, /void changeHome\(\{ newHome: home, mode: 'fresh' \}\)/);
   assert.match(idx, /if \(!row \|\| row\.state !== 'closed'\) \{ openBusinessMenu\(\); return; \}/, 'missing or in setup since: the menu');
   assert.match(idx, /ipcMain\.handle\('office:list', \(\) => closedReminder\.decorate\(listBusinesses\(\)\)\);/);
-  const quit = idx.slice(idx.indexOf('function teardownAndQuit('), idx.indexOf('function teardownAndQuit(') + 500);
+  const quit = idx.slice(idx.indexOf('function stopTheOffice('), idx.indexOf('function stopTheOffice(') + 500);
   assert.ok(quit.indexOf('closedReminder.closeNow()') < quit.indexOf('noteOfficeClosed()'));
   const menu = read('src/renderer/src/shell/BusinessMenu.tsx');
   assert.match(menu, /onBusinessMenuOpen\?\.\(\(\) => \{ load\(\); setOpen\(true\); \}\)/);

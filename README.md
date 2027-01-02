@@ -43,8 +43,8 @@ runs on your computer.
 > brings you only the calls that need you.
 
 > [!TIP]
-> **New in 0.7.8: the people you work with can open your office,** from their own computer. You pick what
-> each of them runs and what they can only view. It is still one office, one team and one Michael.
+> **New in 0.7.9: KPIs.** See how your business is doing, by department, with nothing to set up.
+> The people you work with see those of their own areas.
 
 ## Contents
 
@@ -264,7 +264,7 @@ and signs you in where you can see it, or takes an Anthropic API key instead.
 - **Integrations.** Add an outside service with a custom REST integration in Settings, Connections, Other services. Nobody has it until you give it to a team member on its Access tab, as Read only or Can change, and taking it away holds on the next call. The app keeps the key. A connection can hold one saved call: the team member sends only its words, and the app builds the request. For team members on Claude.
 - **Every team member's panel.** Profile first (the job, its folder and the instructions it works from), then Access (email, Google, Claude connectors, integrations and schedules), Messages as a day by day history, Memory as readable notes, and Work, its session live.
 - **Office, Tasks, Pulse.** Tabs in the top bar switch between the office, the whole task board, and Pulse (what the office got done and what each team member costs, with ways to save that change nothing until you click Apply). Get featured in Pulse builds a case study page of your office in your own brand, for you to send us; it opens as a tab of its own. A file Michael names shows as a chip; open it, and Markdown, text, JSON, CSV and pictures get a tab of their own beside these. Word files show in a tab with their headings, lists and tables, and Excel, PowerPoint and PDF files show their words, each with Open in app for the file itself. A document a team member writes from an email or its attachment links the original file and the email. A team folder named on a card opens that folder.
-- **People you work with.** In Settings, People, add someone, pick the areas they run and the ones they can only view, and send them an invite code. In the app on their computer they choose Join an office, and see your actual office with only their part of it. Cards from the agents they run wait for them; money and anything suspicious stay yours. Your computer has to be on with the app open, and it has to be a Mac, or a Linux PC with bubblewrap and socat; they can join from Windows too. Invite only people you trust.
+- **People you work with.** In Settings, People, add someone, pick the areas they run and the ones they can only view, and send them an invite code. In the app on their computer they choose Join an office, and see your actual office with only their part of it. Cards from the agents they run wait for them, and they decide everything in their department, money included. Hiring, who has access and company rules stay yours. Your computer has to be on with the app open, and it has to be a Mac, or a Linux PC with bubblewrap and socat; they can join from Windows too. Invite only people you trust.
 - **A fresh start without losing work.** A team member that has sat idle with a long conversation writes a handoff of anything unfinished, then starts fresh. You can bring the old conversation back.
 
 **Your business, known to everyone**
@@ -278,7 +278,7 @@ and signs you in where you can see it, or takes an Anthropic API key instead.
 - A team member opens only its own folder. Michael can read his team's folders but not change them. On a Mac, Claude Code's sandbox and the app both enforce this. On Windows, the app checks Claude's file tools, but shell commands are not limited yet.
 
 **Also**
-- **Updates.** A new version downloads in the background and arrives as a card from Michael on Needs you, with Later and Restart to update (or Download, for an install that can't update itself). Nothing restarts until you click.
+- **Updates.** A new version downloads in the background. On a Mac it installs when you close the office, once everyone has saved, and the next start is the new version; a switch in Settings, General turns that off. On Windows and Linux, or to have it sooner, one click in the top bar closes the office properly, installs and reopens. Nothing restarts on its own.
 - **Claude Code updates.** When Claude Code updates itself, team members already running stay on the old version until they restart. A "team upgrade ready" chip and note offer to close the office the safe way (everyone saves first) and reopen on the new version. Nothing restarts until you click.
 - **Two separate businesses.** Each business keeps its own settings, saved passwords and keys, files, history and, if you choose, its own Claude account. The business name in the top bar switches between them, closing the open office properly first, and Add a business sets up another while the open one keeps working. The business you are not in waits until you open it; once it has been closed 4 hours, the business button shows what waits there and a reminder comes every 4 hours, which Remind me again in Settings pauses for that business.
 - **Backup and restore.** One file holds everything on this computer: every business, its team, memory, tasks, history, knowledge, settings and the team's folders, with saved passwords and keys locked by a backup password. Restore it on a new computer from Settings, General, or from the first setup screen.
@@ -363,7 +363,7 @@ later the AppImage does not start; use the `.deb` there.
   on dontbemichael.com. To have your business removed, from the site and from our records, email
   hello@dontbemichael.com. The owner's name and public email come with it, only so we can contact you
   about the app; an office set up before we said so is asked first. In the EU, the UK, Norway, Iceland
-  and Liechtenstein, setup asks before any of this is sent: without a tick we only count that one more
+  and Liechtenstein, setup asks before any of this is sent or listed: without a tick we only count that one more
   office in Europe is running, never which one. See
   [`TELEMETRY.md`](./TELEMETRY.md#which-businesses-run-the-office).
 - **No other usage data.** Beyond that record the app sends nothing about how you use it. Failures

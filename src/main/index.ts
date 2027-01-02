@@ -27,10 +27,13 @@ import { readOneFile } from './fileReader';
 import { attachmentKind } from '../shared/attachmentKind';
 import { Foundations, publishCopy } from './foundations';
 import { Ontology, publishOntologyCopy } from './ontology';
+import { Kpis } from './kpis';
+import { isKpiPick } from '../shared/kpiPeriods';
 import { handbookHtml, readHandbook } from '../shared/ontologyPlain';
 import { KnowledgeEdits } from './knowledgeEdits';
-import { FOUNDATION_JOBS, FOUNDATION_QUESTIONS, holdsSystem, isFoundationId, jobOf, jobsAsking, knowledgeNoticeDue, michaelFoundations, namedFolders, readFoldersFor, sectionFor, settledAnswers, type FoundationId, type FoundationJob } from '../shared/foundations';
-import type { DepartmentSource } from '../shared/officeRoles';
+import { FOUNDATION_JOBS, FOUNDATION_QUESTIONS, holdsSystem, isFoundationId, jobsAsking, knowledgeNoticeDue, michaelFoundations, namedFolders, readFoldersFor, sectionFor, settledAnswers, type FoundationId, type FoundationJob } from '../shared/foundations';
+import type { JobSource } from '../shared/memberWork';
+import { MemberWork, workCheck } from './memberWork';
 import {
   antigravityNoSandboxScript, apiKeyShapeOk, checkAnthropicKey, claudeInstallScript, claudeMissingScript, ENGINE_INSTALL_PTY, ENGINE_SIGNIN_PTY,
   claudeAuthStatusCommand, findClaudeFast, isEngineSetupPty, makeClaudeAuthReader, makeNoticeCoalescer, readEngineSetupStatus,
@@ -46,10 +49,11 @@ import { decodeCaseLogo, drawCaseSvg } from './caseLogoImage';
 import { handOverResearchFiles } from './researchFiles';
 import { flagInstructionLike } from '../shared/untrustedText';
 import { RESEARCH_DESK_DIR, RESEARCH_ID, RESEARCH_NAME, RESEARCH_WORK_STYLE } from '../shared/research';
-import { initAutoUpdater, abortPendingRestart } from './updater';
+import { initAutoUpdater, abortPendingRestart, installAtEnd, installThenQuit, restartWanted } from './updater';
+import { installsOnClose } from '../shared/updateOnClose';
 import {
   readConfig, readStoredConfig, officeDataPath, businessDataPath, openOfficeId, forgetOffice, damagedConfigCopy, writeConfig, resetConfig, onConfigWritten, ensureHarnessHome, ensureClaudePermissionsAccepted, approveClaudeApiKey,
-  modelForRole, OPS_STANDUP_MISSION, OPS_STANDUP_BUILT_IN_BODIES, OPS_STANDUP_FOCUS, OPS_STANDUP_BUILT_IN_FOCUSES, HEARTBEAT_MISSION, heartbeatMessage, FOUNDATIONS_CHECK_MISSION, FOUNDATIONS_CHECK_BUILT_IN_FOCUSES, FOUNDATIONS_CHECK_FOCUS, type HarnessConfig, type ScheduledMission
+  modelForRole, OPS_STANDUP_MISSION, OPS_STANDUP_BUILT_IN_BODIES, OPS_STANDUP_FOCUS, OPS_STANDUP_BUILT_IN_FOCUSES, HEARTBEAT_MISSION, heartbeatMessage, FOUNDATIONS_CHECK_MISSION, KPIS_MISSION, FOUNDATIONS_CHECK_BUILT_IN_FOCUSES, FOUNDATIONS_CHECK_FOCUS, type HarnessConfig, type ScheduledMission
 } from './config';
 import { terminalLaunches } from './terminalAtFolder';
 import { readFileBinary, statAbs, expandTilde, askFileVerdict, askFileByName, askFileRootsFor, resolveAskFileRoots, readAskFile, isPackageDir, type AskFileAgent } from './fs';
@@ -89,7 +93,7 @@ import { dropCopies, readBytes } from './steadyFile';
 import { DoorServer } from './doorServer';
 import { RelayWait } from './relayWire';
 import { localNets } from './doorWire';
-import { isStaffComputer, openStaffApp } from './staffApp';
+import { isStaffComputer, openStaffApp, staffContents } from './staffApp';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { HookServer, type PlanSignal } from './hooks';
 import { OfficeBreak, type OfficeBreakState } from './officeBreak';
@@ -1067,19 +1071,25 @@ const pulseProcessor = new TelemetryProcessor(() => persist.database(), pulseTel
 const ownerNotes = new OwnerNotes(() => persist.database(), pulseOffice);
 hive.setOwnerNotes(ownerNotes);
 
+/** The members who do the business's own work: never Michael, Research or the
+ *  assistant. From the roster, which holds each one's whole job. */
+function workingMembers(reg = hive.registry()): JobSource[] {
+  return (roster.read()?.agents ?? []).filter((e): e is JobSource & { isGod?: boolean } => {
+    if (!e || typeof e !== 'object' || typeof (e as { id?: unknown }).id !== 'string') return false;
+    const { id, isGod } = e as { id: string; isGod?: boolean };
+    const meta = reg.agents?.[id];
+    return !(isGod || id === RESEARCH_ID || meta?.isGod || meta?.isAssistant || meta?.isResearch || id === reg.godId);
+  });
+}
 /** The team as Company foundations reads it, from one read of the registry
- *  and the roster (the hook asks on every prompt): each member's job (read
- *  like its studio department; Michael, Research and assistants have none),
+ *  and the roster (the hook asks on every prompt): all the work
+ *  each member handles (Michael, Research and assistants have none),
  *  the jobs the office has, and names. */
 function foundationsTeam(): { jobs: Record<string, FoundationJob[]>; office: FoundationJob[]; nameOf: (id: string) => string; godId: string | null } {
   const reg = hive.registry();
   const jobs: Record<string, FoundationJob[]> = {};
-  const entries = (roster.read()?.agents ?? []).filter((e): e is DepartmentSource & { isGod?: boolean } => !!e && typeof e === 'object' && typeof (e as { id?: unknown }).id === 'string');
-  for (const e of entries) {
-    const meta = reg.agents?.[e.id];
-    if (e.isGod || e.id === RESEARCH_ID || meta?.isGod || meta?.isAssistant || meta?.isResearch || e.id === reg.godId) continue;
-    const job = jobOf(e);
-    jobs[e.id] = job ? [job] : [];
+  for (const e of workingMembers(reg)) {
+    jobs[e.id] = jobReader.of(e);
   }
   const all = new Set(Object.values(jobs).flat());
   return { jobs, office: FOUNDATION_JOBS.filter((j) => all.has(j)), nameOf: (id) => foundationsNameOf(id, reg), godId: reg.godId ?? null };
@@ -1154,6 +1164,32 @@ const ontology: Ontology = new Ontology({
   daysWorked: (since) => { const office = pulseOffice(); return office ? pulse.daysWorked(office, dayKey(since)) : 0; },
   changed: () => { try { liveWebContents()?.send('ontology:changed'); } catch { /* window gone */ } }
 });
+const areaOfMember = (id: string) => officePeople.get().areas.find((a) => a.members.includes(id));
+/** What members tell the app for the KPIs tab, and its pages (main/kpis.ts). */
+const kpis: Kpis = new Kpis({
+  db: () => persist.database(),
+  office: pulseOffice,
+  sender: (id) => {
+    if (id === hiveGodId() || id === 'god') return { work: [], any: true };
+    const work = foundationsTeam().jobs[id];
+    return work ? { work, any: false } : null;
+  },
+  members: () => [...Object.keys(foundationsTeam().jobs), hiveGodId()],
+  godId: () => hiveGodId(),
+  nameOf: (id) => foundationsNameOf(id),
+  areaOf: (id) => areaOfMember(id)?.id ?? null,
+  personOf: (id) => areaOfMember(id)?.personId ?? null,
+  settings: () => { const p = cleanCompanyProfile(readConfig().companyProfile); return { yearStarts: p.fiscalYearStartMonth, currency: p.currency }; },
+  tell: (to, subject, body) => { if (hive.enabled()) hive.send({ to, act: 'inform', subject, body }, 'kpi'); },
+  present: (id) => { const a = hive.registry().agents[id]; return !!a && !a.archived; },
+  daysWorked: (since, id) => {
+    const office = pulseOffice();
+    if (!office) return 0;
+    return id ? pulse.memberDaysWorked(office, id, dayKey(since)) : pulse.daysWorked(office, dayKey(since));
+  },
+  changed: () => { try { liveWebContents()?.send('kpis:updated'); } catch { /* window gone */ } }
+});
+let kpiLookAt = 0;
 /** App upkeep replies a member sends Michael, never a report (eng review,
  *  outside voice 3): closing time and the like. */
 const UPKEEP_SUBJECT = /^(?:CLOSING-TIME|Re:\s*(?:Heartbeat|Circuit breaker|Company foundations|Office open))/i;
@@ -1801,8 +1837,11 @@ const areaDesk = new AreaDesk({
   }, 'system').id,
   mailOf: (id) => hive.michaelsMail(id),
   check: (prompt) => areaFit(prompt),
+  work: (id) => { const m = workingMembers().find((x) => x.id === id); return m ? jobReader.of(m) : []; },
+  // Not known just now: as strict as before.
+  decidesAll: (id) => { try { return doorDesk.decidesAll(id); } catch { return false; } },
   log: (e) => { try { hive.appendLog(e); } catch { /* best-effort */ } },
-  changed: () => { try { liveWebContents()?.send('areaHeld:updated'); } catch { /* window gone */ } }
+  changed: () => { doorServer.wake(); try { liveWebContents()?.send('areaHeld:updated'); liveWebContents()?.send('door:updated'); } catch { /* window gone */ } }
 });
 hive.setAreaDesk(areaDesk);
 /** Whether a file is the office's work, never the app's own. */
@@ -1892,6 +1931,7 @@ const doorDesk: DoorDesk = new DoorDesk({
   messages: (id) => hive.messageHistory(id, 1000).map((m) => ({ id: m.id, conversation: m.conversation ?? '', from: m.from, to: m.to, act: m.act, subject: m.subject, body: m.body, created_at: m.created_at, ...(m.first_to ? { first_to: m.first_to } : {}) })),
   worksSince: (id) => areaDesk.worksSince(id),
   pulse: pulseNow,
+  kpis,
   mail: () => mailApprovals.waiting().filter((p) => memberPresent(p.agentId)),
   address: (id) => readConfig().mailboxes?.find((m) => m.id === id)?.address,
   github: () => githubHeld.waiting().filter((h) => memberPresent(h.agentId)),
@@ -1900,7 +1940,7 @@ const doorDesk: DoorDesk = new DoorDesk({
   suspectMail: (p) => {
     const tasks = hive.boardCards() as HiveTask[] | null;
     // The board can't be read just now: the owner's.
-    return !tasks || [p.answers?.messageId, p.replyTo?.messageId, p.forward?.messageId, p.theirLast?.messageId].some((id) => !!id && emailIsSuspect(tasks, id));
+    return !tasks || [p.answers?.messageId, p.replyTo?.messageId, p.forward?.messageId, p.theirLast?.messageId, ...(p.attachFrom ?? []).map((r) => r.messageId)].some((id) => !!id && emailIsSuspect(tasks, id));
   },
   attachment: (id, index) => {
     const p = mailApprovals.get(id);
@@ -1909,6 +1949,13 @@ const doorDesk: DoorDesk = new DoorDesk({
     const r = meta && at ? readOneFile(at, meta.size) : null;
     return meta && r?.ok && createHash('sha256').update(r.bytes).digest('hex') === meta.sha256 ? { name: meta.name, bytes: r.bytes } : null;
   },
+  original: (ref) => mailService.original(ref.mailbox, ref.messageId),
+  originalFile: async (ref, index) => {
+    const got = await mailService.originalAttachment(ref.mailbox, ref.messageId, index);
+    return attachmentKind(got.bytes, got.name) ? got : null;
+  },
+  facts: () => [...areaDesk.facts().map((f) => ({ ...f, kind: 'areaHeld' as const })), ...personDesk.facts().map((f) => ({ ...f, kind: 'personAsk' as const }))],
+  factsFit: (personId, text) => areaDesk.factsFit(personId, text),
   money: async (text) => readMoney(await personReply(moneyPrompt(text, randomBytes(6).toString('hex')))),
   decide: (person, area, kind, id, choice, said) => {
     const words = {
@@ -1926,9 +1973,11 @@ const doorDesk: DoorDesk = new DoorDesk({
     if (kind === 'github') return as('githubHeld:decide', [id, choice, words.note], () => ({ ok: githubHeld.decide(id, choice, words.note) }));
     if (kind === 'calendar') return as('calendarHeld:decide', [id, choice, words.note], () => calendarHeld.decide(id, choice, words.note)).then(r);
     if (kind === 'command' && choice !== 'changes') { const how = choice === 'approve' ? 'allow' : 'deny'; return as('memberAsks:decide', [id, how, words.note], () => ({ ok: memberAsks.decide(id, how, words.note) })); }
+    if (kind === 'areaHeld' && choice !== 'changes') return as('areas:decide', [id, choice === 'approve'], () => areaDesk.decide(id, choice === 'approve', person.name)).then((x) => ({ ok: x.ok }));
+    if (kind === 'personAsk' && choice !== 'changes') { const how = choice === 'approve' ? 'approve' : 'reject'; return as('personAsks:answer', [id, how], () => personDesk.answer(id, how, undefined, person.name)).then((x) => ({ ok: x.ok })); }
     return Promise.resolve({ ok: false });
   },
-  answer: (person, area, card, index, words, picked) => {
+  answer: (person, area, card, index, words, picked, all) => {
     const now = (hive.boardCards() as HiveTask[] | null)?.filter((t) => t?.id === card.id);
     const qa = now?.length === 1 ? now[0].humanQA : undefined;
     const open = qa?.[index];
@@ -1940,7 +1989,7 @@ const doorDesk: DoorDesk = new DoorDesk({
     const god = hive.registry().godId ?? 'god';
     const asked = askAsText(open.q, readAskShape(open as never));
     hive.send({ to: god, act: 'request', requires_reply: true, conversation: cardConversation(card.id), ...personAnswered({
-      person: person.name, area, card: cardText(card.id, 60), title: cardText(card.title), raiser: raiser === god ? 'you' : foundationsNameOf(raiser), q: cardText(asked, 1200), a: words, nonce: randomBytes(6).toString('hex')
+      person: person.name, area, card: cardText(card.id, 60), title: cardText(card.title), raiser: raiser === god ? 'you' : foundationsNameOf(raiser), q: cardText(asked, 1200), a: words, nonce: randomBytes(6).toString('hex'), all
     }) }, 'system');
     decisionBook.record({ by: person.id, name: person.name }, { kind: 'question', did: 'answered', about: card.title ?? card.id, saw: asked, wrote: words });
     try { liveWebContents()?.send('door:updated'); } catch { /* window gone */ }
@@ -1988,6 +2037,7 @@ function elsewhere(kind: OfficeNeed['kind'], id: string): boolean {
 let staffWindow = false;
 /** The app as an employee's window (main/staffApp.ts). */
 function openStaff(): void {
+  if (ending) return;
   installAppMenu(true);
   staffWindow = true;
   openStaffApp({
@@ -2153,6 +2203,25 @@ const standingFit = standingFitCheck({
   },
   env: () => memory.env(),
   log: (event) => { try { hive.appendLog(event); } catch { /* best-effort */ } }
+});
+/** All the work each member handles, read from its whole job (main/memberWork.ts). */
+const jobReader: MemberWork = new MemberWork({
+  home: () => { const h = readConfig().harnessHome; return h ? expandTilde(h) : null; },
+  members: workingMembers,
+  check: workCheck({
+    // An empty folder only the app writes, as for the checks around it.
+    cwd: () => {
+      const dir = officeDataPath(STANDING_CHECK_DIR);
+      mkdirSync(dir, { recursive: true });
+      try { ensureClaudePermissionsAccepted(dir); } catch { /* the check fails and the last list stays */ }
+      return dir;
+    },
+    command: () => readConfig().defaultCommand ?? 'claude',
+    modelEngine: () => { const cfg = readConfig(); return { engine: cfg.godProvider ?? 'claude', engineModel: cfg.godModel }; },
+    env: () => memory.env(),
+    log: (event) => { try { hive.appendLog(event); } catch { /* best-effort */ } }
+  }),
+  changed: () => { try { liveWebContents()?.send('foundations:changed'); } catch { /* window gone */ } }
 });
 /** Do Michael's words, or a card's, give another area's facts away (main/areaDesk.ts). */
 const areaFit = areaCheck({
@@ -2877,6 +2946,8 @@ function clearMissionTimers(): void {
  *  maintenance mission carries no dispatch (firePayload is null), so only the
  *  stamp happens. */
 function sendMission(m: ScheduledMission): void {
+  // The weekly KPI job sends each member its own note.
+  if (m.kind === 'kpis') kpis.update();
   const payload = firePayload(m);
   if (payload && hive.enabled()) {
     hive.send({ to: payload.to, act: 'inform', subject: payload.subject, body: payload.body }, 'scheduler');
@@ -3157,6 +3228,13 @@ function ensureDefaultMissions(): void {
       missions: has ? missions : [...missions, { ...FOUNDATIONS_CHECK_MISSION, lastFiredAt: Date.now() }],
       foundationsCheckSeeded: true
     });
+  }
+  // The weekly KPI update (role-kpis.md, B4), once.
+  const cfgK = readConfig();
+  if (!cfgK.kpisSeeded) {
+    const missions = cfgK.missions ?? [];
+    const has = missions.some((m) => m.id === KPIS_MISSION.id);
+    writeConfig({ missions: has ? missions : [...missions, { ...KPIS_MISSION, lastFiredAt: Date.now() }], kpisSeeded: true });
   }
 
   // autoCompact RETIREMENT: older offices kept `autoCompact: true` on the ops
@@ -6116,7 +6194,7 @@ ipcMain.handle('git:isRepo', (_evt, cwd: unknown) => {
 ipcMain.on('roster:readSync', (evt) => { evt.returnValue = roster.read(); });
 ipcMain.on('config:homeSync', (evt) => { evt.returnValue = readConfig().harnessHome ?? null; });
 ipcMain.handle('roster:read', () => roster.read());
-ipcMain.handle('roster:write', (_evt, snap: unknown) => roster.write(snap));
+ipcMain.handle('roster:write', (_evt, snap: unknown) => { const r = roster.write(snap); jobReader.poke(); return r; });
 ipcMain.handle('roster:backup', (_evt, reason: unknown) =>
   ({ ok: roster.backupNow(typeof reason === 'string' && /^[a-z0-9-]{1,40}$/.test(reason) ? reason : 'manual') }));
 
@@ -7715,10 +7793,30 @@ ipcMain.handle('clipboard:saveImage', async () => {
 });
 
 // ─── IPC: quit confirmation ─────────────────────────────────────────────────
+/** What the updater needs from here (update-on-close.md). */
+const updaterHost = {
+  askToClose: (): void => app.quit(),
+  tellEveryWindow: (channel: string, payload: unknown): void => { for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send(channel, payload); },
+  installOnClose: { get: (): boolean => installsOnClose(readStoredConfig()), set: (on: boolean): void => { writeConfig({ installOnClose: on }); } }
+};
 /** Tear the harness down and quit. Shared by the hard "kill all & quit" path
  *  and the closing-time conclusion (after the god confirmed the floor saved). */
-function teardownAndQuit(): void {
+function teardownAndQuit(opts: { onlyAskedUpdate?: boolean } = {}): void {
+  if (ending) return;
+  ending = true;
   allowQuit = true;
+  // A waiting update installs as the very last step (update-on-close.md).
+  const update = installAtEnd(opts.onlyAskedUpdate === true);
+  if (!staffWindow) stopTheOffice();
+  if (!update) { app.quit(); return; }
+  // Installing takes a moment: nobody reaches an office that has stopped.
+  relayWait.close();
+  void doorServer.close();
+  void installThenQuit(update, (reopen) => { if (reopen) app.relaunch(); app.quit(); });
+}
+/** The app is on its way out: nothing opens or starts again. */
+let ending = false;
+function stopTheOffice(): void {
   try { closedReminder.closeNow(); } catch (e) { console.error('[quit] closed reminder:', e); }
   try { noteOfficeClosed(); } catch (e) { console.error('[quit] note closed:', e); }
   // Each teardown step is best-effort: a throw here (e.g. a dying child or a
@@ -7737,7 +7835,6 @@ function teardownAndQuit(): void {
   try { pulseTelemetry.runningPause(officeStopped()); pulseTelemetry.flush(); } catch (e) { console.error('[quit] pulse flush:', e); }
   try { persist.close(); } catch (e) { console.error('[quit] persist.close:', e); }
   try { ptyManager.killAll(); } catch (e) { console.error('[quit] killAll:', e); }
-  app.quit();
 }
 // The clock menu's Closing time: the same path as Cmd-Q. before-quit starts
 // closing time when terminals are running and lets the app quit when none are
@@ -7748,7 +7845,7 @@ ipcMain.handle('app:requestQuit', () => {
 ipcMain.handle('app:confirmClose', () => {
   pendingSwitch = null; // a quit is a quit, not a switch
   closingTime.cancel(); // a hard quit overrides a closing time in progress
-  teardownAndQuit();
+  teardownAndQuit({ onlyAskedUpdate: true });
 });
 ipcMain.handle('app:cancelClose', () => {
   // The modal closes on the renderer side. The one thing main owes anybody here
@@ -7780,8 +7877,10 @@ const closingTime = new ClosingTimeController(
       console.error('[switch] could not switch after closing time:', r.error);
     }
     // Same dev-mode caveat as restart.ts: a relaunched dev build opens blank.
-    if (relaunch && canRelaunch()) app.relaunch();
-    teardownAndQuit();
+    // After a restart to update the installer reopens it.
+    const reopen = relaunch && !restartWanted();
+    if (reopen && canRelaunch()) app.relaunch();
+    teardownAndQuit({ onlyAskedUpdate: reopen });
   },
   // #7C.2 steering — the graceful interrupt that reaches deeply busy agents
   // at their next hook boundary instead of waiting for a Stop.
@@ -7811,9 +7910,9 @@ hookServer.onStuckReport = (agentId, facts) =>
 hive.setRoutedObserver((msg, targets) => closingTime.onRouted(msg, targets));
 // A dev build quits instead of reopening, so the dialog must not say "Reopening".
 ipcMain.handle('app:startClosingTime', (_evt, opts?: { relaunch?: boolean }) =>
-  closingTime.start({ relaunch: opts?.relaunch === true && canRelaunch() }));
+  closingTime.start({ relaunch: (opts?.relaunch === true || restartWanted()) && canRelaunch() }));
 // Cancel switch is this Cancel too: the open office stays open (D20).
-ipcMain.handle('app:cancelClosingTime', () => { pendingSwitch = null; closingTime.cancel(); });
+ipcMain.handle('app:cancelClosingTime', () => { pendingSwitch = null; closingTime.cancel(); abortPendingRestart(); });
 /** The closing-time dialog's Remind and Close without them (owner, 2026-09-29). */
 ipcMain.handle('app:closingTimeRemind', (_evt, id: unknown) => closingTime.remind(id));
 ipcMain.handle('app:closingTimeExcuse', (_evt, id: unknown) => closingTime.excuse(id));
@@ -8173,6 +8272,12 @@ function pulseNow(period: Period, compare: boolean): PulseView {
   return pulse.snapshot(period, compare);
 }
 ipcMain.handle('pulse:snapshot', (_evt, period: unknown, compare: unknown) => pulseNow(isPeriod(period) ? period : 'this-week', compare === true));
+// ─── IPC: KPIs (docs/designs/role-kpis.md) ───────────────────────────────────
+/** The members a KPIs page is about; null is the whole company. */
+const kpiWho = (v: unknown): string[] | null => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : null);
+ipcMain.handle('kpis:page', (_evt, who: unknown, period: unknown, compare: unknown) => kpis.page(kpiWho(who), isKpiPick(period) ? period : 'quarter', null, compare === true));
+ipcMain.handle('kpis:hide', (evt, id: unknown, hidden: unknown) => { if (fromAppPage(evt) && typeof id === 'string') kpis.hide(id, hidden === true); });
+ipcMain.handle('kpis:update', (evt, who: unknown) => (fromAppPage(evt) ? kpis.update(kpiWho(who) ?? kpis.keepers().map((k) => k.id)) : 0));
 ipcMain.handle('pulse:apply', (_evt, id: unknown, expected: unknown) => (typeof id === 'string' ? pulse.apply(id, expected) : { ok: false, error: 'stale' }));
 ipcMain.handle('pulse:modelApplied', (_evt, id: unknown, agentId: unknown, from: unknown, to: unknown) =>
   typeof id === 'string' && typeof agentId === 'string' && typeof to === 'string' ? pulse.modelApplied(id, agentId, typeof from === 'string' ? from : null, to) : 0);
@@ -8411,6 +8516,11 @@ ipcMain.handle('missions:runNow', (_evt, id: unknown): MissionOpResult => {
   try {
     const check = runNowCheck(readConfig().missions ?? [], id, Date.now());
     if (!check.ok) return check;
+    // By hand, every member that keeps facts is asked, new work or not.
+    if (check.mission.kind === 'kpis') {
+      kpis.update(kpis.keepers().map((k) => k.id));
+      return applyMissions((list) => list.map((x) => (x.id === check.mission.id ? { ...x, lastFiredAt: Date.now() } : x)));
+    }
     sendMission(check.mission);
   } catch (e) {
     console.error('[missions] run now failed', e);
@@ -8600,7 +8710,7 @@ peopleCall('people:removePerson', (arg) => officePeople.removePerson(String(arg)
 // Messages waiting on Needs you because of who they are for.
 ipcMain.handle('areas:held', (evt): AreaHeld[] => {
   if (!fromAppPage(evt)) return [];
-  try { return areaDesk.ready() ? areaDesk.held() : []; } catch (e) { console.error('[areas] held', e); return []; }
+  try { return areaDesk.ready() ? areaDesk.held().filter((h) => !elsewhere('areaHeld', h.id)) : []; } catch (e) { console.error('[areas] held', e); return []; }
 });
 ipcMain.handle('areas:decide', (evt, id: unknown, send: unknown): AreaHeldResult => {
   if (!fromAppPage(evt) || typeof id !== 'string' || typeof send !== 'boolean') return { ok: false, why: 'missing' };
@@ -8616,7 +8726,7 @@ ipcMain.handle('personAsks:claim', (evt, id: unknown) => {
 });
 ipcMain.handle('personAsks:held', (evt): PersonAskHeld[] => {
   if (!fromAppPage(evt)) return [];
-  try { return personDesk.held(); } catch (e) { console.error('[people] held', e); return []; }
+  try { return personDesk.held().filter((h) => !elsewhere('personAsk', h.id)); } catch (e) { console.error('[people] held', e); return []; }
 });
 ipcMain.handle('personAsks:answer', (evt, id: unknown, what: unknown, own: unknown): PersonAskResult => {
   if (!fromAppPage(evt) || typeof id !== 'string' || !['approve', 'reject', 'always'].includes(what as string)) return { ok: false, why: 'missing' };
@@ -8644,9 +8754,9 @@ ipcMain.handle('personAsks:disallow', (evt, personId: unknown, kind: unknown, re
 });
 // Letting people in from their own computers (main/doorDesk.ts): the owner's side.
 ipcMain.handle('door:state', (evt): DoorState => {
-  const none: DoorState = { doors: [], joining: [], others: [], elsewhere: [] };
+  const none: DoorState = { doors: [], joining: [], others: [], elsewhere: [], late: {}, rule: [] };
   if (!fromAppPage(evt) || !peopleOn()) return none;
-  try { const o = doorDesk.others(); return { doors: doorDesk.doors().map((d) => (relayUrl() ? d : { ...d, outside: null })), joining: doorDesk.joining(), others: o.people, elsewhere: o.hidden.question }; } catch (e) { console.error('[door] state', e); return none; }
+  try { const o = doorDesk.others(); return { doors: doorDesk.doors().map((d) => (relayUrl() ? d : { ...d, outside: null })), joining: doorDesk.joining(), others: o.people, elsewhere: o.hidden.question, late: o.late, rule: doorDesk.rule() }; } catch (e) { console.error('[door] state', e); return none; }
 });
 ipcMain.handle('door:invite', async (evt, personId: unknown): Promise<{ ok: true; code: string } | { ok: false; why: 'network' | CantHost | 'failed' }> => {
   if (!fromAppPage(evt) || !peopleOn() || typeof personId !== 'string') return { ok: false, why: 'failed' };
@@ -8675,6 +8785,11 @@ ipcMain.handle('door:signOut', (evt, personId: unknown): { ok: boolean } => {
 ipcMain.handle('door:outside', (evt, personId: unknown, on: unknown): { ok: boolean } => {
   if (!fromAppPage(evt) || !peopleOn() || typeof personId !== 'string' || typeof on !== 'boolean' || (on && !relayUrl())) return { ok: false };
   try { return { ok: doorDesk.setOutside(personId, on) }; } catch (e) { console.error('[door] outside', e); return { ok: false }; }
+});
+/** The one card that says each of these people now decides everything in their departments. */
+ipcMain.handle('door:rule', (evt, ids: unknown): { ok: boolean } => {
+  if (!fromAppPage(evt) || !peopleOn() || !Array.isArray(ids)) return { ok: false };
+  try { doorDesk.acceptRule(ids.filter((x): x is string => typeof x === 'string')); return { ok: true }; } catch (e) { console.error('[door] rule', e); return { ok: false }; }
 });
 ipcMain.handle('door:show', (evt, personId: unknown, on: unknown): void => { if (fromAppPage(evt) && typeof personId === 'string') doorDesk.show(personId, on === true); });
 ipcMain.handle('door:conversation', (evt, personId: unknown): PersonTurn[] => {
@@ -8707,8 +8822,12 @@ ipcMain.handle('agent:deleted', (_evt, id: unknown): { withdrawn: number; cards:
   const agentCapabilities = { ...(readConfig().agentCapabilities ?? {}) };
   delete agentCapabilities[id];
   writeConfig({ agentCapabilities });
+  // Its KPI facts stay in the business, under the area it is in now.
+  try { kpis.dropMember(id); } catch (e) { console.error('[kpis] drop member', e); }
   // Nor in an area someone else can already see.
   try { officePeople.dropMember(id); } catch (e) { console.error('[people] drop member', e); }
+  // Nor with the work its last job was read as.
+  try { jobReader.dropMember(id); } catch (e) { console.error('[work] drop member', e); }
   // Its held asks go too (member-asks-to-run.md).
   try { memberAsks.dropMember(id); } catch (e) { console.error('[asks] drop member', e); }
   if (!hive.enabled()) return { withdrawn: 0, cards: 0 };
@@ -8885,6 +9004,7 @@ function bootstrapHiveServices(): void {
   });
   try { foundations.seed(); } catch (e) { console.error('[foundations] seed', e); }
   hive.onOntology((actor, payload) => ontology.handle(actor, payload));
+  hive.onKpi((actor, payload) => kpis.handle(actor, payload));
   try { ontology.seed(); } catch (e) { console.error('[ontology] seed', e); }
   hive.setTrustLayer(trustLayer);
   // Michael's answers to the owner cover every part of the question (D12).
@@ -9192,6 +9312,11 @@ function armAlwaysOnBeats(): void {
     try { foundations.checkExpiry(); } catch (e) { console.error('[foundations] expiry', e); }
     // Yesterday's held dictionary candidates and its one time asks (office-ontology.md).
     try { ontology.tick(); } catch (e) { console.error('[ontology] tick', e); }
+    // One member at a time, the next once the one before has answered (B5).
+    if (hive.enabled() && Date.now() - kpiLookAt > 30_000) {
+      kpiLookAt = Date.now();
+      try { kpis.askNext(); } catch (e) { console.error('[kpis] what to follow', e); }
+    }
     try { if (hive.enabled()) hive.refreshOwnerRequests(); } catch (e) { console.error('[owner requests]', e); }
     ownerAnswerRetry.tick(Date.now());
   };
@@ -9298,7 +9423,7 @@ function onSystemResume(reason: string): void {
   console.log(`[power] ${reason} — re-arming scheduler, beats, router, keep-awake`);
   // A window caught loading at sleep is looked at again (bootWatchdog.ts).
   for (const dog of bootWatchdogs.values()) dog.resumed();
-  if (officeHeld) return; // waking must not start what the start held back
+  if (officeHeld || ending) return; // waking must not start what the start held back, or what closing stopped
   try { syncMissions(); } catch (e) { console.error('[power] syncMissions on resume', e); }
   try { armAlwaysOnBeats(); } catch (e) { console.error('[power] armAlwaysOnBeats on resume', e); }
   // The hive message router (outbox→inbox drain) is a setInterval that freezes
@@ -9334,6 +9459,7 @@ app.whenReady().then(() => {
   if (peopleOn() && isStaffComputer()) {
     openStaff();
     app.on('activate', openStaff);
+    initAutoUpdater(staffContents, updaterHost);
     return;
   }
   // The closed business reminder: shortly after launch, then every 15 minutes.
@@ -9367,7 +9493,7 @@ app.whenReady().then(() => {
   // 2026-10-02). Download-in-background + restart-to-apply toast;
   // never restarts on its own. Falls back to a notify-only releases/latest
   // check where native updating isn't possible (win-portable, dev-ish builds).
-  initAutoUpdater(() => liveWebContents());
+  initAutoUpdater(() => (staffWindow ? staffContents() : liveWebContents()), updaterHost);
   // Bootstrap the hive (if harnessHome is configured) and start the message router,
   // but only when the office is really there. If the owner moved or deleted the
   // folder, bootstrapping would quietly rebuild an EMPTY office at the old path;
@@ -9417,7 +9543,7 @@ app.whenReady().then(() => {
   doorSync();
   createWindow();
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    if (!ending && BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 });
 
@@ -9427,7 +9553,12 @@ app.on('before-quit', (e) => {
   failures.flush(true);
   if (allowQuit) return;
   const count = ptyManager.list().length;
-  if (count === 0) return;
+  if (count === 0) {
+    // Nobody to wait for. With an update to install the app closes the long
+    // way, so the install comes last there too.
+    if (installAtEnd(false)) { e.preventDefault(); teardownAndQuit(); }
+    return;
+  }
   e.preventDefault();
   if (mainWindow) {
     mainWindow.focus();

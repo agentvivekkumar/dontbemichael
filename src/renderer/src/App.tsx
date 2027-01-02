@@ -7,6 +7,7 @@ import type { HarnessConfig } from '@/store/config';
 import { StudioStage } from '@/scene/studio/StudioStage';
 import { TasksKanban } from '@/components/TasksKanban';
 import { PulseView } from '@/components/pulse/PulseView';
+import { KpisView } from '@/components/kpis/KpisView';
 import { FileTabView } from '@/components/FileTabView';
 import { useFindKeys } from '@/components/FindBox';
 import { CaseStudyScreen } from '@/components/pulse/CaseStudyScreen';
@@ -356,7 +357,7 @@ export function App() {
   const columnShown = columnOpen && columnView;
   // The Case study tab fills the window like Pulse (case-study-tab.md, D1),
   // and so does the dictionary's (dictionary-screen.md).
-  const barHidden = floorView === 'pulse' || floorView === 'file' || floorView === 'case-study' || floorView === 'dictionary';
+  const barHidden = floorView === 'pulse' || floorView === 'kpis' || floorView === 'file' || floorView === 'case-study' || floorView === 'dictionary';
   // Cmd+F goes to the search box of whatever the stage shows (find-in-file.md).
   useFindKeys();
   const columnRef = useRef<HTMLDivElement>(null);
@@ -668,6 +669,7 @@ export function App() {
             }}>
               {floorView === 'tasks' && <TasksKanban />}
               {floorView === 'pulse' && <PulseView />}
+              {floorView === 'kpis' && <KpisView />}
               {floorView === 'file' && <FileTabView />}
               {floorView === 'graph' && (
                 <MemoryGraphPanel godId={godId} onJumpToMemory={(id) => useStore.getState().openAgentMemory(id)} />

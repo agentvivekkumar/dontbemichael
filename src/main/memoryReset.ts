@@ -19,9 +19,10 @@
  *
  * No electron import, so tests drive it with temporary folders.
  */
-import { existsSync, readdirSync, realpathSync, rmSync } from 'node:fs';
+import { existsSync, readdirSync, realpathSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { basename, dirname, join, resolve, sep } from 'node:path';
+import { eraseFolder } from './eraseFolder';
 
 /** The private record of each member's session ids, one JSON line each,
  *  written by hive.recordSession from authenticated hook frames and from the
@@ -272,7 +273,7 @@ export function eraseMemoryTargets(targets: string[], roots: string[]): { remove
     if (!parent || !expected || !realRoots.some((r) => inside(expected, r))) { refused.push(t); continue; }
     // Retried briefly, as Reset & start over does, for a file a stopping
     // process still holds (Windows).
-    try { rmSync(expected, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }); removed++; } catch { failed.push(t); }
+    try { eraseFolder(expected); removed++; } catch { failed.push(t); }
   }
   return { removed, failed, refused };
 }

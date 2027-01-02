@@ -6,7 +6,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import { createSocket } from 'node:dgram';
-import { DOOR_VERSION, type JoinProblem, type OfficePart, type OfficeView, type StaffState, readParts } from '../shared/officeDoor';
+import { APP_CAN, DOOR_VERSION, type JoinProblem, type OfficePart, type OfficeView, type StaffState, readParts } from '../shared/officeDoor';
 import { FIND_PORT, findHash } from './doorServer';
 import { TELL_MAX, checkNumber, identity, isLocal, isSalt, localNets, newSalt, openStream, promiseOf, reachOffice, readBytes, readHead, readInvite, sleep, within, writeBytes, writeHead, type Conn, type Identity } from './doorWire';
 import { callOffice } from './relayWire';
@@ -179,7 +179,7 @@ export class StaffLink {
 
   private async watch(conn: Conn, o: StaffOffice, keep: (p: Partial<StaffOffice>) => void, live: () => boolean): Promise<'ended' | 'version' | null> {
     const st = openStream(conn);
-    await writeHead(st, { v: DOOR_VERSION, do: 'watch' });
+    await writeHead(st, { v: DOOR_VERSION, do: 'watch', can: APP_CAN });
     st.end();
     while (live()) {
       const m = await within(readHead(st, TELL_MAX), QUIET_MS);

@@ -71,9 +71,10 @@ export interface CountRecord {
    *  the app; both '' unless they were told (ownerContact 'yes'). */
   ownerName: string;
   ownerEmail: string;
-  /** The owner ticked the share box: our proof that they agreed. Only on the
+  /** The owner ticked the share box: our proof that they agreed. 'website' when
+   *  the tick also covers our site, 'yes' when we still have to ask for that. Only on the
    *  records of those offices. */
-  agreed?: 'yes';
+  agreed?: 'yes' | 'website';
 }
 
 /** What an office remembers about its last successful send. */
@@ -150,7 +151,7 @@ export function countRecord(src: CountSource): CountRecord | null {
   if (!name) return null;
   const { city, region } = countPlace(src);
   const country = plainText(addressOf(src.companyProfile).country, PLACE_MAX);
-  const profile = src.companyProfile as { industry?: unknown; website?: unknown; ceo?: unknown; email?: unknown; ownerContact?: unknown; shareInfo?: unknown } | null | undefined;
+  const profile = src.companyProfile as { industry?: unknown; website?: unknown; ceo?: unknown; email?: unknown; ownerContact?: unknown; shareInfo?: unknown; shareSite?: unknown } | null | undefined;
   const industry = plainText(profile?.industry, INDUSTRY_MAX);
   const type = typeof src.businessType === 'string' ? src.businessType : undefined;
   const industryGroup = officeIndustry(type, undefined, cleanCompanyProfile(src.companyProfile)).id ?? '';
@@ -158,7 +159,7 @@ export function countRecord(src: CountSource): CountRecord | null {
   const told = profile?.ownerContact === 'yes';
   const ownerName = told ? plainText(profile?.ceo, NAME_MAX) : '';
   const ownerEmail = told ? plainText(profile?.email, EMAIL_MAX) : '';
-  return { name, city, region, country, kind: countKind(src.businessType), industryGroup, industry, website, ownerName, ownerEmail, ...(profile?.shareInfo === 'yes' ? { agreed: 'yes' as const } : {}) };
+  return { name, city, region, country, kind: countKind(src.businessType), industryGroup, industry, website, ownerName, ownerEmail, ...(profile?.shareInfo === 'yes' ? { agreed: profile.shareSite === 'yes' ? 'website' as const : 'yes' as const } : {}) };
 }
 
 const sha256 = (s: string): string => createHash('sha256').update(s).digest('hex');

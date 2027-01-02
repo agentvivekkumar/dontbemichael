@@ -206,7 +206,7 @@ test('the case study opens as one tab, is never saved, waits while sending, and 
   assert.deepEqual(r.closed, ['tasks', false], 'closing goes back to the last view');
   const app = read('src/renderer/src/App.tsx');
   assert.match(app, /\{caseStudyOpen && \([\s\S]{0,300}display: floorView === 'case-study' \? 'flex' : 'none'[\s\S]{0,120}<CaseStudyScreen \/>/, 'mounted while open, shown on its tab');
-  assert.match(app, /const barHidden = floorView === 'pulse' \|\| floorView === 'file' \|\| floorView === 'case-study' \|\| floorView === 'dictionary';/);
+  assert.match(app, /const barHidden = floorView === 'pulse' \|\| floorView === 'kpis' \|\| floorView === 'file' \|\| floorView === 'case-study' \|\| floorView === 'dictionary';/);
   const bar = read('src/renderer/src/shell/TopBar.tsx');
   assert.match(bar, /\{caseStudyOpen && \(\s*<PageTab on=\{view === 'case-study'\}[\s\S]{0,160}onClose=\{closeCaseStudy\}[\s\S]{0,80}busy=\{caseStudyBusy\}/);
   assert.match(bar, /onClick=\{onClose\}\s*disabled=\{busy\}/);

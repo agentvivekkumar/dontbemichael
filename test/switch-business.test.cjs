@@ -93,7 +93,7 @@ test('main: once settings are per office, the switch waits for closing time and 
 
   // Concluded: the switch goes. Cancel, and a hard quit, forget it.
   assert.match(main, /const s = pendingSwitch;\n\s*if \(s\) \{\n\s*pendingSwitch = null;\n\s*const r = switchOffice\(s\.newHome, s\.mode, s\.oldHome\);/);
-  assert.match(main, /ipcMain\.handle\('app:cancelClosingTime', \(\) => \{ pendingSwitch = null; closingTime\.cancel\(\); \}\);/);
+  assert.match(main, /ipcMain\.handle\('app:cancelClosingTime', \(\) => \{ pendingSwitch = null; closingTime\.cancel\(\); abortPendingRestart\(\); \}\);/);
   assert.match(main, /ipcMain\.handle\('app:confirmClose', \(\) => \{\n\s*pendingSwitch = null;/);
   // Switch now: quiet stop, then the switch.
   const now = main.slice(main.indexOf("ipcMain.handle('office:switchNow'"), main.indexOf('\n});', main.indexOf("ipcMain.handle('office:switchNow'")));

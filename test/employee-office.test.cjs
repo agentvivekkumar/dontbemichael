@@ -153,6 +153,22 @@ test('Pulse keeps the last figures while the office is away, each period its own
   await assert.rejects(cth.pulseSnapshot('today', false));
 });
 
+test('KPIs keep the last numbers while the office is away, each page its own', async () => {
+  const page = { period: 'quarter', sections: [] };
+  reply = { ok: true, kpis: page };
+  assert.equal(await cth.kpiPage(['mia'], 'quarter'), page);
+  assert.deepEqual(sent.pop(), ['kpis', { who: ['mia'], period: 'quarter' }]);
+  reply = { ok: false, why: 'away' };
+  await assert.rejects(cth.kpiPage(null, 'quarter'));
+  assert.equal(await cth.kpiPage(['mia'], 'quarter'), page);
+  await assert.rejects(cth.kpiPage(['mia'], 'quarter', true), 'one without Compare is never shown as compared');
+  assert.deepEqual(sent.pop(), ['kpis', { who: ['mia'], period: 'quarter', compare: true }]);
+  await assert.rejects(cth.kpiHide('sales:sale:total', true));
+  reply = { ok: true, asked: 2 };
+  assert.equal(await cth.kpiUpdate(null), 2);
+  assert.deepEqual(sent.pop(), ['kpiUpdate', {}]);
+});
+
 test('the schedule is the jobs the office sent, told of every change', async () => {
   show({ jobs: [{ id: 'j-1', label: 'Newsletter', to: 'mia' }] });
   assert.deepEqual((await cth.listMissions()).map((j) => j.id), ['j-1']);
@@ -233,4 +249,29 @@ test('Report a problem is asked of this computer, never of the office', async ()
   globalThis.staff.report = async () => ({ ok: true });
   assert.deepEqual(await cth.reportProblem(), { ok: true });
   assert.deepEqual(sent, []);
+});
+
+test('a department\'s own facts, and an email a card passes on, are decided and opened through the office', async () => {
+  const HELD = { id: 'h-1', fromName: 'Mia', person: 'Lee', subject: 'Budget', body: '$240', toNames: ['Wes'], files: [] };
+  const ASKED = { id: 'pa-9', person: 'Lee', question: 'Budget?', answer: '$240', from: [] };
+  show({ needs: [{ id: 'h-1', kind: 'areaHeld', agent: 'mia', at: 1, about: '', item: HELD, choices: [] }, { id: 'pa-9', kind: 'personAsk', agent: '', at: 1, about: '', item: ASKED, choices: [] }] });
+  assert.deepEqual([await cth.areaHeld(), await cth.personAsksHeld()], [[HELD], [ASKED]]);
+  assert.deepEqual(await cth.areaHeldDecide('h-1', true), { ok: true });
+  assert.deepEqual(sent.pop(), ['decide', { kind: 'areaHeld', id: 'h-1', choice: 'approve' }]);
+  for (const how of ['reject', 'always']) { await cth.personAskAnswer('pa-9', how); assert.equal(sent.pop()[1].choice, 'decline', 'Always allow is the owner\'s'); }
+  reply = { ok: false, why: 'gone' };
+  assert.deepEqual(await cth.areaHeldDecide('h-1', true), { ok: false, why: 'missing' });
+  // The card's own link, as the office writes it (main/doorDesk.ts passedRefFor).
+  const { emailHref } = loadTs('src/shared/emailLink.ts');
+  const href = emailHref({ mailbox: 'passed-on', messageId: '<mp-20270101.a-b.2@passed-on.office>' });
+  reply = { ok: true, email: { subject: 'Plan' } };
+  sent.length = 0;
+  assert.deepEqual(await cth.mailOriginal(href), { ok: true, email: { subject: 'Plan' }, gmailUrl: null });
+  assert.deepEqual(sent, [['passedOn', { id: 'mp-20270101.a-b', index: 2 }]]);
+  sent.length = 0;
+  assert.equal((await cth.mailOriginal(emailHref({ mailbox: 'hello', messageId: '<a@b.example>' }))).ok, false, 'no other email opens');
+  assert.equal((await cth.mailOpenAttachment(emailHref({ mailbox: 'hello', messageId: '<a@b.example>' }), 0)).ok, false);
+  assert.deepEqual(sent, []);
+  reply = { ok: false, why: 'runs' };
+  assert.equal((await cth.mailOpenAttachment(href, 0)).reason, 'kind');
 });

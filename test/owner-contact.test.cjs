@@ -142,6 +142,12 @@ test('Finish saves the answer only where it was asked, and an office continued f
   assert.deepEqual(kept(at('Germany'), true), [undefined, undefined], 'an older office is not asked by being continued');
   assert.deepEqual(kept(S.shareAnswer(at('USA'), false), true), ['no', 'no']);
   assert.equal(cp.cleanCompanyProfile({ shareInfo: 'no' }).shareInfo, 'no', 'every save keeps it');
+  const site = (p) => cp.cleanCompanyProfile(p).shareSite;
+  assert.equal(site(S.finishAnswer(S.shareAnswer(at('Germany'), true), false)), 'yes', 'one tick covers the website too');
+  assert.equal(site(S.finishAnswer(at('Germany', { shareInfo: 'yes' }), false)), undefined, 'a tick under the earlier words does not');
+  assert.equal(site(S.shareAnswer(S.shareAnswer(at('Germany'), true), false)), undefined);
+  assert.equal(site({ shareInfo: 'no', shareSite: 'yes' }), undefined);
+  assert.equal(site(S.finishAnswer(S.shareAnswer(at('USA'), true), false)), undefined);
   assert.equal(cp.cleanCompanyProfile({ shareInfo: 'No' }).shareInfo, undefined);
   assert.equal(cp.contactCardDue({ onboardingComplete: true, companyProfile: S.finishAnswer(at('Germany'), false) }), false, 'never asked again by the older card');
   assert.doesNotMatch(cp.companyProfileContext({ name: 'X' }, S.shareAnswer(at('Germany'), false)), /share|\bno\b/i, 'the team is not told');
@@ -151,7 +157,8 @@ test('the box: empty in setup for those countries, in Settings only with an answ
   // Value: protects=an unticked start, the owner's words (D6), a way back in Settings (D5); fails_when=it starts ticked, hides from an office that answered, or a line says shared when it is not; why_new=share box; seam=server render; no_claim=layout, a real click
   const form = (value, props) => html(createElement(CompanyProfileFields, { value, onChange() {}, parts: ['essentials', 'details'], ...props }));
   const setup = (value) => form(value, { contact: true, askShare: true });
-  const words = 'Share my business details, name and public email with the makers of this app, to understand their user base and for feedback. I can stop anytime in Settings or by emailing hello@dontbemichael.com.';
+  const words = 'The makers of this app may use my business details, name and email, and show my business and any testimonial I give on their website. My data is never sold. I can stop anytime in Settings.';
+  const before = 'Share my business details, name and public email with the makers of this app';
   const count = (h, w) => h.split(w).length - 1;
   // Filled by an address suggestion: nobody typed in the country field.
   for (const country of ['Germany', 'Deutschland', 'GB']) {
@@ -173,7 +180,13 @@ test('the box: empty in setup for those countries, in Settings only with an answ
   const no = settings(S.shareAnswer({ address: { country: 'USA' } }, false));
   assert.equal(count(no, 'type="checkbox"'), 1, 'also after moving to another country');
   assert.doesNotMatch(no, /Shared (with|only)|may list your business/);
+  // One tick covers the website. One from before it did keeps the words it was put under, until it is put again.
+  assert.doesNotMatch(ticked, /yes when we ask/);
+  const old = settings({ shareInfo: 'yes', ownerContact: 'yes' });
+  assert.ok(old.includes(before) && !old.includes(words)); assert.match(old, /checked=""/);
+  const again = settings(S.shareAnswer(S.shareAnswer({ shareInfo: 'yes', ownerContact: 'yes' }, false), true));
+  assert.ok(again.includes(words) && !again.includes(before));
   const tip = JSON.parse(read('src/renderer/src/i18n/locales/en.json')).companyProfile;
   for (const w of [words, tip.shareInfoTip, tip.contactNoteAsk]) assert.doesNotMatch(w, /[\u2013\u2014]| - /, 'no dashes');
-  for (const bit of ['public email', 'once a week', 'PostHog account in the US', 'never sell it', 'only if you say yes when we ask', 'never which one', 'Error reports are separate']) assert.ok(tip.shareInfoTip.includes(bit), bit);
+  for (const bit of ['public email', 'once a week', 'PostHog account in the US', 'never sell it', 'may show your business name, place, website and logo', 'a testimonial you give us with your name, never your email', 'never which one', 'Error reports are separate']) assert.ok(tip.shareInfoTip.includes(bit), bit);
 });

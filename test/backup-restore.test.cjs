@@ -81,7 +81,9 @@ test('passwords travel sealed: the right password opens them, a wrong one or a c
   assert.ok(!JSON.stringify(sealed).includes('bakery-pass'), 'nothing readable in the file');
   assert.deepEqual(sealing.openSecrets(sealed, 'correct horse'), secrets);
   assert.throws(() => sealing.openSecrets(sealed, 'wrong horse'), /wrong password/);
-  const changed = { ...sealed, data: Buffer.from('x' + Buffer.from(sealed.data, 'base64').toString('latin1').slice(1), 'latin1').toString('base64') };
+  // Flipped, not set to a fixed letter: one time in 256 it would already be that letter.
+  const bytes = Buffer.from(sealed.data, 'base64'); bytes[0] ^= 1;
+  const changed = { ...sealed, data: bytes.toString('base64') };
   assert.throws(() => sealing.openSecrets(changed, 'correct horse'), /wrong password/);
   assert.throws(() => sealing.sealSecrets(secrets, 'short'), /too short/);
 });

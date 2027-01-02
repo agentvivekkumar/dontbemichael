@@ -450,7 +450,7 @@ One window, four regions. Nothing else is permanent.
 | Region | Size | Holds |
 |---|---|---|
 | Top bar | 56 px, ground `chrome` under `card` at 70% | §7.1 |
-| Stage | Fills | The current view (§7.2): Office (studio, §8), Tasks (§7.20), Pulse (§7.27); Who talks to whom (§7.22) is hidden |
+| Stage | Fills | The current view (§7.2): Office (studio, §8), Tasks (§7.20), Pulse (§7.27), KPIs (§7.27d); Who talks to whom (§7.22) is hidden |
 | Right column | 420 px default, 320 min, 1200 max and never closer than 360 px to the window's left edge, drag to resize (SidebarSplitter, double click resets to 420; its grip shows only on hover); a person's or Michael's panel can also open wide in the center (§7.6) | Closed by default: while nothing waits and nobody is open the column is not there and the office takes the window (`bleed` 0, no splitter). Otherwise the Needs you board, the selected person's panel or Michael's panel (§7.6). Work tab widens it to 480. It has no ground of its own (owner, 2026-09-30: a panel behind cards is a layer too many): the Needs you heading and cards, and the person and Michael panels (cards themselves), sit straight on the stage, which runs on underneath (`StudioStage` `bleed`); the scene still fits the space left of it |
 | Bottom bar | 50 px tall, floats 24 px left, 22 px right and 26 px above the stage's bottom edge | Talk to Michael composer, next job chip and Hire (§7.19) |
 
@@ -529,7 +529,7 @@ layer, so the update badge's cards keep competing at 400.
 
 ### 7.2 View tabs (TopBar)
 
-Office, Tasks, Pulse (§7.27), then any **file tabs** (docs/designs/open-file-tab.md). Who talks to whom
+Office, Tasks, Pulse (§7.27), KPIs (§7.27d), then any **file tabs** (docs/designs/open-file-tab.md). Who talks to whom
 (§7.22) is hidden (owner, 2026-12-23): `SHOW_WHO_TALKS` in `src/shared/buildFeatures.ts`.
 Tab: `t-ui` 500, `ink-2`, padding 7 × 13, `r-md`.
 Active: `ink` fill, white text (dark mode: `ink` fill `#ECEAF4`, text `#14131C`). No tab
@@ -1940,6 +1940,56 @@ Words typed in an entry's form stay until Save or Cancel. A click on another ent
 word leaves the form open, with "Save or cancel your changes first." under it in `coral-text`; an
 untouched form lets go.
 
+### 7.27d KPIs (KpisView)
+
+How the business is doing, by department (docs/designs/role-kpis.md; mockup role-kpis-mockup.html,
+owner 2026-12-31). A view of its own beside Pulse: Pulse is about the team, this is about the business.
+
+- Header, one line: "KPIs" 20/600 and a 32 px period select (week, month, quarter, year; quarter by default)
+  with a `line-2` ring and its own arrow; at the right "Last updated today", "Update now" and its (i). While
+  earlier work is still coming in, a small pill stands before them, "Still collecting from Ryan": never a banner
+  above the numbers (owner, 2026-12-31). On a page with nothing yet it is a sentence on the page.
+- Then a row of 40 px pills: "Whole company" with Michael's face ("Your areas" for an employee, with no face)
+  and each department with a 12 px key in its `acc`. A department with several agents gets a second row,
+  "Everyone" and each face; with one, key, name and agent stand in one line. The picked one has a 2 px `indigo`
+  ring. With Michael alone there is no row. Content is at most 1160 px wide.
+- **Whole company (KpiBoard): one card, an 80 px row for each department**, `line` between them: key and name,
+  the main number 26/660 with its title under it, its bars in color, what is open now, an arrow. One set of
+  names on top, so the bars line up: the last 4 quarters for This quarter, its weeks for This month, 8 weeks for This week, 12 months for This year;
+  10 weeks while the office has nothing older. The picked period in `acc`, the rest in `m`; nothing recorded is empty. Open now is what is
+  past its date first, then what is open longest. The row is one button and opens its department. Work that no
+  department keeps, such as Michael's own, stands in full under the rows. Then two tips at most.
+- One section for each kind of work, its color from `family()`: `acc` strong, `m` light, `wash` behind
+  the big number. **Strong means look here first, never good or bad.** Coral stays with Needs you.
+- **Department page, 12 columns (`tilesOf`):** the main number (52/680, on the wash) takes 7, what is open 5
+  beside it. The other charts stand two in a row, columns 128 px high; then the tip; then the lists. Short cards
+  stand under each other beside a tall one, so none is stretched far past what it holds; one left alone takes the
+  row. Every card is there: nothing is held back behind a "Show more", which an owner can miss (owner, 2026-12-31).
+- **Good to know:** KPIs that are only a sentence ("Drafts usually go out in 1 day") share one card, each with
+  its (i) and Hide.
+- **Columns are what was picked** (owner, 2026-12-31): This quarter shows Q1 to Q4, the last 4 with this one last,
+  up to 72 px wide, each with its figure, "Q4 2026" for one of an earlier year. This month shows its weeks
+  in the same way, "Dec 7" for Monday to Sunday, cut at the ends of the month; with one week so far the weeks of the
+  month before stand beside it. This week shows the last 8 weeks and This year months, up to 26 px, one value
+  written (two when they are equal). The picked period strong, the
+  rest light, a table under "See the numbers". Two quarters or three months make a picture; with fewer, months and
+  then weeks take their place under a small "Week by week". Customers and plans say "New each quarter", month or week.
+- **A period that has just begun:** the KPI stays, "Nothing yet" in `ink-3` 20/600 (16 on a company row) where
+  the number goes, the earlier bars light. With one earlier bar, words: "Last quarter $12,400". Never "0".
+- Rows: name and figure (13/600) on one line, an 8 px bar under them. When rows stand for many ("missing name",
+  40 of them) the most come first, the bar says how many and the age is text. A tie has no strong bar.
+- A name cut to fit ends at a whole word with "…". Titles and rows start with a capital, own spellings kept.
+- Under 860 px of width a row stacks and every card takes the full width.
+- Every card's title is a fixed sentence with the number in it ("3 customers are past the time they
+  usually order"), an (i) that says how it is counted, and Hide on hover or focus.
+- Pictures: bars with a tick for the usual time; one split bar (blue, amber, violet, others neutral) when
+  the biggest names matter; blocks for "3 of 4"; a line with one thing that happened marked on it; dates
+  along a line from today, a list when they are too crowded. **One bar is no chart: a single row is
+  words.** Under 20 a share is "2 of 7", never a percent. Never a zero for what nobody recorded.
+- Tip: `amber-soft` card with a bulb, two at most, naming what it rests on. Learned: a plain card.
+- Last line in `ink-3` 12: where the numbers came from, when, "Needs data" when part of the facts
+  exist, "Nothing recorded yet for" what the member follows and has nothing for, what is hidden, and Update now with an (i) that says it uses AI.
+
 ## 8. The studio illustration [Both]
 
 The studio is both the app's Office view and the website's hero. One construction, two
@@ -2101,6 +2151,10 @@ each side (Michael lands "that's what she said", Andy went to Cornell), and the 
 picked to fit; a break-room line never names its own speaker (owner, 2026-10-03). A
 conversation ends early if either person gets work.
 
+**Michael.** He joins the conversations while he is free (owner, 2027-01-01). His planes leave
+from and land at his office, and a line thrown to him shows centered over the glass. With Toby
+he trades only the bits written for the two of them, never small talk; his jabs stay one way.
+
 **Pete.** The Research member takes part like everyone else, in his own character (owner,
 2026-10-13). His lines come from his season 9 story, written in his voice: Andy calls him
 Plop, he is the New Jim with nothing in common with Jim, he recites Die Hard for Erin, Poor
@@ -2112,6 +2166,10 @@ once per turn on, kept per office; once played, a restart or a restore does not 
 (an office with no record of it yet, such as one that had Research on before it existed,
 plays it once), turning him on again does, and demo or lab banter never uses it up. Idle talk, his included, does not
 run in the compact grid (§8.9).
+
+**Gabe.** The Contracts & Compliance member is the thin man from corporate, and the office
+teases him for it as the skeleton and the mantis (owner, 2027-01-01). Others say those words,
+never Gabe about himself, and no line says "Gabe", since the owner may rename him.
 
 The first line or conversation comes 8 to 15 s after the office opens, then every 15 to
 30 s. A single line is visible 8 s. Never from a pod with someone at work, and never from
@@ -3471,6 +3529,7 @@ Needs you rework on `design/studio-v2`, through 2026-10-01). Each row is **Fix**
 | 2027-01-01 | Web: two ways in, Solopreneur and Small business, and Join an office (§9.1, §9.3, §9.19, §9.23, §9.25). The studio lab shows an employee's office with `#who`. |
 
 ---
+| 2026-12-31 | KPIs: a new view beside Pulse, how the business is doing by department, in each kind of work's color (§7.27d). |
 
 ## 19. Open decisions
 

@@ -8,6 +8,8 @@ import type { LearnedNote } from '../shared/teamLearning';
 import type { CheckedList } from '../shared/checkedRecord';
 import type { OrganizedList } from '../shared/organizedRecord';
 import type { PulseView } from '../shared/pulseView';
+import type { KpiPage } from '../shared/kpiCount';
+import type { KpiPick } from '../shared/kpiPeriods';
 import type { CaseDraftResult, CaseInput, CaseOpen, CasePrep, CaseSaveResult, CaseSendOutcome } from '../shared/caseStudy';
 import type { FoundationsView } from '../shared/foundations';
 import type { OntologyView } from '../shared/ontology';
@@ -43,6 +45,7 @@ export type { HireManifest } from '../shared/hire';
 import type { IntegrationRecord, IntegrationTemplate } from '../shared/integrations';
 export type { IntegrationRecord, IntegrationTemplate } from '../shared/integrations';
 import type { UpdateStatus } from '../shared/updateState';
+import type { UpdatePlan } from '../shared/updateOnClose';
 import type { CliUpdateStatus } from '../shared/cliUpdate';
 import type { NewModelContext } from '../shared/newModels';
 import type { OfficeBreakView } from '../shared/officeBreak';
@@ -330,6 +333,7 @@ export interface HarnessConfig {
   strongKeepalive?: boolean;
   /** @deprecated Ignored since 2026-10-02: updates are always checked. */
   autoUpdate?: boolean;
+  installOnClose?: boolean;
   autoDeliveryPausedAgents?: string[];
   /** Company knowledge (the Knowledge Graph store). Default ON. */
   knowledgeGraph?: KnowledgeGraphConfig;
@@ -994,6 +998,7 @@ const api = {
   doorLetIn: (id: string, ok: boolean): Promise<{ ok: boolean }> => ipcRenderer.invoke('door:letIn', id, ok),
   doorOutside: (personId: string, on: boolean): Promise<{ ok: boolean }> => ipcRenderer.invoke('door:outside', personId, on),
   doorSignOut: (personId: string): Promise<{ ok: boolean }> => ipcRenderer.invoke('door:signOut', personId),
+  doorRule: (ids: string[]): Promise<{ ok: boolean }> => ipcRenderer.invoke('door:rule', ids),
   doorShow: (personId: string, on: boolean): Promise<void> => ipcRenderer.invoke('door:show', personId, on),
   doorConversation: (personId: string): Promise<PersonTurn[]> => ipcRenderer.invoke('door:conversation', personId),
   doorLooks: (looks: Array<{ id: string; character?: string; dept?: string }>): Promise<void> => ipcRenderer.invoke('door:looks', looks),
@@ -1469,6 +1474,18 @@ const api = {
     return () => ipcRenderer.removeListener('pulse:updated', listener);
   },
 
+  // ─── KPIs (docs/designs/role-kpis.md) ──────────────────────────────────────
+  /** One member's page; null is the whole company. */
+  kpiPage: (who: string[] | null, period: KpiPick, compare = false): Promise<KpiPage> => ipcRenderer.invoke('kpis:page', who, period, compare),
+  kpiHide: (id: string, hidden: boolean): Promise<void> => ipcRenderer.invoke('kpis:hide', id, hidden),
+  /** Asks the members that keep these numbers to look again; how many were asked. */
+  kpiUpdate: (who: string[] | null): Promise<number> => ipcRenderer.invoke('kpis:update', who),
+  onKpisUpdated: (cb: () => void): (() => void) => {
+    const listener = (): void => cb();
+    ipcRenderer.on('kpis:updated', listener);
+    return () => ipcRenderer.removeListener('kpis:updated', listener);
+  },
+
   // ─── Scheduled missions (recurring auto-dispatch) ──────────────────────────
   listMissions: (): Promise<ScheduledMission[]> => ipcRenderer.invoke('missions:list'),
   /** One schedule per call, applied by main to the current list (eng review R2). */
@@ -1758,8 +1775,27 @@ const api = {
     ipcRenderer.on('office:break', listener);
     return () => ipcRenderer.removeListener('office:break', listener);
   },
-  /** Quit and install the downloaded update — only ever called from an explicit
-   *  "restart to update" click. */
+  /** What happens to a waiting update: whether closing installs it, and whether
+   *  Michael's card is due (docs/designs/update-on-close.md). */
+  updatePlan: (): Promise<UpdatePlan> => ipcRenderer.invoke('update:plan'),
+  onUpdatePlan: (cb: (plan: UpdatePlan) => void): (() => void) => {
+    const listener = (_e: IpcRendererEvent, plan: UpdatePlan): void => cb(plan);
+    ipcRenderer.on('update:plan', listener);
+    return () => ipcRenderer.removeListener('update:plan', listener);
+  },
+  /** Later on the card: quiet for a week. */
+  updateLater: (): Promise<UpdatePlan> => ipcRenderer.invoke('update:later'),
+  updateNewsSeen: (): Promise<UpdatePlan> => ipcRenderer.invoke('update:newsSeen'),
+  updateSetOnClose: (on: boolean): Promise<UpdatePlan> => ipcRenderer.invoke('update:setOnClose', on),
+  /** Everything is stopped and the update is going in; the app ends after it. */
+  onUpdateInstalling: (cb: (now: { version: string; reopen: boolean }) => void): (() => void) => {
+    const listener = (_e: IpcRendererEvent, now: { version: string; reopen: boolean }): void => cb(now);
+    ipcRenderer.on('update:installing', listener);
+    return () => ipcRenderer.removeListener('update:installing', listener);
+  },
+  updateSkipInstall: (): Promise<void> => ipcRenderer.invoke('update:skipInstall'),
+  /** Close the office, then install the downloaded update and reopen — only
+   *  ever called from an explicit "restart to update" click. */
   updateRestartAndInstall: (): Promise<{ ok: boolean; error?: string }> =>
     ipcRenderer.invoke('update:restartAndInstall'),
   /** Manual re-check. */

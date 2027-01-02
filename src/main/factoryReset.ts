@@ -14,9 +14,10 @@
  * the updater's log and version stamp, the anonymous usage id, and the hero,
  * model and skill catalog caches.
  */
-import { existsSync, readFileSync, readdirSync, rmdirSync, rmSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, rmdirSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, parse, resolve } from 'node:path';
+import { eraseFolder } from './eraseFolder';
 import { officeRecordPath, readOfficeRecord } from './officeFile';
 import { AGENT_TMP_DIR } from '../shared/folderAccess';
 import { RESEARCH_DESK_DIR } from '../shared/research';
@@ -152,7 +153,9 @@ export const APP_DATA_KEPT = [
   'failures.jsonl', 'failures.1.jsonl',
   // Which office on another computer this one is a window into (staffApp.ts).
   // Such a computer has no office of its own to reset; leaving it is its way out.
-  'staff-office.json'
+  'staff-office.json',
+  // Which update waits here and what was tried (updater.ts).
+  'update-wait.json'
 ] as const;
 
 /** Is this folder an office the app made, and not the owner's home folder or a
@@ -233,10 +236,7 @@ export function eraseOfficeData(p: { home: string | null; userData: string; extr
   ];
   const failed: string[] = [];
   for (const t of targets) {
-    // Retried for up to about half a second (100, 200, 300 ms): a file a
-    // stopping process still holds open (Windows) or is closing gets the time
-    // to let go, without freezing the window for long.
-    try { rmSync(t, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }); } catch { failed.push(t); }
+    try { eraseFolder(t); } catch { failed.push(t); }
   }
   // A folder the app made goes once nothing of the owner's is left in it.
   const emptied = [

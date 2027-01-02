@@ -1,9 +1,11 @@
 import type { CthApi } from '../../../preload';
 import type { NeedKind, OfficeCard, OfficeMessage, StaffAnswer } from '@shared/officeDoor';
 import type { PulseView } from '@shared/pulseView';
+import type { KpiPage } from '@shared/kpiCount';
 import { kindOf } from '@shared/askFiles';
 import type { DockItem, OwnerDock } from '@shared/ownerRequests';
 import type { PersonTurn } from '@shared/personAsk';
+import { PASSED_ON, parseEmailHref, type OpenAttachmentResult, type OriginalResult } from '@shared/emailLink';
 import { employeeOffice, holdFile, officeFile, officeFileId, onEmployeeOffice, refused } from '../shell/employee';
 
 /**
@@ -59,6 +61,28 @@ async function decide(kind: NeedKind, id: string, how: string, rest: Record<stri
   return { ok: r.ok };
 }
 
+/** An email their card passes on, by its place on that card: `<card.place@…>`. */
+function passedOn(href: string): { id: string; index: number } | null {
+  const ref = parseEmailHref(href);
+  const at = ref?.mailbox === PASSED_ON ? /^<(.+)\.(\d+)@passed-on\.office>$/.exec(ref.messageId) : null;
+  return at ? { id: at[1], index: Number(at[2]) } : null;
+}
+async function original(href: string): Promise<OriginalResult> {
+  const at = passedOn(href);
+  const r: StaffAnswer = at ? await window.staff.ask('passedOn', at) : { ok: false };
+  return r.ok && r.email ? { ok: true, email: r.email, gmailUrl: null } : { ok: false, reason: r.why === 'away' ? 'network' : 'unknown', gmailUrl: null };
+}
+async function originalFile(href: string, file: number): Promise<OpenAttachmentResult> {
+  const at = passedOn(href);
+  const r: StaffAnswer = at ? await window.staff.get('passedOnFile', { ...at, file }) : { ok: false };
+  return r.ok || r.why === 'cancelled' ? { ok: true } : { ok: false, reason: r.why === 'runs' ? 'kind' : 'failed', gmailUrl: null };
+}
+/** A yes or no on their department's own facts. */
+async function decideFact(kind: 'areaHeld' | 'personAsk', id: string, yes: boolean): Promise<{ ok: true } | { ok: false; why: 'missing' | 'failed' }> {
+  const r: StaffAnswer = await window.staff.ask('decide', { kind, id, choice: yes ? 'approve' : 'decline' });
+  return r.ok ? { ok: true } : { ok: false, why: r.why === 'gone' ? 'missing' : 'failed' };
+}
+
 // — the conversation with Michael —
 
 const SEEN = 'dbm.staff.seen';
@@ -104,7 +128,24 @@ async function pulse(period: string, compare: boolean): Promise<PulseView> {
   if (!shown) throw new Error(r.why ?? 'failed');
   return shown;
 }
-/** Pulse is read again while it is open: nothing tells this computer that a figure moved. */
+const kpiPages = new Map<string, KpiPage>();
+async function kpiPage(who: string[] | null, period: string, compare = false): Promise<KpiPage> {
+  const key = `${who?.join() ?? ''} ${period} ${compare}`;
+  const r = await window.staff.ask('kpis', { ...(who ? { who } : {}), period, ...(compare ? { compare } : {}) });
+  if (r.ok && r.kpis) kpiPages.set(key, r.kpis);
+  // Kept only for while the office can't be reached: a no means no.
+  else if (employeeOffice().state?.status === 'in') kpiPages.delete(key);
+  const shown = kpiPages.get(key);
+  if (!shown) throw new Error(r.why ?? 'failed');
+  return shown;
+}
+async function kpiAsk(act: 'kpiHide' | 'kpiUpdate', args: Record<string, unknown>): Promise<number> {
+  const r = await window.staff.ask(act, args);
+  if (!r.ok) throw new Error(r.why ?? 'failed');
+  return r.asked ?? 0;
+}
+const everyMinute = (cb: () => void): (() => void) => { const timer = setInterval(() => { if (!document.hidden) cb(); }, PULSE_AGAIN_MS); return () => clearInterval(timer); };
+/** Pulse and the KPIs are read again while open: nothing tells this computer that a figure moved. */
 const PULSE_AGAIN_MS = 60_000;
 
 const bytesOf = (base64: string): number[] => Array.from(atob(base64), (c) => c.charCodeAt(0));
@@ -172,7 +213,11 @@ const known = {
   quickbooksRoleDefaults: async () => [],
   hiveHistory: history,
   pulseSnapshot: pulse,
-  onPulseUpdated: (cb: () => void) => { const timer = setInterval(() => { if (!document.hidden) cb(); }, PULSE_AGAIN_MS); return () => clearInterval(timer); },
+  onPulseUpdated: everyMinute,
+  kpiPage,
+  kpiHide: async (id: string, hidden: boolean) => { await kpiAsk('kpiHide', { id, hidden }); },
+  kpiUpdate: (who: string[] | null) => kpiAsk('kpiUpdate', who ? { who } : {}),
+  onKpisUpdated: everyMinute,
   askFiles: findFiles,
   // A file named without its ending stays the words it is.
   askFileNames: async () => ({}),
@@ -184,6 +229,8 @@ const known = {
   onAskFileChanged: listen(fileListeners),
   openExternal: async (url: string) => { if (/^https?:\/\//i.test(url)) window.open(url, '_blank'); },
   reportProblem: () => window.staff.report(),
+  ...window.staff.updates,
+  arch: 'x64', // only names a download, and every one is for both
   copyToClipboard: (text: string) => copied(() => navigator.clipboard.writeText(text)),
   copyRich: (d: { text: string; html?: string }) => clip({ 'text/plain': new Blob([d.text], { type: 'text/plain' }), ...(d.html ? { 'text/html': new Blob([d.html], { type: 'text/html' }) } : {}) }),
   copyImage: (png: Uint8Array<ArrayBuffer>) => clip({ 'image/png': new Blob([png], { type: 'image/png' }) }),
@@ -197,6 +244,12 @@ const known = {
   listGitHubHeld: async () => items('github'),
   listCalendarHeld: async () => items('calendar'),
   listMemberAsks: async () => items('command'),
+  areaHeld: async () => items('areaHeld'),
+  personAsksHeld: async () => items('personAsk'),
+  areaHeldDecide: (id: string, send: boolean) => decideFact('areaHeld', id, send),
+  personAskAnswer: (id: string, how: string) => decideFact('personAsk', id, how === 'approve'),
+  mailOriginal: original,
+  mailOpenAttachment: originalFile,
   decideMailProposal: (id: string, how: string, left: Record<string, unknown>, note?: string) => decide('email', id, how, { ...left, ...(note ? { note } : {}) }),
   decideWhatsApp: (id: string, how: string, body?: string, note?: string) => decide('whatsapp', id, how, { ...(body !== undefined ? { body } : {}), ...(note ? { note } : {}) }),
   decideGitHubHeld: (id: string, how: string, note?: string) => decide('github', id, how, note ? { note } : {}),

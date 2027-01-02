@@ -1,6 +1,6 @@
 'use strict';
-// Electron main for open-wide.electron.test.cjs: one window per case, all at
-// once. Each acts as the active window, as a hidden one sends no focus events.
+// Electron main for open-wide.electron.test.cjs: one window per case, eight at
+// a time: all at once, GitHub's Mac took over 8 seconds to draw one. Each acts as the active window, as a hidden one sends no focus events.
 // With WIDE_SHOTS set to a folder, each step is saved there as a picture.
 const { app, BrowserWindow } = require('electron');
 const fs = require('node:fs');
@@ -26,6 +26,10 @@ const cases = {
   files: [["mailIs('group')", "openCard('mail')", "pick('[data-mail-card] button[title*=\"days.pdf\"]')"], ['mailGone()']],
   standing: [["mailIs('offer')", "openCard('mail')", "pick('[data-mail-card] input[type=checkbox]')"], ['mailGone()']],
   untouched: [["mailIs('group')", "openCard('mail')"], ['mailGone()']],
+  noteEmail: [['unfold()', "press('Ask for changes')"], ['@Shorter please'], ["press('Cancel')", 'press("Don\'t send")'], ['@Wrong person'], ["press('Cancel')", "press('Ask for changes')", "press('Send note')"]],
+  noteEmailWide: [['widen()', "press('Ask for changes')"], ['@Shorter please'], ["press('Cancel')", 'press("Don\'t send")'], ['@Wrong person'], ["press('Cancel')", "press('Ask for changes')", "press('Send note')"]],
+  noteWhatsApp: [["mailIs('whatsapp')", 'unfold()', "press('Ask for changes')"], ['@Shorter please'], ["press('Cancel')", 'press("Don\'t send")'], ['@Wrong person'], ["press('Cancel')", "press('Ask for changes')", "press('Send note')"]],
+  noteWhatsAppWide: [["mailIs('whatsapp')", 'widen()', "press('Ask for changes')"], ['@Shorter please'], ["press('Cancel')", 'press("Don\'t send")'], ['@Wrong person'], ["press('Cancel')", "press('Ask for changes')", "press('Send note')"]],
   focus: [["openCard('many')", `focusIn('${own}')`, 'backAlone()'], ["openCard('many')", 'behind()', 'back()']],
   edit: [["person('nick')", 'sideButton()', 'edit()', "type('[role=dialog] textarea', 'Also call the bakery')", 'pill()'], ["press('Keep editing')"], ['pill()', "press('Discard')"]]
 };
@@ -41,7 +45,8 @@ const run = async (name) => {
     await win.webContents.executeJavaScript('wide.ready()');
     const steps = [];
     for (const step of cases[name]) {
-      for (const js of step) await win.webContents.executeJavaScript(`wide.${js}`);
+      // '@words' types them where the owner's typing would go.
+      for (const js of step) await (js[0] === '@' ? win.webContents.insertText(js.slice(1)) : win.webContents.executeJavaScript(`wide.${js}`));
       steps.push(await win.webContents.executeJavaScript('wide.read()'));
       if (process.env.WIDE_SHOTS) fs.writeFileSync(path.join(process.env.WIDE_SHOTS, `${name}-${steps.length}.png`), (await win.webContents.capturePage()).toPNG());
     }
@@ -51,7 +56,8 @@ const run = async (name) => {
 };
 app.whenReady().then(async () => {
   try {
-    const done = await Promise.all(Object.keys(cases).map(run));
+    const names = Object.keys(cases), done = [];
+    await Promise.all(Array.from({ length: 8 }, async () => { for (let name; (name = names.shift());) done.push(await run(name)); }));
     // A file, not stdout: a long line can be cut off as the app exits.
     fs.writeFileSync(path.join(process.argv[2], 'result.json'), JSON.stringify(Object.fromEntries(done)));
     app.exit(0);

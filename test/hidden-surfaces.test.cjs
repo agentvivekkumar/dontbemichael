@@ -165,7 +165,7 @@ test('the pixel office themes are gone with the floor', () => {
   assert.equal(fs.existsSync(path.resolve(__dirname, '../src/renderer/src/scene/office/themeRegistry.ts')), false);
 });
 
-test('there is no automatic updates switch: every installed build checks (owner, 2026-10-02)', () => {
+test('no switch turns off checking for updates: every installed build checks (owner, 2026-10-02)', () => {
   assert.equal(loadTs('src/shared/buildFeatures.ts').SHOW_AUTO_UPDATE_SWITCH, undefined, 'the flag is gone with the switch');
   const settings = read('src/renderer/src/components/SettingsModal.tsx');
   assert.doesNotMatch(settings, /autoUpdate/);

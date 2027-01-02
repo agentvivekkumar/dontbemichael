@@ -114,9 +114,11 @@ test('only Michael says that\'s what she said in a conversation', () => {
 });
 
 test('signature lines go to their owner, whoever else is idle', () => {
-  const next = createBanter(() => 0.5);
+  // A varying random: a constant one deals the same order each time, so some bits never come up.
+  let seed = 13;
+  const next = createBanter(() => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646);
   const lines = new Map();
-  for (let i = 0; i < 3000; i++) {
+  for (let i = 0; i < 6000; i++) {
     const opener = cast[i % cast.length];
     const partners = cast.filter((c) => c !== opener);
     const pick = next(opener, partners);
@@ -155,7 +157,7 @@ test('the running gags are in, short, and nobody says a line about themselves', 
   const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
   const next = createBanter(random);
   // Saying your own name on purpose: an introduction, or the joke itself.
-  const own = new Set(['Meredith.', 'hi. Nick. from IT.', '...Nick.', 'Phyllis Vance.', 'Creed isn’t my real name.', 'three-hole-punch Jim returns.', 'what Jim?', 'Dunder Mifflin, this is Pam.']);
+  const own = new Set(['Meredith.', 'hi. Nick. from IT.', '...Nick.', 'it’s Nick.', 'Phyllis Vance.', 'Creed isn’t my real name.', 'three-hole-punch Jim returns.', 'what Jim?', 'Dunder Mifflin, this is Pam.']);
   const gags = new Set();
   for (let i = 0; i < 20000; i++) {
     const opener = cast[i % cast.length];
@@ -207,6 +209,81 @@ test('Pete speaks from his season 9 story, never by name, and Plop is Andy\'s wo
     if (opener === 'pete' || partner === 'pete') peteSaw.add(opener === 'pete' ? partner : opener);
   }
   for (const c of ['andy', 'erin', 'jim', 'kelly', 'stanley', 'dwight', 'creed', 'oscar', 'kevin', 'toby', 'phyllis']) assert.ok(peteSaw.has(c), `Pete trades planes with ${c}`);
+});
+
+/**
+ * Gabe is mocked as the skeleton and the mantis (owner, 2027-01-01), always by
+ * someone else, and nobody says his name, so a renamed Gabe still reads right.
+ */
+test('Gabe trades planes with the office, and the skeleton and mantis jokes are on him', () => {
+  let seed = 9;
+  const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const next = createBanter(random);
+  const met = new Set();
+  const jokes = new Set();
+  for (let i = 0; i < 20000; i++) {
+    const opener = cast[i % cast.length];
+    const partners = cast.filter((c) => c !== opener);
+    const pick = next(opener, partners);
+    if (!pick) continue;
+    const pair = [opener, partners[pick.partner]];
+    pick.beats.forEach((beat) => assert.doesNotMatch(beat, /\bGabe\b/, `"${beat}"`));
+    if (pair.includes('gabe')) met.add(pair.find((c) => c !== 'gabe'));
+    if (!/skeleton|mantis/.test(pick.beats.join(' '))) continue;
+    jokes.add(pick.beats[0]);
+    pick.beats.forEach((beat, j) => {
+      if (/skeleton by the copier/.test(pick.beats[0])) assert.ok(!pair.includes('gabe'), 'said behind his back');
+      else if (/skeleton|mantis/.test(beat) && !/in my chair/.test(beat)) assert.notEqual(pair[j % 2], 'gabe', `he says "${beat}" about himself`);
+    });
+  }
+  assert.ok(jokes.size >= 7, `${jokes.size} skeleton and mantis bits played`);
+  for (const c of ['michael', 'dwight', 'andy', 'kelly', 'jim', 'kevin', 'stanley', 'creed', 'phyllis', 'meredith', 'erin', 'toby']) assert.ok(met.has(c), `he trades planes with ${c}`);
+  assert.deepEqual([...createBanter(() => 0)('gabe', ['jim']).beats], ['hi. I’m from corporate.', 'we know.', '...I have a memo.'], 'his signature opener');
+});
+
+/**
+ * Michael trades planes from his office (owner, 2027-01-01: "let Michael
+ * join"). He sits in no pod, so none of his lines had ever played there.
+ */
+test('Michael joins the chats while he is free, and with Toby only in the bits written for both', () => {
+  const { bossFree } = loadTs('src/renderer/src/shell/closingFloor.ts');
+  const m = { id: 'god', status: 'idle', action: 'running the floor' };
+  const none = new Set();
+  assert.equal(bossFree(m, none, 'clocking in…'), m);
+  assert.equal(bossFree({ ...m, status: 'working' }, none, 'clocking in…'), null, 'at work');
+  assert.equal(bossFree({ ...m, action: 'clocking in…' }, none, 'clocking in…'), null, 'not in yet');
+  assert.equal(bossFree(m, new Set(['god']), 'clocking in…'), null, 'gone home');
+  assert.equal(bossFree(undefined, none, 'clocking in…'), null, 'an employee may not see him');
+
+  const stage = fs.readFileSync(path.resolve(__dirname, '..', 'src/renderer/src/scene/studio/StudioStage.tsx'), 'utf8');
+  const life = fs.readFileSync(path.resolve(__dirname, '..', 'src/renderer/src/scene/studio/life.tsx'), 'utf8');
+  assert.match(stage, /const chat = \(\): boolean => \{\n\s+const idle = chatters\(\);/);
+  assert.match(stage, /const still = chatters\(\)\.map/, 'a chat with him goes on past the first beat');
+  assert.match(life, /const b = toId === god \? 'hub' : s\.get\(toId\)\?\.pod\.grid;/, 'a plane lands at his office');
+  assert.match(stage, /\{quote\?\.agentId === god\.id && \(/, 'and its line shows over it');
+
+  let seed = 17;
+  const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const next = createBanter(random);
+  const withToby = new Set();
+  let others = 0;
+  for (let i = 0; i < 20000; i++) {
+    const opener = ['michael', 'toby', 'pam'][i % 3];
+    const partners = ['michael', 'toby', 'pam', 'gabe'].filter((c) => c !== opener);
+    const pick = next(opener, partners);
+    if (!pick) continue;
+    const pair = [opener, partners[pick.partner]];
+    assert.ok(pair[1], 'someone answers');
+    if (pair.includes('michael') && pair.includes('toby')) withToby.add(pick.beats.join(' / '));
+    else if (pair.includes('michael')) others++;
+  }
+  assert.ok(others > 500, 'he chats with the others');
+  const block = src.slice(src.indexOf('const EXCHANGES'), src.indexOf('// Everything a pair can draw from'));
+  const written = [...block.matchAll(/^  bit\(\[(.*)\], \{ a: \['(?:michael|toby)'\], b: \['(?:michael|toby)'\] \}\),$/gm)].length;
+  assert.ok(written >= 6 && withToby.size === written, `${withToby.size} of the ${written} bits for both, and no small talk`);
+  // Only the two of them free: still someone to answer, or nobody speaks.
+  const two = createBanter(() => 0);
+  for (let i = 0; i < 12; i++) { const p = two('michael', ['toby']); assert.ok(p === null || p.partner === 0); }
 });
 
 /**
@@ -278,7 +355,7 @@ test('the floor throws a jab from Michael\'s office to Toby only while both are 
   const stage = fs.readFileSync(path.resolve(__dirname, '..', 'src/renderer/src/scene/studio/StudioStage.tsx'), 'utf8');
   const life = fs.readFileSync(path.resolve(__dirname, '..', 'src/renderer/src/scene/studio/life.tsx'), 'utf8');
   assert.match(life, /const a = fromId === god \? 'hub' : s\.get\(fromId\)\?\.pod\.grid;/);
-  assert.match(stage, /if \(!m \|\| m\.status !== 'idle' \|\| m\.action === ACTION_CLOCKING_IN \|\| live\.current\.gone\.has\(m\.id\)\) return false;/);
+  assert.match(stage, /const jab = \(\): boolean => \{\n\s+const m = bossFree\(live\.current\.god, live\.current\.gone, ACTION_CLOCKING_IN\);\n\s+if \(!m\) return false;/);
   assert.match(stage, /const toby = quietPeople\(\)\.find\(\(a\) => a\.character === 'toby'\);/);
   assert.match(stage, /show\(\{ agentId: toby\.id, text, from: \{ name: m\.name/);
   assert.match(stage, /if \(welcomeChat\(\)\) return;\n\s+if \(Math\.random\(\) < 0\.3 && jab\(\)\) return;\n\s+if \(Math\.random\(\) < 0\.55 && chat\(\)\) return;/);

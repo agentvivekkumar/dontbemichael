@@ -442,6 +442,34 @@ const RUNNING_GAGS: readonly Line[] = [
   bit(['want to see a horror film?', 'is it scary?', 'it’s more... unsettling.'], { a: ['gabe'] }),
   bit(['the sun is a big ball of gas.', 'SHUT UP about the sun!', '...okay.'], { b: ['gabe'], not: ['michael'] }),
   bit(['who do you work for, exactly?', 'corporate.', 'so nobody here.', 'correct.'], { b: ['gabe'] }),
+  // The office never let him forget how tall and thin he is: the skeleton and
+  // the mantis (owner, 2027-01-01). Nobody says his name, so a renamed Gabe
+  // still reads right.
+  bit(['there he is. the skeleton man.', 'I’m from corporate.', 'the corporate skeleton man.'], { a: ['michael'], b: ['gabe'] }),
+  bit(['you’re not my boss.', 'technically, I report to Florida.', 'then go stand in Florida.'], { a: ['michael'], b: ['gabe'] }),
+  bit(['fact: you are a praying mantis.', 'I’m just tall.', 'that is what a mantis would say.'], { a: ['dwight'], b: ['gabe'] }),
+  bit(['you’re the bagel guy.', 'I’m the corporate liaison.', 'then where are the bagels?'], { a: ['dwight'], b: ['gabe'] }),
+  bit(['out of my way, mantis.', 'I can hear you.', 'with those antennae? I bet.'], { a: ['andy'], b: ['gabe'] }),
+  bit(['you look like a mantis.', 'is that a compliment?', 'mantises are SO in right now.'], { a: ['kelly'], b: ['gabe'] }),
+  bit(['who put a skeleton in my chair?', 'that’s your reflection.', '...it has good posture.'], { a: ['gabe'], b: ['jim'] }),
+  bit(['can I have your sandwich?', 'why?', 'skeletons don’t eat.'], { a: ['kevin'], b: ['gabe'] }),
+  bit(['eat something. you’re a coat rack.', 'I had a grape.', 'I can see it.'], { a: ['stanley'], b: ['gabe'] }),
+  bit(['I used to own a skeleton like you.', 'like me?', 'it talked less.'], { a: ['creed'], b: ['gabe'] }),
+  bit(['I’m knitting you a sweater.', 'that’s very kind.', 'it’s mostly sleeves.'], { a: ['phyllis'], b: ['gabe'] }),
+  bit(['turn sideways for a second.', 'why?', 'I knew it. you disappear.'], { a: ['meredith'], b: ['gabe'] }),
+  bit(['movie night? I picked the film.', 'is it a cartoon?', 'it’s about a haunted doll.', 'so, a cartoon?'], { a: ['gabe'], b: ['erin'] }),
+  bit(['want to hear my soundscape?', 'is it just wind?', 'it’s wind with feelings.'], { a: ['gabe'], b: ['toby'] }),
+  bit(['there’s a skeleton by the copier.', 'that’s the man from corporate.', 'it waved at me.'], { not: ['gabe'] }),
+  bit(['why is the coat rack moving?', 'that’s the man from corporate.', 'it asked for my report.'], { not: ['gabe'] }),
+  // IT: nobody remembers Nick's name, and nobody listens to Sadiq.
+  bit(['Rick, my mouse died.', 'it’s Nick.', 'you named my mouse?'], { a: ['kevin'], b: ['nick'] }),
+  bit(['I deleted the internet.', 'that was a shortcut.', 'can you put it back?'], { a: ['michael', 'kevin', 'erin'], b: ['nick'] }),
+  bit(['my computer is frozen.', 'is it plugged in?', 'that’s a personal question.'], { b: ['nick'] }),
+  bit(['nobody invited me to the party.', 'who are you?', 'I fixed your laptop. today.'], { a: ['nick'] }),
+  bit(['I forgot my password again.', 'it’s “password”.', 'how did you hack me?'], { a: ['michael', 'kevin'], b: ['sadiq'] }),
+  bit(['is this email from a real prince?', 'no.', 'I already sent him a fruit basket.'], { a: ['michael'], b: ['sadiq'] }),
+  bit(['who plugged in a strange USB stick?', 'it was shaped like a beet.', 'that’s how they got you.'], { a: ['sadiq'], b: ['dwight'] }),
+  bit(['I sent a fake scam email as a test.', 'I clicked it nine times.', 'it said TEST on it.'], { a: ['sadiq'], b: ['kevin', 'erin'] }),
   bit(['please update your computer.', 'later.', 'that’s what the virus said.'], { a: ['sadiq'] }),
   ['who drank my yogurt?', 'yogurt is a food.', 'not the point.'],
   ['is it Friday yet?', 'Tuesday.', 'ugh.'],
@@ -471,6 +499,7 @@ const KEYED_EXCHANGES: Partial<Record<OfficeCharacterName, Exchange>> = {
   sadiq:    ['did you click the cruise link?', 'it said I won!', '…running a scan.'],
   pam:      ['want to see a sketch?', 'is that the vending machine?', 'it’s you, actually.'],
   pete:     ['can I get a nickname that’s not Plop?', 'no.', '...worth asking.'],
+  gabe:     ['hi. I’m from corporate.', 'we know.', '...I have a memo.'],
 };
 
 /**
@@ -493,10 +522,14 @@ export function createBanter(random: () => number = Math.random): (
   const next = deck(PAIR_POOL, random);
   const keyedUsed = new Set<string>();
   const says = (who: Cast | undefined, c: OfficeCharacterName, not?: Cast) => (!who || who.includes(c)) && !not?.includes(c);
+  // Michael can't stand Toby: no small talk between those two, only the bits
+  // written for both of them.
+  const coldPair = (x: Bit | undefined, a: OfficeCharacterName, b: OfficeCharacterName) =>
+    (a === 'michael' && b === 'toby' || a === 'toby' && b === 'michael') && !(x?.a?.includes(a) && x.b?.includes(b));
   return (opener, partners, must) => {
     if (!partners.length) return null;
-    const pickFrom = (b?: Cast, not?: Cast) => {
-      const fit = partners.map((c, i) => (says(b, c, not) ? i : -1)).filter((i) => i >= 0);
+    const pickFrom = (x?: Bit) => {
+      const fit = partners.map((c, i) => (says(x?.b, c, x?.not) && !coldPair(x, opener, c) ? i : -1)).filter((i) => i >= 0);
       return fit[Math.floor(random() * fit.length)];
     };
     const keyed = KEYED_EXCHANGES[opener];
@@ -511,11 +544,11 @@ export function createBanter(random: () => number = Math.random): (
       if (!all.length) return null;
       const x = all[Math.floor(random() * all.length)];
       if (x.beats === keyed) { keyedUsed.add(opener); return { beats: keyed, partner: pickFrom() }; }
-      return { beats: x.beats, partner: opens ? pickFrom(x.b, x.not) : partners.indexOf(must) };
+      return { beats: x.beats, partner: opens ? pickFrom(x) : partners.indexOf(must) };
     }
     // A signature bit at most once per person while the studio is open, when they happen to open.
-    if (keyed && !keyedUsed.has(opener) && random() < 0.35) { keyedUsed.add(opener); return { beats: keyed, partner: pickFrom() }; }
-    const x = next((x) => says(x.a, opener, x.not) && partners.some((c) => says(x.b, c, x.not)));
-    return x ? { beats: x.beats, partner: pickFrom(x.b, x.not) } : null;
+    if (keyed && !keyedUsed.has(opener) && partners.some((c) => !coldPair(undefined, opener, c)) && random() < 0.35) { keyedUsed.add(opener); return { beats: keyed, partner: pickFrom() }; }
+    const x = next((x) => says(x.a, opener, x.not) && partners.some((c) => says(x.b, c, x.not) && !coldPair(x, opener, c)));
+    return x ? { beats: x.beats, partner: pickFrom(x) } : null;
   };
 }

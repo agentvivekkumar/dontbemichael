@@ -354,18 +354,20 @@ test('a password or key inside a web link is held, and an invite or reset link s
   for (const t of [`Join: https://app.acme.example/invite?token=${token}`, 'Reset: https://acme.example/reset?token=9fA83kdKQ02mZ', 'Mail https://acme.example/find?q=a:b@c.example']) assert.deepEqual(heldKinds(t), [], t);
 });
 
-test('an email or event held for what it holds waits for the owner, never for an employee', (t) => {
-  // Value: protects=only the owner decides whether a secret leaves; fails_when=a held card shows on an employee's board; why_new=new holds on both kinds; seam=DoorDesk through the door kit
+test('an email or event held for what it holds waits for whoever runs the department, and for the owner until the one time card is OK', (t) => {
+  // Value: protects=a secret leaves only on the yes of the person who decides; fails_when=a held card skips the department's person, or reaches someone still under the older rule; why_new=new holds on both kinds; seam=DoorDesk through the door kit
   const o = require('./office-door-kit.cjs').office(t);
   const mail = (id, more) => ({ id, agentId: 'mia', mailbox: 'hello@example.com', to: 'spring@example.com', subject: 'Spring news', body: 'The garden opens on Monday.', state: 'waiting', createdAt: 1, ...more });
   const event = (id, more) => ({ id, agentId: 'mia', account: 'hello@example.com', title: 'Garden visit', kind: 'invite', what: { invite: ['rob@client.example'] }, notify: true, state: 'waiting', created: 1, ...more });
   o.mail = [mail('plain'), mail('held', { holds: ['code'] })];
   o.calendar = [event('visit'), event('heldvisit', { holds: ['code'] })];
+  assert.deepEqual(o.needs('dana').sort(), ['held', 'heldvisit', 'plain', 'visit']);
+  o.underOldRule();
   assert.deepEqual(o.needs('dana').sort(), ['plain', 'visit']);
 });
 
-test('an attached file that holds one keeps the card with the owner', async (t) => {
-  // Value: protects=only the owner lets a secret out, also inside a file, never another person in the office; fails_when=the card of such an email carries no mark, or a plain file marks it; why_new=0.7.8, people decide their own agents' cards; seam=fake svc
+test('an attached file that holds one marks the card', async (t) => {
+  // Value: protects=whoever decides is warned, also when it is inside a file; fails_when=the card of such an email carries no mark, or a plain file marks it; why_new=0.7.8, people decide their own agents' cards; seam=fake svc
   const o = office(t);
   const card = async (name, bytes, text) => {
     o.deps.outgoing = { ...o.deps.outgoing, read: async () => ({ ok: true, files: [{ name, size: bytes.length, kind: 'txt', sha256: 'x', from: `/f/${name}`, bytes }] }) };

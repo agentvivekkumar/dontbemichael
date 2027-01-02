@@ -134,7 +134,7 @@ test('main notes when an office closes: on a switch away and on quit, not on a m
   const fn = main.slice(main.indexOf('function switchOffice('), main.indexOf('function switchOffice(') + 600);
   // The closed business reminder saves what waits first (idle-business-reminder.md).
   assert.match(fn, /\n\s*if \(mode === 'fresh'\) \{\n(\s*\/\/.*\n)*\s*try \{ closedReminder\.closeNow\(\); \}[^\n]*\n\s*try \{ noteOfficeClosed\(\); \}/, 'first thing in a switch, and not for a move');
-  assert.match(main, /function teardownAndQuit\(\): void \{\n\s*allowQuit = true;\n\s*try \{ closedReminder\.closeNow\(\); \}[^\n]*\n\s*try \{ noteOfficeClosed\(\); \}/);
+  assert.match(main, /function stopTheOffice\(\): void \{\n\s*try \{ closedReminder\.closeNow\(\); \}[^\n]*\n\s*try \{ noteOfficeClosed\(\); \}/);
   assert.match(main, /ipcMain\.handle\('office:list', \(\) => closedReminder\.decorate\(listBusinesses\(\)\)\);/);
 });
 

@@ -46,3 +46,11 @@ export function chatCandidates<T extends { id: string; status: string; action?: 
     .filter((present) => present.length > 0 && !present.some((a) => busy.has(a.status)))
     .flatMap((present) => present.filter((a) => a.status === 'idle' && a.action !== clockingIn));
 }
+
+/** Michael, when he is free to trade a line: he sits in his own office, not in
+ *  a pod, so `chatCandidates` never holds him (owner, 2027-01-01). */
+export function bossFree<T extends { id: string; status: string; action?: string }>(
+  boss: T | undefined, gone: ReadonlySet<string>, clockingIn: string
+): T | null {
+  return boss && boss.status === 'idle' && boss.action !== clockingIn && !gone.has(boss.id) ? boss : null;
+}

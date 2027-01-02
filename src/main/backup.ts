@@ -61,7 +61,7 @@ export interface BackupSummary {
  *  the database (a snapshot), caches, or scratch folders. */
 const LEFT_OUT = new Set<string>([
   'integration-secrets.json', 'harness.db', 'harness.db-wal', 'harness.db-shm', 'opened-attachments',
-  'last-run-version', 'updater.log', 'hero.json', 'model-catalog.json', 'skill-catalog.json', 'trigger-history.json',
+  'last-run-version', 'update-wait.json', 'updater.log', 'hero.json', 'model-catalog.json', 'skill-catalog.json', 'trigger-history.json',
   ...CHECK_FOLDERS
 ]);
 export const USER_DATA_ITEMS: readonly string[] = [

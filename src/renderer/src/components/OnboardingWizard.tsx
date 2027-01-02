@@ -813,7 +813,7 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
                       the office (which-businesses-run-the-office.md, D1). */}
                   <Field
                     label={<>{t('onboarding.business.nameLabel')}{' '}<span style={requiredMark}>{t('companyProfile.required')}</span></>}
-                    info={asksToShare(profile.address?.country) ? t('companyProfile.shareInfoTip') : t('onboarding.business.countInfo', { email: CONTACT_EMAIL })}
+                    info={asksToShare(profile.address?.country) ? t('companyProfile.shareInfoTip', { email: CONTACT_EMAIL }) : t('onboarding.business.countInfo', { email: CONTACT_EMAIL })}
                   >
                     <input
                       value={businessName}

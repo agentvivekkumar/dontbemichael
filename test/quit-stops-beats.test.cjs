@@ -26,7 +26,7 @@ test('stopAlwaysOnBeats clears every timer armAlwaysOnBeats sets', () => {
 });
 
 test('a quit stops the beats before the database closes and the terminals die', () => {
-  const quit = body('function teardownAndQuit', '\n}\n');
+  const quit = body('function stopTheOffice', '\n}\n');
   const at = quit.indexOf('stopAlwaysOnBeats()');
   assert.ok(at >= 0, 'quit stops the beats');
   assert.ok(at < quit.indexOf('persist.close()'), 'before persist.close');

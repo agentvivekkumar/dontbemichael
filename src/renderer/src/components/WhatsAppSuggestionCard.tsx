@@ -94,7 +94,7 @@ export function WhatsAppSuggestionCard({ p, refresh, look: lk, hide, fold: f, go
       className={foldCardClass(f.open, wide)}
       style={foldCardStyle(f.open, hide, wide, true)}
     >
-      <FoldHeader open={f.open} toggle={f.toggle} wide={f.wide} sides head={{ photo: <AgentAvatar id={p.agentId} name={name} size={28} />, title: t('askMe.waTitle', { name }), line: wideLine(name, lk?.dept, p.createdAt) }} summary={<>{t('askMe.waTo', { to: isolate(who) })}<br />{text.split('\n')[0]}</>} title={
+      <FoldHeader open={f.open} toggle={f.toggle} late={f.late} wide={f.wide} sides head={{ photo: <AgentAvatar id={p.agentId} name={name} size={28} />, title: t('askMe.waTitle', { name }), line: wideLine(name, lk?.dept, p.createdAt) }} summary={<>{t('askMe.waTo', { to: isolate(who) })}<br />{text.split('\n')[0]}</>} title={
         <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap', fontSize: 12.5, fontWeight: 600, lineHeight: '17px', color: 'var(--cth-ink)' }}>
           <AgentAvatar id={p.agentId} name={name} size={17} />
           <span>{t('askMe.waTitle', { name })}<DeptTag dept={lk?.dept} /></span>

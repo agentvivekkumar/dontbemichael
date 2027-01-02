@@ -47,7 +47,7 @@ export const ENGINES = ['claude', 'codex', 'gemini', 'antigravity'] as const;
  *  `reason`, so the class comes from that text (eng E-R1). */
 export const HIDDEN_CALL_KINDS = [
   'hire-check-fallback', 'work-style-fallback', 'work-style-revise-failed', 'focus-check-skipped',
-  'standing-check-unread', 'foundation-file-check-unread', 'run-compare-failed',
+  'standing-check-unread', 'work-check-unread', 'foundation-file-check-unread', 'run-compare-failed',
   // The reply parts check (docs/designs/mixed-topic-messages.md).
   'reply-check-unread',
   // The plain words on a member's ask (docs/designs/member-asks-to-run.md).
@@ -352,7 +352,7 @@ export const LOG_KIND_CLASS: Readonly<Record<string, FailureClass>> = {
   'clear-cancelled': 'none', 'clear-handoff-asked': 'none', 'closed-by-owner': 'none', 'compact': 'none',
   // The new model card's one test shows its own outcome to the owner.
   'model-test': 'none',
-  'distinct-check': 'none', 'drain': 'none', 'file-handed-over': 'none', 'files-handed-over': 'none', 'research-files-handed-over': 'none', 'research-files-refused': 'none', 'research-file-flagged': 'none', 'foundations': 'none', 'mail-hold': 'none', 'mail-held': 'none', 'owner-answer-returned': 'none', 'owner-answer-unchecked': 'none', 'restart-request': 'none', 'ontology': 'none', 'member-deleted': 'none', 'job-change-ask-invalid': 'none',
+  'distinct-check': 'none', 'drain': 'none', 'file-handed-over': 'none', 'files-handed-over': 'none', 'research-files-handed-over': 'none', 'research-files-refused': 'none', 'research-file-flagged': 'none', 'foundations': 'none', 'mail-hold': 'none', 'mail-held': 'none', 'owner-answer-returned': 'none', 'owner-answer-unchecked': 'none', 'restart-request': 'none', 'ontology': 'none', 'kpi': 'none', 'member-deleted': 'none', 'job-change-ask-invalid': 'none',
   // A member gone quiet goes to Michael, who wakes them (memberQuiet.ts); a
   // turn cut off by sleep or an error is the office's, not a bug of the app.
   'member-quiet': 'none',

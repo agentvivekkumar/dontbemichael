@@ -11,7 +11,7 @@ import { ALWAYS_OPEN, CardPart, CardSide, FoldBody, FoldHeader, foldCardClass, f
 import { WideGone, WideSlot, useGoneLine, useKeepWide } from '@/shell/wideCard';
 import { goneReason } from '@/shell/wideCenter';
 import { GrowingTextarea } from './GrowingTextarea';
-import { HoldsLine } from './HoldsLine';
+import { HoldsLine, WarnLine } from './HoldsLine';
 import { blankHeld, heldKinds } from '@shared/outgoingSecrets';
 import { WordsHere } from './DictionaryLookup';
 import { PixelButton } from './PixelButton';
@@ -205,7 +205,7 @@ function ProposalCard({ p, all, refresh, look: lk, hide, fold: f, gone = false }
       style={foldCardStyle(f.open, hide, wide, true)}
     >
       {/* Folded: who it goes to and the subject as it stands (owner, 2026-11-05). */}
-      <FoldHeader open={f.open} toggle={f.toggle} wide={f.wide} sides head={{ photo: <AgentAvatar id={p.agentId} name={name} size={28} />, title, line: wideLine(name, lk?.dept, p.createdAt) }} summary={<>{toWords}<br />{blankHeld(subject)}{kept.length > 0 && <><br />{t('askMe.mailFilesCount', { count: kept.length })}</>}</>} title={
+      <FoldHeader open={f.open} toggle={f.toggle} late={f.late} wide={f.wide} sides head={{ photo: <AgentAvatar id={p.agentId} name={name} size={28} />, title, line: wideLine(name, lk?.dept, p.createdAt) }} summary={<>{toWords}<br />{blankHeld(subject)}{kept.length > 0 && <><br />{t('askMe.mailFilesCount', { count: kept.length })}</>}</>} title={
         <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap', fontSize: 12.5, fontWeight: 600, lineHeight: '17px', color: 'var(--cth-ink)' }}>
           <AgentAvatar id={p.agentId} name={name} size={17} />
           <span>{title}<DeptTag dept={lk?.dept} /></span>
@@ -218,6 +218,7 @@ function ProposalCard({ p, all, refresh, look: lk, hide, fold: f, gone = false }
       <CardPart n={0}>
       {/* What it holds, while the email still holds it: gone once the owner edits it out. */}
       <HoldsLine words="askMe.mailHolds" kinds={group ? p.holds : p.holds?.filter((k) => heldKinds(`${subject}\n${body}`).includes(k))} />
+      {p.filesForOwner && <WarnLine>{t('askMe.mailFileHolds')}</WarnLine>}
       <div style={wide ? metaWide : meta}>
         {/* Addresses isolated, so they read left to right inside an Arabic line. */}
         <div>{t('askMe.mailFrom', { from: isolate(from) })}</div>
@@ -313,7 +314,16 @@ function ProposalCard({ p, all, refresh, look: lk, hide, fold: f, gone = false }
               {t('askMe.mailForwardsWhole')}
             </div>
           ) : <div>{t('askMe.mailForwards')}</div>)}
-          {(p.attachFrom?.length ?? 0) > 0 && <div>{t('askMe.mailAttaches', { count: p.attachFrom!.length })}</div>}
+          {(p.attachFrom?.length ?? 0) > 0 && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              {t('askMe.mailAttaches', { count: p.attachFrom!.length })}
+              {p.attachFrom!.map((r, i) => {
+                const from = linkOf(r.messageId ? { mailbox: r.mailbox, messageId: r.messageId } : null);
+                const words = t('askMe.mailAttachesFrom', { n: i + 1 });
+                return from && <EmailChip key={i} email={from} words={words}>{words}</EmailChip>;
+              })}
+            </div>
+          )}
         </div>
       )}
       {kept.length > 0 && (

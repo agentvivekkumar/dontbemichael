@@ -366,8 +366,8 @@ export interface MailProposal {
    *  (outgoingSecrets.ts), by kind and never the value. A card with this stays
    *  on Needs you even for a member on Can send (owner, 2026-12-31). */
   holds?: HeldKind[];
-  /** An attached file holds the same, or is a document that can't be read:
-   *  only the owner decides its card, never another person in the office. */
+  /** An attached file holds the same, or is a document that can't be read: the
+   *  card says so to whoever decides it (each department decides for itself). */
   filesForOwner?: boolean;
   /** The parts of the messages this reply answers, as the app's check found
    *  them, for the owner's card (docs/designs/mixed-topic-messages.md). */
@@ -619,18 +619,76 @@ const subjectKey = (s: string): string => norm(s).replace(/^((re|fwd?|aw|sv):\s*
 
 /**
  * Files a new proposal. One waiting from the same agent, mailbox, recipients
- * and subject is replaced by it, so the owner sees one card for one email.
+ * and subject is replaced by it, so the owner sees one card for one email. A
+ * group also takes the place of an older new email when nothing on that one is
+ * missing from it: its people, its words to each of them, its files and promises. Any
+ * other stays until the agent names it in `replaces` (ship review,
+ * 2027-01-01: no guess at "mostly the same" holds, as closed on Monday is not
+ * open on Monday).
  */
-export function fileProposal(list: MailProposal[], incoming: MailProposal): MailProposal[] {
+export function fileProposal(list: MailProposal[], incoming: MailProposal, replaces: readonly string[] = []): MailProposal[] {
   // A group matches only a group to the same people (eng review): its `to` is
   // empty, so two groups with one subject to different people both stay.
   const people = (x: MailProposal): string => (x.people ?? []).map((y) => y.email.toLowerCase()).sort().join(',');
   const same = (p: MailProposal): boolean =>
-    p.state === 'waiting' && p.agentId === incoming.agentId && p.mailbox === incoming.mailbox
-    && isGroup(p) === isGroup(incoming)
+    isGroup(p) === isGroup(incoming)
     && (isGroup(p) ? people(p) === people(incoming) : norm(p.to) === norm(incoming.to))
     && subjectKey(p.subject) === subjectKey(incoming.subject);
-  return [...list.filter((p) => !same(p)), incoming];
+  const on = new Map((incoming.people ?? []).map((x) => [x.email.toLowerCase(), x]));
+  const words = (x: MailProposal, to?: GroupPerson): string => [x.subject, x.body].map((t) => (to ? fillBlanks(t, to) : t).replace(/\s+/g, ' ').trim()).join('\n');
+  const covered = (p: MailProposal): boolean => {
+    if (!on.size || !(isGroup(p) || outreach(p))) return false;
+    const theirs: Array<[string, GroupPerson | undefined]> = isGroup(p) ? p.people!.map((x) => [x.email.toLowerCase(), x]) : [[addressKey(p.to), undefined]];
+    return theirs.every(([email, x]) => on.has(email) && words(p, x) === words(incoming, on.get(email)))
+      && (p.files?.items ?? []).every((f) => incoming.files?.items.some((g) => g.sha256 === f.sha256))
+      && (p.promises ?? []).every((x) => incoming.promises?.includes(x));
+  };
+  const gone = (p: MailProposal): boolean => p.state === 'waiting' && p.agentId === incoming.agentId && p.mailbox === incoming.mailbox
+    && (same(p) || covered(p) || (!isWhatsApp(p) && replaces.includes(p.id)));
+  return [...list.filter((p) => !gone(p)), incoming];
+}
+
+/** The member's other waiting new emails with this group's subject to someone
+ *  on it: older copies, perhaps, which only the member can tell. */
+export function alsoWaiting(list: readonly MailProposal[], group: MailProposal): MailProposal[] {
+  return list.filter((p) => p.id !== group.id && p.state === 'waiting' && p.agentId === group.agentId && p.mailbox === group.mailbox && (isGroup(p) || outreach(p))
+    && (group.people ?? []).some((x) => (isGroup(p) ? p.people!.some((y) => y.email.toLowerCase() === x.email.toLowerCase()) : addressKey(p.to) === x.email.toLowerCase())
+      && subjectKey(fillBlanks(p.subject, x)) === subjectKey(fillBlanks(group.subject, x))));
+}
+
+/** A new email to one person, which could as well be one on a group. */
+const outreach = (p: MailProposal): boolean => !isGroup(p) && !isWhatsApp(p) && !p.cc && !p.replyTo && !p.thread && !p.forward && !p.attachFrom?.length && !p.answers && !p.offersTimes && addressesIn(p.to).length === 1;
+
+/** Whether two texts are one text with a name and a line of its own in it,
+ *  which is what {name} and {line} fill: the same lines, two of them at most
+ *  different in one short place, and most of it word for word the same. */
+function sameText(a: string, b: string): boolean {
+  const x = a.replace(/\s+$/g, '').split(/\r?\n/), y = b.replace(/\s+$/g, '').split(/\r?\n/);
+  if (x.length !== y.length) return false;
+  let differ = 0, same = 0, own = 0;
+  for (const [i, l] of x.entries()) {
+    const m = y[i], most = Math.min(l.length, m.length);
+    if (l === m) { same += l.length; continue; }
+    let from = 0, back = 0;
+    while (from < most && l[from] === m[from]) from++;
+    while (back < most - from && l[l.length - 1 - back] === m[m.length - 1 - back]) back++;
+    const rest = Math.max(l.length, m.length) - from - back;
+    if (++differ > GROUP_BLANKS.length || rest > PERSON_LINE_MAX) return false;
+    same += from + back; own += rest;
+  }
+  return same > own;
+}
+
+/** The member's waiting email with the same text to somebody else, which
+ *  belongs with this one on one card (owner, 2027-01-01: a greeting to 31
+ *  customers came as 31 approvals). Files of their own, such as each
+ *  customer's invoice, can't go on a group, so those stay apart. */
+export function sameTextWaiting(list: readonly MailProposal[], p: MailProposal): MailProposal | null {
+  const files = (x: MailProposal): string => (x.files?.items ?? []).map((f) => f.sha256).sort().join();
+  const text = (x: MailProposal): string => `${x.subject}\n${x.body}`;
+  if (!outreach(p)) return null;
+  return list.find((x) => x.state === 'waiting' && x.agentId === p.agentId && x.mailbox === p.mailbox && outreach(x)
+    && addressKey(x.to) !== addressKey(p.to) && files(x) === files(p) && sameText(x.subject, p.subject) && sameText(text(x), text(p))) ?? null;
 }
 
 /** Drops decided proposals older than PROPOSAL_KEEP_MS. Waiting and approved

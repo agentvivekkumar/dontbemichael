@@ -18,7 +18,7 @@ import { ScheduleRequestCards } from './ScheduleRequestCards';
 import { ResearchKeptCards } from './ResearchKeptCards';
 import { AreaHeldCards } from './AreaHeldCards';
 import { PersonAskCards } from './PersonAskCards';
-import { JoinCards, OthersLine } from './DoorCards';
+import { JoinCards, OthersLine, RuleCard } from './DoorCards';
 import { WorkStyleUpdateCards } from './WorkStyleUpdateCards';
 import { MailProposalCards } from './MailProposalCards';
 import { GitHubHeldCards } from './GitHubHeldCards';
@@ -59,7 +59,7 @@ import { AskMeDepartmentRow } from './AskMeDepartmentRow';
 import { attachmentsFromPaste, type PastedFile } from './pasteAttachments';
 import { withAttachments } from '@shared/ownerRequests';
 import { DeptTag, useMemberDept } from './MemberDept';
-import { CardPart, CardSide, CardWideButton, CardWideHeader, foldActionsStyle, foldCardStyle, wideLine, type FoldControl, type FoldWide } from './AskCardFold';
+import { CardPart, CardSide, CardWideButton, CardWideHeader, LateLine, foldActionsStyle, foldCardStyle, wideLine, type FoldControl, type FoldWide } from './AskCardFold';
 import { WideGone, WideSlot } from '@/shell/wideCard';
 import { cardCentered, longCard, longQuestion } from '@/shell/wideCenter';
 import { EMPLOYEE, refusalWords, useOfficeAway } from '@/shell/employee';
@@ -119,13 +119,13 @@ export function AskMeTab({ onNewAbove }: {
   const agents = useStore((s) => s.agents);
   const restorable = useStore((s) => s.restorableAgents);
   // One shared read with the pill, the strip and the chips (D3, eng R4).
-  const { tasks, requests: scheduleRequests, researchKept, areaHeld, personAsks, door, offers, proposals, githubHeld, memberAsks, calendarHeld, engineSetup, stop, researchNotice, knowledgeNotice, setupNotice, degraded, silent, foundations, ontology, update, updateLater, cliUpdate, cliUpdateLater, newModels, industryAsk, contactAsk, caseStudyWaiting, count: needsCount, reports: noticeCount } = useNeedsYou();
+  const { tasks, requests: scheduleRequests, researchKept, areaHeld, personAsks, door, offers, proposals, githubHeld, memberAsks, calendarHeld, engineSetup, stop, researchNotice, knowledgeNotice, setupNotice, degraded, silent, foundations, ontology, update, updateDue, cliUpdate, cliUpdateLater, newModels, industryAsk, contactAsk, caseStudyWaiting, count: needsCount, reports: noticeCount } = useNeedsYou();
   // Michael's team upgrade card (docs/designs/team-upgrade-card.md) keeps All clear away too.
   const cliShown = cliUpdateToastVisible(cliUpdate, cliUpdateLater);
   // Michael's card for a new version (UpdateCard) keeps All clear away too.
   // An update still waits while its restart is pending, so the board is not
   // all clear (the card itself steps aside for the quit warning).
-  const updateWaiting = updateCardShown(update, updateLater);
+  const updateWaiting = updateCardShown(update, updateDue);
   // And a case study ready to view (CaseStudyCard).
   const caseScreenOpen = useStore((s) => s.caseStudyOpen);
   const caseShown = caseStudyWaiting && !caseScreenOpen;
@@ -465,11 +465,12 @@ export function AskMeTab({ onNewAbove }: {
       // Wide, the header does not fold the card.
       toggle: () => { if (!on) setOpenId(openKey === key ? null : key); },
       pin: () => setOpenId(key),
-      ...(longCard(prefix) ? { wide: wideFor(key) } : {})
+      ...(longCard(prefix) ? { wide: wideFor(key) } : {}),
+      ...(prefix && Object.hasOwn(door.late, id) ? { late: door.late[id] } : {})
     };
   };
   // The whole board, whatever is picked: All clear and the answered list read it.
-  const boardEmpty = !engineCard && !updateWaiting && !caseShown && !silentShown && !cliShown && !newModelsShown(newModels) && !industryAsk && !contactAsk && shownRows.length === 0 && scheduleRequests.length === 0 && researchKept.length === 0 && areaHeld.length === 0 && personAsks.length === 0 && door.joining.length === 0 && offers.length === 0 && proposals.length === 0 && githubHeld.length === 0 && memberAsks.length === 0 && calendarHeld.length === 0;
+  const boardEmpty = !engineCard && !updateWaiting && !caseShown && !silentShown && !cliShown && !newModelsShown(newModels) && !industryAsk && !contactAsk && !door.rule.length && shownRows.length === 0 && scheduleRequests.length === 0 && researchKept.length === 0 && areaHeld.length === 0 && personAsks.length === 0 && door.joining.length === 0 && offers.length === 0 && proposals.length === 0 && githubHeld.length === 0 && memberAsks.length === 0 && calendarHeld.length === 0;
   // All clear shows, and with it Michael's one tip (owner, 2026-11-10).
   // A new office waits for Michael's first note instead (new-office-first-look.md, M3).
   const firstLook = useStore((s) => !!s.firstLook);
@@ -625,7 +626,7 @@ export function AskMeTab({ onNewAbove }: {
       {/* The owner's day (docs/designs/today-calendar.md): never counted, first above the feed, outside the lock. */}
       <TodayCard hidden={boardHidden} mail={proposals} holds={calendarHeld} locked={!!askLock} onWaiting={openWaiting} />
       <SilentEngineCards />
-      <UpdateCard update={update} later={updateLater} />
+      <UpdateCard update={update} due={updateDue} />
       <CaseStudyCard waiting={caseStudyWaiting} />
       <CliUpdateCard status={cliUpdate} later={cliUpdateLater} />
       <OthersLine others={door.others} refresh={refreshNeedsYou} />
@@ -647,6 +648,7 @@ export function AskMeTab({ onNewAbove }: {
         style={{ display: 'flex', flexDirection: 'column', gap: 12, flexShrink: 0, opacity: askLock ? 0.55 : 1, transition: 'opacity 200ms var(--cth-ease)' }}
       >
       {newModels && <NewModelCard view={newModels} />}
+      <RuleCard rule={door.rule} refresh={refreshNeedsYou} />
       {industryAsk && <IndustryCard businessType={industryAsk.businessType} />}
       {contactAsk && <ContactCard name={contactAsk.name} email={contactAsk.email} />}
       <ScheduleRequestCards requests={scheduleRequests} refresh={refreshScheduleRequests} look={memberLook} hiddenIds={hiddenOf('schedule:')} fold={foldFor('schedule:')} />
@@ -977,7 +979,7 @@ export function AskMeTab({ onNewAbove }: {
             }}>
             {/* The header folds and unfolds the card; wide, it is the one every wide thing has. */}
             {wideOn && rowWide ? (
-              <CardWideHeader wide={rowWide} pinned={!sides} head={{
+              <CardWideHeader wide={rowWide} pinned={!sides} late={door.late[`${t.id}#${row.index}`]} head={{
                 photo: <AgentAvatar id={who ? assigneeOf(t) : MICHAEL_ID} name={sendTo} size={28} />, title: askTitle(t.title),
                 line: wideLine(sendTo, who ? memberDept(assigneeOf(t)) : undefined, typeof open.askedAt === 'string' ? open.askedAt : undefined),
                 badge: report ? <span style={reportTag}>{translate('askMe.report')}</span> : undefined
@@ -1008,6 +1010,7 @@ export function AskMeTab({ onNewAbove }: {
                   {isReport(open) && <span style={reportTag}>{translate('askMe.report')}</span>}
                   {!expanded && hasDraft && <span style={draftTag}>{translate('askMe.draft')}</span>}
                 </div>
+                <LateLine late={door.late[`${t.id}#${row.index}`]} />
                 {/* Folded: the ask itself, in a line or two. */}
                 {!expanded && (
                   <div style={{

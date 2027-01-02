@@ -61,6 +61,6 @@ test('the update toasts and chips read their words from the locale', () => {
   const card = read('src/renderer/src/components/UpdateCard.tsx');
   assert.doesNotMatch(card, /['">`]\s*(Restart to update|Open releases|Star us on GitHub)/);
   const badge = read('src/renderer/src/components/UpdateBadge.tsx');
-  assert.match(badge, /const words = badgeWords\(status, __APP_VERSION__, t\);/);
+  assert.match(badge, /: badgeWords\(status, __APP_VERSION__, t, plan\?\.notOnClose === null\);/);
   assert.doesNotMatch(badge, /is downloading in your browser|got it</);
 });

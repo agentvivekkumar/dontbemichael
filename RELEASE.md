@@ -1,15 +1,19 @@
-# Don't Be Michael v0.7.8
+# Don't Be Michael v0.7.9
 
 **An AI office for your small business.** Pick your kind of business, pick your team, and Michael, your office manager, runs the floor while you run the business.
 
-## What's new in 0.7.8
+## What's new in 0.7.9
 
-- **The people you work with can open your office.** Add someone in Settings, People, pick what they run and what they can only view, and send them a code. They see your actual office, with only their part of it.
-- **Each person decides for their own agents.** Their cards wait for them. Money and anything suspicious stay yours, and a list shows who decided what.
-- **From outside the office, only if you allow it.** What passes through our relay is encrypted, and we can't read it. See [Privacy](https://dontbemichael.com/privacy#outside).
-- **A password or card number written in an email waits for your yes.** The card marks the part that needs a look. Only the email's own words are checked before it goes, not the files attached to it.
-- A slow computer's background checks get time to start, and a held calendar invite shows its place once.
-- The office itself needs a Mac, or a Linux computer with bubblewrap and socat. People can join from Mac, Windows or Linux. Invite only people you trust.
+- **KPIs, a new tab that shows how the business is doing.** The whole company is on one screen, a row for each department: its main number, its months in color and what is open now. Open a department for all its numbers, or pick one agent.
+- **Nothing to set up.** No CRM, email or target is needed. Tell Michael "Lee paid 1,200" and it counts. Each team member decides what is worth following in its job and checks it once a week. You can move or turn off that weekly check in Schedules.
+- **A lesson and a tip when your own numbers show one,** such as a good customer who stopped ordering.
+- **The people you work with see the KPIs of their own areas.** Both apps need 0.7.9 for it. With 0.7.8 on one side, everything else keeps working.
+- **On a Mac, updates install when you close the office.** A new version downloads in the background, so the next start is the new one. You can turn that off in Settings, General. On Windows and Linux you still click, and the card about it comes once a week at most. The people you work with get updates too.
+- **A department with its own person decides for itself, money included.** Invoices, refunds, scam warnings and sensitive emails go to whoever runs it. Hiring, access and company rules stay with you. If people already joined your office, you're asked once, and nothing changes before your OK.
+- **The same email to many people is one approval,** also with a picture or file attached.
+- **Ask for changes and Don't send open their text box again,** on email and WhatsApp cards.
+- **On Windows, Reset & start over removes the office's history too.**
+- Several jobs in one team member count as several, and the box for new offices in Europe is one short line.
 
 Every feature, release by release: [docs/FEATURES.md](https://github.com/agentvivekkumar/dontbemichael/blob/main/docs/FEATURES.md)
 
@@ -17,17 +21,17 @@ Every feature, release by release: [docs/FEATURES.md](https://github.com/agentvi
 
 | Platform | Download |
 |---|---|
-| Mac (Apple Silicon and Intel) | [`Dont-Be-Michael-0.7.8-mac-universal.dmg`](https://github.com/agentvivekkumar/dontbemichael/releases/latest/download/Dont-Be-Michael-0.7.8-mac-universal.dmg) |
+| Mac (Apple Silicon and Intel) | [`Dont-Be-Michael-0.7.9-mac-universal.dmg`](https://github.com/agentvivekkumar/dontbemichael/releases/latest/download/Dont-Be-Michael-0.7.9-mac-universal.dmg) |
 
 <!-- windows -->
-**Windows 11 (x64):** [`Dont-Be-Michael-0.7.8-win-x64-setup.exe`](https://github.com/agentvivekkumar/dontbemichael/releases/download/v0.7.8/Dont-Be-Michael-0.7.8-win-x64-setup.exe). ARM PCs aren't supported. It is signed by Vivek Kumar. While Windows is still getting to know a new signature, it may say **Windows protected your PC**: click **More info**, check the publisher reads Vivek Kumar, then click **Run anyway**.
+**Windows 11 (x64):** [`Dont-Be-Michael-0.7.9-win-x64-setup.exe`](https://github.com/agentvivekkumar/dontbemichael/releases/download/v0.7.9/Dont-Be-Michael-0.7.9-win-x64-setup.exe). ARM PCs aren't supported. It is signed by Vivek Kumar. While Windows is still getting to know a new signature, it may say **Windows protected your PC**: click **More info**, check the publisher reads Vivek Kumar, then click **Run anyway**.
 <!-- /windows -->
 
 <!-- linux -->
-**Linux (x64):** for Ubuntu and Debian, [`Dont-Be-Michael-0.7.8-linux-x86_64.deb`](https://github.com/agentvivekkumar/dontbemichael/releases/download/v0.7.8/Dont-Be-Michael-0.7.8-linux-x86_64.deb). For other distributions, [`Dont-Be-Michael-0.7.8-linux-x86_64.AppImage`](https://github.com/agentvivekkumar/dontbemichael/releases/download/v0.7.8/Dont-Be-Michael-0.7.8-linux-x86_64.AppImage). It needs Ubuntu 24.04, Debian 13 or a system as new.
+**Linux (x64):** for Ubuntu and Debian, [`Dont-Be-Michael-0.7.9-linux-x86_64.deb`](https://github.com/agentvivekkumar/dontbemichael/releases/download/v0.7.9/Dont-Be-Michael-0.7.9-linux-x86_64.deb). For other distributions, [`Dont-Be-Michael-0.7.9-linux-x86_64.AppImage`](https://github.com/agentvivekkumar/dontbemichael/releases/download/v0.7.9/Dont-Be-Michael-0.7.9-linux-x86_64.AppImage). It needs Ubuntu 24.04, Debian 13 or a system as new.
 <!-- /linux -->
 
-[Source code (zip)](https://github.com/agentvivekkumar/dontbemichael/archive/refs/tags/v0.7.8.zip) · [Source code (tar.gz)](https://github.com/agentvivekkumar/dontbemichael/archive/refs/tags/v0.7.8.tar.gz)
+[Source code (zip)](https://github.com/agentvivekkumar/dontbemichael/archive/refs/tags/v0.7.9.zip) · [Source code (tar.gz)](https://github.com/agentvivekkumar/dontbemichael/archive/refs/tags/v0.7.9.tar.gz)
 
 ## Installing on your Mac
 
@@ -38,15 +42,15 @@ You only do this once. The app is signed with an Apple Developer ID and notarize
 
 You also need [Claude Code](https://docs.claude.com/en/docs/claude-code) installed and signed in.
 
-When a new version comes out, the app tells you and links to the download. Install it the same way.
+New versions download by themselves and install when you close the office. To have one sooner, click the version in the top bar.
 
 **On 0.2.5 or older?** Those versions can't install signed updates on their own: Restart to update keeps coming back. Download the `.dmg` above and install it the same way, once. Updates work as usual after that.
 
 <!-- linux -->
 ## Installing on Linux
 
-- **Ubuntu or Debian:** open the `.deb` with your software installer, or run `sudo apt install ./Dont-Be-Michael-0.7.8-linux-x86_64.deb` in the folder you downloaded it to.
-- **Other distributions:** make the AppImage executable with `chmod +x Dont-Be-Michael-0.7.8-linux-x86_64.AppImage`, then run it. Some systems need FUSE (`libfuse2`) first. On Ubuntu 23.10 and later the AppImage does not start; use the `.deb` there.
+- **Ubuntu or Debian:** open the `.deb` with your software installer, or run `sudo apt install ./Dont-Be-Michael-0.7.9-linux-x86_64.deb` in the folder you downloaded it to.
+- **Other distributions:** make the AppImage executable with `chmod +x Dont-Be-Michael-0.7.9-linux-x86_64.AppImage`, then run it. Some systems need FUSE (`libfuse2`) first. On Ubuntu 23.10 and later the AppImage does not start; use the `.deb` there.
 
 When a new version comes out, the app offers it. Installing a `.deb` update asks for your password.
 <!-- /linux -->

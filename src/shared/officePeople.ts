@@ -53,8 +53,9 @@ export const PEOPLE_MAX = 30;
 export const emptyPeople = (): OfficePeople => ({ areas: [], people: [], mine: [] });
 
 /** What Can view allows on an agent's work. `seeAgent`: its job, its access,
- *  its schedule and how much it did. */
-export const VIEW_ACTIONS = ['seeCards', 'readFiles', 'seeAgent'] as const;
+ *  its schedule and how much it did. `seeKpis`: the numbers of the work it
+ *  handles, money included (owner, 2026-12-31: KPIs follow the job). */
+export const VIEW_ACTIONS = ['seeCards', 'readFiles', 'seeAgent', 'seeKpis'] as const;
 /** What only the person running the area may do as well. */
 export const RUN_ACTIONS = ['downloadFiles', 'changeFiles', 'readMail', 'readMessages', 'readNotes', 'approve', 'giveWork', 'changeAgent'] as const;
 export type AreaAction = (typeof VIEW_ACTIONS)[number] | (typeof RUN_ACTIONS)[number];

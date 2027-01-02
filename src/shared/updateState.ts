@@ -200,11 +200,10 @@ export function updateNeed(s: UpdateStatus | null | undefined): UpdateNeed | nul
   return s && (s.state === 'downloaded' || s.state === 'available-manual') ? s : null;
 }
 
-/** Whether Michael's update card is on Ask me: a new version waits and the
- *  owner has not put it off with Later. Later holds for that version only, so a
- *  newer one asks again; a new start of the app asks again too. */
-export function updateCardShown(need: UpdateNeed | null, laterFor: string | null): boolean {
-  return !!need && need.version !== laterFor;
+/** Whether Michael's update card is on Ask me: a new version waits and main
+ *  says the card is due (cardDue, updateOnClose.ts). */
+export function updateCardShown(need: UpdateNeed | null, due: boolean): boolean {
+  return !!need && due;
 }
 
 /** Download percentages arrive as floats and, on a resumed/differential

@@ -264,3 +264,104 @@ test('a $ or a blank inside a name or line is sent as written (0.5.9 ship review
   assert.equal(fillBlanks('Hi {name}, {line} Thanks', { name: 'Lee {line}', email: 'l@x.example', line: "saves $' and $& on fees $$" }),
     "Hi Lee {line}, saves $' and $& on fees $$ Thanks");
 });
+
+// ── The same email to many people never fills Needs you (owner, 2027-01-01) ──
+const WISH = (name) => `Hi ${name},\n\nHappy New Year! Thank you for being with us this year.\n\nRobin\nPaper Co`;
+const wish = (name, to, more = {}) => ({ mailbox: 'sales', to, subject: 'Happy New Year', body: WISH(name), ...more });
+
+test('the same text to a second person is sent back: one card for everyone, files included', async (t) => {
+  const { approvals, call, cleanup } = setup();
+  t.after(cleanup);
+  assert.equal((await call('pam', 'propose', wish('Dana', 'dana@acme.com'))).status, 200);
+  const no = await call('pam', 'propose', wish('Lee', 'lee@globex.com'));
+  assert.equal(no.status, 409);
+  assert.match(no.body.error, /^Not proposed: .*dana@acme\.com.*"people".*attach_files/s);
+  assert.equal(approvals.waiting().length, 1, 'no second card');
+  const group = await call('pam', 'propose', { mailbox: 'sales', subject: 'Happy New Year', body: WISH('{name}'), people: PEOPLE });
+  assert.equal(group.status, 200, JSON.stringify(group.body));
+  assert.deepEqual(approvals.waiting().map((p) => p.people?.length), [3], 'the one already waiting is on it');
+  assert.match(group.body.note, /replaces your earlier proposal mp_/);
+});
+
+test('a line of their own is still the same text; really different emails are not', async () => {
+  const m = loadTs('src/shared/mailProposals.ts');
+  const p = (to, body, more = {}) => ({ id: to, agentId: 'pam', mailbox: 'sales', to, subject: 'Hello', body, createdAt: 1, state: 'waiting', ...more });
+  const twin = (a, b) => !!m.sameTextWaiting([a], b);
+  const long = 'Thank you for a good year of working together, and all the best for the next one.';
+  assert.equal(twin(p('a@x.com', `Hi Ana,\n\n${long} Say hello at Bakery One.\n\nRobin`), p('b@x.com', `Hi Bo,\n\n${long} Say hello at Paper Two.\n\nRobin`)), true);
+  assert.equal(twin(p('a@x.com', 'Hi Ana,\n\nYour order ships on Monday.\n\nRobin'), p('b@x.com', 'Hi Bo,\n\nCan we move our call to next week?\n\nRobin')), false);
+  assert.equal(twin(p('a@x.com', WISH('Ana')), p('b@x.com', WISH('Bo'), { subject: 'Your invoice is late' })), false, 'another subject');
+  assert.equal(twin(p('a@x.com', WISH('Ana')), p('A@x.com', WISH('Ana'))), false, 'the same person: the newer one replaces it');
+  const file = (name, sha256) => ({ files: { key: name, items: [{ name, size: 5, kind: 'pdf', sha256, from: 'Sales' }] } });
+  assert.equal(twin(p('a@x.com', WISH('Ana'), file('card.png', 'h1')), p('b@x.com', WISH('Bo'), file('card.png', 'h1'))), true);
+  assert.equal(twin(p('a@x.com', WISH('Ana'), file('invoice.pdf', 'h1')), p('b@x.com', WISH('Bo'), file('invoice.pdf', 'h2'))), false, 'each has a file of their own');
+  for (const more of [{ cc: 'z@x.com' }, { replyTo: { mailbox: 'sales', id: '1' } }, { thread: { inReplyTo: '<1>', references: [] } }, { forward: { mailbox: 'sales', id: '1' } }, { answers: { mailbox: 'sales', messageId: '<1>' } }]) {
+    assert.equal(twin(p('a@x.com', WISH('Ana')), p('b@x.com', WISH('Bo'), more)), false, Object.keys(more)[0]);
+  }
+  assert.equal(twin(p('a@x.com', WISH('Ana'), { state: 'approved' }), p('b@x.com', WISH('Bo'))), false, 'one already decided');
+  assert.equal(twin(p('a@x.com', WISH('Ana'), { agentId: 'kelly' }), p('b@x.com', WISH('Bo'))), false, 'another member');
+});
+
+// Value: nothing an agent wrote leaves Needs you unless the new card has all of it, or the agent says so by id.
+test('a card goes by itself only when the new one has all its people, its words and its files', () => {
+  const m = loadTs('src/shared/mailProposals.ts');
+  const p = (to, body, more = {}) => ({ id: to || 'old', agentId: 'pam', mailbox: 'sales', to, subject: 'Happy New Year', body, createdAt: 1, state: 'waiting', ...more });
+  const file = (...shas) => ({ files: { key: shas.join(), items: shas.map((sha256) => ({ name: sha256, size: 5, kind: 'pdf', sha256, from: 'Sales' })) } });
+  const all = (more = {}) => p('', WISH('{name}'), { people: PEOPLE, ...more });
+  const left = (list, g, named) => m.fileProposal(list, { ...g, id: 'new' }, named).map((x) => x.id);
+  const [dana, lee] = PEOPLE, more = { name: 'Kim', email: 'kim@acme.com', line: '' };
+  const one = (x, body = WISH(x.name), rest = {}) => p(x.email, body, rest);
+  assert.deepEqual(left([one(dana), one(lee)], all()), ['new'], 'the same words');
+  assert.deepEqual(left([one(dana)], all(file('card'))), ['new'], 'the card adds a picture');
+  assert.deepEqual(left([one(dana, WISH(dana.name), file('card'))], all(file('card'))), ['new'], 'the same picture');
+  assert.deepEqual(left([all(file('card'))], all({ ...file('card'), people: [...PEOPLE, more] })), ['new'], 'a group with one person more');
+  const stays = [
+    [one(dana, WISH(dana.name), file('invoice')), all(), 'a file the card lacks'],
+    [one(dana, WISH(dana.name), file('old')), all(file('card')), 'another picture'],
+    [one(dana, WISH(dana.name), file('card', 'invoice')), all(file('card')), 'one file more'],
+    [one(dana, `${WISH(dana.name)}!`), all(), 'one sign more'],
+    [all({ body: 'Hi {name},\n\nWe are closed on Monday.\n\nRobin' }), all({ body: 'Hi {name},\n\nWe are open on Monday.\n\nRobin', people: [...PEOPLE, more] }), 'closed is not open'],
+    [all(), all({ people: PEOPLE.slice(0, 2) }), 'a person the card lacks'],
+    [one(dana, WISH(dana.name), { promises: ['We call you on Friday'] }), all(), 'a promise the card lacks'],
+    [all(file('prices')), all({ ...file('card'), people: [...PEOPLE, more] }), 'a group with another file']
+  ];
+  for (const [old, g, why] of stays) {
+    assert.deepEqual(left([old], g), [old.id, 'new'], why);
+    assert.deepEqual(left([old], g, [old.id]), ['new'], `${why}, named by the agent`);
+  }
+  const other = { ...one(dana), id: 'hers', agentId: 'kelly' }, decided = { ...one(lee), id: 'sent', state: 'approved' }, box = { ...one(dana), id: 'box', mailbox: 'support' };
+  assert.deepEqual(left([other, decided, box], all(), ['hers', 'sent', 'box']), ['hers', 'sent', 'box', 'new'], 'only its own waiting ones from that mailbox');
+});
+
+test('an older card that stays is named to the agent, who can say the new one replaces it', async (t) => {
+  const { approvals, call, cleanup } = setup();
+  t.after(cleanup);
+  const group = (people, more = {}) => call('pam', 'propose', { mailbox: 'sales', subject: 'Happy New Year', body: WISH('{name}'), people, ...more });
+  const first = (await group(PEOPLE)).body.proposal;
+  const less = await group(PEOPLE.slice(0, 2));
+  assert.equal(approvals.waiting().length, 2, 'Sam is still on a card');
+  assert.match(less.body.note, new RegExp(`Still waiting too.*${first}.*"replaces"`));
+  for (const bad of ['mp_nope', 7, ['mp_nope'], {}]) {
+    const no = await group(PEOPLE.slice(0, 2), { replaces: bad });
+    assert.equal(no.status, 400, JSON.stringify(bad));
+    assert.match(no.body.error, /"replaces"/);
+  }
+  assert.equal(approvals.waiting().length, 2, 'a wrong id files and takes nothing');
+  const both = await group(PEOPLE.slice(0, 2), { replaces: [first] });
+  assert.equal(both.status, 200, JSON.stringify(both.body));
+  assert.equal(approvals.waiting().length, 1);
+  assert.match(both.body.note, /sam@initech\.com/, 'says who is no longer on any card');
+  // Another email to someone on it is none of this.
+  await call('pam', 'propose', { mailbox: 'sales', to: 'dana@acme.com', subject: 'Your question', body: 'Here is the answer.' });
+  const news = await group(['a', 'b'].map((x) => ({ name: x, email: `${x}@y.com` })));
+  assert.equal(news.body.note, undefined, 'nobody in common');
+  assert.equal(approvals.waiting().length, 3);
+  const twin = await call('pam', 'propose', { mailbox: 'sales', to: 'c@y.com', subject: 'Your question', body: 'Here is the answer.' });
+  assert.equal(twin.status, 409);
+  assert.match(twin.body.error, /"replaces": \["mp_/, 'the way to one card names the one waiting');
+});
+
+test('the tool says files go with an email to many', () => {
+  const people = /const people = \{[\s\S]*?items:/.exec(read('resources/md-mail-mcp.cjs'))[0];
+  assert.match(people, /attach_files work with it/);
+});

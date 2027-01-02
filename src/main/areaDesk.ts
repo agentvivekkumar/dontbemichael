@@ -9,16 +9,19 @@
  * him (`onOneJob`). `tick` runs the checks, and `boards` keeps each person's copy
  * of the task board and roster. With nobody but the owner running an area it
  * does nothing and writes nothing.
+ * A card over one department's facts is its own person's to decide (`facts`,
+ * main/doorDesk.ts), once the check has said they may read its words.
  */
 import { createHash, randomBytes } from 'node:crypto';
 import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync } from 'node:fs';
 import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { privateRoot } from '../shared/agentPrivatePaths';
+import type { FoundationJob } from '../shared/foundations';
 import { RESEARCH_ID } from '../shared/research';
 import { areasRunBy, areasViewedBy, emptyPeople, type OfficePeople, type OfficePerson } from '../shared/officePeople';
 import {
-  agentsSeenBy, areaCheckPrompt, areaWords, cardWords, cardsFor, closestFolders, handOn, mayTell, parseAreaVerdict, personBehind, rosterFor, tooLongToCheck,
-  type AreaHeld, type AreaHeldResult, type AreaVerdict, type HeldBecause
+  AREA_RULES, agentsSeenBy, areaCheckPrompt, areaWords, cardWords, cardsFor, closestFolders, handOn, mayTell, ownMatters, parseAreaVerdict, personBehind, rosterFor, tooLongToCheck,
+  type AreaHeld, type AreaHeldResult, type AreaVerdict, type HeldBecause, type OwnMatter
 } from '../shared/areaCheck';
 import { hiddenFailLog, hiddenFailReason } from '../shared/failureReport';
 import { writeFileAtomic } from './atomicFile';
@@ -50,7 +53,9 @@ const REWORD_WINDOW_MS = 60 * 60_000;
 
 /** `mark` is what it held when it was put before the owner. */
 interface SentFile { path: string; mark: string | null }
-interface HeldRow { key: string; at: number; msg: HiveMessage; to: string[]; personId: string; because: HeldBecause; hidden: string | null; note: string | null; file?: unknown; files: SentFile[]; closed?: boolean }
+interface HeldRow { key: string; at: number; msg: HiveMessage; to: string[]; personId: string; because: HeldBecause; hidden: string | null; note: string | null; file?: unknown; files: SentFile[]; closed?: boolean;
+  /** The sender's area when it was held: a later move never hands it on. */
+  fromArea?: string }
 interface WaitingRow { key: string; msg: HiveMessage; to: string[]; personId: string; file?: unknown; firstAt: number; tries: number; nextAt: number }
 /** `to` and `act` say which agents share a job; `files` are the marks of what an
  *  agent sent Michael with it. Rows from before jobs were tracked have none. */
@@ -80,17 +85,28 @@ export interface AreaDeskDeps {
   /** A message in Michael's inbox, read or not: how a thread began before this. */
   mailOf: (id: string) => { from: string; conversation?: string; in_reply_to?: string | null } | null;
   check: (prompt: string) => Promise<AreaVerdict | null>;
+  /** The kinds of work an agent handles (main/memberWork.ts). */
+  work?: (agentId: string) => readonly FoundationJob[];
+  /** Whether this person decides all of their departments' work (shared/officePeople.ts). */
+  decidesAll?: (personId: string) => boolean;
   log: (e: Record<string, unknown>) => void;
-  /** The cards on Needs you changed. */
+  /** The cards on Needs you changed, or who one waits for. */
   changed?: () => void;
   now?: () => number;
 }
 
-/** The separate check, in the same small session as a standing approval's. */
+/** Measured 2027-01-01 on 86 made up cards and messages, two to ten times each:
+ *  the older small model held back a fifth of a person's own cards and now and
+ *  then answered as a programmer; this one held back none. */
+const CHECK_MODEL = 'claude-haiku-5-5';
+
+/** The separate check, in the same small session as a standing approval's. A
+ *  yes is asked twice and both must agree: one in fifty let another area's fact
+ *  through, each time a different one. */
 export function areaCheck(deps: QuickCheckDeps): AreaDeskDeps['check'] {
-  return async (prompt) => {
+  const once = async (prompt: string): Promise<AreaVerdict | null> => {
     try {
-      const r = await runHiddenModel(prompt, { ...quickCheckOptions(deps), answerReady: (text) => parseAreaVerdict(text) !== null });
+      const r = await runHiddenModel(prompt, { ...quickCheckOptions(deps), model: CHECK_MODEL, answerReady: (text) => parseAreaVerdict(text) !== null });
       const v = r.ok && r.text ? parseAreaVerdict(r.text) : null;
       if (!v) deps.log?.({ kind: 'area-check-unread', reason: r.ok ? 'unreadable' : hiddenFailReason(r), ...hiddenFailLog(r) });
       return v;
@@ -99,6 +115,7 @@ export function areaCheck(deps: QuickCheckDeps): AreaDeskDeps['check'] {
       return null;
     }
   };
+  return async (prompt) => { const v = await once(prompt); return v?.ok ? once(prompt) : v; };
 }
 
 const sha = (...parts: string[]): string => createHash('sha256').update(parts.join('\u0000')).digest('hex').slice(0, 32);
@@ -128,6 +145,9 @@ export class AreaDesk {
    *  while after one that could not run. */
   private judging = new Set<string>();
   private cardWait = new Map<string, { tries: number; at: number }>();
+  /** Whether someone may read the words of a card about their department's
+   *  facts: it can hold another one's too. Asked again after a restart. */
+  private factsRead = new Map<string, { ok?: boolean; tries: number; at: number }>();
   /** Open cards kept off a board, told to Michael in one note per person. */
   private offBoard = new Map<string, Array<{ title: string; area: string; note: string }>>();
   constructor(private readonly deps: AreaDeskDeps) {}
@@ -146,6 +166,13 @@ export class AreaDesk {
     const root = this.deps.hiveRoot();
     const person = root ? personBehind(this.deps.org(), agentId) : null;
     return root && person ? { person: person.name, dir: join(root, AREAS_DIR, person.id) } : null;
+  }
+
+  /** The person whose yes is enough for this agent's work, money included; null
+   *  while that is the owner's. */
+  decidesFor(agentId: string): string | null {
+    const person = personBehind(this.deps.org(), agentId);
+    return person && this.deps.decidesAll?.(person.id) ? person.name : null;
   }
 
   // — small files in the app's private folder —
@@ -322,7 +349,7 @@ export class AreaDesk {
     if (same?.closed) { this.deps.tell(msg.from, areaWords.refusedFrom(this.names(to)), msg); return; }
     if (same) return;
     const files = pathsOf(file).map((path): SentFile => ({ path, mark: heldMark(path) }));
-    const next = [...rows, { key: sha(msg.id, personId), at: this.now(), msg, to, personId, because, hidden, note, ...(file === undefined ? {} : { file }), files }];
+    const next = [...rows, { key: sha(msg.id, personId), at: this.now(), msg, to, personId, because, hidden, note, ...(file === undefined ? {} : { file }), files, ...(this.areaIdOf(msg.from) ? { fromArea: this.areaIdOf(msg.from)! } : {}) }];
     const open = next.filter((r) => !r.closed);
     const dropped = open.slice(0, Math.max(0, open.length - HELD_OPEN_MAX));
     this.write(HELD_FILE, [...next.filter((r) => r.closed).slice(-ANSWERED_KEPT), ...open.slice(dropped.length)]);
@@ -344,9 +371,54 @@ export class AreaDesk {
     })).sort((a, b) => b.at - a.at);
   }
 
-  /** The owner's answer. A yes sends what the card showed, from the app's own
-   *  copy, once; a file changed since is not what they agreed to. */
-  decide(id: string, send: boolean): AreaHeldResult {
+  /** What waits because of one department's facts, with that area: its own
+   *  person decides it (main/doorDesk.ts). Anything else is the owner's. */
+  facts(): Array<{ areaId: string; agent: string; item: AreaHeld; text: string }> {
+    const areas = this.people.areas;
+    const named = (name: string | null): string | null => { const a = areas.filter((x) => !!name && x.name.trim().toLowerCase() === name.trim().toLowerCase()); return a.length === 1 ? a[0].id : null; };
+    const rows = new Map(this.read<HeldRow>(HELD_FILE).map((r) => [r.key, r]));
+    return this.held().flatMap((item) => {
+      const r = rows.get(item.id)!;
+      const files = r.files.map((f) => this.fileArea(f.path));
+      const areaId = r.because === 'area' ? (r.fromArea && r.fromArea === this.areaIdOf(r.msg.from) ? r.fromArea : null)
+        : r.because === 'thread' || r.because === 'words' ? named(r.hidden) : r.because === 'file' ? files[0] ?? null : null;
+      return areaId && !item.gone && files.every((f) => f === areaId) ? [{ areaId, agent: r.msg.from, item, text: `${r.msg.subject}\n\n${r.msg.body}` }] : [];
+    });
+  }
+  private areaIdOf(agentId: string): string | null { return this.people.areas.find((a) => a.members.includes(agentId))?.id ?? null; }
+  /** The one area a file is in, going by whose folder that is. */
+  fileArea(path: string): string | null {
+    const folders = this.deps.agents().filter((a) => a.cwd && a.id !== this.deps.godId()).map((a) => ({ id: a.id, dir: real(a.cwd!) }));
+    const inside = closestFolders(folders, (f) => within(f, real(path)));
+    const at = new Set(inside.map((f) => this.people.areas.find((a) => a.members.includes(f.id))?.id ?? ''));
+    return at.size === 1 ? [...at][0] || null : null;
+  }
+  /** Whether this person may read these words before deciding on them. False
+   *  until the check has said yes. */
+  factsFit(personId: string, text: string): boolean {
+    const person = this.people.people.find((p) => p.id === personId);
+    if (!person || tooLongToCheck(text)) return false;
+    const key = sha(personId, agentsSeenBy(this.people, personId).sort().join(','), AREA_RULES, this.own(person).join(','), text);
+    const had = this.factsRead.get(key);
+    if (had?.ok !== undefined) return had.ok;
+    const job = `facts ${key}`;
+    if (!this.running.has(job) && (had?.at ?? 0) <= this.now() && this.running.size < AT_ONCE) {
+      const mine = areasRunBy(this.people, personId).flatMap((a) => a.members);
+      this.run(job, async () => {
+        const v = await this.deps.check(this.prompt(person, 'message', mine, text));
+        const tries = (had?.tries ?? 0) + 1;
+        if (this.factsRead.size > 500) this.factsRead.clear();
+        this.factsRead.set(key, v ? { ok: v.ok, tries, at: 0 } : { tries, at: this.now() + Math.min(30 * 60_000, 30_000 * 2 ** tries) });
+        if (v) this.deps.changed?.();
+      });
+    }
+    return false;
+  }
+
+  /** The answer. A yes sends what the card showed, from the app's own copy,
+   *  once; a file changed since is not what they agreed to. `who` is the
+   *  department's person when it is not the owner. */
+  decide(id: string, send: boolean, who?: string): AreaHeldResult {
     const rows = this.read<HeldRow>(HELD_FILE);
     const r = rows.find((x) => x.key === id && !x.closed);
     if (!r) return { ok: false, why: 'missing' };
@@ -354,8 +426,8 @@ export class AreaDesk {
     const to = r.to.filter((t) => here.has(t));
     if (!send) {
       this.write(HELD_FILE, rows.map((x) => (x === r ? { ...x, closed: true } : x)));
-      if (here.has(r.msg.from)) this.deps.tell(r.msg.from, areaWords.refusedFrom(this.names(r.to)), r.msg);
-      for (const t of to) this.deps.tell(t, areaWords.refusedTo(this.nameOf(r.msg.from)), r.msg.in_reply_to ? r.msg : null);
+      if (here.has(r.msg.from)) this.deps.tell(r.msg.from, areaWords.refusedFrom(this.names(r.to), who), r.msg);
+      for (const t of to) this.deps.tell(t, areaWords.refusedTo(this.nameOf(r.msg.from), who), r.msg.in_reply_to ? r.msg : null);
       return { ok: true };
     }
     if (!to.length) return { ok: false, why: 'gone' };
@@ -367,7 +439,7 @@ export class AreaDesk {
       this.write(HELD_FILE, rows);
       return { ok: false, why: 'failed' };
     }
-    this.deps.log({ kind: 'area-allowed', from: r.msg.from, to: to.join(','), id: r.msg.id });
+    this.deps.log({ kind: 'area-allowed', from: r.msg.from, to: to.join(','), id: r.msg.id, ...(who ? { by: 'person' } : {}) });
     return { ok: true };
   }
 
@@ -439,9 +511,14 @@ export class AreaDesk {
     this.note(this.deps.tell(msg.from, areaWords.reword(this.names(r.to), person.name, v), msg), root, 'system');
   }
 
+  /** What is their own agents' daily work, so never private to them. */
+  private own(person: OfficePerson): OwnMatter[] {
+    if (!this.deps.work || this.deps.decidesAll?.(person.id) === false) return [];
+    return ownMatters(areasRunBy(this.people, person.id).flatMap((a) => a.members).flatMap((id) => [...this.deps.work!(id)]));
+  }
   private prompt(person: OfficePerson, kind: 'message' | 'card', to: string[], text: string, job?: { from: string | null }, asked?: string, from?: string): string {
     const team = this.deps.agents().filter((a) => !a.isGod && !a.isAssistant && a.id !== RESEARCH_ID && !a.archived);
-    return areaCheckPrompt(this.people, person, team, { kind, to, text, ...(from ? { from } : {}), ...(job ? { job } : {}), ...(asked ? { asked } : {}) }, randomBytes(6).toString('hex'));
+    return areaCheckPrompt(this.people, person, team, { kind, to, text, own: this.own(person), ...(from ? { from } : {}), ...(job ? { job } : {}), ...(asked ? { asked } : {}) }, randomBytes(6).toString('hex'));
   }
 
   /** A file that is not in the folder of an agent this person may see, nor one
@@ -473,12 +550,15 @@ export class AreaDesk {
     const roster = JSON.stringify(rosterFor(this.deps.agents().filter((a) => !a.isAssistant)), null, 2);
     for (const person of people) {
       const scope = agentsSeenBy(this.people, person.id).sort().join(',');
+      const own = this.own(person).join(',');
       const cards = cardsFor(this.people, person.id, tasks).sort((a, b) => Number(a.status === 'done') - Number(b.status === 'done'));
       let unread = 0;
       const shown = cards.filter((c) => {
         const words = cardWords(c);
-        const key = sha(person.id, scope, words);
-        const known = verdicts.get(key);
+        const before = sha(person.id, scope, words);
+        const key = sha(before, AREA_RULES, own);
+        // A yes under the stricter rules of before still stands; a no is read again.
+        const known = verdicts.get(key) ?? (verdicts.get(before) || undefined);
         // Not on their board until its words are checked; open cards first.
         if (known === undefined) {
           unread++;

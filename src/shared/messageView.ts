@@ -38,7 +38,7 @@ export interface MessageView<M extends HistoryItem = HistoryItem> {
   notices: { scheduled: number; closing: number; other: number; messages: M[] };
 }
 
-const SYSTEM_SENDERS = new Set(['scheduler', 'heartbeat', 'system', 'breaker', 'foundations', 'ontology']);
+const SYSTEM_SENDERS = new Set(['scheduler', 'heartbeat', 'system', 'breaker', 'foundations', 'ontology', 'kpi']);
 /** A closing time note by its subject: "Closing time" alone, followed by a
  *  colon or dash ("Closing time: reminder", Michael's "Closing time — save
  *  work"), or "Closing time cancelled", as src/main/closingTime.ts and Michael

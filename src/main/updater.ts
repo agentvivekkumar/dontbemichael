@@ -1,9 +1,13 @@
-import { app, ipcMain, shell } from 'electron';
+import { app, autoUpdater as nativeUpdater, ipcMain, powerMonitor, shell } from 'electron';
 import type { WebContents } from 'electron';
 import { request as httpsRequest } from 'node:https';
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { execFile } from 'node:child_process';
+import { accessSync, appendFileSync, constants, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { writeFileAtomic } from './atomicFile';
 import { getText } from './fetchText';
+import { cardDue, installFailedHere, notOnClose, openForAnotherUser, startMemory, type NotOnClose, type UpdateMemory, type UpdatePlan } from '../shared/updateOnClose';
 import { reduceStatus, clampPercent, isNewerRelease, installerUrl, debianInstallerUrl, isInstallRefusal, shouldMarkJustUpdated, isDebianFamilyOsRelease, REPO, type UpdateStatus } from '../shared/updateState';
 
 /**
@@ -13,8 +17,10 @@ import { reduceStatus, clampPercent, isNewerRelease, installerUrl, debianInstall
  * electron-builder.yml — the release workflow uploads latest*.yml + zip +
  * blockmaps, macOS builds are Developer ID signed + notarized + stapled, so
  * Squirrel.Mac (zip), NSIS, and AppImage all update natively. Downloads happen
- * in the background; installation is ALWAYS user-initiated ("restart to update"
- * → `update:restartAndInstall`). The app never restarts on its own.
+ * in the background. An update installs as the last step of closing: on a Mac
+ * whenever the office closes (unless switched off), everywhere when the owner
+ * clicks Restart to update (docs/designs/update-on-close.md). The app never
+ * restarts on its own.
  *
  * Fallback path (win-portable exe, or a genuine updater error): a plain
  * `releases/latest` poll — semver-compare against the running version and show a
@@ -58,53 +64,172 @@ let lastFallbackCheck = 0;
 /** Remembered so a status survives a renderer reload and can be re-served. */
 let lastStatus: UpdateStatus | null = null;
 /**
- * Resolved when a restart-to-install is CALLED OFF.
+ * Resolved when a restart to install is CALLED OFF.
  *
- * `quitAndInstall()` does not report an outcome. It asks the app to quit, and
- * the app may refuse: with agents running, the quit warning goes up and the user
- * can cancel it. The handler used to return `{ ok: true }` the instant it made
- * that request, so the renderer was told the restart succeeded while the app was
- * still sitting there. Every surface that had disabled its button waiting for a
- * process that was never going to die then had nothing to wait for, and the
- * button stayed "restarting…" with no way back.
- *
- * So the handler now waits on this instead. Exactly one of two things happens:
- * the app really quits and this never settles (the process is gone, nothing is
- * left to tell), or the user cancels and `abortPendingRestart()` settles it and
- * the handler reports the truth.
+ * Restart to update asks the app to close. With agents running, closing time
+ * starts first and the owner can cancel it. So the handler waits on this:
+ * either the app really closes, and installs as its last step (the process is
+ * gone, nobody is left to tell), or the owner cancels and
+ * `abortPendingRestart()` settles it, so no button stays on "restarting…".
+ * Nothing is handed to the installer before that last step, so a cancelled
+ * restart has nothing to call back and can be asked for again (issue 732).
  */
 let pendingRestart: ((outcome: { ok: boolean; error?: string }) => void) | null = null;
 
-/**
- * The user backed out of the quit that a restart-to-install asked for.
- *
- * Called from the cancel path of the quit warning, which is the only place that
- * knows a requested quit was refused. Safe to call when no restart is pending —
- * an ordinary quit the user cancels is not our business.
- */
+/** The owner backed out of the close that a restart to install asked for. Safe
+ *  when no restart is pending: an ordinary close called off is not our business. */
 export function abortPendingRestart(): void {
   if (!pendingRestart) return;
   const resolve = pendingRestart;
   pendingRestart = null;
-  logLine('quitAndInstall cancelled by the user at the quit warning');
+  logLine('restart to install called off while closing');
   resolve({ ok: false, error: 'cancelled' });
 }
 
+/** The owner clicked Restart to update, and the app is closing for it. */
+export const restartWanted = (): boolean => pendingRestart !== null;
+
+// ─── Installing as the app closes ───────────────────────────────────────────
+
+/** What the updater needs from index.ts. */
+export interface UpdaterHost {
+  /** Ask the app to close the way Cmd-Q does. */
+  askToClose: () => void;
+  /** Every open window, not only the first: none of them works while it installs. */
+  tellEveryWindow: (channel: string, payload: unknown) => void;
+  /** The switch in Settings. */
+  installOnClose: { get: () => boolean; set: (on: boolean) => void };
+}
+let host: UpdaterHost = { askToClose: () => app.quit(), tellEveryWindow: () => undefined, installOnClose: { get: () => false, set: () => undefined } };
+
+const memoryFile = (): string => join(app.getPath('userData'), 'update-wait.json');
+let memory: UpdateMemory = startMemory(null, '', null, Date.now());
+function remember(patch: Partial<UpdateMemory>): void {
+  memory = { ...memory, ...patch };
+  try { writeFileAtomic(memoryFile(), JSON.stringify(memory)); } catch (e) { logLine(`update-wait.json not saved: ${errText(e)}`); }
+}
+
+/** Whether this user can replace the app's folder without a password and put
+ *  the old one back if it goes wrong: Squirrel swaps the whole .app with one
+ *  rename out of the user's own folder, which only works on the same disk. */
+function replaceable(): boolean {
+  const bundle = dirname(dirname(dirname(process.execPath)));
+  if (!bundle.endsWith('.app')) return false;
+  try {
+    for (const p of [bundle, join(bundle, 'Contents'), dirname(bundle)]) accessSync(p, constants.W_OK);
+    return statSync(bundle).dev === statSync(homedir()).dev;
+  } catch { return false; }
+}
+
+const waiting = (): string | null => (lastStatus?.state === 'downloaded' ? lastStatus.version : null);
+const closesWithout = (): NotOnClose | null => notOnClose({
+  platform: process.platform, on: host.installOnClose.get(), replaceable: process.platform === 'darwin' && replaceable(), version: waiting(), memory
+});
+
+function plan(): UpdatePlan {
+  const why = closesWithout();
+  const version = lastStatus && 'version' in lastStatus ? lastStatus.version : null;
+  return {
+    // A dev build only ever has an update that update:simulate made up.
+    cardDue: app.isPackaged ? cardDue(memory, lastStatus, why, Date.now()) : memory.later === null && (lastStatus?.state === 'downloaded' || lastStatus?.state === 'available-manual'),
+    notOnClose: why, on: host.installOnClose.get(), failed: !!version && installFailedHere(memory, version), whatsNew: memory.news
+  };
+}
+let lastPlan = '';
+function sendPlan(): UpdatePlan {
+  const p = plan();
+  const now = JSON.stringify(p);
+  if (now !== lastPlan) { lastPlan = now; try { sendTo?.()?.send('update:plan', p); } catch { /* window tore down */ } }
+  return p;
+}
+
+/** The computer is shutting down: an update is never started then. Ends by
+ *  itself, since the owner can still call the shutdown off. */
+let shutdownAt = 0;
+/** Longer than any closing time, which has no end of its own. */
+const SHUTDOWN_MS = 30 * 60 * 1000;
+const shuttingDown = (): boolean => Date.now() - shutdownAt < SHUTDOWN_MS;
+
+/** What the last step of this close installs: the owner's click, an update that
+ *  waited for a close, or nothing. `onlyAsked` is a close that is not a close
+ *  (Force quit now, reopening after a Claude Code update). */
+export function installAtEnd(onlyAsked: boolean): 'restart' | 'close' | null {
+  if (!app.isPackaged) return null;
+  // Asked for, so it reopens even if a newer version took the waiting one's place.
+  if (pendingRestart) return 'restart';
+  return !waiting() || onlyAsked || shuttingDown() || closesWithout() !== null ? null : 'close';
+}
+
+/** Another user of this computer has this same app open, which the swap would
+ *  replace under them. Unknown counts as yes. */
+function openElsewhere(): Promise<boolean> {
+  return new Promise((done) => execFile('/bin/ps', ['-axo', 'uid=,comm='], { timeout: 5_000, maxBuffer: 8_388_608 }, (e, out) => {
+    done(!!e || openForAnotherUser(out, process.execPath, process.getuid?.()));
+  }));
+}
+
+/** The downloaded version is still the newest release: one that was taken back
+ *  or already replaced is never installed without a click. */
+async function stillNewest(version: string): Promise<boolean> {
+  try {
+    const autoUpdater = await loadAutoUpdater();
+    autoUpdater.autoDownload = false;
+    const r = await withTimeout(autoUpdater.checkForUpdates(), 5_000, 'check while closing');
+    return r?.isUpdateAvailable !== false && r?.updateInfo.version === version;
+  } catch (e) { logLine(`check while closing failed: ${errText(e)}`); return false; }
+}
+
+/** While the last step runs: how it ends without the new version in place. */
+let installing: { fail: (message: string) => void; skip: () => void } | null = null;
+let installHanded = false;
+/** Unpacking and checking the signature took a second or two when tried
+ *  (2027-01-01). Past this the app ends without the update. */
+const INSTALL_MS = 60_000;
+
 /**
- * A restart-to-install that the native updater REFUSED (Squirrel emits "The
- * command is disabled and cannot be executed" rather than throwing) reports
- * through the autoUpdater error event, not the handler's try/catch. Without
- * this, the handler's `await` would hang forever, the button would spin, the
- * user would click again, and the repeated quitAndInstall is exactly what keeps
- * Squirrel wedged. Settling here reports the failure back so the UI shows it and
- * stops the user re-clicking. Safe when nothing is pending (an ordinary check
- * error is not our business).
+ * The very last step of closing, once every agent has saved and everything is
+ * stopped. The app ends here either way: into the installer, or through `quit`
+ * (with `reopen` after a click, so the owner is never left without an office).
  */
-function failPendingRestart(error: string): void {
-  if (!pendingRestart) return;
-  const resolve = pendingRestart;
-  pendingRestart = null;
-  resolve({ ok: false, error });
+export async function installThenQuit(end: 'restart' | 'close', quit: (reopen: boolean) => void): Promise<void> {
+  const version = waiting();
+  const reopen = end === 'restart';
+  let over = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const without = (why: string, patch?: Partial<UpdateMemory>): void => {
+    if (over) return;
+    over = true;
+    clearTimeout(timer);
+    logLine(`closing without installing ${version}: ${why}`);
+    if (patch) remember(patch);
+    quit(reopen);
+  };
+  if (!version) { without('nothing is waiting'); return; }
+  const tried = (): Partial<UpdateMemory> => (reopen ? { clicked: version }
+    : { tries: { version, n: (memory.tries?.version === version ? memory.tries.n : 0) + 1 } });
+  installing = {
+    fail: (message) => without(message, isInstallRefusal(message) ? { refused: { version, reason: message } } : tried()),
+    skip: () => without('the owner did not want to wait')
+  };
+  try { host.tellEveryWindow('update:installing', { version, reopen }); } catch { /* no window: closed already */ }
+  try {
+    if (!reopen) {
+      if (!(await stillNewest(version))) { without('it is not the newest release, or the check got no answer'); return; }
+      if (await openElsewhere()) { without('another user of this computer has the app open'); return; }
+      if (shuttingDown()) { without('the computer is shutting down'); return; }
+    }
+    if (over) return;
+    const autoUpdater = await loadAutoUpdater();
+    timer = setTimeout(() => installing?.fail(`no answer from the installer in ${INSTALL_MS / 1000}s`), INSTALL_MS);
+    // The app ends as soon as the update is staged, so a try is counted then:
+    // if the same version runs again next time, it did not take.
+    if (process.platform === 'darwin') nativeUpdater.once('update-downloaded', () => remember(tried()));
+    else remember(tried());
+    logLine(`installing ${version} as the app closes${reopen ? ', then reopening' : ''}`);
+    installHanded = true;
+    autoUpdater.autoRunAppAfterInstall = reopen;
+    autoUpdater.quitAndInstall();
+  } catch (e) { installing.fail(errText(e)); }
 }
 
 /** Append-only breadcrumb trail in userData. The whole point of this file's
@@ -121,7 +246,9 @@ function logLine(msg: string): void {
 
 function emit(status: UpdateStatus): void {
   lastStatus = reduceStatus(lastStatus, status);
+  if (memory.since === null && app.isPackaged && (lastStatus.state === 'downloaded' || lastStatus.state === 'available-manual')) remember({ since: Date.now() });
   try { sendTo?.()?.send('update:status', lastStatus); } catch { /* window tore down */ }
+  sendPlan();
 }
 
 type AutoUpdater = import('electron-updater').AppUpdater;
@@ -412,35 +539,28 @@ its first newline.
 - **Copying from a terminal is clean.** The Edit menu was intercepting ⌘C before the terminal saw it.
 - **Agent terminals are UTF-8.** They ran with no locale at all.`;
 
-export function initAutoUpdater(getWebContents: () => WebContents | null): void {
+export function initAutoUpdater(getWebContents: () => WebContents | null, from?: UpdaterHost): void {
   sendTo = getWebContents;
+  if (from) host = from;
 
   // IPC surface is registered unconditionally so the renderer can always call it.
   ipcMain.handle('update:restartAndInstall', async () => {
-    // Re-entry guard: a restart is already in flight. Firing quitAndInstall a
-    // second time hits a native command Squirrel has already disabled and it
-    // throws "The command is disabled and cannot be executed", the recurring
-    // wedge behind the six-clicks-to-install reports. Refuse the duplicate and
-    // let the caller wait on the one already running instead of starting another.
+    if (!app.isPackaged) return { ok: false, error: 'dev build: updates are only installed in packaged apps' };
     if (pendingRestart) return { ok: false, error: 'a restart is already in progress' };
-    try {
-      const autoUpdater = await loadAutoUpdater();
-      logLine('quitAndInstall requested by the user');
-      const cancelled = new Promise<{ ok: boolean; error?: string }>((resolve) => { pendingRestart = resolve; });
-      autoUpdater.quitAndInstall();
-      // Settles ONLY if the quit was called off (abortPendingRestart) or the
-      // native updater reported it failed (failPendingRestart, from the error
-      // event). If the app is really going, the process exits here and the
-      // renderer's promise dies with the window.
-      return await cancelled;
-    } catch (e) {
-      pendingRestart = null;
-      const error = errText(e);
-      logLine(`quitAndInstall failed: ${error}`);
-      emit({ state: 'error', message: error });
-      return { ok: false, error };
-    }
+    if (!waiting()) return { ok: false, error: 'no update is ready to install' };
+    logLine('restart to install requested by the user');
+    const cancelled = new Promise<{ ok: boolean; error?: string }>((resolve) => { pendingRestart = resolve; });
+    // Closing only: everyone saves first, then installThenQuit runs as the last
+    // step. This settles ONLY if the close was called off; otherwise the
+    // process ends and the renderer's promise dies with the window.
+    host.askToClose();
+    return await cancelled;
   });
+  ipcMain.handle('update:plan', () => plan());
+  ipcMain.handle('update:later', () => { remember({ later: Date.now() }); return sendPlan(); });
+  ipcMain.handle('update:newsSeen', () => { if (memory.news) remember({ news: false }); return sendPlan(); });
+  ipcMain.handle('update:setOnClose', (_evt, on: unknown) => { if (typeof on === 'boolean') host.installOnClose.set(on); return sendPlan(); });
+  ipcMain.handle('update:skipInstall', () => { installing?.skip(); });
   ipcMain.handle('update:checkNow', async () => {
     if (!app.isPackaged) return { ok: false, error: 'dev build: updates are only checked in packaged apps' };
     return runCheck();
@@ -473,6 +593,7 @@ export function initAutoUpdater(getWebContents: () => WebContents | null): void 
     if (app.isPackaged) return { ok: false, error: 'simulate is dev-only' };
     const o = (opts ?? {}) as { state?: string; version?: string; notes?: string };
     const version = typeof o.version === 'string' && o.version ? o.version : '9.9.9';
+    memory = { ...memory, later: null };
     const notes = typeof o.notes === 'string' ? o.notes : SIMULATED_NOTES;
     emit(o.state === 'downloaded'
       ? { state: 'downloaded', version, notes }
@@ -488,6 +609,9 @@ export function initAutoUpdater(getWebContents: () => WebContents | null): void 
     let previous: string | null = null;
     try { previous = readFileSync(stampFile, 'utf8').trim() || null; } catch { /* first run */ }
     const current = app.getVersion();
+    let saved: unknown = null;
+    try { saved = JSON.parse(readFileSync(memoryFile(), 'utf8')); } catch { /* none yet, or damaged: nothing was tried */ }
+    remember(startMemory(saved, current, previous, Date.now()));
     // The stamp write stays UNCONDITIONAL on a version change (it already ran
     // even when `previous` was null), which is what arms every install that
     // boots this version even once. Its own try/catch so an unwritable
@@ -540,7 +664,10 @@ export function initAutoUpdater(getWebContents: () => WebContents | null): void 
     try {
       const autoUpdater = await loadAutoUpdater();
       autoUpdater.autoDownload = true;
-      autoUpdater.autoInstallOnAppQuit = false; // install ONLY on explicit restart
+      // Never the library's own install on quit: on a Mac it hands the update
+      // over at once and can't take it back, on Windows a shutdown during it
+      // leaves no app (update-on-close.md). installThenQuit does it instead.
+      autoUpdater.autoInstallOnAppQuit = false;
       autoUpdater.on('update-available', (info) => {
         logLine(`update available: ${info.version}`);
         emit({ state: 'available', version: info.version, notes: typeof info.releaseNotes === 'string' ? info.releaseNotes : undefined });
@@ -550,38 +677,33 @@ export function initAutoUpdater(getWebContents: () => WebContents | null): void 
         emit({ state: 'downloading', version, percent: clampPercent(p.percent) });
       });
       autoUpdater.on('update-downloaded', (info) => {
-        logLine(`update downloaded: ${info.version} — waiting for the user to restart`);
-        emit({ state: 'downloaded', version: info.version, notes: typeof info.releaseNotes === 'string' ? info.releaseNotes : undefined });
+        const notes = typeof info.releaseNotes === 'string' ? info.releaseNotes : undefined;
+        // This install refused it before (a code signature it does not accept):
+        // every restart would fail the same way, so only the download is offered.
+        if (memory.refused?.version === info.version) {
+          logLine(`install refused for ${info.version} before; offering the manual download`);
+          emit({
+            state: 'available-manual', version: info.version, notes, reason: memory.refused.reason, installFailed: true,
+            url: `https://github.com/${REPO}/releases/tag/v${info.version}`,
+            downloadUrl: installerUrl(info.version, process.platform, process.arch, isDebianFamily())
+          });
+          return;
+        }
+        logLine(`update downloaded: ${info.version} (${closesWithout() ?? 'installs when the app closes'})`);
+        emit({ state: 'downloaded', version: info.version, notes });
       });
       autoUpdater.on('error', (err) => {
         const message = errText(err);
+        // Closing: the install could not go on, so the app ends without it. A
+        // failed check while closing is stillNewest's to judge.
+        if (installing) { if (installHanded) installing.fail(message); return; }
         if (isMissingChannelFile(err)) {
           logLine(`no update file for this platform in the latest release: ${message}`);
           emit({ state: 'not-available' });
-          failPendingRestart(message);
           return;
         }
         logLine(`native updater error: ${message}`);
-        // The install refused the staged update (a code signature this install
-        // does not accept): every restart would fail the same way, so the
-        // update moves to the manual download, and the restart offer ends.
-        if (pendingRestart && lastStatus?.state === 'downloaded' && isInstallRefusal(message)) {
-          const { version, notes } = lastStatus;
-          logLine(`install refused for ${version}; offering the manual download`);
-          emit({
-            state: 'available-manual', version, notes, reason: message, installFailed: true,
-            url: `https://github.com/${REPO}/releases/tag/v${version}`,
-            downloadUrl: installerUrl(version, process.platform, process.arch, isDebianFamily())
-          });
-          failPendingRestart(message);
-          return;
-        }
         emit({ state: 'error', message });
-        // A restart-to-install that failed reports here, not as a throw. Settle
-        // the pending restart (no-op if none) so the handler stops awaiting and
-        // the UI shows the error instead of spinning, and so the user does not
-        // click again, which is the repeated quitAndInstall that wedges Squirrel.
-        failPendingRestart(message);
         // Notify-only for THIS failure; the next tick still tries native.
         fallbackCheck(message);
       });
@@ -599,5 +721,8 @@ export function initAutoUpdater(getWebContents: () => WebContents | null): void 
     // then every CHECK_INTERVAL_MS.
     setTimeout(tick, 30_000);
     setInterval(tick, CHECK_INTERVAL_MS);
+    // A card comes due by time alone.
+    setInterval(sendPlan, 60 * 60 * 1000);
+    powerMonitor.on('shutdown', () => { shutdownAt = Date.now(); });
   })();
 }

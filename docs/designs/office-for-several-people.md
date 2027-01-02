@@ -168,11 +168,99 @@ connected tool, such as HubSpot.
 | Hire or remove agents | Everywhere | Needs the owner's yes, while there is no spending limit |
 | Schedules, Work styles, files | Everywhere | Yes |
 | Mailboxes and tools only their area uses | Everywhere | Yes |
-| Buying something | Yes | Needs the owner, as today |
-| Paying someone, or changing where money goes | Yes | Needs the owner as well |
+| Buying something, paying someone, or changing where money goes | Where nobody else runs the area | Yes, alone. See [Each department decides for itself](#each-department-decides-for-itself) |
+| Anything that looks suspicious in their work | Where nobody else runs the area | Yes |
 | Company profile, company rules, prices | Yes | Can suggest |
 | Another area's work, files and cards | Yes | No, but can ask that area for something. Can read its cards and files if the owner gives Can view |
 | Invite people, make areas | Yes | No |
+
+### Each department decides for itself
+
+**Built 2027-01-01, for 0.7.9.** The owner's rule: when a department has its own person, its sensitive decisions go to
+that person, not to the owner. It is true for every department and role. It replaces the rule of 2026-12-28 that money
+and anything suspicious stay the owner's.
+
+**Why it didn't work that way in 0.7.8.** Two things sent a finance person's cards to the owner:
+
+1. The app keeps every card with a sum or a word such as "invoice", "bill" or "contract", and every card that looks
+   like a trick. That is nearly all of Finance, and much of Sales, HR and Contracts.
+2. The privacy check on board cards calls bank balances, debts, pay and legal trouble private for everyone, also for the
+   person whose work they are. Tried on made up cards: for a person running Finance it held back 12 of 12 about a supplier
+   invoice, a loan and payroll, and gave no readable answer on 4 of 4 about changed bank details. A card it holds back
+   stays with the owner, so removing the first rule alone would change little.
+
+**Who decides**
+
+| The card | In 0.7.8 | Now |
+|---|---|---|
+| Money in the department's own work: an invoice, a refund, ad spend | The owner | The department's person |
+| A supplier's new bank details, a likely scam | The owner | The person of the department whose agent handles it. Michael gives payments to the agent who handles payments, whoever noticed first |
+| An email, message or event holding a password, card number or ID | The owner | The department's person, with the same warning |
+| An email that passes on another email, or takes files from the mailbox | The owner | The department's person, who can read both on the card first |
+| A GitHub change the app warns about, or to a repository's settings | The owner | The department's person, with the same warnings |
+| A command that deletes or overwrites their agent's own work | That person, unless it mentions money | That person |
+| Another department asks for their facts or files | The owner | The department's person, when all of it is theirs |
+| A command outside the agent's own limits, or one the app can't read | The owner | The owner: it can open other departments' files |
+| Hiring, who has access, company wide answers and rules, standing "always" approvals | The owner | The owner: they reach beyond one department |
+| A department with no person, or whose person hasn't joined | The owner | The owner |
+
+- **An office with only an owner stays as it is.**
+- **The owner's written rules still win.** With a company rule such as "nothing over $500 without me", Michael brings that
+  decision to the owner. A person can't change a company rule.
+- **The owner still sees that something waits,** in the line on Needs you, can open it and answer, and finds every
+  decision with its name in Settings, People, Decisions.
+- **One person can approve a payment alone,** new bank details included. That is the rule the owner chose. The app itself
+  moves no money.
+- **A card nobody answers reaches the owner too.** After two days it shows on both lists, with who it waits for, and the
+  first answer counts. So a bill isn't missed while someone is on holiday.
+
+**Steps**
+
+1. **Money and suspicion no longer decide whose card it is.** `src/main/doorDesk.ts` (`waitingForPeople`, `decideFor`,
+   `answer`) and `src/shared/officeDoor.ts`: remove the word lists and the AI check of changed words. What stays the
+   owner's is the short list above, a card the owner has already written on, and one too long to show whole. An older office still sends
+   the "mentions money" refusal, so the app keeps those words.
+2. **The privacy check follows the work.** `src/shared/areaCheck.ts`: its list of private matters leaves out what the
+   person's own agents work with, taken from each agent's kinds of work (`src/shared/memberWork.ts`), not from a title. Money
+   for who does the books, pay and health for who does HR, legal trouble for who does contracts. What came from another
+   department stays private. The answer is read from its last line, since the check often explains itself first. A card
+   without an answer stays with the owner until there is one.
+3. **The card shows what the person needs.** `doorDesk.ts` (`mailNeed`, `calendarNeed`, `cardView`): the password warning,
+   why something looks like a scam, the sender's words, who to check with and the record's link. Links from the suspect stay off. A new
+   action gives the text and files of an email that is passed on. Until someone's app has it, those emails stay the owner's.
+4. **Michael and the agents know who decides.** `src/main/hive.ts`, `src/shared/officeDoor.ts` (`personAnswered`): for work in
+   someone's department, that person's yes is enough, money included, and the owner isn't asked again. A question about a
+   payment goes on a card for the agent who handles payments. The owner's written rules come first.
+5. **Two days without an answer.** `doorDesk.ts` (`others`), `NeedsYouRail.tsx`, `AskMeTab.tsx`.
+6. **Their facts, their decision.** `src/main/areaDesk.ts`, `src/main/personDesk.ts`: a message or answer held because of one
+   department's facts waits for its person, with Approve and Reject. Anything from several departments, from Michael's own
+   knowledge or about an unknown source waits for the owner. So does **Always allow**, since it gives access.
+7. **Offices that already have people are asked once.** They were told that money stays the owner's. One card says
+   "From now on Dana decides everything in Finance, money included", with OK and Change who runs what. Until OK, today's rule holds for
+   the people who had already joined. Settings, People says "money included" beside Runs for everyone.
+8. **Words.** `docs/FEATURES.md`, `README.md`, the release notes and `docs/website-changes.md` say who decides.
+
+**Tests**
+
+- For a joined person, each row of the table, from a department that does finance, one that does marketing and one agent
+  doing both. The same cards with no person, a person not yet joined, one signed out while a card waits, and one removed.
+- The owner and the person answer the same card at once: one counts, the other is told it is gone.
+- A card waits 47 hours, then 49. A new version of an email starts again.
+- The privacy check with the real model (Haiku 5.5, a yes asked twice, as the app does). On 2027-01-01, on made up cards from
+  Finance, HR, Contracts and Marketing: all 50 of a person's own cards passed and all 32 with another department's facts
+  were held. Marketing again, twelve times each: 36 of 36 and 60 of 60. With a yes asked once, about 1 leak in 50 got through.
+- Forwarded text and files reach only the person who runs that department, and never an app that can't show them.
+- A suspect's link and address can't be opened from the person's card.
+- An answer about money reaches Michael with the person's name, and he doesn't ask the owner again. With a company rule
+  on spending, he does. Tried with a real Michael on 2027-01-01, three times each: a yes to $600, the same under a rule
+  of $500, a small spend, and changed bank details that Marketing noticed. All 12 went to the right person.
+- A card the owner changed first never shows the owner's words to someone else.
+- 0.7.8 on either side: nothing breaks, and what the older app can't show stays with the owner.
+- The one time card: shown once, also after a restart, and never in an office without people.
+
+**Not included:** a spending limit for each person, a second approval on payments, a stand in for someone who is away, and
+job changes by a person other than the owner, since their window has no job editing yet. Reports are for reading, not deciding, and
+stay as they are.
 
 ### How the owner picks what a person can access
 
@@ -482,11 +570,8 @@ A curious employee has been played against it once: [Trying to break it](#trying
 
 ### Rules worth having from the start (judgement)
 
-- **Payments need two people.** Auditors' guidance is that nobody should start and approve the same payment, and that a
-  one person accounting department needs someone else to oversee it
-  ([Washington State Auditor](https://cms.lla.la.gov/assets/documents/Segregation-of-Duties-Handbook-WA.pdf), read once).
-- **Nothing is approved by silence.** A card nobody answers goes to the owner after a time the owner sets. The owner can
-  mark someone as away.
+- **Nothing is approved by silence.** A card nobody answers reaches the owner too, after two days
+  ([planned](#each-department-decides-for-itself)).
 - **Every decision has a name on it.** Who, when and what they saw, kept where no agent can write. Built 2026-12-28, see
   [A name on every decision](#a-name-on-every-decision).
 - **A person's word counts in their own area.** Only the owner can change a company rule.
@@ -688,8 +773,7 @@ else can connect, and no agent behaves differently.
    **Done 2026-12-28:** four gaps found and closed. See [Trying to break it](#trying-to-break-it).
 
 **Skipped for now** (owner, 2026-12-28): a limit on how much of the office's Claude use each area can take. Until there is one,
-a busy area can use up the plan for everyone, so new agents need the owner's yes. Everything that costs money still
-comes to the owner.
+a busy area can use up the plan for everyone, so new agents need the owner's yes.
 
 Each changes how the office works, so the owner agrees to the exact rules first. An office with one person keeps today's
 behavior.
@@ -771,11 +855,11 @@ office network, and for joining from outside.
 
 **Whose card is it.** Once a person has joined, cards from their agents (emails, WhatsApp, calendar, website, commands and
 questions) wait for them. The owner sees one line, such as "3 waiting for Priya, Marketing", and can open them and answer
-instead. These stay the owner's:
+instead. Since 0.7.9 [each department decides for itself](#each-department-decides-for-itself), money and suspicious
+cards included. These stay the owner's:
 
-- anything about money, or that looks suspicious
-- an email that passes on another email or takes files from the mailbox, since nobody has read what is inside
-- hiring, job changes, company answers and settings of a repository
+- hiring, job changes and company answers
+- an email the owner already wrote on, and a change too long to show whole
 - a command outside the agent's own limits
 - standing "always" approvals
 - everything in an area whose person hasn't joined
@@ -791,8 +875,8 @@ nothing, another area's files, links and paths out of a folder, someone removed,
 
 **Limits.**
 
-- The money check reads the words on the card, not what is inside an attached file. Words a person changes also get a
-  short AI check, which can be wrong.
+- Until the owner presses OK on the one time card, people who had joined before 0.7.9 are under the older rule: money and
+  anything suspicious stay the owner's. Its check reads the words on the card, not what is inside an attached file.
 - A laptop that is off when its person is signed out only learns of it if the office is listening when it returns. It
   can do nothing in the meantime.
 - From the window a person can't yet attach a file, set a schedule or connect a tool.
@@ -1139,6 +1223,11 @@ someone asks.
 | What a person decides is told to the agent as the owner's words, and kept in its memory | It hears whose words they are, and they aren't kept in its memory. **Built 2026-12-28** | Every agent in other people's areas | Nothing |
 | A person can approve any GitHub change by their agents, and an email they changed goes out if no money word is in it | Changes the app warns about stay the owner's. Changed words get an AI check of a few seconds first. **Built 2026-12-28** | The app | "Your words mention money", or the card stays with the owner |
 | A person can put anything in an answer to an agent's question | Not money, or what looks suspicious: that is the owner's to answer. **Built 2026-12-28** | The app | "Your words mention money" |
+| Money, anything suspicious, held passwords, passed on emails and GitHub warnings go to the owner | They go to the department's person. **Built 2027-01-01** | The app | The card on that person's Needs you, and one line for the owner |
+| Michael brings every money question to the owner | For a department with its own person, that person's yes is enough, unless the owner wrote a company rule. **Built 2027-01-01** | Michael, every agent | "Approved by Dana, Finance" |
+| The privacy check calls money, pay and legal trouble private for everyone but the owner | Not for the person whose work it is. **Built 2027-01-01** | The app | Their own cards on their board |
+| A card waits for one person, however long | After two days the owner sees it too. **Built 2027-01-01** | The app | The card on both lists |
+| The owner decides whether one department's facts go to another | The person whose facts they are. **Built 2027-01-01** | The app | Approve or Reject on their Needs you |
 | An agent whose area changes hands starts a new conversation, but can still read its old mail | Its old mail is out of its reach too. What was waiting to go out is sent first. **Built 2026-12-30** | The agents of that area | The old messages stay in the owner's Messages, until a memory reset |
 | The check on a board card reads its words, not its id | It reads the id too. Michael is told that such a card needs a new one. **Built 2026-12-30** | Michael, the app | A card with a private id stays off that person's board |
 | An employee sends Michael words only | Words and files. Michael is told the names, and the agent who gets the work gets copies. **Built 2026-12-30** | Michael, the agent who gets the work | The file names under their message |
@@ -1147,6 +1236,12 @@ someone asks.
 | "The owner said so" outranks every source | The owner still does. A person's word counts only in their area | Every agent | The person's name on a decision |
 
 ## Decisions for the owner
+
+Settled 2027-01-01: when a department has its own person, they decide its sensitive cards, money and suspicious ones
+included ([the plan](#each-department-decides-for-itself)). Each department decides its own spending; payments and changed
+bank details go to the person whose agent handles payments. Hiring, access, company wide rules and commands that could
+open other departments' files stay with the owner. After two days without an answer the owner sees the card too. Whoever
+runs a department decides whether its facts go to another.
 
 Settled 2026-12-29: an employee sees the actual office, not a different app. What they may not touch is hidden or read only.
 
@@ -1165,7 +1260,7 @@ view includes reading files.
 | 1 | Does Michael's yes start as advice to the owner, not a release? | Yes, until his mistakes are counted |
 | 2 | Can a person connect tools and set schedules in their area without the owner? | Yes. Hiring needs the owner while there is no spending limit |
 | 3 | Can a person publish and send campaigns alone? | Yes. The owner sees it afterwards |
-| 4 | Do payments always need the owner as well? | Yes |
+| 4 | Do payments always need the owner as well? | No (owner, 2026-12-31): the department's person decides |
 | 5 | Do files open inside the app, with downloading as a separate choice? | Yes |
 
 ## Still unknown
