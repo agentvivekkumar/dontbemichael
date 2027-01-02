@@ -334,6 +334,7 @@ test('a card for everyone leaves an email with a file or words of its own where 
   assert.deepEqual(left([one(dana, WISH(dana.name), file('card'))], group(file('card'))), ['group'], 'the same picture');
   assert.deepEqual(left([one(dana, WISH(dana.name), file('old')), one(lee, WISH(lee.name), file('old'))], group(file('card'))), ['group'], 'a picture several had is not their own');
   assert.deepEqual(left([one(dana, WISH(dana.name), file('invoice'))], group()), [dana.email, 'group'], 'an invoice only this one has');
+  assert.deepEqual(left([one(dana, WISH(dana.name), file('prices')), one(lee, WISH(lee.name), file('prices'))], group()), [dana.email, lee.email, 'group'], 'a card with no file never drops the one they share');
   assert.deepEqual(left([one(dana, WISH(dana.name), file('card', 'invoice'))], group(file('card'))), [dana.email, 'group'], 'one file more than the card');
   assert.deepEqual(left([one(dana, 'Hi Dana,\n\nYour order ships on Monday. Please pay the open 120 before then.\n\nRobin')], group()), [dana.email, 'group'], 'another email under the same subject');
   assert.deepEqual(left([one(dana)], group({ body: `${WISH('{name}')}\n\nP.S. We open again on Monday.` })), ['group'], 'a corrected text');

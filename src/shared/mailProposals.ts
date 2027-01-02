@@ -641,8 +641,11 @@ export function fileProposal(list: MailProposal[], incoming: MailProposal): Mail
     if (isGroup(p)) return subjectKey(p.subject) === subjectKey(incoming.subject) && p.people!.filter((x) => on.has(x.email.toLowerCase())).length * 2 > p.people!.length;
     const person = outreach(p) ? on.get(addressKey(p.to)) : undefined;
     if (!person || subjectKey(p.subject) !== subjectKey(fillBlanks(incoming.subject, person))) return false;
-    // A file only this email has, such as the customer's invoice, would go nowhere.
-    const onCard = (sha: string): boolean => [incoming, ...list.filter((x) => x.id !== p.id && x.state === 'waiting' && x.agentId === p.agentId)].some((x) => x.files?.items.some((f) => f.sha256 === sha));
+    // A file only this email has, such as the customer's invoice, would go
+    // nowhere. One that several have may be an older copy of the card's own.
+    const has = (x: MailProposal, sha: string): boolean => !!x.files?.items.some((f) => f.sha256 === sha);
+    const onCard = (sha: string): boolean => has(incoming, sha)
+      || (!!incoming.files?.items.length && list.some((x) => x.id !== p.id && x.state === 'waiting' && x.agentId === p.agentId && has(x, sha)));
     return (p.files?.items ?? []).every((f) => onCard(f.sha256)) && mostlySame(p.body, fillBlanks(incoming.body, person));
   };
   return [...list.filter((p) => !same(p) && !covered(p)), incoming];
