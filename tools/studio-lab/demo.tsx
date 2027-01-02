@@ -2,7 +2,7 @@
  * The office demo (docs/demo/office-demo-script.md): a self playing tour of the
  * app for a fictional financial planning firm, from setup to three weeks in.
  * The screens are the app's own (setup, the office floor, Needs you, Tasks,
- * Pulse); a pointer moves to and clicks their real controls, and a caption
+ * Pulse, KPIs); a pointer moves to and clicks their real controls, and a caption
  * names each scene. This page stands in for the app's background process
  * (window.cth), so answering a question sends nothing. Built into one
  * self-contained file by `npm run demo`.
@@ -33,6 +33,7 @@ import { SidebarSplitter } from '@/components/SidebarSplitter';
 import { TasksKanban } from '@/components/TasksKanban';
 import { TaskDetailOverlay } from '@/components/TaskDetailOverlay';
 import { PulseView } from '@/components/pulse/PulseView';
+import { KpisView } from '@/components/kpis/KpisView';
 import { OnboardingWizard } from '@/components/OnboardingWizard';
 import { ALL_SET_MS } from '@/shell/firstDay';
 import { SetupCard, setupStart, type SetupScript } from './setupCard';
@@ -40,6 +41,7 @@ import {
   ADDRESS, INDUSTRY, PUBLIC_EMAIL, AT_WORK, ANSWERED_ID, BUSINESS, DETAIL_ID, FIRST_TASKS, HOME, MISSIONS, NOTE, OPTION, QUESTIONS, SETUP_FIELDS, TEAM,
   config as officeConfig, firstTaskCard, pulse, roster, tasks
 } from './demoData';
+import { kpis } from './demoKpis';
 import pro from '../../resources/packs/pro-services.json';
 import core from '../../resources/packs/core.json';
 
@@ -49,6 +51,8 @@ document.body.style.margin = '0';
 document.body.style.overflow = 'hidden';
 // Pulse opens on This month: three weeks of the firm's work.
 try { localStorage.setItem('cth.pulsePeriod', 'this-month'); } catch { /* private window */ }
+// KPIs opens on the whole company, This year.
+try { localStorage.setItem('cth.kpiPeriod', 'year'); for (const k of ['cth.kpiDept', 'cth.kpiWho', 'cth.kpiCompare']) localStorage.removeItem(k); } catch { /* private window */ }
 
 const config = officeConfig as never;
 const SIDEBAR = 400;
@@ -91,6 +95,7 @@ Object.assign(w.cth, {
   // The three weeks behind Pulse belong to the last scenes: on the first
   // morning, Needs you's day summary has nothing to sum yet.
   pulseSnapshot: async (period: Parameters<typeof pulse>[0]) => pulse(period, pulseLive),
+  kpiPage: async (...of: Parameters<typeof kpis>) => kpis(...of),
   pulseHeld: async () => [],
   pulseLearned: async () => [],
   pulseChecked: async () => ({ rows: [], total: 0 }),
@@ -295,7 +300,10 @@ async function play() {
 
   // 1. Your business.
   caption(1, 'Tell Michael about your business.', 'left');
-  await wait(1600);
+  await wait(1000);
+  // Since 0.7.9 setup asks first whether this is a new office or one to join.
+  await click(await control('Set up my business', 'button'));
+  await wait(500);
   await typeInto(await field('Business name'), BUSINESS, 40);
   await click(await find(() => [...document.querySelectorAll<HTMLElement>('button')].find((b) => visible(b) && words(b).includes('Pro Services')), 'Pro Services'));
   for (const [label, value] of SETUP_FIELDS.slice(0, 2)) await typeInto(await field(label), value, label === 'CEO or owner' ? 45 : 32);
@@ -432,14 +440,24 @@ async function play() {
     const to = scroller.scrollHeight - scroller.clientHeight;
     for (let y = 0; y <= to; y += 6) { scroller.scrollTop = y; await wait(28); }
   }
-  // The last of Pulse holds longest: the team at work, hours and cost per
-  // member, the most to talk over. The caption has had its turn; it goes, so
-  // it covers none of the bars.
+  // Then the team at work, hours and cost per member. The caption has had its
+  // turn; it goes, so it covers none of the bars.
   setOverlay({ caption: null });
-  await wait(12000);
+  await wait(5000);
   await sceneEnd();
 
-  // 10. End card.
+  // 10. KPIs: the whole company, then one click into Finance.
+  caption(10, 'And how the business is doing, by department.', 'view');
+  await click(await control('KPIs', 'button'));
+  await wait(4200);
+  await click(await find(() => [...document.querySelectorAll<HTMLElement>('.cth-kpi-dept')].find((e) => visible(e) && words(e).startsWith('Finance')), 'the Finance row'));
+  // The demo ends on Finance and holds here longest: what came in, who pays
+  // and who still owes, with nothing over it.
+  setOverlay({ cursor: { ...overlay.cursor, shown: false }, caption: null });
+  await wait(7000);
+  await sceneEnd();
+
+  // 11. End card.
   await click(await control('Office', 'button'));
   setOverlay({ cursor: { ...overlay.cursor, shown: false }, caption: null, end: true });
   await wait(7000);
@@ -459,12 +477,13 @@ function Shell() {
         <div style={{ flex: 1, minHeight: 0, minWidth: 0, position: 'relative', background: 'var(--cth-bg)' }}>
           <StudioStage config={config} bleed={whole ? 0 : SIDEBAR + 10} />
           {whole && (
-            <div data-demo-view={floorView} style={{ position: 'absolute', inset: 0, zIndex: 50, display: 'flex', flexDirection: 'column', paddingBottom: floorView === 'pulse' ? 0 : 96, background: 'var(--cth-bg)' }}>
+            <div data-demo-view={floorView} style={{ position: 'absolute', inset: 0, zIndex: 50, display: 'flex', flexDirection: 'column', paddingBottom: floorView === 'pulse' || floorView === 'kpis' ? 0 : 96, background: 'var(--cth-bg)' }}>
               {floorView === 'tasks' && <TasksKanban />}
               {floorView === 'pulse' && <PulseView />}
+              {floorView === 'kpis' && <KpisView />}
             </div>
           )}
-          {floorView !== 'pulse' && <BottomBar />}
+          {floorView !== 'pulse' && floorView !== 'kpis' && <BottomBar />}
           <SetupLayer />
         </div>
         {!whole && <SidebarSplitter width={SIDEBAR} onChange={() => {}} viewportWidth={1440} />}

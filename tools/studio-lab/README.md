@@ -35,10 +35,12 @@ npm run demo
 writes `docs/demo/office-demo.html`: a self playing, two minute demo for a
 fictional financial planning firm, from setup to three weeks in (setup, the
 office opening, Needs you questions and one answered, the work going out,
-Tasks, Pulse). A click or Space pauses and goes on; S (or `?step`) stops after each
+Tasks, Pulse, KPIs). A click or Space pauses and goes on; S (or `?step`) stops after each
 scene for a live talk; moving the mouse shows the controls; R starts over, C
 hides the captions, `?once` stops on the end card. The scene by scene script is
-`docs/demo/office-demo-script.md`; the page is `demo.tsx` on `demoData.ts`.
+`docs/demo/office-demo-script.md`; the page is `demo.tsx` on `demoData.ts`
+and, for KPIs, `demoKpis.ts`. After a change to any screen it shows, play it to the
+end once: the tests build it but don't play it.
 It also writes `docs/demo/office-demo-fit.html` (from `demo-fit.html`): the
 demo scaled to fit any window, for the web and slides. To host it, serve the
 two files from one folder, the fit page as that folder's `index.html`.
