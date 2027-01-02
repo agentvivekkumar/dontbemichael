@@ -620,44 +620,40 @@ const subjectKey = (s: string): string => norm(s).replace(/^((re|fwd?|aw|sv):\s*
 /**
  * Files a new proposal. One waiting from the same agent, mailbox, recipients
  * and subject is replaced by it, so the owner sees one card for one email. A
- * group also takes the place of a single new email with its subject to someone
- * on it, and of a group with its subject that it mostly repeats (owner,
- * 2027-01-01): nobody gets the same greeting twice, and nothing old is left to
- * decline. Two lists that share a few people stay two cards, marked, and so
- * does an email with other words, or with a file the new card lacks.
+ * group also takes the place of an older new email when nothing on that one is
+ * missing from it: its people, its words to each of them, its files and promises. Any
+ * other stays until the agent names it in `replaces` (ship review,
+ * 2027-01-01: no guess at "mostly the same" holds, as closed on Monday is not
+ * open on Monday).
  */
-export function fileProposal(list: MailProposal[], incoming: MailProposal): MailProposal[] {
+export function fileProposal(list: MailProposal[], incoming: MailProposal, replaces: readonly string[] = []): MailProposal[] {
   // A group matches only a group to the same people (eng review): its `to` is
   // empty, so two groups with one subject to different people both stay.
   const people = (x: MailProposal): string => (x.people ?? []).map((y) => y.email.toLowerCase()).sort().join(',');
   const same = (p: MailProposal): boolean =>
-    p.state === 'waiting' && p.agentId === incoming.agentId && p.mailbox === incoming.mailbox
-    && isGroup(p) === isGroup(incoming)
+    isGroup(p) === isGroup(incoming)
     && (isGroup(p) ? people(p) === people(incoming) : norm(p.to) === norm(incoming.to))
     && subjectKey(p.subject) === subjectKey(incoming.subject);
   const on = new Map((incoming.people ?? []).map((x) => [x.email.toLowerCase(), x]));
+  const words = (x: MailProposal, to?: GroupPerson): string => [x.subject, x.body].map((t) => (to ? fillBlanks(t, to) : t).replace(/\s+/g, ' ').trim()).join('\n');
   const covered = (p: MailProposal): boolean => {
-    if (!on.size || p.state !== 'waiting' || p.agentId !== incoming.agentId || p.mailbox !== incoming.mailbox || isWhatsApp(p)) return false;
-    if (isGroup(p)) return subjectKey(p.subject) === subjectKey(incoming.subject) && p.people!.filter((x) => on.has(x.email.toLowerCase())).length * 2 > p.people!.length
-      && mostlySame(p.body, incoming.body) && (!p.files?.items.length || !!incoming.files?.items.length);
-    const person = outreach(p) ? on.get(addressKey(p.to)) : undefined;
-    if (!person || subjectKey(p.subject) !== subjectKey(fillBlanks(incoming.subject, person))) return false;
-    // A file only this email has, such as the customer's invoice, would go
-    // nowhere. One that several have may be an older copy of the card's own.
-    const has = (x: MailProposal, sha: string): boolean => !!x.files?.items.some((f) => f.sha256 === sha);
-    const onCard = (sha: string): boolean => has(incoming, sha)
-      || (!!incoming.files?.items.length && list.some((x) => x.id !== p.id && x.state === 'waiting' && x.agentId === p.agentId && has(x, sha)));
-    return (p.files?.items ?? []).every((f) => onCard(f.sha256)) && mostlySame(p.body, fillBlanks(incoming.body, person));
+    if (!on.size || !(isGroup(p) || outreach(p))) return false;
+    const theirs: Array<[string, GroupPerson | undefined]> = isGroup(p) ? p.people!.map((x) => [x.email.toLowerCase(), x]) : [[addressKey(p.to), undefined]];
+    return theirs.every(([email, x]) => on.has(email) && words(p, x) === words(incoming, on.get(email)))
+      && (p.files?.items ?? []).every((f) => incoming.files?.items.some((g) => g.sha256 === f.sha256))
+      && (p.promises ?? []).every((x) => incoming.promises?.includes(x));
   };
-  return [...list.filter((p) => !same(p) && !covered(p)), incoming];
+  const gone = (p: MailProposal): boolean => p.state === 'waiting' && p.agentId === incoming.agentId && p.mailbox === incoming.mailbox
+    && (same(p) || covered(p) || (!isWhatsApp(p) && replaces.includes(p.id)));
+  return [...list.filter((p) => !gone(p)), incoming];
 }
 
-/** Whether one text is the other with some of its words corrected. */
-function mostlySame(a: string, b: string): boolean {
-  if (sameText(a, b)) return true;
-  const words = (s: string): Set<string> => new Set(s.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
-  const x = words(a), y = words(b);
-  return [...x].filter((w) => y.has(w)).length * 2 >= Math.max(x.size, y.size);
+/** The member's other waiting new emails with this group's subject to someone
+ *  on it: older copies, perhaps, which only the member can tell. */
+export function alsoWaiting(list: readonly MailProposal[], group: MailProposal): MailProposal[] {
+  return list.filter((p) => p.id !== group.id && p.state === 'waiting' && p.agentId === group.agentId && p.mailbox === group.mailbox && (isGroup(p) || outreach(p))
+    && (group.people ?? []).some((x) => (isGroup(p) ? p.people!.some((y) => y.email.toLowerCase() === x.email.toLowerCase()) : addressKey(p.to) === x.email.toLowerCase())
+      && subjectKey(fillBlanks(p.subject, x)) === subjectKey(fillBlanks(group.subject, x))));
 }
 
 /** A new email to one person, which could as well be one on a group. */

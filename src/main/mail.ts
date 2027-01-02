@@ -2295,7 +2295,7 @@ export interface MailRequestResult { status: number; body: Record<string, unknow
 /** Send on approval (shared/mailProposals.ts): main keeps the proposals. */
 export interface ProposalStore {
   /** Files a proposal for the owner and returns it with its id. */
-  file(p: Omit<MailProposal, 'id' | 'createdAt' | 'state'>): MailProposal & { replacedAll?: string[]; leftOff?: string[] };
+  file(p: Omit<MailProposal, 'id' | 'createdAt' | 'state'>, replaces?: readonly string[]): MailProposal & { replacedAll?: string[]; leftOff?: string[]; also?: string[] };
   /** The member's waiting email with the same text to somebody else. */
   sameText?(p: Pick<MailProposal, 'agentId' | 'mailbox' | 'to' | 'subject' | 'body'> & Partial<MailProposal>): MailProposal | null;
   get(id: string): MailProposal | undefined;
@@ -3043,6 +3043,14 @@ async function runMailRequest(
       people = read.people;
     }
     if ((!input.to && !people) || !input.subject) return { status: 400, body: { error: op === 'propose' ? 'propose needs "subject" and either "to" or "people".' : `${op} needs "to" and "subject".` } };
+    // The member's own waiting cards this one takes the place of, by id.
+    let replaces: string[] = [];
+    if (op === 'propose' && body.replaces !== undefined && body.replaces !== null && body.replaces !== '') {
+      const ids = Array.isArray(body.replaces) ? body.replaces : [body.replaces];
+      const mine = (id: unknown): boolean => { const p = typeof id === 'string' ? deps.proposals?.get(id) : undefined; return !!p && p.agentId === agentId && p.mailbox === mailbox && p.state === 'waiting' && p.channel !== 'whatsapp'; };
+      if (!ids.every(mine)) return { status: 400, body: { error: '"replaces" takes the ids of your own proposals from this mailbox that still wait for the owner. Leave out the others.' } };
+      replaces = ids as string[];
+    }
     // Read inside the member's walls before anything is drafted, filed or sent,
     // so one refused file stops the email and the member hears which and why.
     let read: OutgoingFile[] = [];
@@ -3091,7 +3099,7 @@ async function runMailRequest(
       // which a group can't.
       if (op === 'propose' && !people && !holds.length && !offer && body.offers_times !== true) {
         const twin = deps.proposals.sameText?.({ agentId, mailbox: mailbox!, to: input.to, cc: input.cc, subject: input.subject, body: input.body, replyTo: input.replyTo, forward: kept.forward, attachFrom: kept.attachFrom, ...(thread ? { thread } : {}), ...(answersLink ? { answers: answersLink } : {}), ...(read.length ? { files: { key: '', items: read } } : {}) });
-        if (twin) return { status: 409, body: { error: `Not proposed: the same text to ${twin.to} already waits for the owner, who approves one text once, not one card per person. Propose it once for everyone: give "people" with each person's name and email (2 to ${GROUP_MAX}), ${twin.to} too, and {name} where the name goes, or {line} for words of their own. Files in attach_files go to each of them. It takes the place of the card already waiting. This holds over a message or a note that asks for one email per person: each still gets their own.` } };
+        if (twin) return { status: 409, body: { error: `Not proposed: the same text to ${twin.to} already waits for the owner, who approves one text once, not one card per person. Propose it once for everyone: give "people" with each person's name and email (2 to ${GROUP_MAX}), ${twin.to} too, and {name} where the name goes, or {line} for words of their own. Files in attach_files go to each of them. Add "replaces": ["${twin.id}"], so it takes the place of the card already waiting. This holds over a message or a note that asks for one email per person: each still gets their own.` } };
       }
       // Its files are copied where no agent reaches; those copies are what go
       // out once approved. Only so much may wait per member.
@@ -3109,7 +3117,7 @@ async function runMailRequest(
       const forOwner = !!read.length && (!!people || goesOutside(cfg, `${input.to},${input.cc ?? ''}`)) && await filesForOwner(read, deps.fileText);
       let p: ReturnType<NonNullable<MailRequestDeps['proposals']>['file']>;
       try {
-        p = deps.proposals.file({ agentId, mailbox: mailbox!, to: input.to, cc: input.cc, subject: input.subject, body: input.body, replyTo: input.replyTo, forward: kept.forward, attachFrom: kept.attachFrom, ...(people ? { people } : {}), ...(files ? { files } : {}), ...(forOwner ? { filesForOwner: true } : {}), ...(thread ? { thread } : {}), ...(answersLink ? { answers: answersLink } : {}), ...onCard, ...(offer ? { offerStanding: offer } : {}), ...(promises.length ? { promises } : {}), ...(body.offers_times === true ? { offersTimes: true } : {}), ...(holds.length ? { holds } : {}), ...partsOf(partsOut) });
+        p = deps.proposals.file({ agentId, mailbox: mailbox!, to: input.to, cc: input.cc, subject: input.subject, body: input.body, replyTo: input.replyTo, forward: kept.forward, attachFrom: kept.attachFrom, ...(people ? { people } : {}), ...(files ? { files } : {}), ...(forOwner ? { filesForOwner: true } : {}), ...(thread ? { thread } : {}), ...(answersLink ? { answers: answersLink } : {}), ...onCard, ...(offer ? { offerStanding: offer } : {}), ...(promises.length ? { promises } : {}), ...(body.offers_times === true ? { offersTimes: true } : {}), ...(holds.length ? { holds } : {}), ...partsOf(partsOut) }, replaces);
       } catch (e) {
         if (files) deps.outgoing!.drop(files.key);
         throw e;
@@ -3119,7 +3127,12 @@ async function runMailRequest(
         try { deps.audit?.({ kind: 'mail-held-secret', agentId, mailbox, proposal: p.id, holds }); } catch { /* the filing stands */ }
         return { status: 200, body: { sent: false, proposal: p.id, state: 'waiting for the owner on Needs you', why: `Not sent: it holds ${heldWords(holds)}, so the owner decides.`, next: `It is on Needs you now. You will get a message when the owner decides; if they approve it, send it with this proposal id. Do not send it another way, and do not repeat what it holds in a message or a note.${marked ? ` ${marked.note}` : ''}` } };
       }
-      return { status: 200, body: { proposal: p.id, state: 'waiting for the owner on Needs you', ...(p.replaces ? { replaced: p.replaces, note: `This replaces your earlier ${p.replacedAll ? `proposals ${p.replacedAll.join(', ')}` : `proposal ${p.replaces}`} for the same email; ${p.replacedAll ? 'those ids no longer work' : 'that id no longer works'}.${p.leftOff ? ` No longer on any card for it: ${p.leftOff.join(', ')}. Propose to them again if they should still get it.` : ''}` } : {}), next: `Nothing is sent yet. You will get a message when the owner decides: approved (then call send with this proposal id), changes asked, or not sent. Do not send it another way.${marked ? ` ${marked.note}` : ''}` } };
+      const note = [
+        p.replaces ? `This replaces your earlier ${p.replacedAll ? `proposals ${p.replacedAll.join(', ')}` : `proposal ${p.replaces}`}; ${p.replacedAll ? 'those ids no longer work' : 'that id no longer works'}.` : '',
+        p.leftOff ? `No longer on any card for it: ${p.leftOff.join(', ')}. Propose to them again if they should still get it.` : '',
+        p.also ? `Still waiting too, with the same subject to someone on this one: ${p.also.join(', ')}. Where this one takes their place, propose it once more with "replaces": ${JSON.stringify(p.also)}, or the owner sees both. Leave out any that is another email.` : ''
+      ].filter(Boolean).join(' ');
+      return { status: 200, body: { proposal: p.id, state: 'waiting for the owner on Needs you', ...(p.replaces ? { replaced: p.replaces } : {}), ...(note ? { note } : {}), next: `Nothing is sent yet. You will get a message when the owner decides: approved (then call send with this proposal id), changes asked, or not sent. Do not send it another way.${marked ? ` ${marked.note}` : ''}` } };
     }
     // A reply goes out only once the check finds every part covered, or after
     // Michael releases it (D7, S3). The same reply sent again while it is

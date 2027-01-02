@@ -302,57 +302,63 @@ test('a line of their own is still the same text; really different emails are no
   assert.equal(twin(p('a@x.com', WISH('Ana'), { agentId: 'kelly' }), p('b@x.com', WISH('Bo'))), false, 'another member');
 });
 
-test('a new card for everyone takes the place of the older ones, and never drops a person unsaid', async (t) => {
+// Value: nothing an agent wrote leaves Needs you unless the new card has all of it, or the agent says so by id.
+test('a card goes by itself only when the new one has all its people, its words and its files', () => {
+  const m = loadTs('src/shared/mailProposals.ts');
+  const p = (to, body, more = {}) => ({ id: to || 'old', agentId: 'pam', mailbox: 'sales', to, subject: 'Happy New Year', body, createdAt: 1, state: 'waiting', ...more });
+  const file = (...shas) => ({ files: { key: shas.join(), items: shas.map((sha256) => ({ name: sha256, size: 5, kind: 'pdf', sha256, from: 'Sales' })) } });
+  const all = (more = {}) => p('', WISH('{name}'), { people: PEOPLE, ...more });
+  const left = (list, g, named) => m.fileProposal(list, { ...g, id: 'new' }, named).map((x) => x.id);
+  const [dana, lee] = PEOPLE, more = { name: 'Kim', email: 'kim@acme.com', line: '' };
+  const one = (x, body = WISH(x.name), rest = {}) => p(x.email, body, rest);
+  assert.deepEqual(left([one(dana), one(lee)], all()), ['new'], 'the same words');
+  assert.deepEqual(left([one(dana)], all(file('card'))), ['new'], 'the card adds a picture');
+  assert.deepEqual(left([one(dana, WISH(dana.name), file('card'))], all(file('card'))), ['new'], 'the same picture');
+  assert.deepEqual(left([all(file('card'))], all({ ...file('card'), people: [...PEOPLE, more] })), ['new'], 'a group with one person more');
+  const stays = [
+    [one(dana, WISH(dana.name), file('invoice')), all(), 'a file the card lacks'],
+    [one(dana, WISH(dana.name), file('old')), all(file('card')), 'another picture'],
+    [one(dana, WISH(dana.name), file('card', 'invoice')), all(file('card')), 'one file more'],
+    [one(dana, `${WISH(dana.name)}!`), all(), 'one sign more'],
+    [all({ body: 'Hi {name},\n\nWe are closed on Monday.\n\nRobin' }), all({ body: 'Hi {name},\n\nWe are open on Monday.\n\nRobin', people: [...PEOPLE, more] }), 'closed is not open'],
+    [all(), all({ people: PEOPLE.slice(0, 2) }), 'a person the card lacks'],
+    [one(dana, WISH(dana.name), { promises: ['We call you on Friday'] }), all(), 'a promise the card lacks'],
+    [all(file('prices')), all({ ...file('card'), people: [...PEOPLE, more] }), 'a group with another file']
+  ];
+  for (const [old, g, why] of stays) {
+    assert.deepEqual(left([old], g), [old.id, 'new'], why);
+    assert.deepEqual(left([old], g, [old.id]), ['new'], `${why}, named by the agent`);
+  }
+  const other = { ...one(dana), id: 'hers', agentId: 'kelly' }, decided = { ...one(lee), id: 'sent', state: 'approved' }, box = { ...one(dana), id: 'box', mailbox: 'support' };
+  assert.deepEqual(left([other, decided, box], all(), ['hers', 'sent', 'box']), ['hers', 'sent', 'box', 'new'], 'only its own waiting ones from that mailbox');
+});
+
+test('an older card that stays is named to the agent, who can say the new one replaces it', async (t) => {
   const { approvals, call, cleanup } = setup();
   t.after(cleanup);
   const group = (people, more = {}) => call('pam', 'propose', { mailbox: 'sales', subject: 'Happy New Year', body: WISH('{name}'), people, ...more });
-  const first = await group(PEOPLE);
+  const first = (await group(PEOPLE)).body.proposal;
   const less = await group(PEOPLE.slice(0, 2));
-  assert.equal(approvals.waiting().length, 1, 'the same email to fewer people');
-  assert.equal(less.body.replaced, first.body.proposal);
-  assert.match(less.body.note, /sam@initech\.com/, 'says who is no longer on any card');
-  // A second list that shares one person is another email: both stay, marked.
-  const other = ['a', 'b', 'c'].map((x) => ({ name: x, email: `${x}@y.com` }));
-  await group([PEOPLE[0], ...other]);
-  assert.equal(approvals.waiting().length, 2);
-  // A reply or another subject to someone on the list stays too.
-  await call('pam', 'propose', { mailbox: 'sales', to: 'a@y.com', subject: 'Your question', body: 'Here is the answer.' });
-  await group(other, { subject: 'Spring news' });
-  assert.equal(approvals.waiting().length, 4);
-});
-
-// Value: an email that is not on the new card is never taken off Needs you.
-test('a card for everyone leaves an email with a file or words of its own where it is', () => {
-  const m = loadTs('src/shared/mailProposals.ts');
-  const p = (to, body, more = {}) => ({ id: to, agentId: 'pam', mailbox: 'sales', to, subject: 'Happy New Year', body, createdAt: 1, state: 'waiting', ...more });
-  const file = (...shas) => ({ files: { key: shas.join(), items: shas.map((sha256) => ({ name: sha256, size: 5, kind: 'pdf', sha256, from: 'Sales' })) } });
-  const group = (more = {}) => ({ ...p('', WISH('{name}')), id: 'group', people: PEOPLE, ...more });
-  const left = (list, g) => m.fileProposal(list, g).map((x) => x.id);
-  const [dana, lee] = PEOPLE;
-  const one = (x, body = WISH(x.name), more = {}) => p(x.email, body, more);
-  assert.deepEqual(left([one(dana)], group(file('card'))), ['group'], 'the card adds the picture');
-  assert.deepEqual(left([one(dana, WISH(dana.name), file('card'))], group(file('card'))), ['group'], 'the same picture');
-  assert.deepEqual(left([one(dana, WISH(dana.name), file('old')), one(lee, WISH(lee.name), file('old'))], group(file('card'))), ['group'], 'a picture several had is not their own');
-  assert.deepEqual(left([one(dana, WISH(dana.name), file('invoice'))], group()), [dana.email, 'group'], 'an invoice only this one has');
-  assert.deepEqual(left([one(dana, WISH(dana.name), file('prices')), one(lee, WISH(lee.name), file('prices'))], group()), [dana.email, lee.email, 'group'], 'a card with no file never drops the one they share');
-  assert.deepEqual(left([one(dana, WISH(dana.name), file('card', 'invoice'))], group(file('card'))), [dana.email, 'group'], 'one file more than the card');
-  assert.deepEqual(left([one(dana, 'Hi Dana,\n\nYour order ships on Monday. Please pay the open 120 before then.\n\nRobin')], group()), [dana.email, 'group'], 'another email under the same subject');
-  assert.deepEqual(left([one(dana)], group({ body: `${WISH('{name}')}\n\nP.S. We open again on Monday.` })), ['group'], 'a corrected text');
-});
-
-// Value: two different emails to mostly the same people are both there to approve.
-test('a card for everyone leaves another group email with the same subject where it is', () => {
-  const m = loadTs('src/shared/mailProposals.ts');
-  const files = (...shas) => ({ files: { key: shas.join(), items: shas.map((sha256) => ({ name: sha256, size: 5, kind: 'pdf', sha256, from: 'Sales' })) } });
-  const card = (id, people, body, more = {}) => ({ id, agentId: 'pam', mailbox: 'sales', to: '', people, subject: 'News', body, createdAt: 1, state: 'waiting', ...more });
-  const left = (older, newer) => m.fileProposal([older], newer).map((x) => x.id);
-  const fewer = PEOPLE.slice(0, 2);
-  assert.ok(fewer.length * 2 > PEOPLE.length, 'most of the older card');
-  assert.deepEqual(left(card('old', PEOPLE, WISH('{name}')), card('new', fewer, WISH('{name}'))), ['new'], 'the same email to fewer people');
-  assert.deepEqual(left(card('old', PEOPLE, WISH('{name}')), card('new', fewer, `${WISH('{name}')}\n\nP.S. We open again on Monday.`)), ['new'], 'a corrected text');
-  assert.deepEqual(left(card('old', PEOPLE, WISH('{name}'), files('v1')), card('new', fewer, WISH('{name}'), files('v2'))), ['new'], 'a newer picture');
-  assert.deepEqual(left(card('old', PEOPLE, 'Hi {name},\n\nYour delivery moves from Tuesday to Friday. Please have the gate open by eight.\n\nRobin'), card('new', fewer, WISH('{name}'))), ['old', 'new'], 'another email under the same subject');
-  assert.deepEqual(left(card('old', PEOPLE, WISH('{name}'), files('prices')), card('new', fewer, WISH('{name}'))), ['old', 'new'], 'a file the new card does not have');
+  assert.equal(approvals.waiting().length, 2, 'Sam is still on a card');
+  assert.match(less.body.note, new RegExp(`Still waiting too.*${first}.*"replaces"`));
+  for (const bad of ['mp_nope', 7, ['mp_nope'], {}]) {
+    const no = await group(PEOPLE.slice(0, 2), { replaces: bad });
+    assert.equal(no.status, 400, JSON.stringify(bad));
+    assert.match(no.body.error, /"replaces"/);
+  }
+  assert.equal(approvals.waiting().length, 2, 'a wrong id files and takes nothing');
+  const both = await group(PEOPLE.slice(0, 2), { replaces: [first] });
+  assert.equal(both.status, 200, JSON.stringify(both.body));
+  assert.equal(approvals.waiting().length, 1);
+  assert.match(both.body.note, /sam@initech\.com/, 'says who is no longer on any card');
+  // Another email to someone on it is none of this.
+  await call('pam', 'propose', { mailbox: 'sales', to: 'dana@acme.com', subject: 'Your question', body: 'Here is the answer.' });
+  const news = await group(['a', 'b'].map((x) => ({ name: x, email: `${x}@y.com` })));
+  assert.equal(news.body.note, undefined, 'nobody in common');
+  assert.equal(approvals.waiting().length, 3);
+  const twin = await call('pam', 'propose', { mailbox: 'sales', to: 'c@y.com', subject: 'Your question', body: 'Here is the answer.' });
+  assert.equal(twin.status, 409);
+  assert.match(twin.body.error, /"replaces": \["mp_/, 'the way to one card names the one waiting');
 });
 
 test('the tool says files go with an email to many', () => {
