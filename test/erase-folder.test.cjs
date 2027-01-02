@@ -40,12 +40,12 @@ function temp(t) {
 /** A folder with a history, as the office's is: git marks each object read only. */
 function withHistory(dir) {
   fs.mkdirSync(dir, { recursive: true });
-  const git = (...a) => execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', ...a], { cwd: dir, stdio: 'ignore' });
+  const git = (...a) => execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', '-c', 'gc.auto=0', '-c', 'maintenance.auto=false', ...a], { cwd: dir, stdio: 'ignore' });
   git('init', '-q');
   fs.writeFileSync(path.join(dir, 'registry.json'), '{"agents":{}}');
   git('add', '-A'); git('commit', '-qm', 'one');
   const objects = path.join(dir, '.git', 'objects');
-  const file = fs.readdirSync(objects, { recursive: true }).map((f) => path.join(objects, String(f))).find((f) => fs.statSync(f).isFile());
+  const file = fs.readdirSync(objects, { recursive: true }).map((f) => path.join(objects, String(f))).find((f) => /[0-9a-f]{38}$/.test(f));
   assert.equal(fs.statSync(file).mode & 0o200, 0, 'git marked it read only');
 }
 

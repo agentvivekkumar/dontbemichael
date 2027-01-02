@@ -1,6 +1,6 @@
 'use strict';
-// Electron main for open-wide.electron.test.cjs: one window per case, all at
-// once. Each acts as the active window, as a hidden one sends no focus events.
+// Electron main for open-wide.electron.test.cjs: one window per case, eight at
+// a time: all at once, GitHub's Mac took over 8 seconds to draw one. Each acts as the active window, as a hidden one sends no focus events.
 // With WIDE_SHOTS set to a folder, each step is saved there as a picture.
 const { app, BrowserWindow } = require('electron');
 const fs = require('node:fs');
@@ -56,7 +56,8 @@ const run = async (name) => {
 };
 app.whenReady().then(async () => {
   try {
-    const done = await Promise.all(Object.keys(cases).map(run));
+    const names = Object.keys(cases), done = [];
+    await Promise.all(Array.from({ length: 8 }, async () => { for (let name; (name = names.shift());) done.push(await run(name)); }));
     // A file, not stdout: a long line can be cut off as the app exits.
     fs.writeFileSync(path.join(process.argv[2], 'result.json'), JSON.stringify(Object.fromEntries(done)));
     app.exit(0);

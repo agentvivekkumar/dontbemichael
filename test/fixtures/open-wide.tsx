@@ -74,7 +74,7 @@ const still = async (ms: number): Promise<void> => {
   await wait(ms);
   const look = (): string => (document.getAnimations().some((a) => a.constructor === Animation && a.playState === 'running') ? `moving ${Math.random()}`
     : [...document.querySelectorAll('[data-wide-header], [data-askme-id], [data-mail-card], [data-wide-button]')].map((c) => { const r = c.getBoundingClientRect(); return `${r.left} ${r.top} ${r.width}`; }).join());
-  const end = Date.now() + 8000;
+  const end = Date.now() + 20_000;
   for (let calm = 0, was = ''; calm < 3;) { if (Date.now() > end) throw new Error('it never stopped moving'); await frame(); const now = look(); calm = now === was ? calm + 1 : 0; was = now; }
 };
 const st = () => useStore.getState();
