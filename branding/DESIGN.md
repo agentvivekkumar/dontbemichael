@@ -2290,6 +2290,10 @@ the Download button; it closes when a link in it is tapped. One script, `/assets
 the scroll rule (the `line` rule past 8 px), the phone sheet and the panel on every page and every blog post, in
 place of the copy inline on each page; /404 has the full nav too.
 
+Since 0.7.8 (owner, 2026-12-31, site design review D7): the nav reads Solopreneur (`/solopreneur`), Small business
+(`/small-business`), Features, How it works, Blog. Trust leaves the nav; its section stays on home. The item for the page you are
+on carries `aria-current="page"` and `ink`. It fits from 1024 px with "Download for Windows"; below that the phone sheet takes over.
+
 ### 9.2 Buttons
 
 Primary `ink` fill, white `w-small` 600 text, 44 px tall, `r-md`, padding 0 × 20.
@@ -2307,6 +2311,19 @@ phones show it. A plain text link: `ink`, 500, underlined with a 3 px offset, a 
 
 Since 0.6.0 (owner, 2026-12-12, site design review DR2): the hero's New: WhatsApp link is gone, with its rules;
 the Features menu (§9.1) links `/whatsapp`. The meta line ends at the version again.
+
+Since 0.7.8 (owner, 2026-12-31 and 2027-01-01, site design review D8, D13 to D17 and D23): the first screen of home says why an
+owner is here, then shows the two ways in.
+
+- The line above the headline is plain text, 17/26 600 `ink-2` (16/24 on a phone), not mono capitals: "Don't Be Michael: the AI office
+  that does the boring work while you win more customers". It keeps "Don't Be Michael" and "AI office" as words, because Google's
+  sign in review reads the app's name and purpose there. The platforms stay in the meta line under the buttons.
+- Two buttons: Download and Watch the demo. Star on GitHub is in the closing; the download counter is in the customer section.
+- Two boxes side by side, `card`, `r-2xl`: Solopreneur and Small business, each one link, each with the office in a window
+  (`#who`, tools/studio-lab). Small business shows three windows: yours (`shared`), Priya's and Sam's.
+- The still sits under each window until its office says `dbm-lab-ready`, then the office fades in over 240 ms. Windows start one
+  after another. At 640 px and below only the Solopreneur window is live, and two link rows come before the boxes. Reduced motion
+  or no script: stills.
 
 ### 9.4 Feature rows
 
@@ -2885,6 +2902,15 @@ comes to you, however real it looks, and nothing is paid or changed before you a
 sentence and the whole weekly record (§9.16). The JSON-LD copy matches word for word. The trust card (§9.20) says "with the owner's
 name and public email". The static version is v0.7.2, and the word cap is the measured 1689.
 
+Since 0.7.8 (owner, 2026-12-31 and 2027-01-01, site design review): home sorts visitors into two ways and proves both. Order: first
+screen (§9.3), "Start alone. Add people when you have them." with a table of what changes, customers (§9.23), what it takes off your
+plate, tools, trust, the name, FAQ, closing. Section labels have no numbers. The team picker and the three places (Needs you, board,
+Pulse) moved to `/solopreneur` (§9.25); `/#what` and `/#watch` are forwarded there.
+
+Who decides, on every page: the person who runs an area answers its questions, money and suspicious things included (money: whoever
+runs Finance). The owner gets what nobody runs, what the person doesn't answer, and what they pass on. Hiring and who gets in stay
+the owner's. No page says money always comes to the owner.
+
 ### 9.20 Trust cards (web)
 
 The home page's third question: one `card` panel (`r-2xl`, `shadow-md`, padding 40, 28 under 980 px)
@@ -3033,6 +3059,9 @@ then the list.
   that asks to come off leaves the band, `llms.txt` and the home JSON-LD together.
 - `llms.txt` names each business in its own "In use at" line, and the home JSON-LD lists them as
   `mentions` on the WebSite node, in the band's order.
+
+Since 0.7.8 (owner, 2027-01-01, D21, D22 and D24): the number of businesses and of countries are the section's heading, 144 px (96 px at
+900 px and below), 600, beside the map, on home and on `/small-business`. The card that shows one business at a time moves over both maps.
 
 ### 9.24 Feature pages (web)
 
@@ -3201,6 +3230,21 @@ on `/calendar` only. Whether the team turns a no reply meeting summary into task
 
 Since 0.6.7 (owner, 2026-12-23, D14): `/email`'s pair becomes three columns, "Every question gets an answer." first: "One email with
 three questions gets one reply that answers all three. A check catches any part it skipped."
+
+### 9.25 The two ways and Join an office (web)
+
+Since 0.7.8 (owner, 2026-12-31 and 2027-01-01, site docs/designs/solo-and-people-redesign.md).
+
+- **People beside agents.** Where both appear, a person is a letter in a round badge (`indigo-soft`, `indigo-text`; the owner: `ink`,
+  white) and an agent wears its object (§3.4) on its department's color, as in the app. Pages with agents only keep letters.
+- **`/solopreneur`**: "A whole office. Just you in it.", the team picker, Needs you with a real question, the board and Pulse, one
+  founder's figures at 144 px, and what happens when they take someone on.
+- **`/small-business`**: three windows, whose questions go where, who runs what, what stays yours, and the invite in three steps, each
+  beside a picture of the app's own screens in HTML with the app's words. One coral pill, Priya's. Never "for teams": a team is the
+  AI agents. Says plainly to invite people you trust.
+- **`/join`**: for someone who was sent a code. Three steps with pictures, what they will see, and what to do when it doesn't
+  work. On a phone or tablet (`hover: none` and `pointer: coarse`) the download gives way to the address and Copy the link. The page never asks
+  for the code.
 
 ## 10. Iconography [Both]
 
@@ -3482,6 +3526,7 @@ Needs you rework on `design/studio-v2`, through 2026-10-01). Each row is **Fix**
 | 2026-12-25 | App 0.7.4: the dictionary's four ways to read it, To approve, Seen once so far and the one check of short lines (§7.27c); calendar cards say when the event is and take Ask for changes, skipped questions are asked again at once, and names carry their department (§7.8). |
 | 2026-12-27 | App 0.7.5: the find box on open files and emails, and the share box in setup and Settings for the EU, the UK, Norway, Iceland and Liechtenstein. |
 | 2026-12-28 | Michael's walls: counts take the room they need and never touch, the clock moves to the right wall and the board is wider (§8.4). |
+| 2027-01-01 | Web: two ways in, Solopreneur and Small business, and Join an office (§9.1, §9.3, §9.19, §9.23, §9.25). The studio lab shows an employee's office with `#who`. |
 
 ---
 | 2026-12-31 | KPIs: a new view beside Pulse, how the business is doing by department, in each kind of work's color (§7.27d). |
