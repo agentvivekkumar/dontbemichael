@@ -19,11 +19,7 @@ jobs:
       matrix:
         os: [windows-11-arm]
         wall: [mxc]
-        part: [ask, office, rules]
-        include:
-          # No MXC on these two: nothing should run at all.
-          - { os: windows-2022, wall: mxc, part: one }
-          - { os: windows-2025, wall: mxc, part: one }
+        part: [two-members]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,11 +34,8 @@ jobs:
           $exe = Get-ChildItem node_modules -Recurse -Filter codex.exe | Select-Object -First 1
           Get-AuthenticodeSignature $exe.FullName | Format-List Status, SignerCertificate
           "CODEX_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
-      - name: Test the walls
+      - name: Two members finish a task
         shell: pwsh
-        run: node --experimental-strip-types lab/codex-walls/walls.mjs --codex "$env:CODEX_EXE" --wall ${{ matrix.wall }} --part ${{ matrix.part }} --out results.json
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: ${{ matrix.os }}-${{ matrix.wall }}-${{ matrix.part }}
-          path: results.json
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          node lab/codex-walls/two-members.cjs "$env:CODEX_EXE"

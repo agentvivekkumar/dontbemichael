@@ -64,6 +64,10 @@ export function codexProfile(walls: CodexWalls, caseInsensitive: boolean): Codex
   };
 
   if (!walls.write.length) throw new CodexWallError('a member needs a folder of its own');
+  // With nothing blocked by name, Codex runs a command it was let out for with
+  // no wall at all, and offers to run a refused one again that way. One block
+  // is enough to rule both out (Codex 0.180.0, tools/orchestrator.rs).
+  if (!walls.deny.length) throw new CodexWallError('a member needs at least one blocked folder');
   for (const p of walls.read) add(p, 'read');
   for (const p of walls.write) add(p, 'write');
   // A grant of a whole disk or an empty root would open everything.
@@ -89,4 +93,27 @@ export function codexProfile(walls: CodexWalls, caseInsensitive: boolean): Codex
  *  its own. */
 export function codexProfileName(agentId: string): string {
   return `member-${agentId.replace(/[^A-Za-z0-9_-]/g, '-')}`;
+}
+
+/** The office's folder rules (folderAccess.ts) as Codex walls. Claude's start
+ *  from everything open but what is closed; these start from nothing open, so
+ *  what every member may read is named too (`reads`). Where the rules both open
+ *  and close one folder, it is closed. */
+export function codexWalls(o: {
+  cwd: string;
+  /** Folders it may write besides (hive.agentWritableDirs, its scratch folder). */
+  writable: string[];
+  policy?: { sandbox: { denyWrite: string[]; denyRead: string[]; allowRead: string[] } };
+  reads: string[];
+  /** Closed to every member on Codex: the app's own Codex folder. */
+  closed: string[];
+}): CodexWalls {
+  const list = (...l: string[][]) => Array.from(new Set(l.flat().filter(Boolean)));
+  const s = o.policy?.sandbox;
+  return {
+    write: list([o.cwd], o.writable),
+    read: list(s?.allowRead ?? [], o.reads),
+    deny: list(s?.denyRead ?? [], o.closed),
+    keep: list(s?.denyWrite ?? [])
+  };
 }
