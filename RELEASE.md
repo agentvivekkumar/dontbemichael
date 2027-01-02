@@ -8,8 +8,12 @@
 - **Nothing to set up.** No CRM, email or target is needed. Tell Michael "Lee paid 1,200" and it counts. Each team member decides what is worth following in its job and checks it once a week. You can move or turn off that weekly check in Schedules.
 - **A lesson and a tip when your own numbers show one,** such as a good customer who stopped ordering.
 - **The people you work with see the KPIs of their own areas.** Both apps need 0.7.9 for it. With 0.7.8 on one side, everything else keeps working.
-- **Several jobs in one team member count as several.** "Sales and Marketing" is now read as both.
-- **The box for new offices in Europe is one short line.**
+- **On a Mac, updates install when you close the office.** A new version downloads in the background, so the next start is the new one. You can turn that off in Settings, General. On Windows and Linux you still click, and the card about it comes once a week at most. The people you work with get updates too.
+- **A department with its own person decides for itself, money included.** Invoices, refunds, scam warnings and sensitive emails go to whoever runs it. Hiring, access and company rules stay with you. If people already joined your office, you're asked once, and nothing changes before your OK.
+- **The same email to many people is one approval,** also with a picture or file attached.
+- **Ask for changes and Don't send open their text box again,** on email and WhatsApp cards.
+- **On Windows, Reset & start over removes the office's history too.**
+- Several jobs in one team member count as several, and the box for new offices in Europe is one short line.
 
 Every feature, release by release: [docs/FEATURES.md](https://github.com/agentvivekkumar/dontbemichael/blob/main/docs/FEATURES.md)
 
@@ -38,7 +42,7 @@ You only do this once. The app is signed with an Apple Developer ID and notarize
 
 You also need [Claude Code](https://docs.claude.com/en/docs/claude-code) installed and signed in.
 
-When a new version comes out, the app tells you and links to the download. Install it the same way.
+New versions download by themselves and install when you close the office. To have one sooner, click the version in the top bar.
 
 **On 0.2.5 or older?** Those versions can't install signed updates on their own: Restart to update keeps coming back. Download the `.dmg` above and install it the same way, once. Updates work as usual after that.
 
