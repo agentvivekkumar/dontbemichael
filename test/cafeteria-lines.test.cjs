@@ -242,6 +242,51 @@ test('Gabe trades planes with the office, and the skeleton and mantis jokes are 
 });
 
 /**
+ * Michael trades planes from his office (owner, 2027-01-01: "let Michael
+ * join"). He sits in no pod, so none of his lines had ever played there.
+ */
+test('Michael joins the chats while he is free, and with Toby only in the bits written for both', () => {
+  const { bossFree } = loadTs('src/renderer/src/shell/closingFloor.ts');
+  const m = { id: 'god', status: 'idle', action: 'running the floor' };
+  const none = new Set();
+  assert.equal(bossFree(m, none, 'clocking in…'), m);
+  assert.equal(bossFree({ ...m, status: 'working' }, none, 'clocking in…'), null, 'at work');
+  assert.equal(bossFree({ ...m, action: 'clocking in…' }, none, 'clocking in…'), null, 'not in yet');
+  assert.equal(bossFree(m, new Set(['god']), 'clocking in…'), null, 'gone home');
+  assert.equal(bossFree(undefined, none, 'clocking in…'), null, 'an employee may not see him');
+
+  const stage = fs.readFileSync(path.resolve(__dirname, '..', 'src/renderer/src/scene/studio/StudioStage.tsx'), 'utf8');
+  const life = fs.readFileSync(path.resolve(__dirname, '..', 'src/renderer/src/scene/studio/life.tsx'), 'utf8');
+  assert.match(stage, /const chat = \(\): boolean => \{\n\s+const idle = chatters\(\);/);
+  assert.match(stage, /const still = chatters\(\)\.map/, 'a chat with him goes on past the first beat');
+  assert.match(life, /const b = toId === god \? 'hub' : s\.get\(toId\)\?\.pod\.grid;/, 'a plane lands at his office');
+  assert.match(stage, /\{quote\?\.agentId === god\.id && \(/, 'and its line shows over it');
+
+  let seed = 17;
+  const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const next = createBanter(random);
+  const withToby = new Set();
+  let others = 0;
+  for (let i = 0; i < 20000; i++) {
+    const opener = ['michael', 'toby', 'pam'][i % 3];
+    const partners = ['michael', 'toby', 'pam', 'gabe'].filter((c) => c !== opener);
+    const pick = next(opener, partners);
+    if (!pick) continue;
+    const pair = [opener, partners[pick.partner]];
+    assert.ok(pair[1], 'someone answers');
+    if (pair.includes('michael') && pair.includes('toby')) withToby.add(pick.beats.join(' / '));
+    else if (pair.includes('michael')) others++;
+  }
+  assert.ok(others > 500, 'he chats with the others');
+  const block = src.slice(src.indexOf('const EXCHANGES'), src.indexOf('// Everything a pair can draw from'));
+  const written = [...block.matchAll(/^  bit\(\[(.*)\], \{ a: \['(?:michael|toby)'\], b: \['(?:michael|toby)'\] \}\),$/gm)].length;
+  assert.ok(written >= 6 && withToby.size === written, `${withToby.size} of the ${written} bits for both, and no small talk`);
+  // Only the two of them free: still someone to answer, or nobody speaks.
+  const two = createBanter(() => 0);
+  for (let i = 0; i < 12; i++) { const p = two('michael', ['toby']); assert.ok(p === null || p.partner === 0); }
+});
+
+/**
  * No teammate is left out of idle talk again (owner, 2026-10-13, E1): Pete
  * was silent because the studio filtered him out, and nothing noticed.
  */
@@ -310,7 +355,7 @@ test('the floor throws a jab from Michael\'s office to Toby only while both are 
   const stage = fs.readFileSync(path.resolve(__dirname, '..', 'src/renderer/src/scene/studio/StudioStage.tsx'), 'utf8');
   const life = fs.readFileSync(path.resolve(__dirname, '..', 'src/renderer/src/scene/studio/life.tsx'), 'utf8');
   assert.match(life, /const a = fromId === god \? 'hub' : s\.get\(fromId\)\?\.pod\.grid;/);
-  assert.match(stage, /if \(!m \|\| m\.status !== 'idle' \|\| m\.action === ACTION_CLOCKING_IN \|\| live\.current\.gone\.has\(m\.id\)\) return false;/);
+  assert.match(stage, /const jab = \(\): boolean => \{\n\s+const m = bossFree\(live\.current\.god, live\.current\.gone, ACTION_CLOCKING_IN\);\n\s+if \(!m\) return false;/);
   assert.match(stage, /const toby = quietPeople\(\)\.find\(\(a\) => a\.character === 'toby'\);/);
   assert.match(stage, /show\(\{ agentId: toby\.id, text, from: \{ name: m\.name/);
   assert.match(stage, /if \(welcomeChat\(\)\) return;\n\s+if \(Math\.random\(\) < 0\.3 && jab\(\)\) return;\n\s+if \(Math\.random\(\) < 0\.55 && chat\(\)\) return;/);

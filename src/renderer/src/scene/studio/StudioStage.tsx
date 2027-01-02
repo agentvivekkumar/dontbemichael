@@ -27,7 +27,7 @@ import { missionsFor, nextRunAt } from '@shared/missions';
 import { createBanter, createIdleLines, createJabs } from '@/scene/office/cafeteriaLines';
 import { browserStorage, markWelcomed, welcomeArmed } from '@/scene/office/peteWelcome';
 import { getNeedsYouFeed, newestAskFor, shownQuestions, useNeedsYou, useNeedsYouCount } from '@/shell/useNeedsYou';
-import { chatCandidates, stillIn } from '@/shell/closingFloor';
+import { bossFree, chatCandidates, stillIn } from '@/shell/closingFloor';
 
 /** Nobody has gone home (not closing time). */
 const NOBODY: ReadonlySet<string> = new Set();
@@ -35,7 +35,7 @@ import { P, STAGE_H, STAGE_W, type Pt } from './iso';
 import { AUTHOR_MARK, AUTHOR_TITLE, AUTHOR_URL, PROGRAM_MARK, PROGRAM_TITLE, PROGRAM_URL } from '@shared/appName';
 
 import { family, sceneTokens, type Family } from './theme';
-import { HUB, HUB_CARD, POST_GY, cardRect, channelSpots, departmentOf, isCornerSlot, planStudio, roleOf, type PodPlan, type Slot } from './layout';
+import { HUB, HUB_CARD, HUB_TOP, POST_GY, cardRect, channelSpots, departmentOf, isCornerSlot, planStudio, roleOf, type PodPlan, type Slot } from './layout';
 import { FLIGHT_MS, bendFor, useStudioLife } from './life';
 import { SHOW_MAILBOXES, SHOW_WHATSAPP } from '@shared/buildFeatures';
 import { mailboxNeedsAttention } from '@shared/mailboxes';
@@ -705,6 +705,19 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
                 className="cth-st-plate"
                 style={{ position: 'absolute', left: plate.l, top: plate.t, width: plate.r - plate.l, height: plate.b - plate.t }}
               />
+              {/* A line thrown to Michael shows over his office, like one over a chip. */}
+              {quote?.agentId === god.id && (
+                <div key={quote.key} aria-hidden="true" className="cth-st-quote"
+                  style={{
+                    // Centered over the glass, clear of his walls and of the chips beside it.
+                    left: ox + HUB_TOP[0] * k, bottom: `calc(100% - ${oy + (HUB_TOP[1] - 24) * k}px)`, zIndex: 3, borderRadius: 14,
+                    ['--q-acc' as string]: quote.from?.acc ?? T.req, ['--q-x' as string]: '-50%', ['--q-tail' as string]: 'calc(50% - 5px)',
+                    animationDuration: `${quote.ms}ms`
+                  } as CSSProperties}>
+                  <span className="cth-st-quote-who">{quote.from?.name ?? god.name}</span>
+                  <span className="cth-st-quote-text">“{quote.text}”</span>
+                </div>
+              )}
               {(sel || peek === 'hub') && (
                 <div onMouseEnter={() => openPeek('hub')} onMouseLeave={closePeek}
                   style={{ position: 'absolute', left: (plate.l + plate.r) / 2 - HUB_CARD.w / 2, top: plate.b + 8, width: HUB_CARD.w, zIndex: 3 }}>
@@ -1234,6 +1247,8 @@ function useIdleQuote(
     // open card or a dark office. Pete, the Research member, is one of them:
     // he wears his own face now, so nobody calls him Ryan (owner, 2026-10-13).
     const quietPeople = () => chatCandidates(live.current.pods, live.current.gone, ACTIVE, ACTION_CLOCKING_IN);
+    // Michael trades planes too, from his office (owner, 2027-01-01).
+    const chatters = () => { const m = bossFree(live.current.god, live.current.gone, ACTION_CLOCKING_IN); return m ? [...quietPeople(), m] : quietPeople(); };
     const podOfId = (id: string) => live.current.pods.find((p) => p.members.some((m) => m.id === id));
     const pickOne = (people: Agent[]) => {
       const others = people.length > 1 ? people.filter((x) => x.id !== lastSpeaker.current) : people;
@@ -1255,7 +1270,7 @@ function useIdleQuote(
     // 2026-10-04) and shows where it lands, held long enough to read while
     // the reply is on its way back.
     const chat = (): boolean => {
-      const idle = quietPeople();
+      const idle = chatters();
       if (idle.length < 2) return false;
       const a = pickOne(idle);
       const partners = idle.filter((b) => podOfId(b.id) !== podOfId(a.id));
@@ -1268,10 +1283,10 @@ function useIdleQuote(
 
     // Michael can't stand Toby (owner, 2026-12-16): while Michael is idle and
     // in, a jab flies from his office to Toby's desk and shows there under
-    // Michael's name. One way: Toby never answers, so nothing lands on Michael.
+    // Michael's name. One way: Toby never answers a jab.
     const jab = (): boolean => {
-      const m = live.current.god;
-      if (!m || m.status !== 'idle' || m.action === ACTION_CLOCKING_IN || live.current.gone.has(m.id)) return false;
+      const m = bossFree(live.current.god, live.current.gone, ACTION_CLOCKING_IN);
+      if (!m) return false;
       const toby = quietPeople().find((a) => a.character === 'toby');
       if (!toby || !live.current.throwNote(m.id, toby.id)) return false;
       const text = jabs();
@@ -1315,7 +1330,7 @@ function useIdleQuote(
       const play = (i: number) => {
         const [from, to] = i % 2 ? [b, a] : [a, b];
         // Someone got work mid conversation: it ends there.
-        const still = quietPeople().map((x) => x.id);
+        const still = chatters().map((x) => x.id);
         if (!still.includes(from.id) || !still.includes(to.id)) { busyUntil = 0; return; }
         if (!live.current.throwNote(from.id, to.id)) { busyUntil = 0; return; }
         if (i === 0) thrown?.();

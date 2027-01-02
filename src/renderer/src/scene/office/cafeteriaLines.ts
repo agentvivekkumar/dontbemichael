@@ -522,10 +522,14 @@ export function createBanter(random: () => number = Math.random): (
   const next = deck(PAIR_POOL, random);
   const keyedUsed = new Set<string>();
   const says = (who: Cast | undefined, c: OfficeCharacterName, not?: Cast) => (!who || who.includes(c)) && !not?.includes(c);
+  // Michael can't stand Toby: no small talk between those two, only the bits
+  // written for both of them.
+  const coldPair = (x: Bit | undefined, a: OfficeCharacterName, b: OfficeCharacterName) =>
+    (a === 'michael' && b === 'toby' || a === 'toby' && b === 'michael') && !(x?.a?.includes(a) && x.b?.includes(b));
   return (opener, partners, must) => {
     if (!partners.length) return null;
-    const pickFrom = (b?: Cast, not?: Cast) => {
-      const fit = partners.map((c, i) => (says(b, c, not) ? i : -1)).filter((i) => i >= 0);
+    const pickFrom = (x?: Bit) => {
+      const fit = partners.map((c, i) => (says(x?.b, c, x?.not) && !coldPair(x, opener, c) ? i : -1)).filter((i) => i >= 0);
       return fit[Math.floor(random() * fit.length)];
     };
     const keyed = KEYED_EXCHANGES[opener];
@@ -540,11 +544,11 @@ export function createBanter(random: () => number = Math.random): (
       if (!all.length) return null;
       const x = all[Math.floor(random() * all.length)];
       if (x.beats === keyed) { keyedUsed.add(opener); return { beats: keyed, partner: pickFrom() }; }
-      return { beats: x.beats, partner: opens ? pickFrom(x.b, x.not) : partners.indexOf(must) };
+      return { beats: x.beats, partner: opens ? pickFrom(x) : partners.indexOf(must) };
     }
     // A signature bit at most once per person while the studio is open, when they happen to open.
-    if (keyed && !keyedUsed.has(opener) && random() < 0.35) { keyedUsed.add(opener); return { beats: keyed, partner: pickFrom() }; }
-    const x = next((x) => says(x.a, opener, x.not) && partners.some((c) => says(x.b, c, x.not)));
-    return x ? { beats: x.beats, partner: pickFrom(x.b, x.not) } : null;
+    if (keyed && !keyedUsed.has(opener) && partners.some((c) => !coldPair(undefined, opener, c)) && random() < 0.35) { keyedUsed.add(opener); return { beats: keyed, partner: pickFrom() }; }
+    const x = next((x) => says(x.a, opener, x.not) && partners.some((c) => says(x.b, c, x.not) && !coldPair(x, opener, c)));
+    return x ? { beats: x.beats, partner: pickFrom(x) } : null;
   };
 }

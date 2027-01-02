@@ -2151,6 +2151,10 @@ each side (Michael lands "that's what she said", Andy went to Cornell), and the 
 picked to fit; a break-room line never names its own speaker (owner, 2026-10-03). A
 conversation ends early if either person gets work.
 
+**Michael.** He joins the conversations while he is free (owner, 2027-01-01). His planes leave
+from and land at his office, and a line thrown to him shows centered over the glass. With Toby
+he trades only the bits written for the two of them, never small talk; his jabs stay one way.
+
 **Pete.** The Research member takes part like everyone else, in his own character (owner,
 2026-10-13). His lines come from his season 9 story, written in his voice: Andy calls him
 Plop, he is the New Jim with nothing in common with Jim, he recites Die Hard for Erin, Poor

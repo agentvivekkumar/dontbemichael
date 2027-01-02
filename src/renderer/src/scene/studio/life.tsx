@@ -370,9 +370,9 @@ export function useStudioLife({ seatOf, godId, paused, T, posts, accentOf, done,
   );
   const throwNote = (fromId: string, toId: string): boolean => {
     const { seatOf: s, paused: p, accentOf: acc, godId: god } = live.current;
-    // Michael has no pod: his planes leave his office (his jabs at Toby).
+    // Michael has no pod: his planes leave from and land at his office.
     const a = fromId === god ? 'hub' : s.get(fromId)?.pod.grid;
-    const b = s.get(toId)?.pod.grid;
+    const b = toId === god ? 'hub' : s.get(toId)?.pod.grid;
     const d = a && b ? flightPath(a, b) : null;
     if (p || !a || !b || !d) return false;
     launch([{ key: `n${seqRef.current++}`, d, start: floorAt(a), end: floorAt(b), kind: 'note-plane', color: acc(fromId), ping: true }]);

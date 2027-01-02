@@ -662,6 +662,7 @@ moving, and brings you only the decisions that need you.
 - The person who runs a department reads the emails a card passes on, and the warnings, before they decide.
 - A member with several jobs is asked the company foundations questions of each.
 - More small talk by paper plane: Gabe is teased as the skeleton and the mantis, and Nick and Sadiq have more lines.
+  Michael joins the chats from the glass office while free.
 - The box for new offices in the EU, the UK, Norway, Iceland and Liechtenstein says in one line that we may
   use the details and show the business on our site, so nobody is asked a second time.
 
