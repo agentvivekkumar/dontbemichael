@@ -89,7 +89,7 @@ test('the office demo pauses for a presenter and can stop after every scene', ()
   const fs = require('node:fs');
   const demo = fs.readFileSync(path.resolve(__dirname, '../tools/studio-lab/demo.tsx'), 'utf8');
   assert.match(demo, /if \(!paused\) left -= now - last;/, 'every wait counts only playing time');
-  assert.equal((demo.match(/await sceneEnd\(\);/g) ?? []).length, 10, 'each of the ten scenes ends in a stop');
+  assert.equal((demo.match(/await sceneEnd\(\);/g) ?? []).length, 11, 'each of the eleven scenes ends in a stop');
   assert.match(demo, /let stepping = params\.has\('step'\);/);
   assert.match(demo, /data-demo-shield="1" onClick=\{toggle\}/, 'a click pauses and never reaches the app');
   assert.match(demo, /if \(key === ' '\) setPaused\(!paused\);/);
@@ -106,13 +106,54 @@ test('the office demo opens the card it answers when new cards wait folded', () 
   assert.deepEqual([...steps].sort((x, y) => x - y), steps, 'goes up, opens the card, then picks the option');
 });
 
-test('the office demo fills the address at once, skips Manager and Permissions, and holds longest on Pulse', () => {
-  // Value: protects=the owner's cut of the demo (2026-12-07): the address reads at once, the Manager and Permissions steps stay off screen, Pulse holds for talking; fails_when=the address is typed key by key again, a skipped step is shown, or the Pulse hold shrinks; why_new=owner review of the first cut; seam=source pins; no_claim=exact timings (checked by a playthrough)
+test('the office demo fills the address at once, skips Manager and Permissions, and holds for talking on Pulse', () => {
+  // Value: protects=the owner's cut of the demo (2026-12-07): the address reads at once, the Manager and Permissions steps stay off screen, Pulse holds for talking; fails_when=the address is typed key by key again, a skipped step is shown, or Pulse stops holding with its caption gone; why_new=owner review of the first cut (12 s then, 5 s since KPIs took the longest hold, owner 2027-01-02); seam=source pins; no_claim=exact timings (checked by a playthrough)
   const fs = require('node:fs');
   const demo = fs.readFileSync(path.resolve(__dirname, '../tools/studio-lab/demo.tsx'), 'utf8');
   assert.match(demo, /for \(const \[label, value\] of rest\) \{ fill\(/, 'the rest of the address fills at once');
   assert.match(demo, /setOverlay\(\{ curtain: 1, cursor: \{ \.\.\.overlay\.cursor, shown: false \} \}\);\n  await wait\(450\);\n  await nextUnseen\(\);\n  await nextUnseen\(\);/, 'Manager and Permissions pass under the curtain');
-  assert.match(demo, /setOverlay\(\{ caption: null \}\);\n  await wait\(12000\);/, 'Pulse holds 12 s, caption gone');
+  assert.match(demo, /setOverlay\(\{ caption: null \}\);\n  await wait\(5000\);/, 'Pulse holds 5 s, caption gone');
+});
+
+test('the office demo starts on Welcome and picks a new office', () => {
+  // Value: protects=the demo gets past setup's first screen, which since 0.7.9 asks whether to set up a business or join an office; fails_when=the demo types the business name without pressing it, or setup renames or drops it, so the demo stops at its first field; why_new=the demo shipped with 0.7.9 stopped there and nothing here noticed (2027-01-02); seam=source pins on both sides; no_claim=that the demo plays to its end (checked by a playthrough)
+  const fs = require('node:fs');
+  const read = (p) => fs.readFileSync(path.resolve(__dirname, '..', p), 'utf8');
+  const demo = read('tools/studio-lab/demo.tsx');
+  const press = demo.indexOf("await click(await control('Set up my business', 'button'));");
+  assert.ok(press > 0 && press < demo.indexOf("await field('Business name')"), 'it is pressed before the first field');
+  const wizard = read('src/renderer/src/components/OnboardingWizard.tsx');
+  assert.match(wizard, /<StartChoice icon="briefcase" title=\{t\('onboarding\.start\.own'\)\}/, 'setup still opens on that choice');
+  assert.match(read('src/renderer/src/i18n/locales/en.json'), /"own": "Set up my business"/, 'and it still says so');
+});
+
+test("the office demo ends on KPIs, counted by the app from the demo firm's own facts", async () => {
+  // Value: protects=the last scene shows the whole company, then Finance, with numbers the app's own code counted and that agree with the rest of the story; fails_when=the scene goes, a department has no number, or an amount or a late invoice no longer adds up; why_new=owner asked for KPIs at the end of the demo (2027-01-02); seam=esbuild bundle of demoKpis.ts on the demo's day; no_claim=how it looks (checked by a playthrough)
+  const fs = require('node:fs');
+  const { build } = require('esbuild');
+  const demo = fs.readFileSync(path.resolve(__dirname, '../tools/studio-lab/demo.tsx'), 'utf8');
+  const scene = demo.slice(demo.indexOf('// 10. KPIs'), demo.indexOf('// 11. End card'));
+  const steps = ["control('KPIs', 'button')", "startsWith('Finance')", 'await wait(7000)', 'await sceneEnd()'].map((x) => scene.indexOf(x));
+  assert.ok(steps.every((i) => i > 0), `each step is there: ${steps}`);
+  assert.deepEqual([...steps].sort((a, b) => a - b), steps, 'the board, then Finance, held, then the stop');
+  const out = await build({ entryPoints: [path.resolve(__dirname, '../tools/studio-lab/demoKpis.ts')], bundle: true, write: false, format: 'cjs', alias: { '@shared': path.resolve(__dirname, '../src/shared') }, logLevel: 'error' });
+  const RealDate = Date, now = new RealDate(2026, 10, 19, 10, 42).getTime();
+  class DemoDay extends RealDate { constructor(...a) { if (a.length) super(...a); else super(now); } static now() { return now; } }
+  const mod = { exports: {} };
+  new Function('module', 'exports', 'Date', out.outputFiles[0].text)(mod, mod.exports, DemoDay);
+  const board = mod.exports.kpis(null, 'year');
+  assert.deepEqual(board.sections.map((s) => s.work).sort(), ['finance', 'front-desk', 'marketing', 'sales', 'support'], 'one row for each department');
+  for (const s of board.sections) assert.ok(s.row.main.value > 0 && s.row.open.n > 0, `${s.work}: a number, and something open`);
+  const finance = mod.exports.kpis(['oscar'], 'year').sections;
+  assert.deepEqual(finance.map((s) => s.work), ['finance'], "Oscar's page is Finance only");
+  const cards = finance[0].cards, moneyIn = cards.find((c) => c.kind === 'money in' && c.shape === 'total'), owed = cards.find((c) => c.kind === 'invoice' && c.shape === 'open');
+  assert.equal(moneyIn.value, 288600);
+  assert.equal(moneyIn.columns.reduce((a, c) => a + (c.value ?? 0), 0), moneyIn.value, 'the months add up to it');
+  assert.equal(moneyIn.value, board.sections.find((s) => s.work === 'finance').row.main.value, 'the same on both screens');
+  assert.deepEqual([owed.n, owed.late, owed.money.amount], [3, 2, 4030]);
+  const parks = owed.rows.find((x) => x.name === 'The Parks');
+  assert.deepEqual([parks.days, parks.late], [14, true]);
+  assert.match(finance[0].tips[0].text, /\$1,850 invoice is 14 days past its date/, 'the tip says what the card shows');
 });
 
 test('the office demo fit page shows the demo at 1440 x 900 scaled to the window, from the same folder', () => {
