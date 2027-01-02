@@ -114,9 +114,11 @@ test('only Michael says that\'s what she said in a conversation', () => {
 });
 
 test('signature lines go to their owner, whoever else is idle', () => {
-  const next = createBanter(() => 0.5);
+  // A varying random: a constant one deals the same order each time, so some bits never come up.
+  let seed = 13;
+  const next = createBanter(() => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646);
   const lines = new Map();
-  for (let i = 0; i < 3000; i++) {
+  for (let i = 0; i < 6000; i++) {
     const opener = cast[i % cast.length];
     const partners = cast.filter((c) => c !== opener);
     const pick = next(opener, partners);
@@ -155,7 +157,7 @@ test('the running gags are in, short, and nobody says a line about themselves', 
   const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
   const next = createBanter(random);
   // Saying your own name on purpose: an introduction, or the joke itself.
-  const own = new Set(['Meredith.', 'hi. Nick. from IT.', '...Nick.', 'Phyllis Vance.', 'Creed isn’t my real name.', 'three-hole-punch Jim returns.', 'what Jim?', 'Dunder Mifflin, this is Pam.']);
+  const own = new Set(['Meredith.', 'hi. Nick. from IT.', '...Nick.', 'it’s Nick.', 'Phyllis Vance.', 'Creed isn’t my real name.', 'three-hole-punch Jim returns.', 'what Jim?', 'Dunder Mifflin, this is Pam.']);
   const gags = new Set();
   for (let i = 0; i < 20000; i++) {
     const opener = cast[i % cast.length];
@@ -207,6 +209,36 @@ test('Pete speaks from his season 9 story, never by name, and Plop is Andy\'s wo
     if (opener === 'pete' || partner === 'pete') peteSaw.add(opener === 'pete' ? partner : opener);
   }
   for (const c of ['andy', 'erin', 'jim', 'kelly', 'stanley', 'dwight', 'creed', 'oscar', 'kevin', 'toby', 'phyllis']) assert.ok(peteSaw.has(c), `Pete trades planes with ${c}`);
+});
+
+/**
+ * Gabe is mocked as the skeleton and the mantis (owner, 2027-01-01), always by
+ * someone else, and nobody says his name, so a renamed Gabe still reads right.
+ */
+test('Gabe trades planes with the office, and the skeleton and mantis jokes are on him', () => {
+  let seed = 9;
+  const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const next = createBanter(random);
+  const met = new Set();
+  const jokes = new Set();
+  for (let i = 0; i < 20000; i++) {
+    const opener = cast[i % cast.length];
+    const partners = cast.filter((c) => c !== opener);
+    const pick = next(opener, partners);
+    if (!pick) continue;
+    const pair = [opener, partners[pick.partner]];
+    pick.beats.forEach((beat) => assert.doesNotMatch(beat, /\bGabe\b/, `"${beat}"`));
+    if (pair.includes('gabe')) met.add(pair.find((c) => c !== 'gabe'));
+    if (!/skeleton|mantis/.test(pick.beats.join(' '))) continue;
+    jokes.add(pick.beats[0]);
+    pick.beats.forEach((beat, j) => {
+      if (/skeleton by the copier/.test(pick.beats[0])) assert.ok(!pair.includes('gabe'), 'said behind his back');
+      else if (/skeleton|mantis/.test(beat) && !/in my chair/.test(beat)) assert.notEqual(pair[j % 2], 'gabe', `he says "${beat}" about himself`);
+    });
+  }
+  assert.ok(jokes.size >= 7, `${jokes.size} skeleton and mantis bits played`);
+  for (const c of ['michael', 'dwight', 'andy', 'kelly', 'jim', 'kevin', 'stanley', 'creed', 'phyllis', 'meredith', 'erin', 'toby']) assert.ok(met.has(c), `he trades planes with ${c}`);
+  assert.deepEqual([...createBanter(() => 0)('gabe', ['jim']).beats], ['hi. I’m from corporate.', 'we know.', '...I have a memo.'], 'his signature opener');
 });
 
 /**

@@ -2163,6 +2163,10 @@ once per turn on, kept per office; once played, a restart or a restore does not 
 plays it once), turning him on again does, and demo or lab banter never uses it up. Idle talk, his included, does not
 run in the compact grid (§8.9).
 
+**Gabe.** The Contracts & Compliance member is the thin man from corporate, and the office
+teases him for it as the skeleton and the mantis (owner, 2027-01-01). Others say those words,
+never Gabe about himself, and no line says "Gabe", since the owner may rename him.
+
 The first line or conversation comes 8 to 15 s after the office opens, then every 15 to
 30 s. A single line is visible 8 s. Never from a pod with someone at work, and never from
 someone still clocking in.
