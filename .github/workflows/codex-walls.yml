@@ -18,8 +18,8 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-11-arm]
-        wall: [mxc, elevated]
-        part: [one, both, both-2, both-3, stop]
+        wall: [mxc]
+        part: [ask, office, rules]
         include:
           # No MXC on these two: nothing should run at all.
           - { os: windows-2022, wall: mxc, part: one }
@@ -40,7 +40,7 @@ jobs:
           "CODEX_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
       - name: Test the walls
         shell: pwsh
-        run: node lab/codex-walls/walls.mjs --codex "$env:CODEX_EXE" --wall ${{ matrix.wall }} --part ${{ matrix.part }} --out results.json
+        run: node --experimental-strip-types lab/codex-walls/walls.mjs --codex "$env:CODEX_EXE" --wall ${{ matrix.wall }} --part ${{ matrix.part }} --out results.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

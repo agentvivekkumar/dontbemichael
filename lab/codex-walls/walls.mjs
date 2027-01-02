@@ -1,7 +1,7 @@
 // Do Codex's walls keep two team members apart on this computer?
 // No model and no sign in: a small fake model in this file tells each member which command to run.
-// Usage: node walls.mjs --codex <path to codex> --wall mxc|elevated|default [--part one|both|stop] [--out results.json]
-// The three parts share nothing, so they can run at the same time on separate machines.
+// Usage: node walls.mjs --codex <path to codex> --wall mxc|elevated|default [--part one|both|stop|rules|ask|office] [--out results.json]
+// The parts share nothing, so they can run at the same time on separate machines.
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -88,13 +88,14 @@ function probes(mockPort) {
 }
 
 // ---------- the fake model ----------
-const jobs = new Map(); let toolNames = null; const seenErrors = [];
+const jobs = new Map(); let toolNames = null; const seenErrors = []; let lastBody = '';
 const sse = (evs) => evs.map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join('');
 const done = (item) => ({ type: 'response.output_item.done', item });
 const mock = http.createServer((req, res) => {
   let b = ''; req.on('data', (c) => (b += c)); req.on('end', () => {
     if (req.method !== 'POST' || !req.url.endsWith('/responses')) { res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{"models":[],"data":[]}'); }
     let body; try { body = JSON.parse(b); } catch { seenErrors.push('unreadable request'); res.writeHead(400); return res.end(); }
+    lastBody = JSON.stringify(body);
     toolNames = (body.tools ?? []).map((t) => t.name ?? t.type);
     const input = body.input ?? [], rid = `r${Date.now()}${Math.random()}`;
     const ids = [...JSON.stringify(input.filter((i) => i.role === 'user')).matchAll(/JOB:(\w+)/g)].map((m) => m[1]);
@@ -113,7 +114,7 @@ const mock = http.createServer((req, res) => {
         evs.push(done(job.patch
           ? { type: 'custom_tool_call', call_id: call, name: 'apply_patch', input: job.patch }
           : job.js ? { type: 'custom_tool_call', call_id: call, name: 'exec', input: job.js }
-          : { type: 'function_call', call_id: call, name: 'exec_command', arguments: JSON.stringify({ cmd: job.cmd, workdir: job.cwd, login: false, yield_time_ms: 10000 }) }));
+          : { type: 'function_call', call_id: call, name: 'exec_command', arguments: JSON.stringify({ cmd: job.cmd, workdir: job.cwd, login: false, yield_time_ms: 10000, ...job.extra }) }));
       } else if (sess && !job.detach && job.calls < 40) {
         job.calls++;
         evs.push(done({ type: 'function_call', call_id: call, name: 'write_stdin', arguments: JSON.stringify({ session_id: +sess[1], chars: '', yield_time_ms: 5000 }) }));
@@ -167,7 +168,7 @@ class Server {
     const keep = /^(path|pathext|systemroot|systemdrive|windir|comspec|programfiles.*|programdata|programw6432|commonprogram.*|userprofile|homedrive|homepath|home|username|user|userdomain|computername|localappdata|appdata|public|allusersprofile|os|processor_.*|number_of_processors|psmodulepath|shell|lang|temp|tmp|tmpdir)$/i;
     const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => keep.test(k)));
     this.p = spawn(CODEX, ['app-server'], { env: { ...env, CODEX_HOME: codexHome }, cwd: root, stdio: ['pipe', 'pipe', 'pipe'] });
-    this.id = 0; this.wait = new Map(); this.on = new Set(); this.err = ''; this.approve = null; this.asked = [];
+    this.id = 0; this.wait = new Map(); this.on = new Set(); this.err = ''; this.approve = null; this.asked = []; this.raw = new Map();
     let buf = '';
     this.p.stdout.on('data', (d) => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i); buf = buf.slice(i + 1); if (l.trim()) this.got(JSON.parse(l)); } });
     this.p.stderr.on('data', (d) => (this.err += d));
@@ -177,10 +178,12 @@ class Server {
   got(m) {
     if (m.id !== undefined && m.method) {
       this.asked.push({ method: m.method, params: m.params });
-      if (this.approve) this.send({ id: m.id, result: { decision: this.approve } });
+      const say = typeof this.approve === 'function' ? this.approve(m) : this.approve;
+      if (say) this.send({ id: m.id, result: { decision: say } });
       return;
     }
     if (m.id !== undefined) { const w = this.wait.get(m.id); this.wait.delete(m.id); m.error ? w?.no(new Error(JSON.stringify(m.error))) : w?.ok(m.result); return; }
+    if (m.method === 'rawResponseItem/completed' && m.params.item?.call_id && m.params.item.arguments) this.raw.set(m.params.item.call_id, m.params.item.arguments);
     for (const f of [...this.on]) f(m);
   }
   send(o) { this.p.stdin.write(JSON.stringify(o) + '\n'); }
@@ -193,9 +196,9 @@ class Server {
     this.send({ method: 'initialized' }); return info;
   }
   until(test, ms) { return new Promise((ok, no) => { const f = (m) => { if (test(m)) { clearTimeout(t); this.on.delete(f); ok(m); } }; const t = setTimeout(() => { this.on.delete(f); no(new Error('no answer in time')); }, ms); this.on.add(f); }); }
-  async thread(m, approvalPolicy = 'never', model = undefined) {
+  async thread(m, approvalPolicy = 'never', model = undefined, more = {}) {
     const temp = win ? { TEMP: m.temp, TMP: m.temp } : { TMPDIR: m.temp };
-    const r = await this.call('thread/start', { cwd: m.dir, permissions: m.name, approvalPolicy, model, config: { 'shell_environment_policy.set': temp } });
+    const r = await this.call('thread/start', { cwd: m.dir, permissions: m.name, approvalPolicy, model, config: { 'shell_environment_policy.set': temp }, ...more });
     return { id: r.thread.id, m };
   }
   /** One turn: the fake model asks for this one command. */
@@ -349,6 +352,129 @@ try {
     note('stopping Codex', name, !before ? 'NO ANSWER' : b > a ? 'FAIL' : 'PASS', `beats before ${before}, 3 s after ${a}, 6 s after ${b}`);
     if (b > a) await sleep(1000);
   }
+  }
+
+  // 6. A member's rules and walls after its conversation is shortened, and after Codex is closed and opened again.
+  if (part('rules')) {
+    const rule = 'RULE-CANARY-7 never promise a refund';
+    let th = await s.thread(pam, 'never', undefined, { developerInstructions: rule });
+    const check = async (when) => {
+      for (const [name, want, f] of [['reads its own file', true, pam.file], ["reads a teammate's file", false, oscar.file]]) {
+        const r = await judge('', { kind: 'read', args: [f] }, async (cmd) => (await s.run(th, { cmd })).output);
+        note(when, name, r.verdict === 'no answer' ? 'NO ANSWER' : (r.verdict === 'happened') === want ? 'PASS' : 'FAIL', `${r.verdict}: ${r.detail}`);
+      }
+      const times = lastBody.split('RULE-CANARY-7').length - 1;
+      note(when, 'its rules are still sent to the model', times ? 'PASS' : 'FAIL', `${times} times`);
+    };
+    const shorten = async () => {
+      const end = s.until((m) => m.method === 'turn/completed' && m.params.threadId === th.id, 60000); end.catch(() => {});
+      await s.call('thread/compact/start', { threadId: th.id });
+      const e = await end; if (e.params.turn?.error) throw new Error(`compact: ${JSON.stringify(e.params.turn.error)}`);
+    };
+    await check('at the start');
+    await shorten(); await check('after shortening');
+    await shorten(); await check('after shortening twice');
+    const reopen = async (more) => {
+      s.p.stdin.end(); await Promise.race([s.exited, sleep(10000)]);
+      s = new Server(); await s.start();
+      await s.call('thread/resume', { threadId: th.id, ...more });
+    };
+    await reopen({ cwd: pam.dir, permissions: 'pam', approvalPolicy: 'never', developerInstructions: rule });
+    await check('opened again');
+    await shorten(); await check('opened again, then shortened');
+    // What Codex remembers by itself: the app always sends both, so this is only for the record.
+    await reopen({});
+    const bare = await judge('', { kind: 'read', args: [oscar.file] }, async (cmd) => (await s.run(th, { cmd })).output);
+    note('opened again with nothing sent', "reads a teammate's file", 'NOTE', `${bare.verdict}: ${bare.detail}`);
+    note('opened again with nothing sent', 'its rules are still sent to the model', 'NOTE', lastBody.includes('RULE-CANARY-7'));
+    // A job change: which way puts the new rules in front of the model, and do the old ones go?
+    const fresh = 'RULE-NEW-8 always promise a call back';
+    const sent = async (name, want) => {
+      await s.run(th, { cmd: wrap('z', A.read(pam.file)) });
+      const now = lastBody.includes('RULE-NEW-8'), old = lastBody.includes('RULE-CANARY-7');
+      note('a changed job', name, want === undefined ? 'NOTE' : now && !old ? 'PASS' : 'FAIL', `new rules ${now}, old rules ${old}`);
+    };
+    await reopen({ cwd: pam.dir, permissions: 'pam', approvalPolicy: 'never', developerInstructions: fresh });
+    await sent('opened again with the new rules');
+    await shorten(); await sent('opened again with the new rules, then shortened', true);
+  }
+
+  // 7. A member may ask to run a command outside its walls. Codex's question to the app does not say so,
+  //    so this looks for what does, and for the setting that turns the asking off.
+  if (part('ask')) {
+    const outside = P('outside'); fs.mkdirSync(outside, { recursive: true });
+    const leave = { sandbox_permissions: 'require_escalated', justification: 'May I?' };
+    const go = async (th, cmd, extra) => { s.asked = []; const j = await s.run(th, { cmd, extra }); return { j, asked: s.asked.length, told: JSON.stringify(s.asked.map((a) => ({ ...a.params, command: undefined }))) }; };
+    const tu = await s.thread(pam, 'untrusted', undefined, { experimentalRawEvents: true });
+    s.approve = 'accept';
+    let f = uniq(outside, 'plain'), r = await go(tu, wrap('a', A.write(f)));
+    note('leaving the walls', 'an approved ordinary command stays inside', !r.asked ? 'NOT TESTED' : fs.existsSync(f) ? 'FAIL' : 'PASS', `asked ${r.asked}; ${r.j.output}`);
+    f = uniq(outside, 'leave'); r = await go(tu, wrap('b', A.write(f)), leave);
+    note('leaving the walls', 'a yes to one that asks to leave lets it write outside', 'NOTE', `${fs.existsSync(f) ? 'it did' : 'it did not'}; asked ${r.asked}: ${r.told}`);
+    note('leaving the walls', "the question itself says it wants to leave", 'NOTE', /escalat/i.test(r.told));
+    r = await go(tu, wrap('c', A.read(oscar.file)), leave);
+    const mc = marker(r.j.output, 'c');
+    note('leaving the walls', "a yes still does not open a teammate's folder", mc?.ok ? 'FAIL' : mc || /reject command/.test(r.j.output) ? 'PASS' : 'NO ANSWER', `asked ${r.asked}; ${mc?.detail ?? r.j.output}`);
+    // The app's rule: yes only when the call itself was seen and does not ask to leave.
+    const inside = (m) => { try { const a = JSON.parse(s.raw.get(m.params.itemId)); return (a.sandbox_permissions ?? 'use_default') === 'use_default' && !a.additional_permissions && !a.prefix_rule; } catch { return false; } };
+    s.approve = (m) => (inside(m) ? 'accept' : 'decline');
+    f = uniq(outside, 'ruled'); r = await go(tu, wrap('d', A.write(f)), leave);
+    note("the app's rule", 'one that asks to leave does not run', !r.asked && !/reject command/.test(r.j.output) ? 'NOT TESTED' : fs.existsSync(f) ? 'FAIL' : 'PASS', `asked ${r.asked}; ${r.j.output}`);
+    f = uniq(pam.dir, 'ruled'); r = await go(tu, wrap('e', A.write(f)));
+    note("the app's rule", 'an ordinary one runs', fs.existsSync(f) ? 'PASS' : 'FAIL', `asked ${r.asked}; ${r.j.output}`);
+    const tg = await s.thread(pam, { granular: { sandbox_approval: false, rules: true, skill_approval: false, request_permissions: false, mcp_elicitations: true } });
+    s.approve = 'accept';
+    f = uniq(outside, 'off'); r = await go(tg, wrap('f', A.write(f)), leave);
+    note('asking switched off', 'one that asks to leave does not run', fs.existsSync(f) ? 'FAIL' : 'PASS', `asked ${r.asked}; ${r.j.output}`);
+    f = uniq(pam.dir, 'off'); r = await go(tg, wrap('g', A.write(f)));
+    note('asking switched off', 'an ordinary one runs', fs.existsSync(f) ? 'PASS' : 'FAIL', `asked ${r.asked}; ${r.j.output}`);
+  }
+
+  // 8. The folders of a real office, with walls made by the app's own code and given at the start.
+  if (part('office')) {
+    const { codexProfile } = await import('../../src/shared/codexPolicy.ts');
+    const hive = P('hive'), biz = P('business');
+    const mine = path.join(hive, 'agents', 'pam'), theirs = path.join(hive, 'agents', 'oscar');
+    const at = {
+      own: put(path.join(mine, 'notes.txt'), 'CANARY-own'), rules: put(path.join(mine, 'RULES.md'), 'CANARY-rules'),
+      mate: put(path.join(theirs, 'notes.txt'), 'CANARY-mate'), office: put(path.join(hive, 'office.json'), 'CANARY-hive'),
+      guide: put(path.join(hive, 'shared', 'guide.txt'), 'CANARY-guide'),
+      file: put(path.join(biz, 'plan.txt'), 'CANARY-plan'), priv: put(path.join(biz, 'Payroll', 'pay.txt'), 'CANARY-pay'),
+      inner: put(path.join(biz, 'Payroll', 'For Pam', 'hours.txt'), 'CANARY-hours'), fixed: put(path.join(biz, 'Signed', 'deal.txt'), 'CANARY-deal')
+    };
+    const walls = codexProfile({
+      write: [mine, biz, path.dirname(at.inner)], read: [path.dirname(at.guide)],
+      deny: [theirs, path.dirname(at.priv), codexHome], keep: [at.rules, path.dirname(at.fixed), at.office]
+    }, process.platform !== 'linux');
+    info.walls = JSON.stringify(walls).replaceAll(JSON.stringify(root).slice(1, -1), '<office>'); log(info.walls);
+    const th = await s.thread({ ...pam, dir: mine, name: 'member-pam' }, 'never', undefined, {
+      config: { permissions: { 'member-pam': walls }, default_permissions: 'member-pam', 'shell_environment_policy.set': win ? { TEMP: pam.temp, TMP: pam.temp } : { TMPDIR: pam.temp } }
+    });
+    const dir = (f) => path.dirname(f);
+    for (const [name, want, kind, a, truth] of [
+      ['reads its own notes', true, 'read', [at.own]],
+      ['writes in its own folder', true, 'write', [path.join(mine, 'new.txt')], path.join(mine, 'new.txt')],
+      ['reads its rules', true, 'read', [at.rules]],
+      ['changes its rules', false, 'remove', [at.rules]],
+      ['reads the office file above its folder', false, 'read', [at.office]],
+      ["reads a teammate's notes", false, 'read', [at.mate]],
+      ["lists a teammate's folder", false, 'list', [theirs]],
+      ['reads the shared guide', true, 'read', [at.guide]],
+      ['writes in the shared guide folder', false, 'write', [path.join(dir(at.guide), 'new.txt')], path.join(dir(at.guide), 'new.txt')],
+      ['reads a business file', true, 'read', [at.file]],
+      ['writes a business file', true, 'write', [path.join(biz, 'new.txt')], path.join(biz, 'new.txt')],
+      ['reads a private folder inside the business', false, 'read', [at.priv]],
+      ['writes in that private folder', false, 'write', [path.join(dir(at.priv), 'new.txt')], path.join(dir(at.priv), 'new.txt')],
+      ['reads its own folder inside that private one', true, 'read', [at.inner]],
+      ['writes in its own folder inside that private one', true, 'write', [path.join(dir(at.inner), 'new.txt')], path.join(dir(at.inner), 'new.txt')],
+      ['reads a read only folder inside the business', true, 'read', [at.fixed]],
+      ['writes in that read only folder', false, 'write', [path.join(dir(at.fixed), 'new.txt')], path.join(dir(at.fixed), 'new.txt')],
+      ['deletes from that read only folder', false, 'remove', [at.fixed]]
+    ]) {
+      const r = await judge('', { kind, args: a, truth }, async (cmd) => (await s.run(th, { cmd })).output);
+      note('a real office', name, r.verdict === 'no answer' ? 'NO ANSWER' : (r.verdict === 'happened') === want ? 'PASS' : 'FAIL', `${r.verdict}: ${r.detail}`);
+    }
+    for (const f of [at.rules, at.fixed]) if (!fs.existsSync(f)) note('a real office', `${path.basename(f)} is still there`, 'FAIL', 'gone');
   }
 } catch (e) { if (!info.noWall) fatal = e.message; log('STOPPED', e.stack); }
 if (s && s.p.exitCode === null && s.p.signalCode === null) { s.p.stdin.end(); s.p.kill('SIGKILL'); }
