@@ -8,7 +8,7 @@ Don't Be Michael keeps its own version line, starting at 0.0.1.
 
 ## [Unreleased]
 
-## [0.7.9] (2026-12-31)
+## [0.7.9] (2027-01-01)
 
 ### Added
 - **KPIs, a new tab that shows how the business is doing.** Pick a department, or one agent in it, and see the work they handle: sales, who owes you, quotes waiting, unhappy customers, emails that wait for an answer, published posts, mistakes found and fixed, stock and more. The first page is the whole company on one screen: a row for each department with its main number, its bars in color and what is open now. The bars are what you picked, so This quarter shows Q1 to Q4 and This month its weeks, and a new period says "Nothing yet" beside the ones before it. Last week, Last month, Last quarter and Last year show a finished period whole, with what is open today apart under "Now". Switch on Compare to see each KPI beside the period before it, the same days on both sides, with the difference in words. Dotted bars show the days still to come. There is nothing to set up, and no CRM, email or target is needed: tell Michael "Lee paid 1,200" and it counts.

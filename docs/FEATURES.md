@@ -648,7 +648,7 @@ moving, and brings you only the decisions that need you.
 
 ## Part 2: Every change, release by release
 
-### 0.7.9 (2026-12-31)
+### 0.7.9 (2027-01-01)
 
 - KPIs, a new tab beside Pulse: how the business is doing, by department and agent, with nothing to set up. The
   whole company is on one screen. Pick this week, month, quarter or year, or the last one, and switch on Compare to see it beside the one before. Members send the app small dated facts, the app does every sum, and "Update
