@@ -340,6 +340,21 @@ test('a card for everyone leaves an email with a file or words of its own where 
   assert.deepEqual(left([one(dana)], group({ body: `${WISH('{name}')}\n\nP.S. We open again on Monday.` })), ['group'], 'a corrected text');
 });
 
+// Value: two different emails to mostly the same people are both there to approve.
+test('a card for everyone leaves another group email with the same subject where it is', () => {
+  const m = loadTs('src/shared/mailProposals.ts');
+  const files = (...shas) => ({ files: { key: shas.join(), items: shas.map((sha256) => ({ name: sha256, size: 5, kind: 'pdf', sha256, from: 'Sales' })) } });
+  const card = (id, people, body, more = {}) => ({ id, agentId: 'pam', mailbox: 'sales', to: '', people, subject: 'News', body, createdAt: 1, state: 'waiting', ...more });
+  const left = (older, newer) => m.fileProposal([older], newer).map((x) => x.id);
+  const fewer = PEOPLE.slice(0, 2);
+  assert.ok(fewer.length * 2 > PEOPLE.length, 'most of the older card');
+  assert.deepEqual(left(card('old', PEOPLE, WISH('{name}')), card('new', fewer, WISH('{name}'))), ['new'], 'the same email to fewer people');
+  assert.deepEqual(left(card('old', PEOPLE, WISH('{name}')), card('new', fewer, `${WISH('{name}')}\n\nP.S. We open again on Monday.`)), ['new'], 'a corrected text');
+  assert.deepEqual(left(card('old', PEOPLE, WISH('{name}'), files('v1')), card('new', fewer, WISH('{name}'), files('v2'))), ['new'], 'a newer picture');
+  assert.deepEqual(left(card('old', PEOPLE, 'Hi {name},\n\nYour delivery moves from Tuesday to Friday. Please have the gate open by eight.\n\nRobin'), card('new', fewer, WISH('{name}'))), ['old', 'new'], 'another email under the same subject');
+  assert.deepEqual(left(card('old', PEOPLE, WISH('{name}'), files('prices')), card('new', fewer, WISH('{name}'))), ['old', 'new'], 'a file the new card does not have');
+});
+
 test('the tool says files go with an email to many', () => {
   const people = /const people = \{[\s\S]*?items:/.exec(read('resources/md-mail-mcp.cjs'))[0];
   assert.match(people, /attach_files work with it/);

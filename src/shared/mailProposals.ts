@@ -624,7 +624,7 @@ const subjectKey = (s: string): string => norm(s).replace(/^((re|fwd?|aw|sv):\s*
  * on it, and of a group with its subject that it mostly repeats (owner,
  * 2027-01-01): nobody gets the same greeting twice, and nothing old is left to
  * decline. Two lists that share a few people stay two cards, marked, and so
- * does a single email with a file or words of its own.
+ * does an email with other words, or with a file the new card lacks.
  */
 export function fileProposal(list: MailProposal[], incoming: MailProposal): MailProposal[] {
   // A group matches only a group to the same people (eng review): its `to` is
@@ -638,7 +638,8 @@ export function fileProposal(list: MailProposal[], incoming: MailProposal): Mail
   const on = new Map((incoming.people ?? []).map((x) => [x.email.toLowerCase(), x]));
   const covered = (p: MailProposal): boolean => {
     if (!on.size || p.state !== 'waiting' || p.agentId !== incoming.agentId || p.mailbox !== incoming.mailbox || isWhatsApp(p)) return false;
-    if (isGroup(p)) return subjectKey(p.subject) === subjectKey(incoming.subject) && p.people!.filter((x) => on.has(x.email.toLowerCase())).length * 2 > p.people!.length;
+    if (isGroup(p)) return subjectKey(p.subject) === subjectKey(incoming.subject) && p.people!.filter((x) => on.has(x.email.toLowerCase())).length * 2 > p.people!.length
+      && mostlySame(p.body, incoming.body) && (!p.files?.items.length || !!incoming.files?.items.length);
     const person = outreach(p) ? on.get(addressKey(p.to)) : undefined;
     if (!person || subjectKey(p.subject) !== subjectKey(fillBlanks(incoming.subject, person))) return false;
     // A file only this email has, such as the customer's invoice, would go
