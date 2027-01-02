@@ -14,9 +14,10 @@
  * the updater's log and version stamp, the anonymous usage id, and the hero,
  * model and skill catalog caches.
  */
-import { existsSync, readFileSync, readdirSync, rmdirSync, rmSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, rmdirSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, parse, resolve } from 'node:path';
+import { eraseFolder } from './eraseFolder';
 import { officeRecordPath, readOfficeRecord } from './officeFile';
 import { AGENT_TMP_DIR } from '../shared/folderAccess';
 import { RESEARCH_DESK_DIR } from '../shared/research';
@@ -235,10 +236,7 @@ export function eraseOfficeData(p: { home: string | null; userData: string; extr
   ];
   const failed: string[] = [];
   for (const t of targets) {
-    // Retried for up to about half a second (100, 200, 300 ms): a file a
-    // stopping process still holds open (Windows) or is closing gets the time
-    // to let go, without freezing the window for long.
-    try { rmSync(t, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }); } catch { failed.push(t); }
+    try { eraseFolder(t); } catch { failed.push(t); }
   }
   // A folder the app made goes once nothing of the owner's is left in it.
   const emptied = [

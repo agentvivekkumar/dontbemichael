@@ -31,6 +31,7 @@ Don't Be Michael keeps its own version line, starting at 0.0.1.
 ### Fixed
 - **Restart to update waits until everyone has saved.** On Windows the installer could start, and end the app, while the team was still saving. After a cancelled restart, pressing it again could hang.
 - **The same email to many people is one approval, also with a picture or file attached.** A New Year greeting could fill Needs you with one card per customer. The app now refuses a second card with the same text and has the team member put everyone on one, and a corrected card takes the place of the older one instead of leaving it for you to decline.
+- **On Windows, Reset & start over removes the office's history too.** The app could not delete files marked read only there, so old messages and notes stayed in the office folder.
 - **Ask for changes and Don't send open their text box again** on email and WhatsApp cards. In 0.7.7 and 0.7.8 the box was there but hidden, so there was no way to say what should change.
 
 ## [0.7.8] (2026-12-31)

@@ -365,7 +365,7 @@ test('two emails from one person on one day are two, also when both come again u
 test('a fact sent through the hive reaches the writer, never the mail, and only a problem is answered', async (t) => {
   const { HiveManager } = loadTs('src/main/hive.ts');
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'md-kpi-hive-'));
-  t.after(() => fs.rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
+  t.after(() => loadTs('src/main/eraseFolder.ts').eraseFolder(home));
   const hive = new HiveManager(() => home);
   await hive.ensureAgent({ id: 'god', name: 'Michael', provider: 'claude', cwd: home, isGod: true });
   await hive.ensureAgent({ id: 'ada', name: 'Ada', provider: 'claude', cwd: home });
