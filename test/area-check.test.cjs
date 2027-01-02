@@ -476,6 +476,23 @@ test('a message that waits over one area\'s facts is for that area\'s person, in
   for (const id of ['hal', 'mia']) assert.ok(o.from(id, 'system').some((m) => m.body.startsWith('Max chose not to pass')), id);
 });
 
+// Value: moving an agent never hands what it said in one area to the person who runs the next.
+test('a message held before its agent changed areas goes to the owner', async (t) => {
+  const people = [DANA, { id: 'p-max', name: 'Max', canView: [] }];
+  const HR = { ...ORG, people, areas: ORG.areas.map((a) => (a.id === 'a-hr' ? { ...a, personId: 'p-max' } : a)) };
+  const o = await office(t, { org: HR });
+  o.send('hal', { to: 'mia', act: 'inform', subject: 'Pay', body: 'The designer gets 61,000' });
+  await o.route();
+  assert.deepEqual(o.desk.facts().map((f) => f.areaId), ['a-hr']);
+  o.org = { ...HR, areas: HR.areas.map((a) => ({ ...a, members: a.id === 'a-sales' ? [...a.members, 'hal'] : a.members.filter((m) => m !== 'hal') })) };
+  await o.route();
+  assert.deepEqual(o.desk.facts(), [], 'not the person who runs its new area');
+  assert.equal(o.desk.held().length, 1, 'it still waits, for the owner');
+  o.org = HR;
+  await o.route();
+  assert.equal(o.desk.facts().length, 1);
+});
+
 test('Michael\'s team list says who decides, only once they do', async (t) => {
   const o = await office(t);
   fs.writeFileSync(path.join(o.hive.root(), 'fleet.json'), JSON.stringify({ agents: [{ id: 'mia', name: 'Mia', role: 'Marketing' }, { id: 'hal', name: 'Hal', role: 'HR' }] }));

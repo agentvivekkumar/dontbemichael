@@ -53,7 +53,9 @@ const REWORD_WINDOW_MS = 60 * 60_000;
 
 /** `mark` is what it held when it was put before the owner. */
 interface SentFile { path: string; mark: string | null }
-interface HeldRow { key: string; at: number; msg: HiveMessage; to: string[]; personId: string; because: HeldBecause; hidden: string | null; note: string | null; file?: unknown; files: SentFile[]; closed?: boolean }
+interface HeldRow { key: string; at: number; msg: HiveMessage; to: string[]; personId: string; because: HeldBecause; hidden: string | null; note: string | null; file?: unknown; files: SentFile[]; closed?: boolean;
+  /** The sender's area when it was held: a later move never hands it on. */
+  fromArea?: string }
 interface WaitingRow { key: string; msg: HiveMessage; to: string[]; personId: string; file?: unknown; firstAt: number; tries: number; nextAt: number }
 /** `to` and `act` say which agents share a job; `files` are the marks of what an
  *  agent sent Michael with it. Rows from before jobs were tracked have none. */
@@ -347,7 +349,7 @@ export class AreaDesk {
     if (same?.closed) { this.deps.tell(msg.from, areaWords.refusedFrom(this.names(to)), msg); return; }
     if (same) return;
     const files = pathsOf(file).map((path): SentFile => ({ path, mark: heldMark(path) }));
-    const next = [...rows, { key: sha(msg.id, personId), at: this.now(), msg, to, personId, because, hidden, note, ...(file === undefined ? {} : { file }), files }];
+    const next = [...rows, { key: sha(msg.id, personId), at: this.now(), msg, to, personId, because, hidden, note, ...(file === undefined ? {} : { file }), files, ...(this.areaIdOf(msg.from) ? { fromArea: this.areaIdOf(msg.from)! } : {}) }];
     const open = next.filter((r) => !r.closed);
     const dropped = open.slice(0, Math.max(0, open.length - HELD_OPEN_MAX));
     this.write(HELD_FILE, [...next.filter((r) => r.closed).slice(-ANSWERED_KEPT), ...open.slice(dropped.length)]);
@@ -378,11 +380,12 @@ export class AreaDesk {
     return this.held().flatMap((item) => {
       const r = rows.get(item.id)!;
       const files = r.files.map((f) => this.fileArea(f.path));
-      const areaId = r.because === 'area' ? areas.find((a) => a.members.includes(r.msg.from))?.id ?? null
+      const areaId = r.because === 'area' ? (r.fromArea && r.fromArea === this.areaIdOf(r.msg.from) ? r.fromArea : null)
         : r.because === 'thread' || r.because === 'words' ? named(r.hidden) : r.because === 'file' ? files[0] ?? null : null;
       return areaId && !item.gone && files.every((f) => f === areaId) ? [{ areaId, agent: r.msg.from, item, text: `${r.msg.subject}\n\n${r.msg.body}` }] : [];
     });
   }
+  private areaIdOf(agentId: string): string | null { return this.people.areas.find((a) => a.members.includes(agentId))?.id ?? null; }
   /** The one area a file is in, going by whose folder that is. */
   fileArea(path: string): string | null {
     const folders = this.deps.agents().filter((a) => a.cwd && a.id !== this.deps.godId()).map((a) => ({ id: a.id, dir: real(a.cwd!) }));

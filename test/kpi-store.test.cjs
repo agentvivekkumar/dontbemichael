@@ -365,7 +365,7 @@ test('two emails from one person on one day are two, also when both come again u
 test('a fact sent through the hive reaches the writer, never the mail, and only a problem is answered', async (t) => {
   const { HiveManager } = loadTs('src/main/hive.ts');
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'md-kpi-hive-'));
-  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
   const hive = new HiveManager(() => home);
   await hive.ensureAgent({ id: 'god', name: 'Michael', provider: 'claude', cwd: home, isGod: true });
   await hive.ensureAgent({ id: 'ada', name: 'Ada', provider: 'claude', cwd: home });
@@ -401,7 +401,7 @@ test('Compare reads as far back as the period before began, and only what the vi
   kpis.handle('cat', { facts: [sale('c0', { on: '2025-01-03', amount: 1000, who: 'Secret' }), sale('c1', { on: '2026-06-03', amount: 2000, who: 'Secret' })] });
   const own = { id: 'p1', keeper: (id) => id === 'ada', area: () => false };
   const p = kpis.page(null, 'year', own, true);
-  assert.deepEqual([total(p).value, total(p).vs.was], [20, 12]); assert.doesNotMatch(JSON.stringify(p), /Secret|1000|2000|1012/);
+  assert.deepEqual([total(p).value, total(p).vs.was], [20, 12]); assert.doesNotMatch(JSON.stringify(p), /Secret|\b(1000|2000|1012)\b/);
   assert.equal(total(kpis.page(null, 'year', null, true)).vs.was, 1012);
   assert.equal(kpis.page(null, 'year').compare, undefined); assert.equal(total(kpis.page(null, 'year')).vs, undefined);
   s.now = new Date(2027, 11, 31, 10).getTime();

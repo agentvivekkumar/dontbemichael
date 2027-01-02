@@ -623,7 +623,8 @@ const subjectKey = (s: string): string => norm(s).replace(/^((re|fwd?|aw|sv):\s*
  * group also takes the place of a single new email with its subject to someone
  * on it, and of a group with its subject that it mostly repeats (owner,
  * 2027-01-01): nobody gets the same greeting twice, and nothing old is left to
- * decline. Two lists that share a few people stay two cards, marked.
+ * decline. Two lists that share a few people stay two cards, marked, and so
+ * does a single email with a file or words of its own.
  */
 export function fileProposal(list: MailProposal[], incoming: MailProposal): MailProposal[] {
   // A group matches only a group to the same people (eng review): its `to` is
@@ -639,9 +640,20 @@ export function fileProposal(list: MailProposal[], incoming: MailProposal): Mail
     if (!on.size || p.state !== 'waiting' || p.agentId !== incoming.agentId || p.mailbox !== incoming.mailbox || isWhatsApp(p)) return false;
     if (isGroup(p)) return subjectKey(p.subject) === subjectKey(incoming.subject) && p.people!.filter((x) => on.has(x.email.toLowerCase())).length * 2 > p.people!.length;
     const person = outreach(p) ? on.get(addressKey(p.to)) : undefined;
-    return !!person && subjectKey(p.subject) === subjectKey(fillBlanks(incoming.subject, person));
+    if (!person || subjectKey(p.subject) !== subjectKey(fillBlanks(incoming.subject, person))) return false;
+    // A file only this email has, such as the customer's invoice, would go nowhere.
+    const onCard = (sha: string): boolean => [incoming, ...list.filter((x) => x.id !== p.id && x.state === 'waiting' && x.agentId === p.agentId)].some((x) => x.files?.items.some((f) => f.sha256 === sha));
+    return (p.files?.items ?? []).every((f) => onCard(f.sha256)) && mostlySame(p.body, fillBlanks(incoming.body, person));
   };
   return [...list.filter((p) => !same(p) && !covered(p)), incoming];
+}
+
+/** Whether one text is the other with some of its words corrected. */
+function mostlySame(a: string, b: string): boolean {
+  if (sameText(a, b)) return true;
+  const words = (s: string): Set<string> => new Set(s.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
+  const x = words(a), y = words(b);
+  return [...x].filter((w) => y.has(w)).length * 2 >= Math.max(x.size, y.size);
 }
 
 /** A new email to one person, which could as well be one on a group. */

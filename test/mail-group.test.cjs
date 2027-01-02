@@ -321,6 +321,24 @@ test('a new card for everyone takes the place of the older ones, and never drops
   assert.equal(approvals.waiting().length, 4);
 });
 
+// Value: an email that is not on the new card is never taken off Needs you.
+test('a card for everyone leaves an email with a file or words of its own where it is', () => {
+  const m = loadTs('src/shared/mailProposals.ts');
+  const p = (to, body, more = {}) => ({ id: to, agentId: 'pam', mailbox: 'sales', to, subject: 'Happy New Year', body, createdAt: 1, state: 'waiting', ...more });
+  const file = (...shas) => ({ files: { key: shas.join(), items: shas.map((sha256) => ({ name: sha256, size: 5, kind: 'pdf', sha256, from: 'Sales' })) } });
+  const group = (more = {}) => ({ ...p('', WISH('{name}')), id: 'group', people: PEOPLE, ...more });
+  const left = (list, g) => m.fileProposal(list, g).map((x) => x.id);
+  const [dana, lee] = PEOPLE;
+  const one = (x, body = WISH(x.name), more = {}) => p(x.email, body, more);
+  assert.deepEqual(left([one(dana)], group(file('card'))), ['group'], 'the card adds the picture');
+  assert.deepEqual(left([one(dana, WISH(dana.name), file('card'))], group(file('card'))), ['group'], 'the same picture');
+  assert.deepEqual(left([one(dana, WISH(dana.name), file('old')), one(lee, WISH(lee.name), file('old'))], group(file('card'))), ['group'], 'a picture several had is not their own');
+  assert.deepEqual(left([one(dana, WISH(dana.name), file('invoice'))], group()), [dana.email, 'group'], 'an invoice only this one has');
+  assert.deepEqual(left([one(dana, WISH(dana.name), file('card', 'invoice'))], group(file('card'))), [dana.email, 'group'], 'one file more than the card');
+  assert.deepEqual(left([one(dana, 'Hi Dana,\n\nYour order ships on Monday. Please pay the open 120 before then.\n\nRobin')], group()), [dana.email, 'group'], 'another email under the same subject');
+  assert.deepEqual(left([one(dana)], group({ body: `${WISH('{name}')}\n\nP.S. We open again on Monday.` })), ['group'], 'a corrected text');
+});
+
 test('the tool says files go with an email to many', () => {
   const people = /const people = \{[\s\S]*?items:/.exec(read('resources/md-mail-mcp.cjs'))[0];
   assert.match(people, /attach_files work with it/);
